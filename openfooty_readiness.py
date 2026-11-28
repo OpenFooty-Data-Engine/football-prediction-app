@@ -158,7 +158,7 @@ def assess_openfooty_readiness(
             if match.get("goals_for") is not None and match.get("goals_against") is not None:
                 valid_matches.append(match)
 
-        five_valid = len(valid_matches) >= 5 and chronology_ok
+        ten_valid = len(valid_matches) >= 10 and chronology_ok
         schedule_count = sum(
             match.get("opponent_strength") is not None for match in valid_matches[:10]
         )
@@ -182,9 +182,9 @@ def assess_openfooty_readiness(
 
         tactical_status = {name: False for name in TACTICAL}
         component_status = {
-            "recent_form": five_valid,
-            "goals_scored": five_valid,
-            "goals_conceded": five_valid,
+            "recent_form": ten_valid,
+            "goals_scored": ten_valid,
+            "goals_conceded": ten_valid,
             # The v1 response has venue observations, not the approved venue rating.
             "home_away": False,
             "strength_of_schedule": schedule_count >= 5,
@@ -193,9 +193,9 @@ def assess_openfooty_readiness(
             "tactical": False,
         }
         team_blockers = []
-        if not five_valid:
-            team_blockers.append("at_least_five_valid_pre_kickoff_matches_required")
-        if schedule_count < 5:
+        if not ten_valid:
+            team_blockers.append("at_least_ten_valid_pre_kickoff_matches_required")
+        if schedule_count < 10:
             team_blockers.append("opponent_strength_evidence_insufficient")
         if stats_count == 0:
             team_blockers.append("recent_match_statistics_missing")
@@ -217,6 +217,8 @@ def assess_openfooty_readiness(
             "team_id": profile.get("team_id"),
             "team_name": profile.get("team_name"),
             "valid_pre_kickoff_match_count": len(valid_matches),
+            "latest_five_match_count": min(len(valid_matches[:5]), 5),
+            "previous_five_match_count": min(len(valid_matches[5:10]), 5),
             "opponent_strength_observation_count": schedule_count,
             "matches_with_statistics_count": stats_count,
             "availability_evidence_verified": availability_verified,
@@ -241,6 +243,8 @@ def assess_openfooty_readiness(
         "missing_data_imputed": False,
         "required_top_level_components": list(TOP_LEVEL),
         "required_tactical_subcomponents": list(TACTICAL),
+        "required_pre_kickoff_match_count": 10,
+        "recency_policy": {"latest_five_weight_percent": 60, "previous_five_weight_percent": 40},
         "teams": teams,
         "blockers": sorted(set(blockers)),
         "diagnostics": response["diagnostics"],
