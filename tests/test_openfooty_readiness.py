@@ -32,6 +32,7 @@ def _payload_with_home_history(count):
         match["opponent_strength"] = 65.5
         match["statistics"] = {"Shots": 3}
         match["source_provenance"][0]["source_record_id"] = f"history-record-{index}"
+        match["source_provenance"][0]["retrieved_at_utc"] = "2026-11-28T07:45:00Z"
         matches.append(match)
     payload["team_profiles"]["home"]["recent_matches"] = matches
     return payload
