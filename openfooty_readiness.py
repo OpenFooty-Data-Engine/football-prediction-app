@@ -187,7 +187,7 @@ def assess_openfooty_readiness(
             "goals_conceded": ten_valid,
             # The v1 response has venue observations, not the approved venue rating.
             "home_away": False,
-            "strength_of_schedule": schedule_count >= 5,
+            "strength_of_schedule": schedule_count >= 10,
             # Verified availability evidence is not itself an approved impact score.
             "player_availability": False,
             "tactical": False,
