@@ -311,6 +311,7 @@ class OpenFootyReadinessTests(unittest.TestCase):
         self.assertFalse(home["top_level_components"]["recent_form"])
         self.assertFalse(home["top_level_components"]["goals_scored"])
         self.assertFalse(home["top_level_components"]["goals_conceded"])
+        self.assertFalse(home["top_level_components"]["strength_of_schedule"])
         self.assertIn("at_least_ten_valid_pre_kickoff_matches_required", home["blockers"])
 
     def test_ten_matches_satisfy_only_the_ten_match_evidence_gate(self):
@@ -328,6 +329,8 @@ class OpenFootyReadinessTests(unittest.TestCase):
         self.assertTrue(home["top_level_components"]["recent_form"])
         self.assertTrue(home["top_level_components"]["goals_scored"])
         self.assertTrue(home["top_level_components"]["goals_conceded"])
+        self.assertTrue(home["top_level_components"]["strength_of_schedule"])
+        self.assertEqual(report["recency_policy"], {"latest_five_weight_percent": 60, "previous_five_weight_percent": 40})
         self.assertFalse(report["prediction_enabled"])
         self.assertFalse(report["prediction_executed"])
         self.assertFalse(report["ledger_write_performed"])
