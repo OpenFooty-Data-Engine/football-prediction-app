@@ -335,3 +335,17 @@ class OpenFootyReadinessTests(unittest.TestCase):
         self.assertFalse(report["prediction_executed"])
         self.assertFalse(report["ledger_write_performed"])
 
+    def test_ten_match_history_with_stale_provenance_does_not_mark_components_present(self):
+        payload = _payload_with_home_history(10)
+        payload["team_profiles"]["home"]["recent_matches"][0]["source_provenance"][0]["retrieved_at_utc"] = "2026-11-20T07:45:00Z"
+        report = assess_openfooty_readiness(
+            payload,
+            expected_request_id=payload["request_id"],
+            now_utc="2026-11-28T08:00:00Z",
+            freshness_limits_hours={"fixture": 36, "availability": 24, "history": 36},
+        )
+        home = report["teams"]["home"]
+        self.assertFalse(home["top_level_components"]["recent_form"])
+        self.assertFalse(home["top_level_components"]["strength_of_schedule"])
+        self.assertIn("home:recent_match[0]:stale_evidence[0]", report["blockers"])
+
