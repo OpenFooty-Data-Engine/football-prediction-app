@@ -129,17 +129,21 @@ def assess_openfooty_readiness(
         matches = profile.get("recent_matches", [])
         valid_matches = []
         chronology_ok = True
+        history_evidence_ok = "history" in limits
         previous: datetime | None = None
         if "history" not in limits:
             blockers.append(f"{side}:recent_history:freshness_policy_not_supplied")
         for index, match in enumerate(matches):
             if "history" in limits:
-                blockers.extend(_freshness_blockers(
+                match_freshness_blockers = _freshness_blockers(
                     match.get("source_provenance"),
                     now=now,
                     max_age_hours=limits["history"],
                     field=f"{side}:recent_match[{index}]",
-                ))
+                )
+                blockers.extend(match_freshness_blockers)
+                if match_freshness_blockers:
+                    history_evidence_ok = False
             try:
                 timestamp = _parse_utc(match["kickoff_at_utc"])
             except (KeyError, TypeError, ValueError):
@@ -154,11 +158,12 @@ def assess_openfooty_readiness(
                 blockers.append(f"{side}:recent_matches_not_newest_first")
             previous = timestamp
             if not _usable_provenance(match.get("source_provenance")):
+                history_evidence_ok = False
                 blockers.append(f"{side}:recent_match_provenance_not_eligible[{index}]")
             if match.get("goals_for") is not None and match.get("goals_against") is not None:
                 valid_matches.append(match)
 
-        five_valid = len(valid_matches) >= 5 and chronology_ok
+        ten_valid = len(valid_matches) >= 10 and chronology_ok and history_evidence_ok
         schedule_count = sum(
             match.get("opponent_strength") is not None for match in valid_matches[:10]
         )
@@ -182,20 +187,20 @@ def assess_openfooty_readiness(
 
         tactical_status = {name: False for name in TACTICAL}
         component_status = {
-            "recent_form": five_valid,
-            "goals_scored": five_valid,
-            "goals_conceded": five_valid,
+            "recent_form": ten_valid,
+            "goals_scored": ten_valid,
+            "goals_conceded": ten_valid,
             # The v1 response has venue observations, not the approved venue rating.
             "home_away": False,
-            "strength_of_schedule": schedule_count >= 5,
+            "strength_of_schedule": ten_valid and schedule_count >= 10,
             # Verified availability evidence is not itself an approved impact score.
             "player_availability": False,
             "tactical": False,
         }
         team_blockers = []
-        if not five_valid:
-            team_blockers.append("at_least_five_valid_pre_kickoff_matches_required")
-        if schedule_count < 5:
+        if not ten_valid:
+            team_blockers.append("at_least_ten_valid_pre_kickoff_matches_required")
+        if schedule_count < 10:
             team_blockers.append("opponent_strength_evidence_insufficient")
         if stats_count == 0:
             team_blockers.append("recent_match_statistics_missing")
@@ -217,6 +222,8 @@ def assess_openfooty_readiness(
             "team_id": profile.get("team_id"),
             "team_name": profile.get("team_name"),
             "valid_pre_kickoff_match_count": len(valid_matches),
+            "latest_five_match_count": min(len(valid_matches[:5]), 5),
+            "previous_five_match_count": min(len(valid_matches[5:10]), 5),
             "opponent_strength_observation_count": schedule_count,
             "matches_with_statistics_count": stats_count,
             "availability_evidence_verified": availability_verified,
@@ -241,6 +248,8 @@ def assess_openfooty_readiness(
         "missing_data_imputed": False,
         "required_top_level_components": list(TOP_LEVEL),
         "required_tactical_subcomponents": list(TACTICAL),
+        "required_pre_kickoff_match_count": 10,
+        "recency_policy": {"latest_five_weight_percent": 60, "previous_five_weight_percent": 40},
         "teams": teams,
         "blockers": sorted(set(blockers)),
         "diagnostics": response["diagnostics"],

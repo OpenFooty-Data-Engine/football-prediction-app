@@ -21,6 +21,23 @@ def _payload():
     return json.loads(GOLDEN.read_text(encoding="utf-8"))
 
 
+def _payload_with_home_history(count):
+    payload = _payload()
+    template = payload["team_profiles"]["home"]["recent_matches"][0]
+    matches = []
+    for index in range(count):
+        match = json.loads(json.dumps(template))
+        match["fixture_id"] = f"history-{index}"
+        match["kickoff_at_utc"] = f"2026-11-{20 - index:02d}T19:00:00Z"
+        match["opponent_strength"] = 65.5
+        match["statistics"] = {"Shots": 3}
+        match["source_provenance"][0]["source_record_id"] = f"history-record-{index}"
+        match["source_provenance"][0]["retrieved_at_utc"] = "2026-11-28T07:45:00Z"
+        matches.append(match)
+    payload["team_profiles"]["home"]["recent_matches"] = matches
+    return payload
+
+
 class OpenFootyReadinessTests(unittest.TestCase):
     def test_golden_data_available_is_not_model_ready(self):
         report = assess_openfooty_readiness(
@@ -281,4 +298,55 @@ class OpenFootyReadinessTests(unittest.TestCase):
             report["teams"]["home"]["blockers"],
         )
         self.assertEqual(report["status"], "blocked")
+
+    def test_nine_matches_do_not_satisfy_ten_match_model_window(self):
+        payload = _payload_with_home_history(9)
+        report = assess_openfooty_readiness(
+            payload,
+            expected_request_id=payload["request_id"],
+            now_utc="2026-11-28T08:00:00Z",
+            freshness_limits_hours={"fixture": 36, "availability": 24, "history": 36},
+        )
+        home = report["teams"]["home"]
+        self.assertEqual(home["valid_pre_kickoff_match_count"], 9)
+        self.assertFalse(home["top_level_components"]["recent_form"])
+        self.assertFalse(home["top_level_components"]["goals_scored"])
+        self.assertFalse(home["top_level_components"]["goals_conceded"])
+        self.assertFalse(home["top_level_components"]["strength_of_schedule"])
+        self.assertIn("at_least_ten_valid_pre_kickoff_matches_required", home["blockers"])
+
+    def test_ten_matches_satisfy_only_the_ten_match_evidence_gate(self):
+        payload = _payload_with_home_history(10)
+        report = assess_openfooty_readiness(
+            payload,
+            expected_request_id=payload["request_id"],
+            now_utc="2026-11-28T08:00:00Z",
+            freshness_limits_hours={"fixture": 36, "availability": 24, "history": 36},
+        )
+        home = report["teams"]["home"]
+        self.assertEqual(home["valid_pre_kickoff_match_count"], 10)
+        self.assertEqual(home["latest_five_match_count"], 5)
+        self.assertEqual(home["previous_five_match_count"], 5)
+        self.assertTrue(home["top_level_components"]["recent_form"])
+        self.assertTrue(home["top_level_components"]["goals_scored"])
+        self.assertTrue(home["top_level_components"]["goals_conceded"])
+        self.assertTrue(home["top_level_components"]["strength_of_schedule"])
+        self.assertEqual(report["recency_policy"], {"latest_five_weight_percent": 60, "previous_five_weight_percent": 40})
+        self.assertFalse(report["prediction_enabled"])
+        self.assertFalse(report["prediction_executed"])
+        self.assertFalse(report["ledger_write_performed"])
+
+    def test_ten_match_history_with_stale_provenance_does_not_mark_components_present(self):
+        payload = _payload_with_home_history(10)
+        payload["team_profiles"]["home"]["recent_matches"][0]["source_provenance"][0]["retrieved_at_utc"] = "2026-11-20T07:45:00Z"
+        report = assess_openfooty_readiness(
+            payload,
+            expected_request_id=payload["request_id"],
+            now_utc="2026-11-28T08:00:00Z",
+            freshness_limits_hours={"fixture": 36, "availability": 24, "history": 36},
+        )
+        home = report["teams"]["home"]
+        self.assertFalse(home["top_level_components"]["recent_form"])
+        self.assertFalse(home["top_level_components"]["strength_of_schedule"])
+        self.assertIn("home:recent_match[0]:stale_evidence[0]", report["blockers"])
 
