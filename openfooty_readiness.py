@@ -129,17 +129,21 @@ def assess_openfooty_readiness(
         matches = profile.get("recent_matches", [])
         valid_matches = []
         chronology_ok = True
+        history_evidence_ok = "history" in limits
         previous: datetime | None = None
         if "history" not in limits:
             blockers.append(f"{side}:recent_history:freshness_policy_not_supplied")
         for index, match in enumerate(matches):
             if "history" in limits:
-                blockers.extend(_freshness_blockers(
+                match_freshness_blockers = _freshness_blockers(
                     match.get("source_provenance"),
                     now=now,
                     max_age_hours=limits["history"],
                     field=f"{side}:recent_match[{index}]",
-                ))
+                )
+                blockers.extend(match_freshness_blockers)
+                if match_freshness_blockers:
+                    history_evidence_ok = False
             try:
                 timestamp = _parse_utc(match["kickoff_at_utc"])
             except (KeyError, TypeError, ValueError):
@@ -154,11 +158,12 @@ def assess_openfooty_readiness(
                 blockers.append(f"{side}:recent_matches_not_newest_first")
             previous = timestamp
             if not _usable_provenance(match.get("source_provenance")):
+                history_evidence_ok = False
                 blockers.append(f"{side}:recent_match_provenance_not_eligible[{index}]")
             if match.get("goals_for") is not None and match.get("goals_against") is not None:
                 valid_matches.append(match)
 
-        ten_valid = len(valid_matches) >= 10 and chronology_ok
+        ten_valid = len(valid_matches) >= 10 and chronology_ok and history_evidence_ok
         schedule_count = sum(
             match.get("opponent_strength") is not None for match in valid_matches[:10]
         )
@@ -187,7 +192,7 @@ def assess_openfooty_readiness(
             "goals_conceded": ten_valid,
             # The v1 response has venue observations, not the approved venue rating.
             "home_away": False,
-            "strength_of_schedule": schedule_count >= 10,
+            "strength_of_schedule": ten_valid and schedule_count >= 10,
             # Verified availability evidence is not itself an approved impact score.
             "player_availability": False,
             "tactical": False,
