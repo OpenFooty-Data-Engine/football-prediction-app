@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any, Mapping
 from pathlib import Path
 
@@ -80,6 +81,34 @@ def validate_openfooty_v2_response(
         if not valid_selection:
             raise OpenFootyV2ContractError(
                 "selection_ready contradicts fixture identity, lifecycle, kickoff, provenance or freshness evidence."
+            )
+    for side in ("home", "away"):
+        profile = detached["team_profiles"].get(side)
+        if profile is None:
+            continue
+        matches = profile["recent_matches"]
+        count = profile["history_match_count"]
+        complete = profile["history_complete"]
+        if (
+            profile["profile_version"] != "openfooty-canonical-team-history-profile-v1"
+            or count != len(matches)
+            or complete is not (count == 10)
+        ):
+            raise OpenFootyV2ContractError(
+                f"{side} team history count/completeness metadata is inconsistent."
+            )
+        fixture_ids = [item["source_fixture_id"] for item in matches]
+        if len(set(fixture_ids)) != len(fixture_ids):
+            raise OpenFootyV2ContractError(
+                f"{side} team history contains duplicate fixture identities."
+            )
+        kickoffs = [
+            datetime.fromisoformat(item["kickoff_at_utc"].replace("Z", "+00:00"))
+            for item in matches
+        ]
+        if any(left >= right for left, right in zip(kickoffs, kickoffs[1:])):
+            raise OpenFootyV2ContractError(
+                f"{side} team history must be strictly oldest-to-newest."
             )
     if detached["response_status"] != "DATA_AVAILABLE":
         if fixture is not None or selection_ready or action_ready:

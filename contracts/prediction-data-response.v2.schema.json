@@ -548,6 +548,9 @@
       "required": [
         "canonical_team_id",
         "team_name",
+        "profile_version",
+        "history_match_count",
+        "history_complete",
         "recent_matches",
         "availability",
         "source_provenance"
@@ -572,9 +575,9 @@
         },
         "recent_matches": {
           "type": "array",
+          "maxItems": 10,
           "items": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/$defs/historyMatch"
           }
         },
         "availability": {
@@ -586,9 +589,19 @@
         "source_provenance": {
           "type": "array",
           "items": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/$defs/historyProvenance"
           }
+        },
+        "profile_version": {
+          "const": "openfooty-canonical-team-history-profile-v1"
+        },
+        "history_match_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "history_complete": {
+          "type": "boolean"
         }
       }
     },
@@ -610,6 +623,142 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "historyProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_record_id",
+        "source_url",
+        "retrieved_at_utc",
+        "source_updated_at_utc",
+        "payload_sha256",
+        "parser_version",
+        "validation_status",
+        "raw_evidence_ref"
+      ],
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/id"
+        },
+        "source_record_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_url": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retrieved_at_utc": {
+          "$ref": "#/$defs/utc"
+        },
+        "source_updated_at_utc": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utc"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parser_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "validation_status": {
+          "const": "accepted"
+        },
+        "raw_evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "historyMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_fixture_id",
+        "kickoff_at_utc",
+        "venue",
+        "canonical_opponent_id",
+        "opponent_name",
+        "goals_for",
+        "goals_against",
+        "statistics",
+        "source_provenance"
+      ],
+      "properties": {
+        "source_fixture_id": {
+          "$ref": "#/$defs/id"
+        },
+        "kickoff_at_utc": {
+          "$ref": "#/$defs/utc"
+        },
+        "venue": {
+          "enum": [
+            "home",
+            "away"
+          ]
+        },
+        "canonical_opponent_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "opponent_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "goals_for": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_against": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "statistics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "source_provenance": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/historyProvenance"
           }
         }
       }
