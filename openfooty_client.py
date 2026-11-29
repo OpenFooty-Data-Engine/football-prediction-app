@@ -21,6 +21,7 @@ from openfooty_contract import (
     validate_openfooty_catalogue,
     validate_openfooty_response,
 )
+from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError
 
 
 def catalogue_status_message(payload: dict[str, Any]) -> str:
@@ -248,10 +249,15 @@ class OpenFootyTriggerClient:
                 "Preflight response indicates unexpected provider activity or prediction execution."
             )
         try:
-            data_response = validate_openfooty_response(
-                data_payload, expected_request_id=request_id
-            )
-        except OpenFootyContractError as error:
+            if data_payload.get("contract_version") == "openfooty-prediction-data-v2":
+                data_response = validate_openfooty_v2_response(
+                    data_payload, expected_request_id=request_id
+                )
+            else:
+                data_response = validate_openfooty_response(
+                    data_payload, expected_request_id=request_id
+                )
+        except (OpenFootyContractError, OpenFootyV2ContractError) as error:
             raise OpenFootyTriggerError(
                 f"OpenFooty data response failed contract validation: {error}"
             ) from error

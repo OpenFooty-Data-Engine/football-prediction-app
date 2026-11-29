@@ -1,0 +1,152 @@
+"""Offline tests for the OpenFooty v2 identity compatibility bridge."""
+from __future__ import annotations
+
+import copy
+import unittest
+from pathlib import Path
+
+from openfooty_v2_compatibility import (
+    OpenFootyV2ContractError,
+    adapt_openfooty_v2_response_to_model_profiles,
+    validate_openfooty_v2_response,
+)
+
+SCHEMA_PATH = Path(__file__).parents[1] / "contracts" / "prediction-data-response.v2.schema.json"
+FIXTURE_ID = "20000000-0000-4000-8000-000000000001"
+HOME_ID = "10000000-0000-4000-8000-000000000001"
+AWAY_ID = "10000000-0000-4000-8000-000000000002"
+REQUEST_ID = "request:openfooty:20261129:0001"
+
+
+def payload():
+    return {
+        "contract_version": "openfooty-prediction-data-v2",
+        "request_correlation_id": REQUEST_ID,
+        "generated_at_utc": "2026-11-29T18:00:00Z",
+        "response_status": "DATA_AVAILABLE",
+        "identity_namespace": {
+            "canonical_id_namespace": "openfooty-canonical-uuid-v1",
+            "team_identity_registry_version": "team-registry-v1",
+            "fixture_identity_registry_version": "fixture-registry-v1",
+            "fixture_projection_version": "fixture-projection-v1",
+            "schedule_evidence_registry_version": "schedule-evidence-v1",
+            "readiness_assessment_version": "readiness-v1",
+        },
+        "fixture": {
+            "canonical_identity": {
+                "fixture_id": FIXTURE_ID, "home_team_id": HOME_ID,
+                "away_team_id": AWAY_ID, "status": "evidence_reviewed",
+            },
+            "source_identity": {
+                "source_id": "provider-a", "source_fixture_id": "native-123",
+                "source_record_hash": "a" * 64,
+            },
+            "competition_id": "league-1", "season_id": "season-2026-27",
+            "home_team_name": "Home FC", "away_team_name": "Away FC",
+            "lifecycle": {
+                "source_reported_status": "scheduled",
+                "confirmed_status": "scheduled", "confirmation_status": "confirmed",
+            },
+            "kickoff": {
+                "kickoff_at_utc": "2026-11-30T19:00:00Z", "evidence_status": "exact",
+            },
+            "provenance": {
+                "source_url": "https://example.org/fixture",
+                "retrieved_at_utc": "2026-11-29T17:30:00Z",
+                "parser_version": "parser-v1", "snapshot_artifact_id": "artifact-1",
+                "snapshot_run_id": "run-1", "collection_commit_sha": "a" * 40,
+                "payload_sha256": "b" * 64,
+            },
+            "freshness": {"status": "fresh", "age_hours": 0.5, "limit_hours": 24},
+        },
+        "fixture_readiness": {"selection_ready": True, "blockers": []},
+        "model_readiness": {
+            "status": "blocked", "approved_evidence_ref": None,
+            "blockers": ["approved_model_component_evidence_missing"],
+        },
+        "prediction_action_ready": False,
+        "team_profiles": {
+            "home": {
+                "canonical_team_id": HOME_ID, "team_name": "Home FC",
+                "recent_matches": [{
+                    "fixture_id": "history-1", "goals_for": 2,
+                    "goals_against": 1, "opponent_strength": None,
+                }],
+                "availability": None, "source_provenance": [],
+            },
+            "away": {
+                "canonical_team_id": AWAY_ID, "team_name": "Away FC",
+                "recent_matches": [], "availability": None, "source_provenance": [],
+            },
+        },
+        "diagnostics": {
+            "missing_fields": [], "invalid_observations": [], "conflicts": [],
+            "blockers": [], "warnings": [],
+        },
+        "error": None,
+    }
+
+
+class OpenFootyV2CompatibilityTests(unittest.TestCase):
+    def test_v2_schema_and_correlation_are_validated(self):
+        checked = validate_openfooty_v2_response(payload(), expected_request_id=REQUEST_ID)
+        self.assertEqual(checked["contract_version"], "openfooty-prediction-data-v2")
+        self.assertTrue(SCHEMA_PATH.is_file())
+
+    def test_canonical_and_source_ids_remain_separate(self):
+        source = payload()
+        mapped = adapt_openfooty_v2_response_to_model_profiles(
+            source, expected_request_id=REQUEST_ID
+        )
+        context = mapped["fixture_context"]
+        self.assertEqual(context["fixture_id"], FIXTURE_ID)
+        self.assertEqual(context["home_team_id"], HOME_ID)
+        self.assertEqual(context["source_identity"]["source_fixture_id"], "native-123")
+        self.assertNotEqual(context["fixture_id"], context["source_identity"]["source_fixture_id"])
+
+    def test_team_profiles_use_only_canonical_team_ids(self):
+        mapped = adapt_openfooty_v2_response_to_model_profiles(
+            payload(), expected_request_id=REQUEST_ID
+        )
+        self.assertEqual(mapped["profiles"]["home"]["id"], HOME_ID)
+        self.assertEqual(mapped["profiles"]["away"]["id"], AWAY_ID)
+
+    def test_missing_model_scores_remain_null(self):
+        mapped = adapt_openfooty_v2_response_to_model_profiles(
+            payload(), expected_request_id=REQUEST_ID
+        )
+        for side in ("home", "away"):
+            for field in mapped["model_score_fields_unavailable_from_v2"]:
+                self.assertIsNone(mapped["profiles"][side][field])
+
+    def test_unreviewed_identity_cannot_be_selection_ready(self):
+        source = payload()
+        source["fixture"]["canonical_identity"]["status"] = "identity_unresolved"
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+    def test_stale_fixture_cannot_be_selection_ready(self):
+        source = payload()
+        source["fixture"]["freshness"]["status"] = "stale"
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+    def test_wrong_correlation_is_rejected(self):
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(payload(), expected_request_id="other-request")
+
+    def test_source_payload_is_not_mutated(self):
+        source = payload()
+        before = copy.deepcopy(source)
+        adapt_openfooty_v2_response_to_model_profiles(source, expected_request_id=REQUEST_ID)
+        self.assertEqual(source, before)
+
+    def test_non_available_response_cannot_expose_selection_ready_fixture(self):
+        source = payload()
+        source["response_status"] = "DATA_INCOMPLETE"
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+
+if __name__ == "__main__":
+    unittest.main()

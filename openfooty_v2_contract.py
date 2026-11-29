@@ -1,0 +1,89 @@
+"""Strict, read-only validation for the pinned OpenFooty prediction response v2."""
+from __future__ import annotations
+
+import json
+from typing import Any, Mapping
+from pathlib import Path
+
+from jsonschema import Draft202012Validator, FormatChecker
+
+
+class OpenFootyV2ContractError(ValueError):
+    """An OpenFooty v2 response fails schema or semantic validation."""
+
+
+_SCHEMA_PATH = Path(__file__).resolve().parent / "contracts" / "prediction-data-response.v2.schema.json"
+
+
+def validate_openfooty_v2_response(
+    payload: Mapping[str, Any], *, expected_request_id: str
+) -> dict[str, Any]:
+    if not isinstance(payload, Mapping):
+        raise OpenFootyV2ContractError("Response must be a JSON object.")
+    if not isinstance(expected_request_id, str) or not expected_request_id:
+        raise OpenFootyV2ContractError("Expected request correlation ID is required.")
+    detached = json.loads(json.dumps(dict(payload), ensure_ascii=False, allow_nan=False))
+    schema = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    errors = sorted(
+        Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(detached),
+        key=lambda error: (list(map(str, error.absolute_path)), error.message),
+    )
+    if errors:
+        error = errors[0]
+        path = ".".join(str(part) for part in error.absolute_path) or "<root>"
+        raise OpenFootyV2ContractError(f"Schema validation failed at {path}: {error.message}")
+    if detached["request_correlation_id"] != expected_request_id:
+        raise OpenFootyV2ContractError(
+            "Response request_correlation_id does not match the originating request."
+        )
+
+    fixture = detached["fixture"]
+    selection = detached["fixture_readiness"]
+    model = detached["model_readiness"]
+    selection_ready = selection["selection_ready"] is True
+    action_ready = detached["prediction_action_ready"] is True
+    if action_ready and not selection_ready:
+        raise OpenFootyV2ContractError(
+            "prediction action cannot be ready when fixture selection is blocked."
+        )
+    if action_ready and (
+        model["status"] != "approved" or not model["approved_evidence_ref"]
+    ):
+        raise OpenFootyV2ContractError(
+            "prediction action requires approved model evidence and an evidence reference."
+        )
+    if selection_ready:
+        if not isinstance(fixture, Mapping):
+            raise OpenFootyV2ContractError(
+                "selection-ready response requires a fixture object."
+            )
+        identity = fixture["canonical_identity"]
+        lifecycle = fixture["lifecycle"]
+        kickoff = fixture["kickoff"]
+        provenance = fixture["provenance"]
+        freshness = fixture["freshness"]
+        valid_selection = (
+            identity["status"] == "evidence_reviewed"
+            and bool(identity["fixture_id"])
+            and bool(identity["home_team_id"])
+            and bool(identity["away_team_id"])
+            and lifecycle["confirmation_status"] == "confirmed"
+            and lifecycle["confirmed_status"] == "scheduled"
+            and kickoff["evidence_status"] == "exact"
+            and bool(kickoff["kickoff_at_utc"])
+            and bool(provenance["source_url"])
+            and bool(provenance["retrieved_at_utc"])
+            and bool(provenance["parser_version"])
+            and freshness["status"] == "fresh"
+            and freshness["limit_hours"] > 0
+        )
+        if not valid_selection:
+            raise OpenFootyV2ContractError(
+                "selection_ready contradicts fixture identity, lifecycle, kickoff, provenance or freshness evidence."
+            )
+    if detached["response_status"] != "DATA_AVAILABLE":
+        if fixture is not None or selection_ready or action_ready:
+            raise OpenFootyV2ContractError(
+                "non-available response cannot expose a ready fixture."
+            )
+    return detached
