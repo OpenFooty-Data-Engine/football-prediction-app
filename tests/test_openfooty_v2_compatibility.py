@@ -211,6 +211,48 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         with self.assertRaises(OpenFootyV2ContractError):
             validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
 
+    def test_complete_ten_match_engine_history_profile_is_consumed_losslessly(self):
+        source = payload()
+        matches = []
+        for index in range(1, 11):
+            matches.append({
+                "source_fixture_id": f"past-{index:02d}",
+                "kickoff_at_utc": f"2026-11-{index:02d}T15:00:00Z",
+                "venue": "home" if index % 2 else "away",
+                "canonical_opponent_id": AWAY_ID,
+                "opponent_name": "Away FC",
+                "goals_for": index % 4,
+                "goals_against": (index + 1) % 3,
+                "statistics": {"shots": float(10 + index)},
+                "source_provenance": [
+                    history_provenance(f"fixture-{index:02d}"),
+                    history_provenance(f"result-{index:02d}"),
+                ],
+            })
+        source["team_profiles"]["home"].update({
+            "history_match_count": 10,
+            "history_complete": True,
+            "recent_matches": matches,
+            "source_provenance": [
+                provenance for match in matches for provenance in match["source_provenance"]
+            ],
+        })
+
+        mapped = adapt_openfooty_v2_response_to_model_profiles(
+            source, expected_request_id=REQUEST_ID
+        )
+
+        profile = mapped["profiles"]["home"]
+        self.assertEqual(profile["history_match_count"], 10)
+        self.assertTrue(profile["history_complete"])
+        self.assertEqual(profile["matches"], matches)
+        self.assertEqual(profile["matches"][0]["source_fixture_id"], "past-01")
+        self.assertEqual(profile["matches"][-1]["source_fixture_id"], "past-10")
+        self.assertFalse(mapped["prediction_action_ready"])
+        self.assertFalse(mapped["prediction_execution_enabled"])
+        for field in mapped["model_score_fields_unavailable_from_v2"]:
+            self.assertIsNone(profile[field])
+
     def test_missing_model_scores_remain_null(self):
         mapped = adapt_openfooty_v2_response_to_model_profiles(
             payload(), expected_request_id=REQUEST_ID
