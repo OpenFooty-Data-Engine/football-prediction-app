@@ -194,6 +194,41 @@
           "type": "string"
         }
       }
+    },
+    "home_away_evidence": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "feature_version",
+            "target_fixture",
+            "history_policy",
+            "home_team",
+            "away_team"
+          ],
+          "properties": {
+            "feature_version": {
+              "const": "home-away-performance-evidence-v1"
+            },
+            "target_fixture": {
+              "type": "object"
+            },
+            "history_policy": {
+              "type": "object"
+            },
+            "home_team": {
+              "type": "object"
+            },
+            "away_team": {
+              "type": "object"
+            }
+          }
+        }
+      ]
     }
   },
   "$defs": {

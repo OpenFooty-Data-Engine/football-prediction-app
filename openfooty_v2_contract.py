@@ -110,6 +110,29 @@ def validate_openfooty_v2_response(
             raise OpenFootyV2ContractError(
                 f"{side} team history must be strictly oldest-to-newest."
             )
+    home_away = detached.get("home_away_evidence")
+    if home_away is not None:
+        from openfooty_home_away_evidence import validate_openfooty_home_away_evidence
+
+        try:
+            validate_openfooty_home_away_evidence(home_away)
+        except ValueError as error:
+            raise OpenFootyV2ContractError(
+                f"home_away_evidence is invalid: {error}"
+            ) from error
+        if not isinstance(fixture, Mapping):
+            raise OpenFootyV2ContractError("home_away_evidence requires a fixture envelope.")
+        identity = fixture["canonical_identity"]
+        target = home_away["target_fixture"]
+        if (
+            target["canonical_fixture_id"] != identity["fixture_id"]
+            or target["canonical_home_team_id"] != identity["home_team_id"]
+            or target["canonical_away_team_id"] != identity["away_team_id"]
+            or target["competition_id"] != fixture["competition_id"]
+            or target["season_id"] != fixture["season_id"]
+            or target["kickoff_at_utc"] != fixture["kickoff"]["kickoff_at_utc"]
+        ):
+            raise OpenFootyV2ContractError("home_away_evidence does not match v2 fixture identity.")
     if detached["response_status"] != "DATA_AVAILABLE":
         if fixture is not None or selection_ready or action_ready:
             raise OpenFootyV2ContractError(
