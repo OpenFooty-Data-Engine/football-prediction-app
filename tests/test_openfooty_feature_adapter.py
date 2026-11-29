@@ -73,20 +73,28 @@ class OpenFootyFeatureAdapterTests(unittest.TestCase):
         self.assertIsNone(history["opponent_strength"])
         self.assertEqual(history["statistics"], {})
 
-    def test_recent_match_order_is_preserved(self):
+    def test_model_history_is_newest_first_and_source_order_is_retained(self):
         source = payload()
         template = source["team_profiles"]["home"]["recent_matches"][0]
         for index in range(2):
             match = copy.deepcopy(template)
             match["fixture_id"] = f"history-{index}"
+            match["kickoff_at_utc"] = f"2026-11-{21 + index:02d}T15:00:00Z"
             source["team_profiles"]["home"]["recent_matches"].append(match)
         mapped = adapt_openfooty_response_to_model_profiles(
             source, expected_request_id=source["request_id"]
         )
+        profile = mapped["profiles"]["home"]
         self.assertEqual(
-            [row["fixture_id"] for row in mapped["profiles"]["home"]["matches"]],
+            [row["fixture_id"] for row in profile["matches"]],
+            ["history-1", "history-0", "canonical-history-001"],
+        )
+        self.assertEqual(
+            [row["fixture_id"] for row in profile["source_recent_matches"]],
             ["canonical-history-001", "history-0", "history-1"],
         )
+        self.assertEqual(profile["source_history_order"], "as_received")
+        self.assertEqual(profile["model_history_order"], "newest_first")
 
     def test_non_available_response_never_produces_model_profiles(self):
         source = payload()

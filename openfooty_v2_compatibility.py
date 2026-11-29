@@ -1,6 +1,7 @@
 """Loss-preserving compatibility bridge for OpenFooty prediction response v2."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Mapping
 
 from openfooty_home_away_evidence import adapt_openfooty_home_away_evidence
@@ -19,13 +20,27 @@ MODEL_SCORE_FIELDS = (
 def _profile(profile: Mapping[str, Any] | None, side: str) -> dict[str, Any] | None:
     if not isinstance(profile, Mapping):
         return None
+    source_matches = [dict(item) for item in profile.get("recent_matches", [])]
+    # Contract v2 carries history oldest-to-newest; the existing app analyzers
+    # consume newest-first. Keep the source sequence and create a separate,
+    # timestamp-ordered model view so the 60/40 recency policy is not reversed.
+    model_matches = sorted(
+        source_matches,
+        key=lambda match: datetime.fromisoformat(
+            match["kickoff_at_utc"].replace("Z", "+00:00")
+        ),
+        reverse=True,
+    )
     mapped = {
         "id": profile.get("canonical_team_id"),
         "name": profile.get("team_name"),
         "profile_version": profile.get("profile_version"),
         "history_match_count": profile.get("history_match_count"),
         "history_complete": profile.get("history_complete"),
-        "matches": [dict(item) for item in profile.get("recent_matches", [])],
+        "matches": model_matches,
+        "source_recent_matches": source_matches,
+        "source_history_order": "oldest_to_newest",
+        "model_history_order": "newest_first",
         "availability_evidence": profile.get("availability"),
         "source_provenance": [dict(item) for item in profile.get("source_provenance", [])],
         "model_role": side,
