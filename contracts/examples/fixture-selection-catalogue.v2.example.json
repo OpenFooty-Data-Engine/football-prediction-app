@@ -1,0 +1,92 @@
+{
+  "contract_version": "openfooty-fixture-selection-catalogue-v2",
+  "request_id": "catalogue-20261128-01",
+  "generated_at_utc": "2026-11-28T12:00:00Z",
+  "response_status": "NO_SELECTION_READY_FIXTURES",
+  "source_calendar_window": {
+    "start_date": "2026-11-28",
+    "end_date": "2026-12-05",
+    "window_days": 7
+  },
+  "identity_namespace": {
+    "canonical_id_namespace": "openfooty-canonical-uuid-v1",
+    "team_identity_registry_version": null,
+    "fixture_identity_registry_version": null,
+    "fixture_projection_version": "canonical-fixture-projection-v1",
+    "schedule_evidence_registry_version": null,
+    "readiness_assessment_version": "fixture-readiness-assessment-v1"
+  },
+  "fixtures": [
+    {
+      "canonical_identity": {
+        "fixture_id": null,
+        "home_team_id": null,
+        "away_team_id": null,
+        "status": "identity_unresolved"
+      },
+      "source_identity": {
+        "source_id": "openfootball",
+        "source_fixture_id": "future-1",
+        "source_record_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "competition_id": "eng-pl",
+      "season_id": "eng-pl:2026-27",
+      "home_team_name": "Arsenal",
+      "away_team_name": "Chelsea",
+      "source_calendar_date": "2026-12-01",
+      "source_clock_time": "20:00",
+      "source_timezone": null,
+      "kickoff": {
+        "kickoff_at_utc": null,
+        "evidence_status": "kickoff_timezone_missing"
+      },
+      "lifecycle": {
+        "source_reported_status": "scheduled",
+        "confirmed_status": "unknown",
+        "confirmation_status": "unconfirmed"
+      },
+      "provenance": {
+        "source_url": "https://github.com/openfootball/football.json",
+        "retrieved_at_utc": "2026-11-28T11:30:00Z",
+        "parser_version": "openfootball-parser-v1",
+        "snapshot_run_id": "12345",
+        "snapshot_artifact_id": "67890",
+        "collection_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "freshness": {
+        "status": "fresh",
+        "age_hours": 0.5,
+        "limit_hours": 36
+      },
+      "selection_ready": false,
+      "blockers": [
+        "team_identity_registry_missing",
+        "reviewed_fixture_identity_registry_missing",
+        "reviewed_schedule_evidence_registry_missing",
+        "kickoff_timezone_missing"
+      ]
+    }
+  ],
+  "diagnostics": {
+    "matched_count": 1,
+    "returned_count": 1,
+    "selection_ready_count": 0,
+    "blocked_count": 1,
+    "missing_evidence_registries": [
+      "team_identity_registry",
+      "reviewed_fixture_identity_registry",
+      "reviewed_schedule_evidence_registry"
+    ],
+    "warnings": [
+      "Only selection_ready=true rows may enter the OpenFooty fixture picker."
+    ],
+    "source_snapshot": {
+      "status": "validated",
+      "collection_run_id": "12345",
+      "artifact_id": "67890",
+      "collection_head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason": null
+    }
+  },
+  "error": null
+}

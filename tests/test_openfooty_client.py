@@ -4,11 +4,20 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from tests.test_openfooty_v2_compatibility import payload as v2_data_payload
+
 from openfooty_client import (
     OpenFootyTriggerClient,
     OpenFootyTriggerError,
     catalogue_status_message,
 )
+
+
+def selection_catalogue_payload():
+    return json.loads(
+        (Path(__file__).parent.parent / "contracts" / "examples" /
+         "fixture-selection-catalogue.v2.example.json").read_text(encoding="utf-8")
+    )
 
 
 def request():
@@ -135,6 +144,9 @@ class OpenFootyClientTests(unittest.TestCase):
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("prediction_request_response.json", json.dumps(preflight))
             bundle.writestr("prediction_data_response.json", json.dumps(data_payload))
+            v2_payload = v2_data_payload()
+            v2_payload["request_correlation_id"] = request_id
+            bundle.writestr("prediction_data_response_v2.json", json.dumps(v2_payload))
 
         class Response:
             def __init__(self, body=None, content=b""):
@@ -168,8 +180,10 @@ class OpenFootyClientTests(unittest.TestCase):
             {"id": 123, "html_url": "https://github.com/run", "conclusion": "success"},
             request_id,
         )
-        self.assertEqual(result["data_response"]["contract_version"], "openfooty-prediction-data-v1")
-        self.assertEqual(result["data_response"]["request_id"], request_id)
+        self.assertEqual(result["data_response"]["contract_version"], "openfooty-prediction-data-v2")
+        self.assertEqual(result["data_response"]["request_correlation_id"], request_id)
+        self.assertEqual(result["data_response_v1"]["contract_version"], "openfooty-prediction-data-v1")
+        self.assertEqual(result["data_response_v1"]["request_id"], request_id)
         self.assertFalse(result["preflight_response"]["prediction_ready"])
         self.assertEqual(result["workflow_run"]["id"], 123)
 
@@ -182,9 +196,14 @@ class OpenFootyClientTests(unittest.TestCase):
             "prediction_ready": False,
             "provider_requests_attempted": 0,
         }
-        data_payload = {
+        data_payload_v1 = json.loads(
+            (Path(__file__).parent.parent / "contracts" / "examples" /
+             "prediction-data-response.v1.example.json").read_text(encoding="utf-8")
+        )
+        data_payload_v1["request_id"] = request_id
+        invalid_v2_payload = {
             "contract_version": "openfooty-prediction-data-v2",
-            "request_id": request_id,
+            "request_correlation_id": request_id,
             "generated_at_utc": "2026-11-28T08:00:00Z",
             "response_status": "ERROR",
             "fixture": None,
@@ -197,7 +216,8 @@ class OpenFootyClientTests(unittest.TestCase):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("prediction_request_response.json", json.dumps(preflight))
-            bundle.writestr("prediction_data_response.json", json.dumps(data_payload))
+            bundle.writestr("prediction_data_response.json", json.dumps(data_payload_v1))
+            bundle.writestr("prediction_data_response_v2.json", json.dumps(invalid_v2_payload))
 
         class Response:
             status_code = 200
@@ -230,7 +250,6 @@ class OpenFootyClientTests(unittest.TestCase):
             client._download_data_responses(
                 {"id": 123, "conclusion": "success"}, request_id
             )
-
 
     def test_catalogue_dispatch_uses_dedicated_read_only_workflow(self):
         class Response:
@@ -274,6 +293,7 @@ class OpenFootyClientTests(unittest.TestCase):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("fixture_catalogue_response.json", json.dumps(payload))
+            bundle.writestr("fixture_selection_catalogue_v2.json", json.dumps(selection_catalogue_payload()))
 
         class Response:
             status_code = 200
@@ -310,6 +330,7 @@ class OpenFootyClientTests(unittest.TestCase):
         fixture = result["catalogue_response"]["fixtures"][0]
         self.assertFalse(fixture["prediction_ready"])
         self.assertEqual(fixture["lifecycle_status"], "unknown")
+        self.assertEqual(result["selection_catalogue_v2"]["response_status"], "NO_SELECTION_READY_FIXTURES")
         self.assertEqual(result["workflow_run"]["id"], 123)
 
     def test_catalogue_artifact_rejects_prediction_ready_claim(self):
@@ -323,6 +344,7 @@ class OpenFootyClientTests(unittest.TestCase):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("fixture_catalogue_response.json", json.dumps(payload))
+            bundle.writestr("fixture_selection_catalogue_v2.json", json.dumps(selection_catalogue_payload()))
 
         class Response:
             status_code = 200
