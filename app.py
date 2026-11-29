@@ -417,6 +417,70 @@ with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded
                     f"{type(bridge_error).__name__}: {bridge_error}"
                 )
             try:
+                from openfooty_v2_compatibility import (
+                    adapt_openfooty_v2_response_to_model_profiles,
+                )
+
+                of_adapted = adapt_openfooty_v2_response_to_model_profiles(
+                    of_data,
+                    expected_request_id=of_preflight.get("request_id", ""),
+                )
+                of_home_away = of_adapted.get("home_away_evidence")
+                st.subheader("Home/away performance evidence")
+                if of_home_away is None:
+                    st.info(
+                        "Home/away evidence is not available for this fixture. "
+                        "Reviewed canonical identities and usable history are required."
+                    )
+                    of_missing = of_data.get("diagnostics", {}).get("missing_fields", [])
+                    if of_missing:
+                        st.caption("Missing evidence: " + "; ".join(of_missing))
+                else:
+                    st.caption(
+                        f"Evidence status: {of_home_away['status']} · "
+                        "descriptive venue splits only"
+                    )
+                    of_summary_rows = []
+                    for of_side, of_label in (("home", "Home team"), ("away", "Away team")):
+                        of_team = of_home_away[of_side]
+                        of_home_venue = of_team["home_venue"]
+                        of_away_venue = of_team["away_venue"]
+                        of_summary_rows.append({
+                            "Team": of_label,
+                            "History": f"{of_team['history_match_count']}/10",
+                            "At home": of_home_venue["match_count"],
+                            "Home points": of_home_venue["points"],
+                            "Home points rate": (
+                                f"{of_home_venue['points_rate']:.1%}"
+                                if of_home_venue["points_rate"] is not None else "—"
+                            ),
+                            "Away": of_away_venue["match_count"],
+                            "Away points": of_away_venue["points"],
+                            "Away points rate": (
+                                f"{of_away_venue['points_rate']:.1%}"
+                                if of_away_venue["points_rate"] is not None else "—"
+                            ),
+                        })
+                    st.dataframe(
+                        pd.DataFrame(of_summary_rows),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                    st.caption(
+                        "No home/away model score or probability is calculated. "
+                        "Incomplete histories and empty venue samples remain explicit."
+                    )
+                    with st.expander("Inspect home/away match evidence and provenance"):
+                        st.json({
+                            "home_team": of_home_away["home"]["matches"],
+                            "away_team": of_home_away["away"]["matches"],
+                        })
+            except Exception as evidence_error:
+                st.error(
+                    "Home/away evidence validation failed closed: "
+                    f"{type(evidence_error).__name__}: {evidence_error}"
+                )
+            try:
                 of_gate = assess_openfooty_prediction_action(
                     fixture_provider="openfooty",
                     selected_fixture_id=identity_id if (identity_id := of_identity.get("fixture_id")) else None,
