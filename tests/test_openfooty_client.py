@@ -293,6 +293,7 @@ class OpenFootyClientTests(unittest.TestCase):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("fixture_catalogue_response.json", json.dumps(payload))
+            bundle.writestr("fixture_selection_catalogue_v2.json", json.dumps(selection_catalogue_payload()))
 
         class Response:
             status_code = 200
@@ -329,6 +330,7 @@ class OpenFootyClientTests(unittest.TestCase):
         fixture = result["catalogue_response"]["fixtures"][0]
         self.assertFalse(fixture["prediction_ready"])
         self.assertEqual(fixture["lifecycle_status"], "unknown")
+        self.assertEqual(result["selection_catalogue_v2"]["response_status"], "NO_SELECTION_READY_FIXTURES")
         self.assertEqual(result["workflow_run"]["id"], 123)
 
     def test_catalogue_artifact_rejects_prediction_ready_claim(self):
@@ -342,6 +344,7 @@ class OpenFootyClientTests(unittest.TestCase):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("fixture_catalogue_response.json", json.dumps(payload))
+            bundle.writestr("fixture_selection_catalogue_v2.json", json.dumps(selection_catalogue_payload()))
 
         class Response:
             status_code = 200
