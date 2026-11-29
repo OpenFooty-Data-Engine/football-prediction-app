@@ -5,7 +5,6 @@ import copy
 import unittest
 from pathlib import Path
 
-from openfooty_home_away_evidence import build_home_away_performance_evidence
 from openfooty_v2_compatibility import (
     OpenFootyV2ContractError,
     adapt_openfooty_v2_response_to_model_profiles,
@@ -109,6 +108,91 @@ def payload():
             "blockers": [], "warnings": [],
         },
         "error": None,
+    }
+
+
+
+def home_away_feature():
+    target = {
+        "canonical_fixture_id": FIXTURE_ID,
+        "source_id": "provider-a",
+        "source_fixture_id": "native-123",
+        "source_record_hash": "a" * 64,
+        "source_url": "https://example.org/fixture",
+        "retrieved_at_utc": "2026-11-29T17:30:00Z",
+        "competition_id": "league-1",
+        "season_id": "season-2026-27",
+        "kickoff_at_utc": "2026-11-30T19:00:00Z",
+        "canonical_home_team_id": HOME_ID,
+        "canonical_away_team_id": AWAY_ID,
+    }
+    match = {
+        "source_fixture_id": "history-1",
+        "competition_id": "league-1",
+        "season_id": "season-2026-27",
+        "kickoff_at_utc": "2026-11-10T15:00:00Z",
+        "venue": "home",
+        "canonical_opponent_id": AWAY_ID,
+        "goals_for": 2,
+        "goals_against": 1,
+        "outcome": "W",
+        "points": 3,
+        "source_provenance": [
+            {
+                "evidence_role": role,
+                "source_id": "provider-a",
+                "source_record_id": record_id,
+                "source_url": "https://example.org/history",
+                "retrieved_at_utc": "2026-11-11T08:00:00Z",
+                "parser_version": "parser-v1",
+                "payload_sha256": None,
+                "validation_status": "accepted",
+                "raw_evidence_ref": None,
+            }
+            for role, record_id in (("fixture", "fixture-1"), ("result", "result-1"))
+        ],
+    }
+    empty_summary = {
+        "match_count": 0, "points": 0, "points_rate": None,
+        "goals_for": 0, "goals_against": 0, "goal_difference": 0,
+    }
+    home_summary = {
+        "match_count": 1, "points": 3, "points_rate": 1.0,
+        "goals_for": 2, "goals_against": 1, "goal_difference": 1,
+    }
+    return {
+        "feature_version": "home-away-performance-evidence-v1",
+        "target_fixture": target,
+        "history_policy": {
+            "history_window": 10,
+            "same_competition_and_season_only": True,
+            "as_of_target_kickoff_only": True,
+            "summary_method": "unweighted descriptive totals and points rate split by venue",
+            "missing_data_policy": "preserve incomplete history and empty venue samples; no imputation",
+            "model_score_computed": False,
+        },
+        "home_team": {
+            "canonical_team_id": HOME_ID,
+            "target_role": "home",
+            "profile_version": "openfooty-canonical-team-history-profile-v1",
+            "history_match_count": 1,
+            "history_complete": False,
+            "matches": [match],
+            "home_venue": home_summary,
+            "away_venue": empty_summary,
+            "quality_flags": ["INCOMPLETE_LAST_10_HISTORY"],
+        },
+        "away_team": {
+            "canonical_team_id": AWAY_ID,
+            "target_role": "away",
+            "profile_version": "openfooty-canonical-team-history-profile-v1",
+            "history_match_count": 0,
+            "history_complete": False,
+            "matches": [],
+            "home_venue": empty_summary,
+            "away_venue": empty_summary,
+            "quality_flags": ["INCOMPLETE_LAST_10_HISTORY"],
+        },
     }
 
 
@@ -294,23 +378,7 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
 
     def test_v2_embedded_home_away_evidence_is_consumed_without_prediction(self):
         source = payload()
-        source["home_away_evidence"] = build_home_away_performance_evidence(
-            {
-                "canonical_fixture_id": FIXTURE_ID,
-                "source_id": "provider-a",
-                "source_fixture_id": "native-123",
-                "source_record_hash": "a" * 64,
-                "source_url": "https://example.org/fixture",
-                "retrieved_at_utc": "2026-11-29T17:30:00Z",
-                "competition_id": "league-1",
-                "season_id": "season-2026-27",
-                "kickoff_at_utc": "2026-11-30T19:00:00Z",
-                "canonical_home_team_id": HOME_ID,
-                "canonical_away_team_id": AWAY_ID,
-            },
-            source["team_profiles"]["home"],
-            source["team_profiles"]["away"],
-        )
+        source["home_away_evidence"] = home_away_feature()
 
         mapped = adapt_openfooty_v2_response_to_model_profiles(
             source, expected_request_id=REQUEST_ID
@@ -326,23 +394,7 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
 
     def test_v2_rejects_home_away_evidence_with_mismatched_canonical_side(self):
         source = payload()
-        source["home_away_evidence"] = build_home_away_performance_evidence(
-            {
-                "canonical_fixture_id": FIXTURE_ID,
-                "source_id": "provider-a",
-                "source_fixture_id": "native-123",
-                "source_record_hash": "a" * 64,
-                "source_url": "https://example.org/fixture",
-                "retrieved_at_utc": "2026-11-29T17:30:00Z",
-                "competition_id": "league-1",
-                "season_id": "season-2026-27",
-                "kickoff_at_utc": "2026-11-30T19:00:00Z",
-                "canonical_home_team_id": HOME_ID,
-                "canonical_away_team_id": AWAY_ID,
-            },
-            source["team_profiles"]["home"],
-            source["team_profiles"]["away"],
-        )
+        source["home_away_evidence"] = home_away_feature()
         source["home_away_evidence"]["target_fixture"]["canonical_home_team_id"] = AWAY_ID
         with self.assertRaises(OpenFootyV2ContractError):
             validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
