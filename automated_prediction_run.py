@@ -62,7 +62,7 @@ def _upload_report(report: dict) -> dict:
     token = os.environ.get("GITHUB_REPORT_TOKEN", "").strip()
     if not token:
         raise RuntimeError("GITHUB_REPORT_TOKEN is not configured.")
-    owner_repo = "Cyber-Ghorst/football-prediction-app"
+    owner_repo = "OpenFooty-Data-Engine/football-prediction-app"
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     archive = f"reports/automated_prediction_run/archive/{stamp}.json"
     latest = "reports/automated_prediction_run/latest.json"
