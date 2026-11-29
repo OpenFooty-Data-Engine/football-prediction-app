@@ -47,6 +47,22 @@ def assess_openfooty_prediction_action(
     request_id = preflight.get("request_id") if isinstance(preflight, Mapping) else None
     if not isinstance(request_id, str) or not request_id:
         blockers.append("openfooty_preflight_request_id_missing")
+    elif isinstance(preflight, Mapping):
+        if preflight.get("request_status") not in {
+            "BLOCKED_NOT_PREDICTION_READY",
+            "READY_FOR_STORED_DATA_PREDICTION",
+            "REJECTED_INVALID_REQUEST",
+        }:
+            blockers.append("openfooty_preflight_status_invalid")
+        if (
+            preflight.get("data_returned") is not False
+            or preflight.get("prediction_ready") is not False
+            or preflight.get("provider_requests_attempted") != 0
+        ):
+            blockers.append("openfooty_preflight_indicates_unexpected_activity")
+    workflow = data_result.get("workflow_run")
+    if not isinstance(workflow, Mapping) or workflow.get("conclusion") != "success":
+        blockers.append("openfooty_workflow_run_not_confirmed_success")
     if not isinstance(selected_fixture_id, str) or not selected_fixture_id:
         blockers.append("selected_openfooty_fixture_id_missing")
 
