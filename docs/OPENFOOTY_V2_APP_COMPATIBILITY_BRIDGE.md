@@ -38,3 +38,8 @@ Offline tests validate schema conformance, correlation, canonical/source ID sepa
 The app also pins and validates the engine's `fixture-selection-catalogue-v2` contract. The read-only OpenFooty picker displays candidate rows with their identity, lifecycle, kickoff, freshness and blocker evidence, but only exposes selection controls for rows whose `selection_ready` flag passes semantic validation. The client now requires both v1 and v2 catalogue artifacts and both v1 and v2 fixture-response artifacts; v2 is the primary response while v1 is retained separately for compatibility diagnostics.
 
 The app-side team bridge is evaluated after the v2 fixture response is received. The checked-in bridge registry remains empty, so current candidates are expected to remain blocked. The existing provider-specific production picker is not replaced, and the OpenFooty panel cannot invoke the prediction model or write the ledger.
+
+
+## History chronology and model recency
+
+The engine v1 stored-data adapter and v2 contract publish each team's recent history in chronological oldest-to-newest order. The app's existing form and tactical analyzers consume model profiles newest-first so the first five entries receive the agreed latest-five weighting. Both app adapters therefore retain the original source sequence in `source_recent_matches` and separately sort the model-facing `matches` by verified UTC kickoff descending. They expose `source_history_order` and `model_history_order` explicitly. This is an ordering translation only: no match is added, removed, imputed, or rewritten, and prediction execution remains blocked until the component evidence is approved.
