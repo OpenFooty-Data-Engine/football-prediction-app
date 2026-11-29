@@ -21,6 +21,9 @@ def _profile(profile: Mapping[str, Any] | None, side: str) -> dict[str, Any] | N
     mapped = {
         "id": profile.get("canonical_team_id"),
         "name": profile.get("team_name"),
+        "profile_version": profile.get("profile_version"),
+        "history_match_count": profile.get("history_match_count"),
+        "history_complete": profile.get("history_complete"),
         "matches": [dict(item) for item in profile.get("recent_matches", [])],
         "availability_evidence": profile.get("availability"),
         "source_provenance": [dict(item) for item in profile.get("source_provenance", [])],
