@@ -89,17 +89,7 @@ def highlightly_use_skip_details() -> dict[str, Any] | None:
 
 
 def api_ninjas_use_skip_details() -> dict[str, Any] | None:
-    if not (
-        _enabled("FREE_FIXTURE_TERMS_ACK_API_NINJAS")
-        and _enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS")
-    ):
-        return {
-            "reason": "free_plan_noncommercial_use_not_confirmed",
-            "required_acknowledgements": [
-                "FREE_FIXTURE_TERMS_ACK_API_NINJAS",
-                "FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS",
-            ],
-        }
+    """API Ninjas use is owner-authorized; only credential readiness is checked."""
     return None
 
 
