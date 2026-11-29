@@ -45,8 +45,6 @@ PROVIDER_ACKS = {
     },
     "api_ninjas": {
         "enabled": "FREE_FIXTURE_AUTO_PROMOTE_API_NINJAS",
-        "terms": "FREE_FIXTURE_TERMS_ACK_API_NINJAS",
-        "noncommercial": "FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS",
     },
 }
 
@@ -66,7 +64,7 @@ def run_automatic_fixture_promotion(
     promotion_fn: Callable[..., dict[str, Any]] = review_and_promote_free_fixture_observations,
     staging_fn: Callable[..., dict[str, Any]] = add_temporary_upcoming_fixtures,
 ) -> dict[str, Any]:
-    """Promote only explicitly enabled, terms-acknowledged and crosswalked fixtures."""
+    """Promote only explicitly enabled, technically qualified and crosswalked fixtures."""
     settings = os.environ if env is None else env
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None:
@@ -84,7 +82,8 @@ def run_automatic_fixture_promotion(
         if not _enabled(settings, keys["enabled"]):
             results[provider] = {"status": "skipped", "reason": "provider_auto_promotion_disabled"}
             continue
-        if not _enabled(settings, keys["terms"]):
+        terms_key = keys.get("terms")
+        if terms_key and not _enabled(settings, terms_key):
             results[provider] = {"status": "skipped", "reason": "provider_terms_not_acknowledged"}
             continue
         noncommercial_key = keys.get("noncommercial")
@@ -115,9 +114,7 @@ def run_automatic_fixture_promotion(
                 open_matchday_noncommercial_confirmed=(
                     provider == "open_matchday" and _enabled(settings, noncommercial_key)
                 ),
-                api_ninjas_noncommercial_confirmed=(
-                    provider == "api_ninjas" and _enabled(settings, noncommercial_key)
-                ),
+                api_ninjas_noncommercial_confirmed=(provider == "api_ninjas"),
                 highlightly_non_betting_confirmed=(
                     provider == "highlightly" and _enabled(settings, non_betting_key)
                 ),

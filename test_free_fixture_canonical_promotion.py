@@ -108,7 +108,7 @@ class FreeFixtureCanonicalPromotionAssessmentTests(unittest.TestCase):
         self.assertEqual(result["reason"], "highlightly_non_betting_use_not_confirmed")
 
 
-    def test_api_ninjas_free_plan_requires_noncommercial_acknowledgement(self):
+    def test_api_ninjas_owner_authorization_removes_only_acknowledgement_gate(self):
         result = assess_free_fixture_observation(
             "api_ninjas", OBSERVATION, snapshot_id="snapshot-1",
             snapshot_retrieved_at="2026-11-11T01:56:00Z",
@@ -116,13 +116,10 @@ class FreeFixtureCanonicalPromotionAssessmentTests(unittest.TestCase):
             season_links={"league-1::season-1": "sportmonks:20"},
             team_links={"home-1": "sportmonks:30", "away-1": "sportmonks:40"},
             canonical_entities=canonical_entities(), now=NOW,
-            licence_acknowledged=True,
+            licence_acknowledged=False,
+            api_ninjas_noncommercial_confirmed=False,
         )
-        self.assertEqual(result["decision"], "blocked")
-        self.assertEqual(
-            result["reason"],
-            "api_ninjas_free_plan_noncommercial_use_not_confirmed",
-        )
+        self.assertEqual(result["decision"], "ready_for_promotion")
 
     def test_missing_any_entity_link_blocks_promotion(self):
         result = assess_free_fixture_observation(

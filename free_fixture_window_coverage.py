@@ -130,10 +130,6 @@ def build_window_coverage_report(
             provider_snapshot_counts[provider] = 0
             excluded_provider_snapshot_counts[provider] = len(snapshots)
             continue
-        if provider == "api_ninjas" and not api_ninjas_noncommercial_confirmed:
-            provider_snapshot_counts[provider] = 0
-            excluded_provider_snapshot_counts[provider] = len(snapshots)
-            continue
         if provider == "open_matchday" and not open_matchday_noncommercial_confirmed:
             provider_snapshot_counts[provider] = 0
             excluded_provider_snapshot_counts[provider] = len(snapshots)
@@ -280,7 +276,6 @@ def build_window_coverage_report(
         "providers_excluded_by_terms": [
             provider for provider, allowed in (
                 ("highlightly", highlightly_use_allowed),
-                ("api_ninjas", api_ninjas_noncommercial_confirmed),
                 ("open_matchday", open_matchday_noncommercial_confirmed),
             ) if not allowed
         ],
@@ -347,8 +342,6 @@ def build_free_fixture_window_coverage(
     for provider in PROVIDERS:
         if provider == "highlightly" and not highlightly_use_allowed:
             snapshots_by_provider[provider] = []
-        elif provider == "api_ninjas" and not api_ninjas_noncommercial_confirmed:
-            snapshots_by_provider[provider] = []
         elif provider == "open_matchday" and not open_matchday_noncommercial_confirmed:
             snapshots_by_provider[provider] = []
         else:
@@ -380,10 +373,6 @@ def main() -> int:
         highlightly_use_allowed=(
             os.getenv("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY", "").casefold() in {"1", "true", "yes", "on"}
             and os.getenv("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED", "").casefold() in {"1", "true", "yes", "on"}
-        ),
-        api_ninjas_noncommercial_confirmed=(
-            os.getenv("FREE_FIXTURE_TERMS_ACK_API_NINJAS", "").casefold() in {"1", "true", "yes", "on"}
-            and os.getenv("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS", "").casefold() in {"1", "true", "yes", "on"}
         ),
         open_matchday_noncommercial_confirmed=(
             os.getenv("FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY", "").casefold() in {"1", "true", "yes", "on"}

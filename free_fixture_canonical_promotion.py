@@ -94,7 +94,7 @@ def assess_free_fixture_observation(
     api_ninjas_noncommercial_confirmed: bool = False,
     highlightly_non_betting_confirmed: bool = False,
 ) -> dict[str, Any]:
-    """Validate freshness, schedule precision, licence and four explicit canonical links."""
+    """Validate freshness, schedule precision and four explicit canonical links."""
     source_id = str(observation.get("provider_fixture_id") or "").strip()
     fixture_id = _provider_fixture_id(provider, source_id) if source_id else ""
     result = {
@@ -109,14 +109,11 @@ def assess_free_fixture_observation(
     if not source_id:
         result["reason"] = "missing_provider_fixture_id"
         return result
-    if not licence_acknowledged:
+    if provider != "api_ninjas" and not licence_acknowledged:
         result["reason"] = "provider_reuse_terms_not_acknowledged"
         return result
     if provider == "open_matchday" and not open_matchday_noncommercial_confirmed:
         result["reason"] = "open_matchday_noncommercial_licence_not_confirmed"
-        return result
-    if provider == "api_ninjas" and not api_ninjas_noncommercial_confirmed:
-        result["reason"] = "api_ninjas_free_plan_noncommercial_use_not_confirmed"
         return result
     if provider == "highlightly" and not highlightly_non_betting_confirmed:
         result["reason"] = "highlightly_non_betting_use_not_confirmed"

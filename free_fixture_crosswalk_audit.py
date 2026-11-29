@@ -56,12 +56,6 @@ def build_crosswalk_audit(
                 "reason": "Highlightly terms acknowledgement and non-betting-use confirmation are required.",
             }
             continue
-        if provider == "api_ninjas" and not api_ninjas_noncommercial_confirmed:
-            results[provider] = {
-                "status": "skipped",
-                "reason": "API Ninjas free-plan non-commercial-use confirmation is required.",
-            }
-            continue
         if provider == "open_matchday" and not open_matchday_noncommercial_confirmed:
             results[provider] = {
                 "status": "skipped",
@@ -136,10 +130,6 @@ def main() -> int:
         highlightly_use_allowed=(
             enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
             and enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
-        ),
-        api_ninjas_noncommercial_confirmed=(
-            enabled("FREE_FIXTURE_TERMS_ACK_API_NINJAS")
-            and enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS")
         ),
         open_matchday_noncommercial_confirmed=(
             enabled("FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY")

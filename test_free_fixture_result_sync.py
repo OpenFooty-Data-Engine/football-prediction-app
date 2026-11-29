@@ -434,7 +434,7 @@ class HighlightlyResultUseGateTests(unittest.TestCase):
     @patch("free_fixture_result_sync._ensure_promotion_tables")
     @patch("free_fixture_result_sync._free_candidates")
     @patch("free_fixture_result_sync._source_metadata")
-    def test_noncommercial_provider_result_sync_is_blocked_without_acknowledgement(
+    def test_api_ninjas_result_sync_is_not_terms_gated_but_open_matchday_remains_gated(
         self, source, candidates, ensure_tables
     ):
         records = [
@@ -446,6 +446,7 @@ class HighlightlyResultUseGateTests(unittest.TestCase):
             for provider in ("api_ninjas", "open_matchday")
         ]
         candidates.return_value = [[record] for record in records]
+        source.return_value = None
         report, updated = sync_free_source_results(
             records, provider_database_url="provider-db", now=NOW,
         )
@@ -454,11 +455,11 @@ class HighlightlyResultUseGateTests(unittest.TestCase):
         self.assertEqual(
             [row["reason"] for row in report["fixture_results"]],
             [
-                "api_ninjas_noncommercial_use_not_confirmed",
+                "promoted_provider_source_link_not_found",
                 "open_matchday_noncommercial_use_not_confirmed",
             ],
         )
-        source.assert_not_called()
+        source.assert_called_once_with("provider-db", "api_ninjas", "42")
 
 
 class AdditionalProviderResultVerificationTests(unittest.TestCase):
@@ -603,7 +604,6 @@ class AdditionalProviderResultVerificationTests(unittest.TestCase):
         client_cls.return_value.__enter__.return_value.match_details.return_value = self.api_ninjas_match
         report, updated = sync_free_source_results(
             [record], provider_database_url="provider-db", now=NOW,
-            api_ninjas_noncommercial_confirmed=True,
         )
         self.assertEqual(report["records_updated"], 1)
         self.assertEqual(updated[0]["actual_result_provider"], "api_ninjas")

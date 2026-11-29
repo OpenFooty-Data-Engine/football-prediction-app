@@ -1,4 +1,4 @@
-"""Streamlit application boot smoke test without external provider credentials."""
+""""Streamlit application boot smoke test without external provider credentials."""
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -47,8 +47,9 @@ class StreamlitApplicationSmokeTests(unittest.TestCase):
             msg="The app did not surface the expected controlled provider-configuration message.",
         )
         labels = {item.label: item.value for item in app.checkbox}
-        self.assertNotIn("Cross-check recent results with Highlightly and API Ninjas", labels)
-        self.assertNotIn("Use exact verified results to fill missing recent history", labels)
+        self.assertIn("Cross-check recent results with API Ninjas", labels)
+        self.assertFalse(labels["Cross-check recent results with API Ninjas"])
+        self.assertFalse(labels.get("Use exact verified results to fill missing recent history", False))
         self.assertFalse(labels.get("Use fresh LiveScoreFootball to fill missing Sportmonks results", False))
         self.assertNotIn("Use Highlightly to fill missing match statistics", labels)
         self.assertNotIn("Use Highlightly lineups when Sportmonks lineups are missing", labels)

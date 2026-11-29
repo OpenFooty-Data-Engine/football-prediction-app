@@ -106,12 +106,12 @@ class FreeFixtureCrosswalkAuditTests(unittest.TestCase):
 
     @patch("free_fixture_crosswalk_audit.load_canonical_crosswalk_catalogue", return_value={"leagues": [], "seasons": [], "teams": []})
     @patch("free_fixture_crosswalk_audit.build_provider_crosswalk_review_report")
-    def test_restricted_provider_audits_are_skipped_without_acknowledgements(self, builder, catalogue):
+    def test_api_ninjas_crosswalk_audit_runs_without_terms_acknowledgements(self, builder, catalogue):
         report = build_crosswalk_audit("provider-db")
         self.assertEqual(report["providers"]["highlightly"]["status"], "skipped")
-        self.assertEqual(report["providers"]["api_ninjas"]["status"], "skipped")
+        self.assertEqual(report["providers"]["api_ninjas"]["status"], "ok")
         self.assertEqual(report["providers"]["open_matchday"]["status"], "skipped")
-        self.assertEqual(builder.call_count, len(PROVIDERS) - 3)
+        self.assertEqual(builder.call_count, len(PROVIDERS) - 2)
         catalogue.assert_called_once_with("provider-db")
 
 

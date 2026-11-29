@@ -196,20 +196,15 @@ def refresh_free_fixture_sources(
     if "highlightly" in results:
         results["highlightly"].setdefault("readiness", highlightly_readiness)
 
-    # API Ninjas' documented free tier covers eight current-season leagues.
-    # Restrict discovery to those leagues and keep the result read-only.
-    # Terms acknowledgement and non-commercial-use confirmation are separate
-    # gates; report both without exposing credential values.
-    api_ninjas_terms_ok = bool(api_ninjas_terms_acknowledged)
-    api_ninjas_usage_ok = bool(api_ninjas_noncommercial_confirmed)
-    api_ninjas_ready = api_ninjas_terms_ok and api_ninjas_usage_ok
+    # API Ninjas use is authorized by the project owner. The credential is
+    # the only collection switch here; downstream technical qualification
+    # remains mandatory before canonical promotion or prediction use.
     api_ninjas_readiness = {
         "credential_configured": bool(api_ninjas_token),
-        "terms_acknowledged": api_ninjas_terms_ok,
-        "noncommercial_use_confirmed": api_ninjas_usage_ok,
-        "collection_enabled": bool(api_ninjas_token and api_ninjas_ready),
+        "collection_enabled": bool(api_ninjas_token),
+        "project_owner_use_authorized": True,
     }
-    if api_ninjas_token and api_ninjas_ready:
+    if api_ninjas_token:
         try:
             results["api_ninjas"] = collect_api_ninjas_observations(
                 database_url, season=season_start_year,
@@ -218,18 +213,11 @@ def refresh_free_fixture_sources(
         except Exception as exc:
             results["api_ninjas"] = _error("api_ninjas", exc)
     else:
-        missing = []
-        if not api_ninjas_token:
-            missing.append("API_NINJAS_API_KEY is not configured")
-        if not api_ninjas_terms_ok:
-            missing.append("provider terms acknowledgement is missing")
-        if not api_ninjas_usage_ok:
-            missing.append("non-commercial-use confirmation is missing")
         results["api_ninjas"] = {
             "provider": "api_ninjas", "archived": False,
             "observation_count": 0, "eligible_for_review_count": 0,
             "readiness": api_ninjas_readiness,
-            "skipped": "; ".join(missing),
+            "skipped": "API_NINJAS_API_KEY is not configured",
             "errors": [],
         }
     if "api_ninjas" in results:
@@ -266,8 +254,6 @@ def main() -> int:
     enabled = lambda name: str(os.getenv(name, "")).strip().casefold() in {"1", "true", "yes", "on"}
     highlightly_terms_acknowledged = enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
     highlightly_non_betting_confirmed = enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
-    api_ninjas_terms_acknowledged = enabled("FREE_FIXTURE_TERMS_ACK_API_NINJAS")
-    api_ninjas_noncommercial_confirmed = enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS")
     report = refresh_free_fixture_sources(
         database_url,
         bzzoiro_token=token or None,
@@ -275,8 +261,6 @@ def main() -> int:
         highlightly_terms_acknowledged=highlightly_terms_acknowledged,
         highlightly_non_betting_confirmed=highlightly_non_betting_confirmed,
         api_ninjas_token=api_ninjas_token or None,
-        api_ninjas_terms_acknowledged=api_ninjas_terms_acknowledged,
-        api_ninjas_noncommercial_confirmed=api_ninjas_noncommercial_confirmed,
         max_openligadb_scopes=max_openligadb,
         max_livescore_leagues=max_livescore,
     )

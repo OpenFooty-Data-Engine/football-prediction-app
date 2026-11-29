@@ -652,10 +652,6 @@ def _sync_completed_sportmonks_results():
                 _setting_enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
                 and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
             ),
-            api_ninjas_noncommercial_confirmed=(
-                _setting_enabled("FREE_FIXTURE_TERMS_ACK_API_NINJAS")
-                and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS")
-            ),
             open_matchday_noncommercial_confirmed=(
                 _setting_enabled("FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY")
                 and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY")
@@ -1141,25 +1137,29 @@ with st.sidebar:
         _setting_enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
         and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
     )
-    api_ninjas_use_allowed = (
-        _setting_enabled("FREE_FIXTURE_TERMS_ACK_API_NINJAS")
-        and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS")
-    )
-    if highlightly_use_allowed and api_ninjas_use_allowed:
+    # The project owner has authorized API Ninjas for all intended project
+    # uses. This switch controls only whether its optional checks are offered;
+    # missing credentials still fail visibly and do not block other providers.
+    api_ninjas_use_allowed = True
+    secondary_result_providers = []
+    if highlightly_use_allowed:
+        secondary_result_providers.append("Highlightly")
+    if api_ninjas_use_allowed:
+        secondary_result_providers.append("API Ninjas")
+    if secondary_result_providers:
+        provider_label = " and ".join(secondary_result_providers)
         cross_check_recent_results = st.checkbox(
-            "Cross-check recent results with Highlightly and API Ninjas",
+            f"Cross-check recent results with {provider_label}",
             value=False,
             help="Optional independent audit. It makes additional provider requests and adds latency, but does not change prediction inputs.",
         )
         use_verified_result_history_fallback = st.checkbox(
             "Use exact verified results to fill missing recent history",
             value=False,
-            help="Opt-in Layer 2 fallback. Uses extra Highlightly/API Ninjas and targeted Sportmonks requests (capped at ten unique dates). A result is added only when an independent provider and a completed Sportmonks fixture agree on exact competition, season, home/away teams, kickoff and score. It updates recent form/goals only; missing match statistics and TVD evidence remain unchanged.",
+            help="Opt-in Layer 2 fallback. Uses enabled secondary providers and targeted Sportmonks requests (capped at ten unique dates). A result is added only when an independent provider and a completed Sportmonks fixture agree on exact competition, season, home/away teams, kickoff and score. It updates recent form/goals only; missing match statistics and TVD evidence remain unchanged.",
         )
     else:
-        st.caption(
-            "Highlightly/API Ninjas result checks are disabled until their terms and permitted-use acknowledgements are configured."
-        )
+        st.caption("No secondary result provider is enabled.")
         cross_check_recent_results = False
         use_verified_result_history_fallback = False
 
@@ -1197,7 +1197,7 @@ with st.sidebar:
         value=False,
         help="Opt-in fallback. Requires fresh global and per-competition sync metadata plus an exact competition/season crosswalk. It fills only completed Sportmonks fixtures with no explicit CURRENT score rows, after exact team/kickoff matching. Valid Sportmonks scores are never overwritten; requests are capped at ten unique dates.",
     )
-    st.caption("For 2022–2024 add APISPORTS_API_KEY; for 2025+ add SPORTMONKS_API_TOKEN in Streamlit Secrets. Never paste keys into public code.")
+    st.caption("For 2022–2024 add APISPORTS_API_KEY; for 2025+ add SPORTMONKS_API_TOKEN. Optional API Ninjas checks require API_NINJAS_API_KEY in this app’s Streamlit Secrets (separate from the GitHub Actions secret). Never paste keys into public code.")
     with st.expander("Provider readiness", expanded=True):
         for provider in provider_readiness():
             credential = ("not required" if provider.get("credential_required") is False else ("configured" if provider["credential_configured"] else "not configured"))
@@ -1413,11 +1413,7 @@ with st.sidebar:
             and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
         ):
             crosswalk_providers.append("highlightly")
-        if (
-            _setting_enabled("FREE_FIXTURE_TERMS_ACK_API_NINJAS")
-            and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS")
-        ):
-            crosswalk_providers.append("api_ninjas")
+        crosswalk_providers.append("api_ninjas")
         if st.session_state.get("free_fixture_crosswalk_provider") not in crosswalk_providers:
             st.session_state.pop("free_fixture_crosswalk_provider", None)
         crosswalk_provider = st.selectbox(
@@ -1567,11 +1563,7 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
         and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
     ):
         promotion_providers.append("highlightly")
-    if (
-        _setting_enabled("FREE_FIXTURE_TERMS_ACK_API_NINJAS")
-        and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS")
-    ):
-        promotion_providers.append("api_ninjas")
+    promotion_providers.append("api_ninjas")
     if st.session_state.get("free_fixture_promotion_provider") not in promotion_providers:
         st.session_state.pop("free_fixture_promotion_provider", None)
     promotion_provider = st.selectbox(
@@ -1579,11 +1571,15 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
         promotion_providers,
         key="free_fixture_promotion_provider",
     )
-    promotion_licence_ack = st.checkbox(
-        "I have reviewed this provider's terms and confirm this app's collection, internal storage and fixture display are permitted.",
-        value=False,
-        key="free_fixture_promotion_licence_ack",
-    )
+    if promotion_provider == "api_ninjas":
+        promotion_licence_ack = True
+        st.caption("API Ninjas use is authorized for this project; fixture promotion still requires the technical checks below.")
+    else:
+        promotion_licence_ack = st.checkbox(
+            "I have reviewed this provider's terms and confirm this app's collection, internal storage and fixture display are permitted.",
+            value=False,
+            key="free_fixture_promotion_licence_ack",
+        )
     promotion_noncommercial_ack = False
     promotion_highlightly_non_betting_ack = False
     if promotion_provider == "highlightly":
@@ -1592,7 +1588,7 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
             value=False,
             key="free_fixture_promotion_highlightly_non_betting_ack",
         )
-    if promotion_provider in {"open_matchday", "api_ninjas"}:
+    if promotion_provider == "open_matchday":
         noncommercial_label = (
             "I confirm the app and this use are non-commercial, as required by Open Matchday's licence."
             if promotion_provider == "open_matchday"
@@ -1616,7 +1612,7 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
             not bool(PROVIDER_DATABASE_URL)
             or not bool(DATABASE_URL)
             or not promotion_licence_ack
-            or (promotion_provider in {"open_matchday", "api_ninjas"} and not promotion_noncommercial_ack)
+            or (promotion_provider == "open_matchday" and not promotion_noncommercial_ack)
             or (promotion_provider == "highlightly" and not promotion_highlightly_non_betting_ack)
         ),
         key="free_fixture_promotion_execute",
@@ -1632,7 +1628,7 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
                     promote=bool(execute_promotion),
                     licence_acknowledged=bool(promotion_licence_ack),
                     open_matchday_noncommercial_confirmed=bool(promotion_noncommercial_ack),
-                    api_ninjas_noncommercial_confirmed=bool(promotion_noncommercial_ack),
+                    api_ninjas_noncommercial_confirmed=(promotion_provider == "api_ninjas"),
                     highlightly_non_betting_confirmed=bool(promotion_highlightly_non_betting_ack),
                     snapshot_limit=100,
                     max_age_hours=24,
@@ -3150,11 +3146,14 @@ try:
                     selected_country_name = selected_country.get("name") if isinstance(selected_country, dict) else str(selected_country or "")
                     hl_client = ninjas_client = None
                     corroboration_errors = {}
-                    try:
-                        hl_client = _new_cached_highlightly_client()
-                    except HighlightlyError as exc:
-                        corroboration_errors["highlightly"] = str(exc)
-                    if cross_check_recent_results or use_verified_result_history_fallback:
+                    if highlightly_use_allowed:
+                        try:
+                            hl_client = _new_cached_highlightly_client()
+                        except HighlightlyError as exc:
+                            corroboration_errors["highlightly"] = str(exc)
+                    if api_ninjas_use_allowed and (
+                        cross_check_recent_results or use_verified_result_history_fallback
+                    ):
                         try:
                             ninjas_client = APINinjasClient()
                         except APINinjasError as exc:
@@ -3179,9 +3178,13 @@ try:
                                 home_team_name=home_name,
                                 away_team_name=away_name,
                                 highlightly_client=hl_client,
-                                highlightly_client_factory=_new_cached_highlightly_client,
+                                highlightly_client_factory=(
+                                    _new_cached_highlightly_client if highlightly_use_allowed else None
+                                ),
                                 api_ninjas_client=ninjas_client,
-                                api_ninjas_client_factory=_new_cached_api_ninjas_client,
+                                api_ninjas_client_factory=(
+                                    _new_cached_api_ninjas_client if api_ninjas_use_allowed else None
+                                ),
                             )
                             corroboration["errors"].update(corroboration_errors)
 

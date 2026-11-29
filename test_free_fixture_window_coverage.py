@@ -185,14 +185,14 @@ class FreeFixtureWindowCoverageTests(unittest.TestCase):
         self.assertEqual(report["unique_fixtures_in_window"], 0)
 
     @patch("free_fixture_window_coverage.load_provider_observation_snapshots", return_value=[])
-    def test_restricted_providers_are_not_loaded_without_use_acknowledgements(self, load):
+    def test_api_ninjas_is_loaded_without_terms_acknowledgements(self, load):
         report = build_free_fixture_window_coverage("provider-db", now=NOW)
         loaded = {call.kwargs["provider"] for call in load.call_args_list}
         self.assertNotIn("highlightly", loaded)
-        self.assertNotIn("api_ninjas", loaded)
+        self.assertIn("api_ninjas", loaded)
         self.assertEqual(
             set(report["providers_excluded_by_terms"]),
-            {"highlightly", "api_ninjas", "open_matchday"},
+            {"highlightly", "open_matchday"},
         )
 
     def test_loader_defaults_match_seven_day_target_and_highlight_cap(self):
