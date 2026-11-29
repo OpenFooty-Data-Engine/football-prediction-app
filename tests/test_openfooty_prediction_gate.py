@@ -19,8 +19,15 @@ GOLDEN = (
 def data_result():
     payload = json.loads(GOLDEN.read_text(encoding="utf-8"))
     return {
-        "preflight_response": {"request_id": payload["request_id"]},
+        "preflight_response": {
+            "request_id": payload["request_id"],
+            "request_status": "BLOCKED_NOT_PREDICTION_READY",
+            "data_returned": False,
+            "prediction_ready": False,
+            "provider_requests_attempted": 0,
+        },
         "data_response": payload,
+        "workflow_run": {"conclusion": "success"},
     }
 
 
