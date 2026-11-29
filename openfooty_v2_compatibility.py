@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from openfooty_home_away_evidence import adapt_openfooty_home_away_evidence
 from openfooty_v2_contract import (
     OpenFootyV2ContractError,
     validate_openfooty_v2_response,
@@ -61,6 +62,18 @@ def adapt_openfooty_v2_response_to_model_profiles(
             "freshness": dict(fixture.get("freshness", {})),
             "canonical_identity_status": identity.get("status"),
         }
+    home_away_source = response.get("home_away_evidence")
+    home_away_evidence = None
+    if home_away_source is not None and fixture_context is not None:
+        home_away_evidence = adapt_openfooty_home_away_evidence(
+            home_away_source,
+            expected_fixture_id=fixture_context["fixture_id"],
+            expected_competition_id=fixture_context["competition_id"],
+            expected_season_id=fixture_context["season_id"],
+            expected_kickoff_utc=fixture_context["starting_at"],
+            expected_home_team_id=fixture_context["home_team_id"],
+            expected_away_team_id=fixture_context["away_team_id"],
+        )
     available = response["response_status"] == "DATA_AVAILABLE"
     source_profiles = response["team_profiles"]
     profiles = (
@@ -81,6 +94,7 @@ def adapt_openfooty_v2_response_to_model_profiles(
         "fixture_readiness": dict(response["fixture_readiness"]),
         "model_readiness": dict(response["model_readiness"]),
         "profiles": profiles,
+        "home_away_evidence": home_away_evidence,
         "diagnostics": dict(response["diagnostics"]),
         "model_score_fields_unavailable_from_v2": list(MODEL_SCORE_FIELDS),
         "prediction_action_ready": response["prediction_action_ready"],
