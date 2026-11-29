@@ -54,7 +54,13 @@ The engine owns identity decisions. The app consumes the resulting contract read
 
 Before any production picker switch, provide a reviewed mapping from engine canonical team IDs to the app's retained entities, or migrate the app read path through a separately versioned read-only identity layer. Require parity checks for both sides, competition/season scope, and historical joins. Never mint or approve engine identities in the app.
 
-### A3.5b — Reviewed app team identity bridge\n\nAdded a versioned, read-only mapping registry from engine canonical team UUIDs to exact app `football_teams.team_id` values, scoped by competition and season. The resolver requires response correlation, schema validity, matching engine identity-registry version, selection readiness, and one approved mapping for each side. The checked-in mapping registry is intentionally empty because no reviewed engine-to-app mappings are available. Candidate, missing, disputed, retired, duplicate, or cross-scope mappings remain blocked. No name-based or provider-ID fallback is allowed.\n\n### A3.5c — Engine v2 selection catalogue
+### A3.5a — Engine v2 response producer
+
+The engine emits a correlated v2 fixture response from retained source rows and reviewed evidence registries. Missing registries produce blocked readiness; no identity, schedule or freshness approvals are inferred. V1 remains unchanged.
+
+### A3.5b — Reviewed app team identity bridge
+
+Added a versioned, read-only mapping registry from engine canonical team UUIDs to exact app `football_teams.team_id` values, scoped by competition and season. The resolver requires response correlation, schema validity, matching engine identity-registry version, selection readiness, and one approved mapping for each side. The checked-in mapping registry is intentionally empty because no reviewed engine-to-app mappings are available. Candidate, missing, disputed, retired, duplicate, or cross-scope mappings remain blocked. No name-based or provider-ID fallback is allowed.\n\n### A3.5c — Engine v2 selection catalogue
 
 The engine now emits a versioned v2 fixture selection catalogue beside v1. Each candidate carries separate canonical and source identities, reviewed lifecycle confirmation, exact timezone-aware kickoff, provenance, freshness and explicit blockers. Only `selection_ready=true` rows are eligible for the app picker. The workflow reads the latest retained canonical artifact and does not dispatch collection.
 
