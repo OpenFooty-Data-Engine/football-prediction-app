@@ -364,6 +364,7 @@ class OpenFootyReadinessTests(unittest.TestCase):
                 "invalid_observations": [],
                 "conflicts": [],
                 "warnings": ["No timezone was inferred."],
+                "source_snapshot": _payload()["diagnostics"]["source_snapshot"],
             },
         }
         report = assess_openfooty_readiness(
@@ -402,6 +403,7 @@ class OpenFootyReadinessTests(unittest.TestCase):
                 "invalid_observations": [],
                 "conflicts": [],
                 "warnings": [],
+                "source_snapshot": _payload()["diagnostics"]["source_snapshot"],
             },
         }
         report = assess_openfooty_readiness(

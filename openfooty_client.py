@@ -1,7 +1,7 @@
-"""Read-only GitHub Actions client for OpenFooty stored fixture data responses.
+"""Read-only GitHub Actions client for OpenFooty fixture and stored-data responses.
 
-This client dispatches only the dedicated preflight workflow. It never calls
-football providers, changes prediction inputs, or writes to either database.
+This client dispatches only dedicated engine workflows. It never calls football
+providers, changes prediction inputs, or writes to either database.
 """
 from __future__ import annotations
 

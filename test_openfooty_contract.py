@@ -74,6 +74,30 @@ class OpenFootyContractTests(unittest.TestCase):
                 payload, expected_request_id=EXAMPLE["request_id"]
             )
 
+    def test_missing_source_snapshot_provenance_is_rejected(self):
+        payload = copy.deepcopy(EXAMPLE)
+        del payload["diagnostics"]["source_snapshot"]
+        with self.assertRaisesRegex(OpenFootyContractError, "source_snapshot"):
+            validate_openfooty_response(
+                payload, expected_request_id=EXAMPLE["request_id"]
+            )
+
+    def test_invalid_source_snapshot_digest_is_rejected(self):
+        payload = copy.deepcopy(EXAMPLE)
+        payload["diagnostics"]["source_snapshot"]["artifact_digest"] = "bad-digest"
+        with self.assertRaisesRegex(OpenFootyContractError, "artifact_digest"):
+            validate_openfooty_response(
+                payload, expected_request_id=EXAMPLE["request_id"]
+            )
+
+    def test_unavailable_snapshot_cannot_claim_data_available(self):
+        payload = copy.deepcopy(EXAMPLE)
+        payload["diagnostics"]["source_snapshot"]["status"] = "unavailable"
+        with self.assertRaisesRegex(OpenFootyContractError, "must produce an ERROR"):
+            validate_openfooty_response(
+                payload, expected_request_id=EXAMPLE["request_id"]
+            )
+
 
     def test_valid_catalogue_golden_response_is_accepted(self):
         payload = json.loads(
@@ -86,6 +110,17 @@ class OpenFootyContractTests(unittest.TestCase):
         self.assertEqual(result, payload)
         self.assertIsNot(result, payload)
         self.assertFalse(result["fixtures"][0]["prediction_ready"])
+
+    def test_catalogue_requires_source_snapshot_provenance(self):
+        payload = json.loads(
+            (ROOT / "contracts" / "examples" /
+             "fixture-catalogue-response.v1.example.json").read_text(encoding="utf-8")
+        )
+        del payload["diagnostics"]["source_snapshot"]
+        with self.assertRaisesRegex(OpenFootyContractError, "source_snapshot"):
+            validate_openfooty_catalogue(
+                payload, expected_request_id=payload["request_id"]
+            )
 
     def test_catalogue_request_id_mismatch_is_rejected(self):
         payload = json.loads(
