@@ -58,12 +58,21 @@ class OpenFootyV2GateTests(unittest.TestCase):
         self.assertFalse(assessed["fixture_selection_ready"])
         self.assertIn("fixture_identity_unresolved", assessed["blockers"])
 
-    def test_wrong_correlation_and_unsuccessful_workflow_are_blocked(self):
+    def test_wrong_data_correlation_is_blocked(self):
         data = result()
-        data["preflight_response"]["request_id"] = "different-request"
+        data["data_response"]["request_correlation_id"] = "different-request"
+        assessed = self.assess(data)
+        self.assertIn(
+            "openfooty_v2_contract_validation_failed:OpenFootyV2ContractError",
+            assessed["blockers"],
+        )
+
+    def test_missing_preflight_id_and_unsuccessful_workflow_are_blocked(self):
+        data = result()
+        data["preflight_response"]["request_id"] = ""
         data["workflow_run"]["conclusion"] = "failure"
         assessed = self.assess(data)
-        self.assertIn("openfooty_v2_contract_validation_failed:OpenFootyV2ContractError", assessed["blockers"])
+        self.assertIn("openfooty_preflight_request_id_missing", assessed["blockers"])
         self.assertIn("openfooty_workflow_run_not_confirmed_success", assessed["blockers"])
 
     def test_gate_does_not_mutate_v2_payload(self):
