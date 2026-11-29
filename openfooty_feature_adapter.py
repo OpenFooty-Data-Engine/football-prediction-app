@@ -6,6 +6,7 @@ enable prediction execution.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Mapping
 
 from openfooty_contract import validate_openfooty_response
@@ -43,14 +44,27 @@ def _model_match(match: Mapping[str, Any]) -> dict[str, Any]:
 def _model_profile(profile: Mapping[str, Any] | None, side: str) -> dict[str, Any] | None:
     if not isinstance(profile, Mapping):
         return None
+    source_matches = [
+        _model_match(match)
+        for match in profile.get("recent_matches", [])
+        if isinstance(match, Mapping)
+    ]
+    # The engine's form/tactical analyzers expect newest-first input. Sort by
+    # the verified UTC instant instead of assuming the source array's order.
+    model_matches = sorted(
+        source_matches,
+        key=lambda match: datetime.fromisoformat(
+            match["kickoff_at_utc"].replace("Z", "+00:00")
+        ),
+        reverse=True,
+    )
     mapped = {
         "id": profile.get("team_id"),
         "name": profile.get("team_name"),
-        "matches": [
-            _model_match(match)
-            for match in profile.get("recent_matches", [])
-            if isinstance(match, Mapping)
-        ],
+        "matches": model_matches,
+        "source_recent_matches": source_matches,
+        "source_history_order": "as_received",
+        "model_history_order": "newest_first",
         "availability_evidence": profile.get("availability"),
         "source_provenance": profile.get("source_provenance"),
     }
