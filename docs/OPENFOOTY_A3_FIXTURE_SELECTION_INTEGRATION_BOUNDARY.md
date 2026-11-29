@@ -1,6 +1,6 @@
 # A3 — OpenFooty main fixture-selection integration boundary
 
-**Status:** engine identity/readiness/contract and app v2 bridge implemented; production picker remains blocked pending reviewed app team mappings and A3.5c integration  
+**Status:** A3.1–A3.4 and A3.5a–A3.5e fixture-selection path implemented; standard prediction cutover remains blocked pending reviewed evidence and model profiles  
 **Date:** 29 November 2026  
 **Scope:** offline architecture and integration guardrails only
 
@@ -56,7 +56,19 @@ The engine owns identity decisions. The app consumes the resulting contract read
 
 Before any production picker switch, provide a reviewed mapping from engine canonical team IDs to the app's retained entities, or migrate the app read path through a separately versioned read-only identity layer. Require parity checks for both sides, competition/season scope, and historical joins. Never mint or approve engine identities in the app.
 
-### A3.5b — Reviewed app team identity bridge\n\nAdded a versioned, read-only mapping registry from engine canonical team UUIDs to exact app `football_teams.team_id` values, scoped by competition and season. The resolver requires response correlation, schema validity, matching engine identity-registry version, selection readiness, and one approved mapping for each side. The checked-in mapping registry is intentionally empty because no reviewed engine-to-app mappings are available. Candidate, missing, disputed, retired, duplicate, or cross-scope mappings remain blocked. No name-based or provider-ID fallback is allowed.\n\n### A3.5c — Main picker and prediction pipeline
+### A3.5b — Reviewed app team identity bridge\n\nAdded a versioned, read-only mapping registry from engine canonical team UUIDs to exact app `football_teams.team_id` values, scoped by competition and season. The resolver requires response correlation, schema validity, matching engine identity-registry version, selection readiness, and one approved mapping for each side. The checked-in mapping registry is intentionally empty because no reviewed engine-to-app mappings are available. Candidate, missing, disputed, retired, duplicate, or cross-scope mappings remain blocked. No name-based or provider-ID fallback is allowed.\n\n### A3.5c — Engine v2 selection catalogue
+
+The engine now emits a versioned v2 fixture selection catalogue beside v1. Each candidate carries separate canonical and source identities, reviewed lifecycle confirmation, exact timezone-aware kickoff, provenance, freshness and explicit blockers. Only `selection_ready=true` rows are eligible for the app picker. The workflow reads the latest retained canonical artifact and does not dispatch collection.
+
+### A3.5d — App v2 picker consumer
+
+The app pins the engine v2 catalogue schema, validates catalogue semantics and request correlation, requires v2 fixture response artifacts, and renders only selection-ready rows as selectable. It also evaluates the app team identity bridge and existing v2 prediction hard-stop.
+
+### A3.5e — Explicit main-picker mode
+
+The app provides a `Use OpenFooty v2 as the main fixture source for this session` switch. When enabled, it stops before the legacy provider-specific picker, provider collection, model execution and ledger handling. This prevents implicit fallback. With the switch off, the existing provider workflow remains unchanged.
+
+### A3.5f — Standard prediction pipeline
 
 Only after A3.1–A3.4 pass:
 - use the canonical fixture projection as the main picker's authoritative OpenFooty source;
