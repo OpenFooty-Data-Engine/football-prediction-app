@@ -36,10 +36,8 @@ class ProviderUseAcknowledgementTests(unittest.TestCase):
         )
 
     @patch.dict("os.environ", {}, clear=True)
-    def test_api_ninjas_probe_is_skipped_without_noncommercial_acknowledgement(self):
-        details = api_ninjas_use_skip_details()
-        self.assertEqual(details["reason"], "free_plan_noncommercial_use_not_confirmed")
-        self.assertIn("FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS", details["required_acknowledgements"])
+    def test_api_ninjas_probe_is_not_terms_gated(self):
+        self.assertIsNone(api_ninjas_use_skip_details())
 
     def test_run_check_does_not_call_provider_when_use_is_not_acknowledged(self):
         callback = Mock()
