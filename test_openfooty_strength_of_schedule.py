@@ -137,56 +137,58 @@ def _feature() -> dict:
     }
 
 
-class OpenFootyStrengthOfScheduleConsumerTests(unittest.TestCase):\n    def test_app_accepts_and_preserves_engine_strength_of_schedule_evidence(self):
-    feature = _feature()
-    validated = validate_openfooty_strength_of_schedule_feature(feature)
-    adapted = adapt_openfooty_strength_of_schedule_feature(
-        validated,
-        expected_fixture_id="fixture-123",
-        expected_competition_id="premier-league",
-        expected_season_id="2026-27",
-        expected_kickoff_utc=feature["target_fixture"]["kickoff_utc"],
-        expected_home_team_id="team-home",
-        expected_away_team_id="team-away",
-    )
-    assert adapted["status"] == "incomplete"
-    assert adapted["home"]["weighted_strength_of_schedule"] == 0.6
-    assert adapted["away"]["weighted_strength_of_schedule"] is None
-    assert adapted["raw_feature"] == feature
-    assert adapted["prediction_execution_enabled"] is False
-    assert adapted["prediction_score"] is None
-
-
-    def test_app_rejects_strength_of_schedule_for_another_fixture_or_team(self):
-    feature = _feature()
-    with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "target fixture"):
-        adapt_openfooty_strength_of_schedule_feature(
-            feature,
-            expected_fixture_id="different-fixture",
+class OpenFootyStrengthOfScheduleConsumerTests(unittest.TestCase):
+    def test_app_accepts_and_preserves_engine_strength_of_schedule_evidence(self):
+        feature = _feature()
+        validated = validate_openfooty_strength_of_schedule_feature(feature)
+        adapted = adapt_openfooty_strength_of_schedule_feature(
+            validated,
+            expected_fixture_id="fixture-123",
             expected_competition_id="premier-league",
             expected_season_id="2026-27",
             expected_kickoff_utc=feature["target_fixture"]["kickoff_utc"],
             expected_home_team_id="team-home",
             expected_away_team_id="team-away",
         )
-    with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "team IDs"):
-        adapt_openfooty_strength_of_schedule_feature(
-            feature,
-            expected_fixture_id="fixture-123",
-            expected_competition_id="premier-league",
-            expected_season_id="2026-27",
-            expected_kickoff_utc=feature["target_fixture"]["kickoff_utc"],
-            expected_home_team_id="wrong-home-team",
-            expected_away_team_id="team-away",
-        )
+        self.assertEqual(adapted["status"], "incomplete")
+        self.assertEqual(adapted["home"]["weighted_strength_of_schedule"], 0.6)
+        self.assertIsNone(adapted["away"]["weighted_strength_of_schedule"])
+        self.assertEqual(adapted["raw_feature"], feature)
+        self.assertFalse(adapted["prediction_execution_enabled"])
+        self.assertIsNone(adapted["prediction_score"])
 
+    def test_app_rejects_strength_of_schedule_for_another_fixture_or_team(self):
+        feature = _feature()
+        with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "target fixture"):
+            adapt_openfooty_strength_of_schedule_feature(
+                feature,
+                expected_fixture_id="different-fixture",
+                expected_competition_id="premier-league",
+                expected_season_id="2026-27",
+                expected_kickoff_utc=feature["target_fixture"]["kickoff_utc"],
+                expected_home_team_id="team-home",
+                expected_away_team_id="team-away",
+            )
+        with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "team IDs"):
+            adapt_openfooty_strength_of_schedule_feature(
+                feature,
+                expected_fixture_id="fixture-123",
+                expected_competition_id="premier-league",
+                expected_season_id="2026-27",
+                expected_kickoff_utc=feature["target_fixture"]["kickoff_utc"],
+                expected_home_team_id="wrong-home-team",
+                expected_away_team_id="team-away",
+            )
 
     def test_app_rejects_non_null_schedule_strength_with_incomplete_opponent_evidence(self):
-    feature = _feature()
-    feature["home_team"]["opponents"][0]["opponent_strength"]["used_match_count"] = 9
-    feature["home_team"]["opponents"][0]["opponent_strength"]["coverage_complete"] = False
-    feature["home_team"]["opponents"][0]["opponent_strength"]["weighted_points_rate"] = None
-    feature["home_team"]["opponents"][0]["opponent_strength"]["history_match_ids"].pop()
-    feature["home_team"]["opponents"][0]["opponent_strength"]["provenance"].pop()
-    with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "opponent rating completeness"):
-        validate_openfooty_strength_of_schedule_feature(feature)
+        feature = _feature()
+        rating = feature["home_team"]["opponents"][0]["opponent_strength"]
+        rating["used_match_count"] = 9
+        rating["coverage_complete"] = False
+        rating["weighted_points_rate"] = None
+        rating["history_match_ids"].pop()
+        rating["provenance"].pop()
+        with self.assertRaisesRegex(
+            OpenFootyStrengthOfScheduleError, "opponent rating completeness"
+        ):
+            validate_openfooty_strength_of_schedule_feature(feature)
