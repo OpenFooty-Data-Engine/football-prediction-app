@@ -84,12 +84,19 @@ class CompetitionReadinessTests(unittest.TestCase):
         self.assertFalse(result["prediction_ready"])
         self.assertIn("history_below_target:team-home", result["improvement_blockers"])
 
-    def test_less_than_five_matches_is_partial_with_explicit_blocker(self):
+    def test_less_than_five_matches_is_not_ready_with_hard_blocker(self):
         evidence = ready_evidence()
         evidence["teams"]["history_by_team"]["team-away"] = 4
         result = evaluate_competition_readiness(evidence, now=NOW)
-        self.assertEqual(result["status"], "partially_ready")
-        self.assertIn("insufficient_history:team-away", result["improvement_blockers"])
+        self.assertEqual(result["status"], "not_ready")
+        self.assertIn("insufficient_history:team-away", result["hard_blockers"])
+
+    def test_missing_team_history_is_a_hard_blocker(self):
+        evidence = ready_evidence()
+        evidence["teams"]["history_by_team"].pop("team-away")
+        result = evaluate_competition_readiness(evidence, now=NOW)
+        self.assertEqual(result["status"], "not_ready")
+        self.assertIn("history_evidence_missing_for_participating_teams", result["hard_blockers"])
 
     def test_missing_core_statistics_prevents_full_readiness(self):
         evidence = ready_evidence()
