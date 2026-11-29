@@ -21,7 +21,10 @@ from openfooty_contract import (
     validate_openfooty_catalogue,
     validate_openfooty_response,
 )
-from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError\nfrom openfooty_v2_catalogue import (\n    OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2,\n)
+from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError
+from openfooty_v2_catalogue import (
+    OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2,
+)
 
 
 def catalogue_status_message(payload: dict[str, Any]) -> str:
