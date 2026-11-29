@@ -105,12 +105,12 @@ def evaluate_competition_readiness(
             count = 0
         history_counts[team_id] = max(0, count)
         if count < limited_history_minimum:
-            improvement_blockers.append(f"insufficient_history:{team_id}")
+            hard_blockers.append(f"insufficient_history:{team_id}")
         elif count < history_target:
             improvement_blockers.append(f"history_below_target:{team_id}")
 
     if len(history_counts) < participating:
-        improvement_blockers.append("history_evidence_missing_for_participating_teams")
+        hard_blockers.append("history_evidence_missing_for_participating_teams")
 
     # An empty evidence map is unknown, never a successful completeness result.
     stats_complete = participating > 0 and len(stats) >= participating
