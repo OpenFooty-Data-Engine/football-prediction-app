@@ -18,6 +18,16 @@ RESPONSE_STATUSES = {
 PROVENANCE_STATUSES = {"verified", "accepted", "quarantined", "invalid", "conflict"}
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$")
 SHA256_PATTERN = re.compile(r"^[a-fA-F0-9]{64}$")
+GIT_SHA_PATTERN = re.compile(r"^[a-fA-F0-9]{40}$")
+ARTIFACT_DIGEST_PATTERN = re.compile(r"^sha256:[a-fA-F0-9]{64}$")
+SNAPSHOT_FIELDS = {
+    "status", "collection_workflow", "collection_run_id", "collection_head_sha",
+    "collection_created_at_utc", "collection_updated_at_utc", "artifact_id",
+    "artifact_name", "artifact_digest", "age_hours", "selection_policy", "reason",
+}
+SNAPSHOT_SELECTION_POLICY = (
+    "latest_successful_main_collection_with_unexpired_expected_artifact_within_36h"
+)
 
 
 class OpenFootyContractError(ValueError):
@@ -68,6 +78,50 @@ def _provenance(rows: Any, field: str) -> None:
         digest = item.get("payload_sha256")
         if digest is not None and (not isinstance(digest, str) or not SHA256_PATTERN.fullmatch(digest)):
             raise OpenFootyContractError(f"{path}.payload_sha256 must be a SHA-256 hex digest or null.")
+
+
+def _source_snapshot(value: Any, field: str) -> str:
+    """Validate the exact canonical collection run and artifact selected by the engine."""
+    if not isinstance(value, Mapping) or set(value) != SNAPSHOT_FIELDS:
+        raise OpenFootyContractError(f"{field} has an invalid field set.")
+    if value.get("status") not in {"validated", "unavailable", "invalid"}:
+        raise OpenFootyContractError(f"{field}.status is unsupported.")
+    if value.get("collection_workflow") != "collect-football-data.yml":
+        raise OpenFootyContractError(f"{field}.collection_workflow is unsupported.")
+    if value.get("selection_policy") != SNAPSHOT_SELECTION_POLICY:
+        raise OpenFootyContractError(f"{field}.selection_policy is unsupported.")
+    for key in ("collection_run_id", "collection_head_sha", "artifact_id",
+                "artifact_name", "artifact_digest", "reason"):
+        item = value.get(key)
+        if item is not None and (not isinstance(item, str) or not item.strip()):
+            raise OpenFootyContractError(f"{field}.{key} must be a non-empty string or null.")
+    head_sha = value.get("collection_head_sha")
+    if head_sha is not None and not GIT_SHA_PATTERN.fullmatch(head_sha):
+        raise OpenFootyContractError(f"{field}.collection_head_sha must be a 40-character Git SHA.")
+    digest = value.get("artifact_digest")
+    if digest is not None and not ARTIFACT_DIGEST_PATTERN.fullmatch(digest):
+        raise OpenFootyContractError(f"{field}.artifact_digest must be a SHA-256 artifact digest or null.")
+    _utc_timestamp(
+        value.get("collection_created_at_utc"),
+        f"{field}.collection_created_at_utc",
+        nullable=True,
+    )
+    _utc_timestamp(
+        value.get("collection_updated_at_utc"),
+        f"{field}.collection_updated_at_utc",
+        nullable=True,
+    )
+    _number(value.get("age_hours"), f"{field}.age_hours", minimum=0)
+    if value["status"] == "validated":
+        required = (
+            "collection_run_id", "collection_head_sha", "collection_created_at_utc",
+            "collection_updated_at_utc", "artifact_id", "artifact_name", "age_hours",
+        )
+        if any(value.get(key) is None for key in required):
+            raise OpenFootyContractError(
+                f"{field} validated status requires complete run and artifact identity."
+            )
+    return str(value["status"])
 
 
 def _team_profile(profile: Any, side: str, expected_team_id: str) -> None:
@@ -199,6 +253,13 @@ def validate_openfooty_response(
         for index, item in enumerate(diagnostics[key]):
             if not isinstance(item, Mapping) or not isinstance(item.get("field"), str) or not isinstance(item.get("reason"), str):
                 raise OpenFootyContractError(f"diagnostics.{key}[{index}] requires field and reason strings.")
+    snapshot_status = _source_snapshot(
+        diagnostics.get("source_snapshot"), "diagnostics.source_snapshot"
+    )
+    if snapshot_status != "validated" and status != "ERROR":
+        raise OpenFootyContractError(
+            "A non-validated source snapshot must produce an ERROR response."
+        )
 
     if "error" in payload and payload["error"] is not None:
         error = payload["error"]
@@ -314,6 +375,13 @@ def validate_openfooty_catalogue(
         raise OpenFootyContractError("Catalogue diagnostics fields are invalid.")
     if diagnostics["returned_count"] != len(fixtures) or diagnostics["matched_count"] < len(fixtures):
         raise OpenFootyContractError("Catalogue diagnostics counts do not match returned fixtures.")
+    snapshot_status = _source_snapshot(
+        diagnostics.get("source_snapshot"), "diagnostics.source_snapshot"
+    )
+    if snapshot_status != "validated" and status != "ERROR":
+        raise OpenFootyContractError(
+            "A non-validated source snapshot must produce an ERROR catalogue response."
+        )
     if status == "NO_FIXTURES_FOUND" and fixtures:
         raise OpenFootyContractError("NO_FIXTURES_FOUND cannot contain fixture rows.")
     if status == "CATALOGUE_AVAILABLE" and not fixtures:
