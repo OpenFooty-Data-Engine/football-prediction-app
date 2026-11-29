@@ -144,6 +144,9 @@ class OpenFootyClientTests(unittest.TestCase):
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("prediction_request_response.json", json.dumps(preflight))
             bundle.writestr("prediction_data_response.json", json.dumps(data_payload))
+            v2_payload = v2_data_payload()
+            v2_payload["request_correlation_id"] = request_id
+            bundle.writestr("prediction_data_response_v2.json", json.dumps(v2_payload))
 
         class Response:
             def __init__(self, body=None, content=b""):
@@ -177,8 +180,10 @@ class OpenFootyClientTests(unittest.TestCase):
             {"id": 123, "html_url": "https://github.com/run", "conclusion": "success"},
             request_id,
         )
-        self.assertEqual(result["data_response"]["contract_version"], "openfooty-prediction-data-v1")
-        self.assertEqual(result["data_response"]["request_id"], request_id)
+        self.assertEqual(result["data_response"]["contract_version"], "openfooty-prediction-data-v2")
+        self.assertEqual(result["data_response"]["request_correlation_id"], request_id)
+        self.assertEqual(result["data_response_v1"]["contract_version"], "openfooty-prediction-data-v1")
+        self.assertEqual(result["data_response_v1"]["request_id"], request_id)
         self.assertFalse(result["preflight_response"]["prediction_ready"])
         self.assertEqual(result["workflow_run"]["id"], 123)
 
