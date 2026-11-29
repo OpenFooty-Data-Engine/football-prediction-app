@@ -21,7 +21,7 @@ from openfooty_contract import (
     validate_openfooty_catalogue,
     validate_openfooty_response,
 )
-from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError
+from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError\nfrom openfooty_v2_catalogue import (\n    OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2,\n)
 
 
 def catalogue_status_message(payload: dict[str, Any]) -> str:
@@ -227,6 +227,7 @@ class OpenFootyTriggerClient:
 
                 preflight = read_json_file("prediction_request_response.json")
                 data_payload = read_json_file("prediction_data_response.json")
+                data_payload_v2 = read_json_file("prediction_data_response_v2.json")
         except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise OpenFootyTriggerError(
                 "OpenFooty response artifact is not valid JSON ZIP data."
@@ -249,14 +250,12 @@ class OpenFootyTriggerClient:
                 "Preflight response indicates unexpected provider activity or prediction execution."
             )
         try:
-            if data_payload.get("contract_version") == "openfooty-prediction-data-v2":
-                data_response = validate_openfooty_v2_response(
-                    data_payload, expected_request_id=request_id
-                )
-            else:
-                data_response = validate_openfooty_response(
-                    data_payload, expected_request_id=request_id
-                )
+            data_response_v1 = validate_openfooty_response(
+                data_payload, expected_request_id=request_id
+            )
+            data_response = validate_openfooty_v2_response(
+                data_payload_v2, expected_request_id=request_id
+            )
         except (OpenFootyContractError, OpenFootyV2ContractError) as error:
             raise OpenFootyTriggerError(
                 f"OpenFooty data response failed contract validation: {error}"
@@ -264,6 +263,7 @@ class OpenFootyTriggerClient:
         return {
             "preflight_response": preflight,
             "data_response": data_response,
+            "data_response_v1": data_response_v1,
             "workflow_run": {
                 "id": run_id,
                 "url": run.get("html_url"),
@@ -360,27 +360,41 @@ class OpenFootyTriggerClient:
             raise OpenFootyTriggerError("OpenFooty catalogue ZIP exceeds the allowed download size.")
         try:
             with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle:
-                matches = [
-                    name for name in bundle.namelist()
-                    if name.endswith("fixture_catalogue_response.json")
-                ]
-                if len(matches) != 1:
-                    raise OpenFootyTriggerError("Catalogue artifact has an unexpected file layout.")
-                if bundle.getinfo(matches[0]).file_size > 1_000_000:
-                    raise OpenFootyTriggerError("Catalogue response exceeds the allowed size.")
-                payload = json.loads(bundle.read(matches[0]).decode("utf-8"))
+                def read_catalogue_file(filename: str) -> dict[str, Any]:
+                    matches = [name for name in bundle.namelist() if name.endswith(filename)]
+                    if len(matches) != 1:
+                        raise OpenFootyTriggerError(
+                            f"Catalogue artifact must contain exactly one {filename}."
+                        )
+                    if bundle.getinfo(matches[0]).file_size > 1_000_000:
+                        raise OpenFootyTriggerError(
+                            f"Catalogue response file {filename} exceeds the allowed size."
+                        )
+                    value = json.loads(bundle.read(matches[0]).decode("utf-8"))
+                    if not isinstance(value, dict):
+                        raise OpenFootyTriggerError(
+                            f"Catalogue response file {filename} must contain a JSON object."
+                        )
+                    return value
+
+                v1_payload = read_catalogue_file("fixture_catalogue_response.json")
+                v2_payload = read_catalogue_file("fixture_selection_catalogue_v2.json")
         except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise OpenFootyTriggerError("OpenFooty catalogue artifact is not valid JSON ZIP data.") from error
         try:
             catalogue = validate_openfooty_catalogue(
-                payload, expected_request_id=request_id
+                v1_payload, expected_request_id=request_id
             )
-        except OpenFootyContractError as error:
+            selection_catalogue = validate_openfooty_fixture_selection_catalogue_v2(
+                v2_payload, expected_request_id=request_id
+            )
+        except (OpenFootyContractError, OpenFootyV2CatalogueError) as error:
             raise OpenFootyTriggerError(
                 f"OpenFooty catalogue response failed contract validation: {error}"
             ) from error
         return {
             "catalogue_response": catalogue,
+            "selection_catalogue_v2": selection_catalogue,
             "workflow_run": {
                 "id": run_id,
                 "url": run.get("html_url"),
