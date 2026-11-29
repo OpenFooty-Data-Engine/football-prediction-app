@@ -576,8 +576,6 @@ def sync_free_source_results(
         restricted_reason = None
         if provider == "highlightly" and not highlightly_non_betting_confirmed:
             restricted_reason = "highlightly_non_betting_use_not_confirmed"
-        elif provider == "api_ninjas" and not api_ninjas_noncommercial_confirmed:
-            restricted_reason = "api_ninjas_noncommercial_use_not_confirmed"
         elif provider == "open_matchday" and not open_matchday_noncommercial_confirmed:
             restricted_reason = "open_matchday_noncommercial_use_not_confirmed"
         if restricted_reason:
