@@ -31,3 +31,10 @@ The prediction action gate checks preflight correlation, successful workflow com
 ## Verification
 
 Offline tests validate schema conformance, correlation, canonical/source ID separation, profile identity mapping, missing score preservation, readiness invariants, and the continued prediction hard stop.
+
+
+## A3.5d picker consumer update
+
+The app also pins and validates the engine's `fixture-selection-catalogue-v2` contract. The read-only OpenFooty picker displays candidate rows with their identity, lifecycle, kickoff, freshness and blocker evidence, but only exposes selection controls for rows whose `selection_ready` flag passes semantic validation. The client now requires both v1 and v2 catalogue artifacts and both v1 and v2 fixture-response artifacts; v2 is the primary response while v1 is retained separately for compatibility diagnostics.
+
+The app-side team bridge is evaluated after the v2 fixture response is received. The checked-in bridge registry remains empty, so current candidates are expected to remain blocked. The existing provider-specific production picker is not replaced, and the OpenFooty panel cannot invoke the prediction model or write the ledger.
