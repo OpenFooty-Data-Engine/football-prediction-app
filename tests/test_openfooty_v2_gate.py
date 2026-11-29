@@ -58,6 +58,15 @@ class OpenFootyV2GateTests(unittest.TestCase):
         self.assertFalse(assessed["fixture_selection_ready"])
         self.assertIn("fixture_identity_unresolved", assessed["blockers"])
 
+    def test_diagnostic_conflicts_block_fixture_selection(self):
+        data = result()
+        data["data_response"]["diagnostics"]["conflicts"] = [
+            {"field": "fixture.kickoff", "reason": "source disagreement"}
+        ]
+        assessed = self.assess(data)
+        self.assertFalse(assessed["fixture_selection_ready"])
+        self.assertIn("openfooty_v2_diagnostics_contain_conflicts", assessed["blockers"])
+
     def test_wrong_data_correlation_is_blocked(self):
         data = result()
         data["data_response"]["request_correlation_id"] = "different-request"
