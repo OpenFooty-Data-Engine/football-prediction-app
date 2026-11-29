@@ -92,3 +92,10 @@ The storage module is integrated into the Sportmonks collection path for leagues
 ### API-Football future-fixture audit
 
 The read-only future-fixture audit is disabled unless `APISPORTS_DATA_USE_ALLOWED_CONFIRMED=true` is explicitly configured. Set it only after reviewing API-SPORTS terms and confirming the app's use is permitted, including any rights-holder licences required for betting-platform use. Without this acknowledgement, the integration check reads account plan/quota metadata only and does not query the league catalogue or fixtures.
+
+
+## Automated build and Streamlit deployment
+
+GitHub Actions runs the Python test suite, compile check, and app startup smoke check on pull requests to `main` and pushes to `main`. After a successful test workflow reaches `main`, a separate workflow waits for the Streamlit Community Cloud app to become healthy and records the result in its Actions summary. Streamlit Community Cloud performs the actual app rebuild when its Git-connected deployment is configured to track this repository's `main` branch.
+
+See [docs/DEPLOYMENT_AUTOMATION.md](docs/DEPLOYMENT_AUTOMATION.md) for the release path, URL override, and required branch-protection setting.
