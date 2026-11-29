@@ -22,4 +22,4 @@ The engine v2 catalogue is expected to report candidates with zero selectable fi
 
 ## Boundary
 
-This implements the OpenFooty v2 picker consumer path and its read-only selection UI. It does not replace the existing provider-specific production picker or authorize standard prediction execution. A later production cutover requires actual reviewed engine fixture/schedule evidence, reviewed app team mappings, and independently supplied approved model-component evidence.
+A dedicated **Use OpenFooty v2 as the main fixture source for this session** switch now activates this picker as the app's main fixture-selection mode. When enabled, the app stops before the legacy provider-specific picker, all provider collection, model execution and ledger handling. This prevents implicit fallback. The mode is a read-only picker, not a prediction cutover: standard prediction remains disabled. A later prediction cutover requires actual reviewed engine fixture/schedule evidence, reviewed app team mappings, canonical team history profiles, and independently supplied approved model-component evidence.
