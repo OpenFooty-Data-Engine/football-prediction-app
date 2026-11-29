@@ -1,6 +1,6 @@
 # Live competition readiness audit
 
-Generated: 2026-11-17T04:41:08.299359+00:00
+Generated: 2026-11-29T16:07:38.773780+00:00
 
 | Status | Competition-seasons |
 |---|---:|
@@ -229,6 +229,28 @@ Generated: 2026-11-17T04:41:08.299359+00:00
 
 ### La Liga 2 — Spain (2026/2027)
 - competition_identity_not_explicitly_verified
+- insufficient_history:sportmonks:10008
+- insufficient_history:sportmonks:1012
+- insufficient_history:sportmonks:103
+- insufficient_history:sportmonks:12330
+- insufficient_history:sportmonks:1888
+- insufficient_history:sportmonks:231
+- insufficient_history:sportmonks:238115
+- insufficient_history:sportmonks:2921
+- insufficient_history:sportmonks:3169
+- insufficient_history:sportmonks:344
+- insufficient_history:sportmonks:361
+- insufficient_history:sportmonks:384
+- insufficient_history:sportmonks:60
+- insufficient_history:sportmonks:618
+- insufficient_history:sportmonks:645
+- insufficient_history:sportmonks:6827
+- insufficient_history:sportmonks:758
+- insufficient_history:sportmonks:8366
+- insufficient_history:sportmonks:844
+- insufficient_history:sportmonks:93
+- insufficient_history:sportmonks:931
+- insufficient_history:sportmonks:9656
 - no_verified_upcoming_fixture
 - not_all_participating_teams_have_approved_mappings
 - season_identity_missing
@@ -256,28 +278,6 @@ Generated: 2026-11-17T04:41:08.299359+00:00
 - core_statistics_incomplete:sportmonks:931
 - core_statistics_incomplete:sportmonks:9656
 - fixture_source_not_confirmed_fresh
-- insufficient_history:sportmonks:10008
-- insufficient_history:sportmonks:1012
-- insufficient_history:sportmonks:103
-- insufficient_history:sportmonks:12330
-- insufficient_history:sportmonks:1888
-- insufficient_history:sportmonks:231
-- insufficient_history:sportmonks:238115
-- insufficient_history:sportmonks:2921
-- insufficient_history:sportmonks:3169
-- insufficient_history:sportmonks:344
-- insufficient_history:sportmonks:361
-- insufficient_history:sportmonks:384
-- insufficient_history:sportmonks:60
-- insufficient_history:sportmonks:618
-- insufficient_history:sportmonks:645
-- insufficient_history:sportmonks:6827
-- insufficient_history:sportmonks:758
-- insufficient_history:sportmonks:8366
-- insufficient_history:sportmonks:844
-- insufficient_history:sportmonks:93
-- insufficient_history:sportmonks:931
-- insufficient_history:sportmonks:9656
 - tactical_components_missing:sportmonks:10008:playing_style,defensive_structure,attacking_approach
 - tactical_components_missing:sportmonks:1012:playing_style,defensive_structure,attacking_approach
 - tactical_components_missing:sportmonks:103:playing_style,defensive_structure,attacking_approach
