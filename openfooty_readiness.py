@@ -126,6 +126,24 @@ def assess_openfooty_readiness(
     kickoff = _parse_utc(fixture["kickoff_at_utc"]) if isinstance(fixture, Mapping) else None
     for side in ("home", "away"):
         profile = response["team_profiles"][side]
+        if not isinstance(profile, Mapping):
+            blockers.append(f"{side}:team_profile_unavailable")
+            teams[side] = {
+                "team_id": None,
+                "team_name": None,
+                "valid_pre_kickoff_match_count": 0,
+                "latest_five_match_count": 0,
+                "previous_five_match_count": 0,
+                "opponent_strength_observation_count": 0,
+                "matches_with_statistics_count": 0,
+                "availability_evidence_verified": False,
+                "top_level_components": {name: False for name in TOP_LEVEL},
+                "tactical_subcomponents": {name: False for name in TACTICAL},
+                "missing_components": list(TOP_LEVEL),
+                "missing_tactical_subcomponents": list(TACTICAL),
+                "blockers": ["team_profile_unavailable"],
+            }
+            continue
         matches = profile.get("recent_matches", [])
         valid_matches = []
         chronology_ok = True

@@ -350,3 +350,66 @@ class OpenFootyReadinessTests(unittest.TestCase):
         self.assertFalse(home["top_level_components"]["strength_of_schedule"])
         self.assertIn("home:recent_match[0]:stale_evidence[0]", report["blockers"])
 
+
+    def test_incomplete_fixture_without_profiles_returns_blocked_report(self):
+        payload = {
+            "contract_version": "openfooty-prediction-data-v1",
+            "request_id": "request-20261129-001",
+            "generated_at_utc": "2026-11-29T03:20:00Z",
+            "response_status": "DATA_INCOMPLETE",
+            "fixture": None,
+            "team_profiles": {"home": None, "away": None},
+            "diagnostics": {
+                "missing_fields": ["fixture.kickoff_timezone_missing"],
+                "invalid_observations": [],
+                "conflicts": [],
+                "warnings": ["No timezone was inferred."],
+            },
+        }
+        report = assess_openfooty_readiness(
+            payload,
+            expected_request_id="request-20261129-001",
+            now_utc="2026-11-29T03:21:00Z",
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["response_status"], "DATA_INCOMPLETE")
+        self.assertIsNone(report["fixture"])
+        self.assertFalse(report["prediction_enabled"])
+        self.assertFalse(report["prediction_executed"])
+        self.assertFalse(report["ledger_write_performed"])
+        for side in ("home", "away"):
+            self.assertEqual(report["teams"][side]["valid_pre_kickoff_match_count"], 0)
+            self.assertEqual(
+                report["teams"][side]["missing_components"],
+                ["recent_form", "goals_scored", "goals_conceded", "home_away",
+                 "strength_of_schedule", "player_availability", "tactical"],
+            )
+            self.assertIn("team_profile_unavailable", report["teams"][side]["blockers"])
+        self.assertIn("engine_response:DATA_INCOMPLETE", report["blockers"])
+        self.assertIn("home:team_profile_unavailable", report["blockers"])
+        self.assertIn("away:team_profile_unavailable", report["blockers"])
+
+    def test_fixture_not_found_without_profiles_returns_blocked_report(self):
+        payload = {
+            "contract_version": "openfooty-prediction-data-v1",
+            "request_id": "request-20261129-002",
+            "generated_at_utc": "2026-11-29T03:20:00Z",
+            "response_status": "FIXTURE_NOT_FOUND",
+            "fixture": None,
+            "team_profiles": {"home": None, "away": None},
+            "diagnostics": {
+                "missing_fields": ["canonical_fixture"],
+                "invalid_observations": [],
+                "conflicts": [],
+                "warnings": [],
+            },
+        }
+        report = assess_openfooty_readiness(
+            payload,
+            expected_request_id="request-20261129-002",
+            now_utc="2026-11-29T03:21:00Z",
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["response_status"], "FIXTURE_NOT_FOUND")
+        self.assertIn("engine_response:FIXTURE_NOT_FOUND", report["blockers"])
+        self.assertFalse(report["prediction_enabled"])
