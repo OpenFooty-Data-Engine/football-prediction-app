@@ -5,6 +5,7 @@ import copy
 import unittest
 from pathlib import Path
 
+from openfooty_home_away_evidence import build_home_away_performance_evidence
 from openfooty_v2_compatibility import (
     OpenFootyV2ContractError,
     adapt_openfooty_v2_response_to_model_profiles,
@@ -292,3 +293,59 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_v2_embedded_home_away_evidence_is_consumed_without_prediction(self):
+        source = payload()
+        source["home_away_evidence"] = build_home_away_performance_evidence(
+            {
+                "canonical_fixture_id": FIXTURE_ID,
+                "source_id": "provider-a",
+                "source_fixture_id": "native-123",
+                "source_record_hash": "a" * 64,
+                "source_url": "https://example.org/fixture",
+                "retrieved_at_utc": "2026-11-29T17:30:00Z",
+                "competition_id": "league-1",
+                "season_id": "season-2026-27",
+                "kickoff_at_utc": "2026-11-30T19:00:00Z",
+                "canonical_home_team_id": HOME_ID,
+                "canonical_away_team_id": AWAY_ID,
+            },
+            source["team_profiles"]["home"],
+            source["team_profiles"]["away"],
+        )
+
+        mapped = adapt_openfooty_v2_response_to_model_profiles(
+            source, expected_request_id=REQUEST_ID
+        )
+
+        self.assertEqual(mapped["home_away_evidence"]["status"], "incomplete")
+        self.assertEqual(mapped["home_away_evidence"]["home"]["history_match_count"], 1)
+        self.assertEqual(mapped["home_away_evidence"]["away"]["history_match_count"], 0)
+        self.assertEqual(mapped["home_away_evidence"]["home"]["home_venue"]["points"], 3)
+        self.assertIsNone(mapped["home_away_evidence"]["home_away_model_score"])
+        self.assertFalse(mapped["prediction_action_ready"])
+        self.assertFalse(mapped["prediction_execution_enabled"])
+
+    def test_v2_rejects_home_away_evidence_with_mismatched_canonical_side(self):
+        source = payload()
+        source["home_away_evidence"] = build_home_away_performance_evidence(
+            {
+                "canonical_fixture_id": FIXTURE_ID,
+                "source_id": "provider-a",
+                "source_fixture_id": "native-123",
+                "source_record_hash": "a" * 64,
+                "source_url": "https://example.org/fixture",
+                "retrieved_at_utc": "2026-11-29T17:30:00Z",
+                "competition_id": "league-1",
+                "season_id": "season-2026-27",
+                "kickoff_at_utc": "2026-11-30T19:00:00Z",
+                "canonical_home_team_id": HOME_ID,
+                "canonical_away_team_id": AWAY_ID,
+            },
+            source["team_profiles"]["home"],
+            source["team_profiles"]["away"],
+        )
+        source["home_away_evidence"]["target_fixture"]["canonical_home_team_id"] = AWAY_ID
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
