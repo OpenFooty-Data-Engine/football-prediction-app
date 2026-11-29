@@ -5,7 +5,7 @@ import copy
 import unittest
 
 from openfooty_prediction_gate import assess_openfooty_prediction_action
-from test_openfooty_v2_compatibility import payload, REQUEST_ID, FIXTURE_ID
+from tests.test_openfooty_v2_compatibility import payload, REQUEST_ID, FIXTURE_ID
 
 LIMITS = {"fixture": 100, "availability": 100, "history": 100}
 
