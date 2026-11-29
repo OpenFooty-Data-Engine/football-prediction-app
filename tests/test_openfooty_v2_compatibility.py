@@ -111,6 +111,55 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         self.assertEqual(mapped["profiles"]["home"]["id"], HOME_ID)
         self.assertEqual(mapped["profiles"]["away"]["id"], AWAY_ID)
 
+    def test_canonical_history_evidence_is_preserved_without_enabling_prediction(self):
+        source = payload()
+        history = [
+            {
+                "source_fixture_id": "past-001",
+                "kickoff_at_utc": "2026-11-10T15:00:00Z",
+                "venue": "home",
+                "canonical_opponent_id": AWAY_ID,
+                "opponent_name": "Away FC",
+                "goals_for": 2,
+                "goals_against": 1,
+                "statistics": {"Shots": 12.0},
+                "source_provenance": [{
+                    "source_id": "provider-a",
+                    "source_record_id": "result-001",
+                    "retrieved_at_utc": "2026-11-11T08:00:00Z",
+                }],
+            },
+            {
+                "source_fixture_id": "past-002",
+                "kickoff_at_utc": "2026-11-17T19:00:00Z",
+                "venue": "away",
+                "canonical_opponent_id": AWAY_ID,
+                "opponent_name": "Away FC",
+                "goals_for": 0,
+                "goals_against": 0,
+                "statistics": {},
+                "source_provenance": [],
+            },
+        ]
+        source["team_profiles"]["home"]["recent_matches"] = history
+        source["diagnostics"]["missing_fields"] = [
+            "team_profiles.home.history_fewer_than_10_verified_completed_matches"
+        ]
+        source["diagnostics"]["blockers"] = ["team_profiles_home_history_incomplete"]
+
+        mapped = adapt_openfooty_v2_response_to_model_profiles(
+            source, expected_request_id=REQUEST_ID
+        )
+
+        self.assertEqual(mapped["profiles"]["home"]["matches"], history)
+        self.assertEqual(mapped["profiles"]["home"]["id"], HOME_ID)
+        self.assertEqual(mapped["profiles"]["home"]["availability_evidence"], None)
+        self.assertFalse(mapped["prediction_action_ready"])
+        self.assertFalse(mapped["prediction_execution_enabled"])
+        self.assertEqual(mapped["diagnostics"]["blockers"], ["team_profiles_home_history_incomplete"])
+        for field in mapped["model_score_fields_unavailable_from_v2"]:
+            self.assertIsNone(mapped["profiles"]["home"][field])
+
     def test_missing_model_scores_remain_null(self):
         mapped = adapt_openfooty_v2_response_to_model_profiles(
             payload(), expected_request_id=REQUEST_ID
