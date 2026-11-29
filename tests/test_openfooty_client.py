@@ -196,9 +196,14 @@ class OpenFootyClientTests(unittest.TestCase):
             "prediction_ready": False,
             "provider_requests_attempted": 0,
         }
-        data_payload = {
+        data_payload_v1 = json.loads(
+            (Path(__file__).parent.parent / "contracts" / "examples" /
+             "prediction-data-response.v1.example.json").read_text(encoding="utf-8")
+        )
+        data_payload_v1["request_id"] = request_id
+        invalid_v2_payload = {
             "contract_version": "openfooty-prediction-data-v2",
-            "request_id": request_id,
+            "request_correlation_id": request_id,
             "generated_at_utc": "2026-11-28T08:00:00Z",
             "response_status": "ERROR",
             "fixture": None,
@@ -211,7 +216,8 @@ class OpenFootyClientTests(unittest.TestCase):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as bundle:
             bundle.writestr("prediction_request_response.json", json.dumps(preflight))
-            bundle.writestr("prediction_data_response.json", json.dumps(data_payload))
+            bundle.writestr("prediction_data_response.json", json.dumps(data_payload_v1))
+            bundle.writestr("prediction_data_response_v2.json", json.dumps(invalid_v2_payload))
 
         class Response:
             status_code = 200
@@ -244,7 +250,6 @@ class OpenFootyClientTests(unittest.TestCase):
             client._download_data_responses(
                 {"id": 123, "conclusion": "success"}, request_id
             )
-
 
     def test_catalogue_dispatch_uses_dedicated_read_only_workflow(self):
         class Response:
