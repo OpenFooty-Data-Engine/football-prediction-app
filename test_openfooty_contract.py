@@ -93,7 +93,32 @@ class OpenFootyContractTests(unittest.TestCase):
     def test_unavailable_snapshot_cannot_claim_data_available(self):
         payload = copy.deepcopy(EXAMPLE)
         payload["diagnostics"]["source_snapshot"]["status"] = "unavailable"
+        payload["diagnostics"]["source_snapshot"]["reason"] = "Snapshot unavailable."
         with self.assertRaisesRegex(OpenFootyContractError, "must produce an ERROR"):
+            validate_openfooty_response(
+                payload, expected_request_id=EXAMPLE["request_id"]
+            )
+
+    def test_validated_snapshot_cannot_carry_rejection_reason(self):
+        payload = copy.deepcopy(EXAMPLE)
+        payload["diagnostics"]["source_snapshot"]["reason"] = (
+            "Canonical snapshot validation failed."
+        )
+        with self.assertRaisesRegex(OpenFootyContractError, "reason must be null"):
+            validate_openfooty_response(
+                payload, expected_request_id=EXAMPLE["request_id"]
+            )
+
+    def test_unavailable_snapshot_requires_rejection_reason(self):
+        payload = copy.deepcopy(EXAMPLE)
+        payload["diagnostics"]["source_snapshot"]["status"] = "unavailable"
+        payload["response_status"] = "ERROR"
+        payload["error"] = {
+            "code": "NO_FRESH_CANONICAL_SNAPSHOT",
+            "message": "No eligible canonical snapshot was found.",
+        }
+        payload["diagnostics"]["source_snapshot"]["reason"] = None
+        with self.assertRaisesRegex(OpenFootyContractError, "reason is required"):
             validate_openfooty_response(
                 payload, expected_request_id=EXAMPLE["request_id"]
             )
