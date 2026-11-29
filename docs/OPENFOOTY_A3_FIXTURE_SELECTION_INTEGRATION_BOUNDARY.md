@@ -6,18 +6,16 @@
 
 ## Decision
 
-Do not connect the OpenFooty v1 catalogue rows directly to the production fixture picker yet. The main picker is not a safe consumer of those IDs today. A UI-only integration would create the appearance of an authoritative OpenFooty selection path while the downstream prediction flow still expects the app's existing Sportmonks-backed identity and profile model.
-
-This document records the implementation boundary and the prerequisites for a real A3 cutover. It does not change production selection, prediction, storage, provider settings, or model behavior.
+Do not connect OpenFooty v1 catalogue rows directly to the provider-specific picker. A separate OpenFooty v2 main-picker mode now consumes the evidence-gated v2 catalogue, displays only reviewed candidates as selectable, and stops before the legacy provider path. This is a read-only fixture-selection integration, not authorization to run the prediction model. The downstream history/profile and approved component evidence gates remain in force.
 
 ## Verified current boundaries
 
 1. OpenFooty fixture-catalogue v1 is a read-only search/selection aid. Its rows always carry `lifecycle_status=unknown` and `prediction_ready=false`; the source-calendar date is not a verified UTC kickoff or proof of a scheduled fixture.
 2. The current engine v6 `teams.csv.team_id` and fixture-side IDs are legacy/source-facing IDs. The engine's separate provider-neutral team identity registry is a different namespace. A registry UUID must not be inferred from a v6 team ID or display name.
 3. The app has its own existing identity namespace: its `football_teams` keys and current production prediction path are Sportmonks-backed. The app's existing `canonical_entity_id` is not interchangeable with an engine `canonical_team_id`.
-4. OpenFooty prediction-data v1 and fixture-catalogue v1 do not declare an identity namespace or registry version. The app's v1 response validator checks exact fixture-side/profile-side string equality, but cannot detect a namespace mix-up that occurred before serialization.
-5. The main app picker currently reads the temporary upcoming-fixture catalogue, resolves the selected competition and season through Sportmonks, obtains a Sportmonks team roster, and maps the selected home/away IDs against that roster. The downstream collection/profile path is therefore not provider-neutral.
-6. The existing OpenFooty catalogue and selected-fixture inspection panel is separate from that main picker. The OpenFooty v1 feature adapter preserves observations but leaves all approved model score fields null. The OpenFooty prediction-action gate therefore blocks standard prediction execution.
+4. OpenFooty v1 remains unchanged and lacks an identity namespace; v2 declares canonical identity namespace and registry versions. The app pins and validates the v2 catalogue and response schemas.
+5. With OpenFooty main-picker mode off, the legacy app picker remains provider-specific. With OpenFooty mode on, the app displays v2 candidate evidence and stops before provider collection, model execution and ledger handling.
+6. The app-side engine-to-app team bridge resolver is implemented, but its checked-in registry is intentionally empty. The v2 response also does not supply approved seven-component model scores or canonical team history profiles. Standard prediction remains blocked.
 
 ## Prohibited shortcuts
 
@@ -70,7 +68,7 @@ The app provides a `Use OpenFooty v2 as the main fixture source for this session
 
 ### A3.5f — Standard prediction pipeline
 
-Only after A3.1–A3.4 pass:
+Only after A3.1–A3.5e pass:
 - use the canonical fixture projection as the main picker's authoritative OpenFooty source;
 - carry the selected canonical fixture ID and identity namespace unchanged through the request, profile adapter, readiness report and ledger identity;
 - load only evidence whose team IDs match the selected canonical sides;
