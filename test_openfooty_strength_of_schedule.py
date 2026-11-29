@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-import pytest
+import unittest
 
 from openfooty_strength_of_schedule import (
     OpenFootyStrengthOfScheduleError,
@@ -137,7 +137,7 @@ def _feature() -> dict:
     }
 
 
-def test_app_accepts_and_preserves_engine_strength_of_schedule_evidence():
+class OpenFootyStrengthOfScheduleConsumerTests(unittest.TestCase):\n    def test_app_accepts_and_preserves_engine_strength_of_schedule_evidence(self):
     feature = _feature()
     validated = validate_openfooty_strength_of_schedule_feature(feature)
     adapted = adapt_openfooty_strength_of_schedule_feature(
@@ -157,9 +157,9 @@ def test_app_accepts_and_preserves_engine_strength_of_schedule_evidence():
     assert adapted["prediction_score"] is None
 
 
-def test_app_rejects_strength_of_schedule_for_another_fixture_or_team():
+    def test_app_rejects_strength_of_schedule_for_another_fixture_or_team(self):
     feature = _feature()
-    with pytest.raises(OpenFootyStrengthOfScheduleError, match="target fixture"):
+    with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "target fixture"):
         adapt_openfooty_strength_of_schedule_feature(
             feature,
             expected_fixture_id="different-fixture",
@@ -169,7 +169,7 @@ def test_app_rejects_strength_of_schedule_for_another_fixture_or_team():
             expected_home_team_id="team-home",
             expected_away_team_id="team-away",
         )
-    with pytest.raises(OpenFootyStrengthOfScheduleError, match="team IDs"):
+    with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "team IDs"):
         adapt_openfooty_strength_of_schedule_feature(
             feature,
             expected_fixture_id="fixture-123",
@@ -181,12 +181,12 @@ def test_app_rejects_strength_of_schedule_for_another_fixture_or_team():
         )
 
 
-def test_app_rejects_non_null_schedule_strength_with_incomplete_opponent_evidence():
+    def test_app_rejects_non_null_schedule_strength_with_incomplete_opponent_evidence(self):
     feature = _feature()
     feature["home_team"]["opponents"][0]["opponent_strength"]["used_match_count"] = 9
     feature["home_team"]["opponents"][0]["opponent_strength"]["coverage_complete"] = False
     feature["home_team"]["opponents"][0]["opponent_strength"]["weighted_points_rate"] = None
     feature["home_team"]["opponents"][0]["opponent_strength"]["history_match_ids"].pop()
     feature["home_team"]["opponents"][0]["opponent_strength"]["provenance"].pop()
-    with pytest.raises(OpenFootyStrengthOfScheduleError, match="opponent rating completeness"):
+    with self.assertRaisesRegex(OpenFootyStrengthOfScheduleError, "opponent rating completeness"):
         validate_openfooty_strength_of_schedule_feature(feature)
