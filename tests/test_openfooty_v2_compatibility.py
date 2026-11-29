@@ -291,9 +291,6 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
             validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_v2_embedded_home_away_evidence_is_consumed_without_prediction(self):
         source = payload()
@@ -349,3 +346,7 @@ if __name__ == "__main__":
         source["home_away_evidence"]["target_fixture"]["canonical_home_team_id"] = AWAY_ID
         with self.assertRaises(OpenFootyV2ContractError):
             validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+
+if __name__ == "__main__":
+    unittest.main()
