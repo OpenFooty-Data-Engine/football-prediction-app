@@ -178,6 +178,9 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
 
         self.assertEqual(mapped["profiles"]["home"]["matches"], history)
         self.assertEqual(mapped["profiles"]["home"]["id"], HOME_ID)
+        self.assertEqual(mapped["profiles"]["home"]["profile_version"], "openfooty-canonical-team-history-profile-v1")
+        self.assertEqual(mapped["profiles"]["home"]["history_match_count"], 2)
+        self.assertFalse(mapped["profiles"]["home"]["history_complete"])
         self.assertEqual(mapped["profiles"]["home"]["availability_evidence"], None)
         self.assertFalse(mapped["prediction_action_ready"])
         self.assertFalse(mapped["prediction_execution_enabled"])
