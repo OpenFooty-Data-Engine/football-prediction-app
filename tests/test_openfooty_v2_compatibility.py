@@ -261,7 +261,10 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
             source, expected_request_id=REQUEST_ID
         )
 
-        self.assertEqual(mapped["profiles"]["home"]["matches"], history)
+        self.assertEqual(mapped["profiles"]["home"]["matches"], list(reversed(history)))
+        self.assertEqual(mapped["profiles"]["home"]["source_recent_matches"], history)
+        self.assertEqual(mapped["profiles"]["home"]["source_history_order"], "oldest_to_newest")
+        self.assertEqual(mapped["profiles"]["home"]["model_history_order"], "newest_first")
         self.assertEqual(mapped["profiles"]["home"]["id"], HOME_ID)
         self.assertEqual(mapped["profiles"]["home"]["profile_version"], "openfooty-canonical-team-history-profile-v1")
         self.assertEqual(mapped["profiles"]["home"]["history_match_count"], 2)
@@ -330,9 +333,12 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         profile = mapped["profiles"]["home"]
         self.assertEqual(profile["history_match_count"], 10)
         self.assertTrue(profile["history_complete"])
-        self.assertEqual(profile["matches"], matches)
-        self.assertEqual(profile["matches"][0]["source_fixture_id"], "past-01")
-        self.assertEqual(profile["matches"][-1]["source_fixture_id"], "past-10")
+        self.assertEqual(profile["matches"], list(reversed(matches)))
+        self.assertEqual(profile["matches"][0]["source_fixture_id"], "past-10")
+        self.assertEqual(profile["matches"][-1]["source_fixture_id"], "past-01")
+        self.assertEqual(profile["source_recent_matches"], matches)
+        self.assertEqual(profile["source_history_order"], "oldest_to_newest")
+        self.assertEqual(profile["model_history_order"], "newest_first")
         self.assertFalse(mapped["prediction_action_ready"])
         self.assertFalse(mapped["prediction_execution_enabled"])
         for field in mapped["model_score_fields_unavailable_from_v2"]:
