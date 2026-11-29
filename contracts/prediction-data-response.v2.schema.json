@@ -1,0 +1,618 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openfooty:contracts:prediction-data-response:v2",
+  "title": "OpenFooty prediction data response v2",
+  "description": "Read-only cross-repository response. Fixture selection readiness is distinct from model prediction action readiness. DATA_AVAILABLE never implies prediction readiness.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_correlation_id",
+    "generated_at_utc",
+    "response_status",
+    "identity_namespace",
+    "fixture",
+    "fixture_readiness",
+    "model_readiness",
+    "prediction_action_ready",
+    "team_profiles",
+    "diagnostics"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "openfooty-prediction-data-v2"
+    },
+    "request_correlation_id": {
+      "$ref": "#/$defs/id"
+    },
+    "generated_at_utc": {
+      "$ref": "#/$defs/utc"
+    },
+    "response_status": {
+      "enum": [
+        "DATA_AVAILABLE",
+        "FIXTURE_NOT_FOUND",
+        "FIXTURE_AMBIGUOUS",
+        "DATA_INCOMPLETE",
+        "ERROR"
+      ]
+    },
+    "identity_namespace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_id_namespace",
+        "team_identity_registry_version",
+        "fixture_identity_registry_version",
+        "fixture_projection_version",
+        "schedule_evidence_registry_version",
+        "readiness_assessment_version"
+      ],
+      "properties": {
+        "canonical_id_namespace": {
+          "const": "openfooty-canonical-uuid-v1"
+        },
+        "team_identity_registry_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fixture_identity_registry_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fixture_projection_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schedule_evidence_registry_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "readiness_assessment_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "fixture": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/fixture"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fixture_readiness": {
+      "$ref": "#/$defs/fixtureReadiness"
+    },
+    "model_readiness": {
+      "$ref": "#/$defs/modelReadiness"
+    },
+    "prediction_action_ready": {
+      "type": "boolean"
+    },
+    "team_profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "home",
+        "away"
+      ],
+      "properties": {
+        "home": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/teamProfile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "away": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/teamProfile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "missing_fields",
+        "invalid_observations",
+        "conflicts",
+        "blockers",
+        "warnings"
+      ],
+      "properties": {
+        "missing_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "invalid_observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/diagnostic"
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/diagnostic"
+          }
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "error": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "nullableId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_identity",
+        "source_identity",
+        "competition_id",
+        "season_id",
+        "home_team_name",
+        "away_team_name",
+        "lifecycle",
+        "kickoff",
+        "provenance",
+        "freshness"
+      ],
+      "properties": {
+        "canonical_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fixture_id",
+            "home_team_id",
+            "away_team_id",
+            "status"
+          ],
+          "properties": {
+            "fixture_id": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "home_team_id": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "away_team_id": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "evidence_reviewed",
+                "identity_unresolved",
+                "fixture_identity_unassigned",
+                "identity_conflict",
+                "disputed",
+                "retired"
+              ]
+            }
+          }
+        },
+        "source_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_id",
+            "source_fixture_id",
+            "source_record_hash"
+          ],
+          "properties": {
+            "source_id": {
+              "$ref": "#/$defs/id"
+            },
+            "source_fixture_id": {
+              "$ref": "#/$defs/id"
+            },
+            "source_record_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "competition_id": {
+          "$ref": "#/$defs/id"
+        },
+        "season_id": {
+          "$ref": "#/$defs/id"
+        },
+        "home_team_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "away_team_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lifecycle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_reported_status",
+            "confirmed_status",
+            "confirmation_status"
+          ],
+          "properties": {
+            "source_reported_status": {
+              "enum": [
+                "scheduled",
+                "live",
+                "completed",
+                "postponed",
+                "cancelled",
+                "abandoned",
+                "unknown"
+              ]
+            },
+            "confirmed_status": {
+              "enum": [
+                "scheduled",
+                "live",
+                "completed",
+                "postponed",
+                "cancelled",
+                "abandoned",
+                "unknown"
+              ]
+            },
+            "confirmation_status": {
+              "enum": [
+                "confirmed",
+                "conflicted",
+                "unconfirmed"
+              ]
+            }
+          }
+        },
+        "kickoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kickoff_at_utc",
+            "evidence_status"
+          ],
+          "properties": {
+            "kickoff_at_utc": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/utc"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence_status": {
+              "enum": [
+                "exact",
+                "kickoff_date_missing",
+                "kickoff_time_missing",
+                "kickoff_timezone_missing",
+                "kickoff_time_must_be_local_clock_without_offset",
+                "kickoff_timezone_or_clock_invalid",
+                "kickoff_local_time_nonexistent",
+                "kickoff_local_time_ambiguous",
+                "unknown"
+              ]
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_url",
+            "retrieved_at_utc",
+            "parser_version",
+            "snapshot_artifact_id",
+            "snapshot_run_id",
+            "collection_commit_sha",
+            "payload_sha256"
+          ],
+          "properties": {
+            "source_url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            },
+            "retrieved_at_utc": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/utc"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "parser_version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snapshot_artifact_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snapshot_run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "collection_commit_sha": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})?$"
+            },
+            "payload_sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^([a-f0-9]{64})?$"
+            }
+          }
+        },
+        "freshness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "age_hours",
+            "limit_hours"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "fresh",
+                "stale",
+                "future_timestamp",
+                "unknown"
+              ]
+            },
+            "age_hours": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "limit_hours": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    },
+    "fixtureReadiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selection_ready",
+        "blockers"
+      ],
+      "properties": {
+        "selection_ready": {
+          "type": "boolean"
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "modelReadiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "approved_evidence_ref",
+        "blockers"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_assessed",
+            "blocked",
+            "approved"
+          ]
+        },
+        "approved_evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "teamProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_team_id",
+        "team_name",
+        "recent_matches",
+        "availability",
+        "source_provenance"
+      ],
+      "properties": {
+        "canonical_team_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "team_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recent_matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "availability": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "source_provenance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "reason"
+      ],
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
