@@ -55,7 +55,7 @@ def _upload_startup_failure(trace_text, event_name="streamlit_application_error"
         "sensitive_data_policy": "Secrets and credential patterns are redacted; no prediction ledger or user data is included.",
     }
     encoded = base64.b64encode(json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii")
-    owner_repo = "Cyber-Ghorst/football-prediction-app"
+    owner_repo = "OpenFooty-Data-Engine/football-prediction-app"
     headers = {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {token}",
@@ -408,7 +408,7 @@ def _upload_report_to_github(report_name, report, latest_path=None):
     if not token:
         raise RuntimeError("GITHUB_REPORT_TOKEN is not configured in Streamlit Secrets.")
 
-    owner_repo = "Cyber-Ghorst/football-prediction-app"
+    owner_repo = "OpenFooty-Data-Engine/football-prediction-app"
     safe_name = "".join(
         character.lower() if character.isalnum() else "_"
         for character in str(report_name)
@@ -1773,7 +1773,7 @@ if upload_fixture_report:
             with st.spinner("Generating the fixture diagnostic and uploading it to GitHub..."):
                 fixture_report = diagnose_repository_fixture_history(PROVIDER_DATABASE_URL)
                 fixture_report["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
-                fixture_report["repository"] = "Cyber-Ghorst/football-prediction-app"
+                fixture_report["repository"] = "OpenFooty-Data-Engine/football-prediction-app"
                 github_report_result = _upload_fixture_diagnostic_to_github(fixture_report)
             st.success("Fixture diagnostic report archived in GitHub.")
             st.write(f"Latest report: {github_report_result['latest_path']}")
@@ -1865,7 +1865,7 @@ if audit_all_team_histories:
                     PROVIDER_DATABASE_URL, history_limit=10
                 )
                 team_history_audit["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
-                team_history_audit["repository"] = "Cyber-Ghorst/football-prediction-app"
+                team_history_audit["repository"] = "OpenFooty-Data-Engine/football-prediction-app"
             st.subheader("Multi-team history verification audit")
             st.write(
                 f"Teams scanned: {team_history_audit['teams_scanned']} · "
@@ -1915,7 +1915,7 @@ if audit_fixture_statistics:
             with st.spinner("Auditing all normalized fixture-statistic records in CockroachDB..."):
                 statistics_audit = audit_repository_fixture_statistics(PROVIDER_DATABASE_URL)
                 statistics_audit["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
-                statistics_audit["repository"] = "Cyber-Ghorst/football-prediction-app"
+                statistics_audit["repository"] = "OpenFooty-Data-Engine/football-prediction-app"
                 statistics_audit["report_name"] = "fixture_statistics_integrity"
             st.subheader("Fixture statistics integrity audit")
             status_message = (
@@ -2068,7 +2068,7 @@ if backfill_missing_sportmonks_statistics:
             )
             st.markdown(
                 "[Open the backfill report]"
-                "(https://github.com/Cyber-Ghorst/football-prediction-app/blob/main/reports/sportmonks_statistics_backfill/latest.json)"
+                "(https://github.com/OpenFooty-Data-Engine/football-prediction-app/blob/main/reports/sportmonks_statistics_backfill/latest.json)"
             )
             st.json(backfill_report)
         except Exception as backfill_exc:
@@ -2086,7 +2086,7 @@ if investigate_fixture_statistics_coverage:
             with st.spinner("Classifying fixtures and checking their stored Sportmonks statistics payloads..."):
                 coverage_diagnostic = diagnose_fixture_statistics_coverage(PROVIDER_DATABASE_URL)
                 coverage_diagnostic["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
-                coverage_diagnostic["repository"] = "Cyber-Ghorst/football-prediction-app"
+                coverage_diagnostic["repository"] = "OpenFooty-Data-Engine/football-prediction-app"
                 coverage_diagnostic["report_name"] = "fixture_statistics_coverage_investigation"
             st.subheader("Fixture statistics coverage investigation")
             st.success("Read-only coverage investigation completed.")
