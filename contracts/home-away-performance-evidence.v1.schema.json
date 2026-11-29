@@ -1,0 +1,357 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/home-away-performance-evidence.v1.schema.json",
+  "title": "OpenFooty home/away performance evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "feature_version",
+    "target_fixture",
+    "history_policy",
+    "home_team",
+    "away_team"
+  ],
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence_role",
+        "source_id",
+        "source_record_id",
+        "source_url",
+        "retrieved_at_utc"
+      ],
+      "properties": {
+        "evidence_role": {
+          "enum": [
+            "fixture",
+            "result",
+            "team_statistics"
+          ]
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_record_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "retrieved_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "parser_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "payload_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "validation_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "raw_evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match_count",
+        "points",
+        "points_rate",
+        "goals_for",
+        "goals_against",
+        "goal_difference"
+      ],
+      "properties": {
+        "match_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "points_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "goals_for": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_against": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goal_difference": {
+          "type": "integer"
+        }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_fixture_id",
+        "competition_id",
+        "season_id",
+        "kickoff_at_utc",
+        "venue",
+        "canonical_opponent_id",
+        "goals_for",
+        "goals_against",
+        "outcome",
+        "points",
+        "source_provenance"
+      ],
+      "properties": {
+        "source_fixture_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "competition_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "season_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kickoff_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "venue": {
+          "enum": [
+            "home",
+            "away"
+          ]
+        },
+        "canonical_opponent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "goals_for": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_against": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "enum": [
+            "W",
+            "D",
+            "L"
+          ]
+        },
+        "points": {
+          "enum": [
+            0,
+            1,
+            3
+          ]
+        },
+        "source_provenance": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/provenance"
+          }
+        }
+      }
+    },
+    "team": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_team_id",
+        "target_role",
+        "profile_version",
+        "history_match_count",
+        "history_complete",
+        "matches",
+        "home_venue",
+        "away_venue",
+        "quality_flags"
+      ],
+      "properties": {
+        "canonical_team_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_role": {
+          "enum": [
+            "home",
+            "away"
+          ]
+        },
+        "profile_version": {
+          "const": "openfooty-canonical-team-history-profile-v1"
+        },
+        "history_match_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "history_complete": {
+          "type": "boolean"
+        },
+        "matches": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/match"
+          }
+        },
+        "home_venue": {
+          "$ref": "#/$defs/summary"
+        },
+        "away_venue": {
+          "$ref": "#/$defs/summary"
+        },
+        "quality_flags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "feature_version": {
+      "const": "home-away-performance-evidence-v1"
+    },
+    "target_fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_fixture_id",
+        "source_id",
+        "source_fixture_id",
+        "source_record_hash",
+        "source_url",
+        "retrieved_at_utc",
+        "competition_id",
+        "season_id",
+        "kickoff_at_utc",
+        "canonical_home_team_id",
+        "canonical_away_team_id"
+      ],
+      "properties": {
+        "canonical_fixture_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "competition_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "season_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kickoff_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "canonical_home_team_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "canonical_away_team_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_fixture_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_record_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "retrieved_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "history_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "history_window",
+        "same_competition_and_season_only",
+        "as_of_target_kickoff_only",
+        "summary_method",
+        "missing_data_policy",
+        "model_score_computed"
+      ],
+      "properties": {
+        "history_window": {
+          "const": 10
+        },
+        "same_competition_and_season_only": {
+          "const": true
+        },
+        "as_of_target_kickoff_only": {
+          "const": true
+        },
+        "summary_method": {
+          "const": "unweighted descriptive totals and points rate split by venue"
+        },
+        "missing_data_policy": {
+          "const": "preserve incomplete history and empty venue samples; no imputation"
+        },
+        "model_score_computed": {
+          "const": false
+        }
+      }
+    },
+    "home_team": {
+      "$ref": "#/$defs/team"
+    },
+    "away_team": {
+      "$ref": "#/$defs/team"
+    }
+  }
+}
