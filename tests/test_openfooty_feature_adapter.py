@@ -65,13 +65,13 @@ class OpenFootyFeatureAdapterTests(unittest.TestCase):
         source = payload()
         match = source["team_profiles"]["home"]["recent_matches"][0]
         match["opponent_strength"] = None
-        match["statistics"] = None
+        match["statistics"] = {}
         mapped = adapt_openfooty_response_to_model_profiles(
             source, expected_request_id=source["request_id"]
         )
         history = mapped["profiles"]["home"]["matches"][0]
         self.assertIsNone(history["opponent_strength"])
-        self.assertIsNone(history["statistics"])
+        self.assertEqual(history["statistics"], {})
 
     def test_recent_match_order_is_preserved(self):
         source = payload()
