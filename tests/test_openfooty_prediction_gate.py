@@ -48,6 +48,20 @@ class OpenFootyPredictionGateTests(unittest.TestCase):
         self.assertFalse(result["prediction_action_enabled"])
         self.assertIn("openfooty_data_response_missing", result["blockers"])
 
+    def test_unexpected_preflight_activity_is_blocked(self):
+        result_data = data_result()
+        result_data["preflight_response"]["data_returned"] = True
+        result_data["workflow_run"] = {"conclusion": "success"}
+        fixture_id = result_data["data_response"]["fixture"]["fixture_id"]
+        result = assess_openfooty_prediction_action(
+            fixture_provider="openfooty",
+            selected_fixture_id=fixture_id,
+            data_result=result_data,
+            freshness_limits_hours=LIMITS,
+            now_utc="2026-11-29T23:59:00Z",
+        )
+        self.assertIn("openfooty_preflight_indicates_unexpected_activity", result["blockers"])
+        self.assertFalse(result["prediction_action_enabled"])
     def test_fixture_identity_mismatch_blocks_before_prediction(self):
         result_data = data_result()
         response_fixture_id = result_data["data_response"]["fixture"]["fixture_id"]
