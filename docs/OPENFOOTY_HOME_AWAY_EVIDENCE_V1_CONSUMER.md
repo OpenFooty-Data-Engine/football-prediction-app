@@ -11,4 +11,4 @@ The app pins the engine's `home-away-performance-evidence.v1` schema and validat
 - Raw evidence is preserved; no model score, probability or prediction is generated.
 - Missing values are not imputed and other component weights are not redistributed.
 
-This is a read-only contract consumer. It does not yet connect the evidence to the Streamlit prediction path. Production integration remains blocked until the engine publishes the feature through the agreed artifact delivery path and the canonical identity registries contain reviewed mappings.
+The consumer is now wired into the app's v2 compatibility adapter. When the engine includes the optional `home_away_evidence` object in the v2 response, the app validates it against the pinned feature schema and exact selected fixture/team identities, then exposes the evidence as a separate read-only field. Missing evidence remains null. This does not wire a score into the Streamlit model or enable prediction execution; production evidence still depends on reviewed canonical identity registries and complete retained history.
