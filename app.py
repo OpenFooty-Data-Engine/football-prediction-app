@@ -239,6 +239,12 @@ if "github_runtime_log_upload_error" in st.session_state:
     )
 st.caption("Layer 2 • Sportmonks current-season / API-Football historical data collection + weighted prediction engine + TVD")
 
+openfooty_main_picker_mode = st.checkbox(
+    "Use OpenFooty v2 as the main fixture source for this session",
+    value=False,
+    key="openfooty_main_picker_mode",
+)
+
 with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded=True):
     st.caption(
         "Uses the engine's versioned v2 selection catalogue. Only fixtures with reviewed "
@@ -434,6 +440,14 @@ with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded
                 "This OpenFooty picker is read-only. It does not invoke another provider, "
                 "populate model inputs, create a prediction, or write to the ledger."
             )
+if openfooty_main_picker_mode:
+    st.info(
+        "OpenFooty v2 main-picker mode is active. The legacy provider-specific "
+        "fixture picker, provider collection, model execution and ledger path are "
+        "not run in this mode. Missing identity/readiness evidence remains a hard stop."
+    )
+    st.stop()
+
 report_download_slot = st.empty()
 report_download_slot.info("Collect data and predict to generate the system report. Its download shortcut will appear here.")
 st.session_state.setdefault("prediction_ledger", [])
