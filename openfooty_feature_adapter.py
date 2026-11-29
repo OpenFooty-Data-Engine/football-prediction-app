@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from openfooty_contract import validate_openfooty_response
+from openfooty_v2_compatibility import adapt_openfooty_v2_response_to_model_profiles
 
 ADAPTER_VERSION = "openfooty-model-evidence-adapter-v1"
 
@@ -71,6 +72,10 @@ def adapt_openfooty_response_to_model_profiles(
     A non-DATA_AVAILABLE response is returned as blocked metadata with no
     model profiles. Even DATA_AVAILABLE never enables prediction execution.
     """
+    if payload.get("contract_version") == "openfooty-prediction-data-v2":
+        return adapt_openfooty_v2_response_to_model_profiles(
+            payload, expected_request_id=expected_request_id
+        )
     response = validate_openfooty_response(
         payload, expected_request_id=expected_request_id
     )
