@@ -60,7 +60,9 @@ The engine emits a correlated v2 fixture response from retained source rows and 
 
 ### A3.5b — Reviewed app team identity bridge
 
-Added a versioned, read-only mapping registry from engine canonical team UUIDs to exact app `football_teams.team_id` values, scoped by competition and season. The resolver requires response correlation, schema validity, matching engine identity-registry version, selection readiness, and one approved mapping for each side. The checked-in mapping registry is intentionally empty because no reviewed engine-to-app mappings are available. Candidate, missing, disputed, retired, duplicate, or cross-scope mappings remain blocked. No name-based or provider-ID fallback is allowed.\n\n### A3.5c — Engine v2 selection catalogue
+Added a versioned, read-only mapping registry from engine canonical team UUIDs to exact app `football_teams.team_id` values, scoped by competition and season. The resolver requires response correlation, schema validity, matching engine identity-registry version, selection readiness, and one approved mapping for each side. The checked-in mapping registry is intentionally empty because no reviewed engine-to-app mappings are available. Candidate, missing, disputed, retired, duplicate, or cross-scope mappings remain blocked. No name-based or provider-ID fallback is allowed.
+
+### A3.5c — Engine v2 selection catalogue
 
 The engine now emits a versioned v2 fixture selection catalogue beside v1. Each candidate carries separate canonical and source identities, reviewed lifecycle confirmation, exact timezone-aware kickoff, provenance, freshness and explicit blockers. Only `selection_ready=true` rows are eligible for the app picker. The workflow reads the latest retained canonical artifact and does not dispatch collection.
 
