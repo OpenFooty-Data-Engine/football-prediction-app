@@ -38,24 +38,36 @@ def _assess_openfooty_v2_prediction_action(
     selection_ready = bool(
         isinstance(selection, Mapping) and selection.get("selection_ready") is True
     )
+    selection_blockers: list[str] = []
     if not isinstance(selected_fixture_id, str) or not selected_fixture_id:
         blockers.append("selected_openfooty_fixture_id_missing")
+        selection_blockers.append("selected_openfooty_fixture_id_missing")
     elif response_fixture_id != selected_fixture_id:
         blockers.append("openfooty_fixture_identity_mismatch")
+        selection_blockers.append("openfooty_fixture_identity_mismatch")
     if response is not None:
-        blockers.extend(str(item) for item in selection.get("blockers", []))
+        fixture_blockers = [str(item) for item in selection.get("blockers", [])]
+        blockers.extend(fixture_blockers)
+        selection_blockers.extend(fixture_blockers)
         diagnostics = response.get("diagnostics", {})
         if isinstance(diagnostics, Mapping):
-            blockers.extend(str(item) for item in diagnostics.get("blockers", []))
+            diagnostic_blockers = [str(item) for item in diagnostics.get("blockers", [])]
+            blockers.extend(diagnostic_blockers)
+            selection_blockers.extend(diagnostic_blockers)
             if diagnostics.get("conflicts"):
                 blockers.append("openfooty_v2_diagnostics_contain_conflicts")
+                selection_blockers.append("openfooty_v2_diagnostics_contain_conflicts")
             if diagnostics.get("invalid_observations"):
                 blockers.append("openfooty_v2_diagnostics_contain_invalid_observations")
+                selection_blockers.append("openfooty_v2_diagnostics_contain_invalid_observations")
         model = response.get("model_readiness", {})
         if isinstance(model, Mapping):
             blockers.extend(str(item) for item in model.get("blockers", []))
         if not selection_ready:
             blockers.append("openfooty_fixture_selection_not_ready")
+            selection_blockers.append("openfooty_fixture_selection_not_ready")
+    else:
+        selection_blockers.append("openfooty_v2_response_not_validated")
         if response.get("prediction_action_ready") is not True:
             blockers.append("openfooty_v2_prediction_action_not_approved")
 
@@ -70,12 +82,7 @@ def _assess_openfooty_v2_prediction_action(
         "selected_fixture_id": selected_fixture_id,
         "response_fixture_id": response_fixture_id,
         "response_contract_version": "openfooty-prediction-data-v2",
-        "fixture_selection_ready": selection_ready and not any(
-            item in blockers for item in (
-                "openfooty_fixture_identity_mismatch",
-                "openfooty_fixture_selection_not_ready",
-            )
-        ),
+        "fixture_selection_ready": selection_ready and not selection_blockers,
         "readiness_status": "eligible" if selection_ready else "blocked",
         "readiness": {"fixture_readiness": selection} if response is not None else None,
         "blockers": sorted(set(blockers)),
