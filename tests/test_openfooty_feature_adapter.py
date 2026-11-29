@@ -79,7 +79,7 @@ class OpenFootyFeatureAdapterTests(unittest.TestCase):
         for index in range(2):
             match = copy.deepcopy(template)
             match["fixture_id"] = f"history-{index}"
-            match["kickoff_at_utc"] = f"2026-11-{11 + index:02d}T15:00:00Z"
+            match["kickoff_at_utc"] = f"2026-11-{21 + index:02d}T15:00:00Z"
             source["team_profiles"]["home"]["recent_matches"].append(match)
         mapped = adapt_openfooty_response_to_model_profiles(
             source, expected_request_id=source["request_id"]
