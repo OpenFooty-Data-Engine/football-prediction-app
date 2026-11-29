@@ -289,6 +289,19 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
                 f"Catalogue status: {of_catalogue.get('response_status', 'unknown')} · "
                 f"returned {len(of_rows)} candidate(s)"
             )
+            of_snapshot = of_catalogue.get("diagnostics", {}).get("source_snapshot", {})
+            of_snapshot_age = of_snapshot.get("age_hours")
+            of_snapshot_age_label = (
+                f"{of_snapshot_age:.1f}h old"
+                if isinstance(of_snapshot_age, (int, float)) else "age unavailable"
+            )
+            st.caption(
+                "Canonical engine snapshot: "
+                f"{of_snapshot.get('status', 'unknown')} · "
+                f"run {of_snapshot.get('collection_run_id') or 'unavailable'} · "
+                f"artifact {of_snapshot.get('artifact_name') or 'unavailable'} · "
+                f"{of_snapshot_age_label}"
+            )
             if of_rows:
                 of_table = pd.DataFrame([
                     {
@@ -361,6 +374,19 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
             of_data = of_data_result.get("data_response", {})
             st.write("Stored-data response")
             st.write(f"Status: **{of_data.get('response_status', 'unknown')}**")
+            of_data_snapshot = of_data.get("diagnostics", {}).get("source_snapshot", {})
+            of_data_snapshot_age = of_data_snapshot.get("age_hours")
+            of_data_snapshot_age_label = (
+                f"{of_data_snapshot_age:.1f}h old"
+                if isinstance(of_data_snapshot_age, (int, float)) else "age unavailable"
+            )
+            st.caption(
+                "Canonical engine snapshot: "
+                f"{of_data_snapshot.get('status', 'unknown')} · "
+                f"run {of_data_snapshot.get('collection_run_id') or 'unavailable'} · "
+                f"artifact {of_data_snapshot.get('artifact_name') or 'unavailable'} · "
+                f"{of_data_snapshot_age_label}"
+            )
             st.json(of_data)
             st.info(
                 "This inspection does not populate prediction inputs, run the model or create a forecast."
