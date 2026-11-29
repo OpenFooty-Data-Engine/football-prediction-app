@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/strength-of-schedule-feature.v1.schema.json",
+  "title": "OpenFooty strength-of-schedule feature v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["feature_version", "target_fixture", "history_policy", "as_of_kickoff_utc", "home_team", "away_team"],
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["match_id", "season_id", "kickoff_utc", "source_id", "source_record_id", "record_hash", "source_url", "retrieved_at_utc"],
+      "properties": {
+        "match_id": {"type": "string", "minLength": 1},
+        "season_id": {"type": "string", "minLength": 1},
+        "kickoff_utc": {"type": "string", "format": "date-time"},
+        "source_id": {"type": "string", "minLength": 1},
+        "source_record_id": {"type": "string", "minLength": 1},
+        "record_hash": {"type": "string", "minLength": 1},
+        "source_url": {"type": "string", "format": "uri"},
+        "retrieved_at_utc": {"type": "string", "format": "date-time"}
+      }
+    },
+    "count_map": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "rating": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opponent_team_id", "as_of_kickoff_utc", "required_matches", "available_completed_matches", "used_match_count", "coverage_complete", "weighted_points_rate", "latest_five_weight", "preceding_five_weight", "history_match_ids", "history_season_ids", "provenance", "excluded_history_counts", "quality_flags"],
+      "properties": {
+        "opponent_team_id": {"type": "string", "minLength": 1},
+        "as_of_kickoff_utc": {"type": "string", "format": "date-time"},
+        "required_matches": {"const": 10},
+        "available_completed_matches": {"type": "integer", "minimum": 0},
+        "used_match_count": {"type": "integer", "minimum": 0, "maximum": 10},
+        "coverage_complete": {"type": "boolean"},
+        "weighted_points_rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "latest_five_weight": {"const": 0.6},
+        "preceding_five_weight": {"const": 0.4},
+        "history_match_ids": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1}},
+        "history_season_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "provenance": {"type": "array", "items": {"$ref": "#/$defs/provenance"}},
+        "excluded_history_counts": {"$ref": "#/$defs/count_map"},
+        "quality_flags": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+      }
+    },
+    "team": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["team_id", "target_role", "required_matches", "available_completed_matches", "used_match_count", "team_history_complete", "opponent_ratings_complete", "weighted_strength_of_schedule", "latest_five_weight", "preceding_five_weight", "history_match_ids", "history_season_ids", "opponents", "provenance", "excluded_history_counts", "quality_flags"],
+      "properties": {
+        "team_id": {"type": "string", "minLength": 1},
+        "target_role": {"enum": ["home", "away"]},
+        "required_matches": {"const": 10},
+        "available_completed_matches": {"type": "integer", "minimum": 0},
+        "used_match_count": {"type": "integer", "minimum": 0, "maximum": 10},
+        "team_history_complete": {"type": "boolean"},
+        "opponent_ratings_complete": {"type": "boolean"},
+        "weighted_strength_of_schedule": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "latest_five_weight": {"const": 0.6},
+        "preceding_five_weight": {"const": 0.4},
+        "history_match_ids": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1}},
+        "history_season_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "opponents": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["team_match_id", "team_match_kickoff_utc", "opponent_team_id", "opponent_strength"],
+            "properties": {
+              "team_match_id": {"type": "string", "minLength": 1},
+              "team_match_kickoff_utc": {"type": "string", "format": "date-time"},
+              "opponent_team_id": {"type": "string", "minLength": 1},
+              "opponent_strength": {"$ref": "#/$defs/rating"}
+            }
+          }
+        },
+        "provenance": {"type": "array", "items": {"$ref": "#/$defs/provenance"}},
+        "excluded_history_counts": {"$ref": "#/$defs/count_map"},
+        "quality_flags": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+      }
+    }
+  },
+  "properties": {
+    "feature_version": {"const": "opponent-strength-asof-v1"},
+    "target_fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fixture_id", "competition_id", "season_id", "kickoff_utc", "source_id", "source_record_id", "record_hash", "source_url", "retrieved_at_utc"],
+      "properties": {
+        "fixture_id": {"type": "string", "minLength": 1},
+        "competition_id": {"type": "string", "minLength": 1},
+        "season_id": {"type": "string", "minLength": 1},
+        "kickoff_utc": {"type": "string", "format": "date-time"},
+        "source_id": {"type": "string", "minLength": 1},
+        "source_record_id": {"type": "string", "minLength": 1},
+        "record_hash": {"type": "string", "minLength": 1},
+        "source_url": {"type": "string", "format": "uri"},
+        "retrieved_at_utc": {"type": "string", "format": "date-time"}
+      }
+    },
+    "history_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["current_season_id", "previous_season_id", "active_season_ids", "target_fixtures_current_season_only", "opponent_strength_as_of_historical_match_kickoff", "strict_kickoff_and_retrieval_time_boundaries", "same_competition_only", "history_window", "latest_five_weight", "preceding_five_weight", "older_season_fallback", "missing_data_policy"],
+      "properties": {
+        "current_season_id": {"type": "string", "minLength": 1},
+        "previous_season_id": {"type": "string", "minLength": 1},
+        "active_season_ids": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string"}},
+        "target_fixtures_current_season_only": {"const": true},
+        "opponent_strength_as_of_historical_match_kickoff": {"const": true},
+        "strict_kickoff_and_retrieval_time_boundaries": {"const": true},
+        "same_competition_only": {"type": "boolean"},
+        "history_window": {"const": 10},
+        "latest_five_weight": {"const": 0.6},
+        "preceding_five_weight": {"const": 0.4},
+        "older_season_fallback": {"const": false},
+        "missing_data_policy": {"const": "preserve incomplete coverage; no imputation"}
+      }
+    },
+    "as_of_kickoff_utc": {"type": "string", "format": "date-time"},
+    "home_team": {"$ref": "#/$defs/team"},
+    "away_team": {"$ref": "#/$defs/team"}
+  }
+}
