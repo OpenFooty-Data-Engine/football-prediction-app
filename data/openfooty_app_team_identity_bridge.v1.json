@@ -1,0 +1,7 @@
+{
+  "registry_version": "openfooty-app-team-identity-bridge-v1",
+  "generated_at_utc": "2026-11-29T18:00:00Z",
+  "engine_team_identity_registry_version": "openfooty-team-identity-registry-v1",
+  "app_team_identity_namespace": "football_teams.team_id",
+  "mappings": []
+}
