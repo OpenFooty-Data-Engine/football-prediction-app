@@ -239,10 +239,11 @@ if "github_runtime_log_upload_error" in st.session_state:
     )
 st.caption("Layer 2 • Sportmonks current-season / API-Football historical data collection + weighted prediction engine + TVD")
 
-with st.expander("OpenFooty stored fixture search — read-only", expanded=False):
+with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded=True):
     st.caption(
-        "Searches the engine's latest stored current-season snapshot. Catalogue rows are "
-        "date candidates only: lifecycle remains unknown and no prediction is run from this panel."
+        "Uses the engine's versioned v2 selection catalogue. Only fixtures with reviewed "
+        "canonical identity, schedule confirmation, exact kickoff, valid provenance and "
+        "freshness are selectable. No provider fallback or prediction execution occurs here."
     )
     try:
         openfooty_token = st.secrets.get("OPENFOOTY_GITHUB_TOKEN", "")
@@ -250,18 +251,18 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
         openfooty_token = ""
     if not openfooty_token:
         st.info(
-            "Add OPENFOOTY_GITHUB_TOKEN to Streamlit Secrets to enable this read-only search. "
-            "The token is used only for the dedicated OpenFooty GitHub Actions workflows."
+            "Add OPENFOOTY_GITHUB_TOKEN to Streamlit Secrets to enable the read-only "
+            "OpenFooty v2 fixture picker."
         )
     else:
         of_search_term = st.text_input(
-            "Search by team name", key="openfooty_catalogue_search_term"
+            "Search by home or away team", key="openfooty_catalogue_search_term"
         )
         of_window_days = st.selectbox(
             "Source-calendar date horizon", [3, 7, 14], index=1,
             key="openfooty_catalogue_window_days",
         )
-        if st.button("Search stored OpenFooty fixtures", key="openfooty_catalogue_search_button"):
+        if st.button("Refresh OpenFooty v2 fixtures", key="openfooty_catalogue_search_button"):
             of_client = None
             try:
                 of_client = OpenFootyTriggerClient(openfooty_token, max_wait_seconds=180)
@@ -275,7 +276,7 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
                 st.session_state.pop("openfooty_fixture_data_result", None)
             except Exception as of_error:
                 st.error(
-                    "OpenFooty catalogue search failed: "
+                    "OpenFooty v2 catalogue search failed: "
                     f"{type(of_error).__name__}: {of_error}"
                 )
             finally:
@@ -285,10 +286,13 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
         of_catalogue_result = st.session_state.get("openfooty_catalogue_result")
         if isinstance(of_catalogue_result, dict):
             of_catalogue = of_catalogue_result.get("catalogue_response", {})
-            of_rows = of_catalogue.get("fixtures", [])
+            of_selection_catalogue = of_catalogue_result.get("selection_catalogue_v2", {})
+            of_rows = of_selection_catalogue.get("fixtures", [])
+            of_ready_rows = [row for row in of_rows if row.get("selection_ready") is True]
+            of_diagnostics = of_selection_catalogue.get("diagnostics", {})
             st.caption(
-                f"Catalogue status: {of_catalogue.get('response_status', 'unknown')} · "
-                f"returned {len(of_rows)} candidate(s)"
+                f"V2 catalogue: {of_selection_catalogue.get('response_status', 'unavailable')} · "
+                f"{len(of_rows)} candidate(s) · {len(of_ready_rows)} selectable"
             )
             of_snapshot = of_catalogue.get("diagnostics", {}).get("source_snapshot", {})
             of_snapshot_age = of_snapshot.get("age_hours")
@@ -304,36 +308,38 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
                 f"{of_snapshot_age_label}"
             )
             if of_rows:
-                of_table = pd.DataFrame([
+                st.dataframe(pd.DataFrame([
                     {
-                        "Date (source calendar)": row.get("source_calendar_date"),
-                        "Home": row.get("home_team"),
-                        "Away": row.get("away_team"),
-                        "Source clock": row.get("source_clock_time"),
-                        "Timezone": row.get("source_timezone"),
-                        "Kickoff UTC": row.get("kickoff_at_utc"),
-                        "Lifecycle": row.get("lifecycle_status"),
-                        "Prediction ready": row.get("prediction_ready"),
-                        "Fixture ID": row.get("fixture_id"),
+                        "Source date": row.get("source_calendar_date"),
+                        "Home": row.get("home_team_name"),
+                        "Away": row.get("away_team_name"),
+                        "Kickoff UTC": row.get("kickoff", {}).get("kickoff_at_utc"),
+                        "Canonical fixture UUID": row.get("canonical_identity", {}).get("fixture_id"),
+                        "Identity": row.get("canonical_identity", {}).get("status"),
+                        "Schedule": row.get("lifecycle", {}).get("confirmation_status"),
+                        "Freshness": row.get("freshness", {}).get("status"),
+                        "Selectable": row.get("selection_ready"),
+                        "Blockers": "; ".join(row.get("blockers", [])),
                     }
                     for row in of_rows
-                ])
-                st.dataframe(of_table, use_container_width=True)
+                ]), use_container_width=True, hide_index=True)
+            if of_ready_rows:
                 of_options = {
                     (
-                        f"{row.get('home_team')} vs {row.get('away_team')} · "
-                        f"{row.get('source_calendar_date')} · {row.get('fixture_id')}"
+                        f"{row.get('home_team_name')} vs {row.get('away_team_name')} · "
+                        f"{row.get('source_calendar_date')} · "
+                        f"{row.get('canonical_identity', {}).get('fixture_id')}"
                     ): row
-                    for row in of_rows
+                    for row in of_ready_rows
                 }
                 of_selected_label = st.selectbox(
-                    "Select a stored fixture candidate",
+                    "Select a reviewed OpenFooty fixture",
                     list(of_options),
                     key="openfooty_catalogue_selected_fixture",
                 )
                 of_selected_row = of_options[of_selected_label]
                 if st.button(
-                    "Inspect selected fixture's stored data",
+                    "Inspect selected fixture's v2 evidence",
                     key="openfooty_catalogue_inspect_button",
                 ):
                     of_client = None
@@ -343,8 +349,8 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
                             "request_id": f"fixture-{time.time_ns()}",
                             "competition_id": of_selected_row["competition_id"],
                             "season_id": of_selected_row["season_id"],
-                            "home_team": of_selected_row["home_team"],
-                            "away_team": of_selected_row["away_team"],
+                            "home_team": of_selected_row["home_team_name"],
+                            "away_team": of_selected_row["away_team_name"],
                             "kickoff_date": of_selected_row["source_calendar_date"],
                         }
                         st.session_state["openfooty_fixture_data_result"] = (
@@ -352,69 +358,82 @@ with st.expander("OpenFooty stored fixture search — read-only", expanded=False
                         )
                     except Exception as of_error:
                         st.error(
-                            "OpenFooty fixture inspection failed: "
+                            "OpenFooty v2 fixture inspection failed: "
                             f"{type(of_error).__name__}: {of_error}"
                         )
                     finally:
                         if of_client:
                             of_client.close()
             else:
-                status_message = catalogue_status_message(of_catalogue)
-                if of_catalogue.get("response_status") == "ERROR":
-                    st.error(status_message)
+                if of_selection_catalogue.get("response_status") == "ERROR":
+                    st.error(str((of_selection_catalogue.get("error") or {}).get("message", "V2 catalogue unavailable.")))
+                elif of_rows:
+                    st.warning(
+                        "No fixture currently passes the v2 selection gate. "
+                        "Candidates remain visible for diagnostics but cannot be selected."
+                    )
                 else:
-                    st.info(status_message)
-            if of_catalogue.get("error") and of_catalogue.get("response_status") != "ERROR":
-                st.warning(str(of_catalogue["error"].get("message", "Stored catalogue unavailable.")))
-            of_diagnostics = of_catalogue.get("diagnostics", {})
+                    st.info("No source fixture candidates matched this search window.")
+                if of_diagnostics.get("missing_evidence_registries"):
+                    st.caption(
+                        "Missing reviewed registries: "
+                        + ", ".join(of_diagnostics["missing_evidence_registries"])
+                    )
             for of_warning in of_diagnostics.get("warnings", []):
-                st.caption(f"Catalogue note: {of_warning}")
+                st.caption(f"V2 catalogue note: {of_warning}")
 
         of_data_result = st.session_state.get("openfooty_fixture_data_result")
         if isinstance(of_data_result, dict):
             of_data = of_data_result.get("data_response", {})
-            st.write("Stored-data response")
-            st.write(f"Status: **{of_data.get('response_status', 'unknown')}**")
-            of_data_snapshot = of_data.get("diagnostics", {}).get("source_snapshot", {})
-            of_data_snapshot_age = of_data_snapshot.get("age_hours")
-            of_data_snapshot_age_label = (
-                f"{of_data_snapshot_age:.1f}h old"
-                if isinstance(of_data_snapshot_age, (int, float)) else "age unavailable"
-            )
-            st.caption(
-                "Canonical engine snapshot: "
-                f"{of_data_snapshot.get('status', 'unknown')} · "
-                f"run {of_data_snapshot.get('collection_run_id') or 'unavailable'} · "
-                f"artifact {of_data_snapshot.get('artifact_name') or 'unavailable'} · "
-                f"{of_data_snapshot_age_label}"
-            )
-            st.json(of_data)
-            st.info(
-                "This inspection does not populate prediction inputs, run the model or create a forecast."
+            of_preflight = of_data_result.get("preflight_response", {})
+            of_fixture = of_data.get("fixture") if isinstance(of_data, dict) else None
+            of_identity = of_fixture.get("canonical_identity", {}) if isinstance(of_fixture, dict) else {}
+            st.subheader("Selected fixture v2 evidence")
+            st.write(f"Response status: **{of_data.get('response_status', 'unknown')}**")
+            st.write(
+                f"Canonical fixture: {of_identity.get('fixture_id') or 'unresolved'} · "
+                f"selection ready: {of_data.get('fixture_readiness', {}).get('selection_ready', False)}"
             )
             try:
-                of_preflight = of_data_result.get("preflight_response", {})
-                of_readiness = assess_openfooty_readiness(
+                from openfooty_identity_bridge import assess_openfooty_app_identity_bridge
+                bridge_path = Path(__file__).resolve().parent / "data" / "openfooty_app_team_identity_bridge.v1.json"
+                bridge_registry = json.loads(bridge_path.read_text(encoding="utf-8"))
+                bridge_result = assess_openfooty_app_identity_bridge(
                     of_data,
                     expected_request_id=of_preflight.get("request_id", ""),
-                    now_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-                    freshness_limits_hours=load_openfooty_freshness_limits(
-                        os.environ, st.secrets
-                    ),
+                    registry=bridge_registry,
                 )
-                st.subheader("Strict prediction readiness")
-                st.warning(
-                    "Standard prediction remains blocked until every required component "
-                    "and an explicit freshness policy are validated."
-                    if of_readiness["status"] == "blocked"
-                    else "Readiness evidence is complete; prediction execution remains disabled in this panel."
-                )
-                st.json(of_readiness)
-            except Exception as of_readiness_error:
+                st.write("App team identity bridge")
+                st.json(bridge_result)
+            except Exception as bridge_error:
                 st.error(
-                    "Read-only readiness assessment failed: "
-                    f"{type(of_readiness_error).__name__}: {of_readiness_error}"
+                    "App identity bridge assessment failed closed: "
+                    f"{type(bridge_error).__name__}: {bridge_error}"
                 )
+            try:
+                of_gate = assess_openfooty_prediction_action(
+                    fixture_provider="openfooty",
+                    selected_fixture_id=identity_id if (identity_id := of_identity.get("fixture_id")) else None,
+                    data_result=of_data_result,
+                    freshness_limits_hours=load_openfooty_freshness_limits(os.environ, st.secrets),
+                    now_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                )
+                st.subheader("Prediction action gate")
+                st.json(of_gate)
+                st.warning(
+                    "Standard prediction remains disabled. The v2 contract does not supply "
+                    "the approved seven-component model evidence, and the app identity bridge "
+                    "must resolve both teams before a future pipeline cutover."
+                )
+            except Exception as gate_error:
+                st.error(
+                    "Prediction action gate failed closed: "
+                    f"{type(gate_error).__name__}: {gate_error}"
+                )
+            st.info(
+                "This OpenFooty picker is read-only. It does not invoke another provider, "
+                "populate model inputs, create a prediction, or write to the ledger."
+            )
 report_download_slot = st.empty()
 report_download_slot.info("Collect data and predict to generate the system report. Its download shortcut will appear here.")
 st.session_state.setdefault("prediction_ledger", [])
