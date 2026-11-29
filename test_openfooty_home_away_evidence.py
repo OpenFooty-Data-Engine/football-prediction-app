@@ -177,7 +177,7 @@ class OpenFootyHomeAwayConsumerTests(unittest.TestCase):
     def test_rejects_missing_fixture_or_result_provenance(self):
         payload = _payload()
         payload["away_team"]["matches"][0]["source_provenance"].pop()
-        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "fixture and result provenance"):
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "Schema validation failed"):
             validate_openfooty_home_away_evidence(payload)
 
 
