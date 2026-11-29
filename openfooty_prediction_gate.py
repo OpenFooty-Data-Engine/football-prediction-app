@@ -7,6 +7,85 @@ from typing import Any, Mapping
 from openfooty_readiness import assess_openfooty_readiness
 
 
+
+def _assess_openfooty_v2_prediction_action(
+    *, payload: Mapping[str, Any], request_id: str | None,
+    selected_fixture_id: str | None, initial_blockers: list[str],
+) -> dict[str, Any]:
+    """Assess v2 fixture identity/readiness while preserving the model hard stop."""
+    from openfooty_v2_contract import (
+        OpenFootyV2ContractError, validate_openfooty_v2_response,
+    )
+
+    blockers = list(initial_blockers)
+    response = None
+    if not request_id:
+        blockers.append("openfooty_preflight_request_id_missing")
+    if not blockers:
+        try:
+            response = validate_openfooty_v2_response(
+                payload, expected_request_id=request_id
+            )
+        except (OpenFootyV2ContractError, TypeError, ValueError, KeyError) as error:
+            blockers.append(
+                f"openfooty_v2_contract_validation_failed:{type(error).__name__}"
+            )
+
+    fixture = response.get("fixture") if isinstance(response, Mapping) else None
+    identity = fixture.get("canonical_identity", {}) if isinstance(fixture, Mapping) else {}
+    response_fixture_id = identity.get("fixture_id") if isinstance(identity, Mapping) else None
+    selection = response.get("fixture_readiness", {}) if isinstance(response, Mapping) else {}
+    selection_ready = bool(
+        isinstance(selection, Mapping) and selection.get("selection_ready") is True
+    )
+    if not isinstance(selected_fixture_id, str) or not selected_fixture_id:
+        blockers.append("selected_openfooty_fixture_id_missing")
+    elif response_fixture_id != selected_fixture_id:
+        blockers.append("openfooty_fixture_identity_mismatch")
+    if response is not None:
+        blockers.extend(str(item) for item in selection.get("blockers", []))
+        diagnostics = response.get("diagnostics", {})
+        if isinstance(diagnostics, Mapping):
+            blockers.extend(str(item) for item in diagnostics.get("blockers", []))
+            if diagnostics.get("conflicts"):
+                blockers.append("openfooty_v2_diagnostics_contain_conflicts")
+            if diagnostics.get("invalid_observations"):
+                blockers.append("openfooty_v2_diagnostics_contain_invalid_observations")
+        model = response.get("model_readiness", {})
+        if isinstance(model, Mapping):
+            blockers.extend(str(item) for item in model.get("blockers", []))
+        if not selection_ready:
+            blockers.append("openfooty_fixture_selection_not_ready")
+        if response.get("prediction_action_ready") is not True:
+            blockers.append("openfooty_v2_prediction_action_not_approved")
+
+    # V2 carries evidence and identity, but no approved seven-component score
+    # vector. Keep standard prediction execution disabled until that evidence
+    # is separately supplied and reviewed; never derive scores in this bridge.
+    blockers.append("openfooty_v2_model_component_scores_not_supplied")
+    return {
+        "applicable": True,
+        "status": "blocked",
+        "prediction_action_enabled": False,
+        "selected_fixture_id": selected_fixture_id,
+        "response_fixture_id": response_fixture_id,
+        "response_contract_version": "openfooty-prediction-data-v2",
+        "fixture_selection_ready": selection_ready and not any(
+            item in blockers for item in (
+                "openfooty_fixture_identity_mismatch",
+                "openfooty_fixture_selection_not_ready",
+            )
+        ),
+        "readiness_status": "eligible" if selection_ready else "blocked",
+        "readiness": {"fixture_readiness": selection} if response is not None else None,
+        "blockers": sorted(set(blockers)),
+        "missing_data_imputed": False,
+        "weights_redistributed": False,
+        "model_invoked": False,
+        "ledger_write_performed": False,
+    }
+
+
 def assess_openfooty_prediction_action(
     *,
     fixture_provider: str | None,
@@ -65,6 +144,14 @@ def assess_openfooty_prediction_action(
         blockers.append("openfooty_workflow_run_not_confirmed_success")
     if not isinstance(selected_fixture_id, str) or not selected_fixture_id:
         blockers.append("selected_openfooty_fixture_id_missing")
+
+    if isinstance(payload, Mapping) and payload.get("contract_version") == "openfooty-prediction-data-v2":
+        return _assess_openfooty_v2_prediction_action(
+            payload=payload,
+            request_id=request_id,
+            selected_fixture_id=selected_fixture_id,
+            initial_blockers=blockers,
+        )
 
     readiness = None
     if not blockers:
