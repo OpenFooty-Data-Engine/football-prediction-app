@@ -4,11 +4,20 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from tests.test_openfooty_v2_compatibility import payload as v2_data_payload
+
 from openfooty_client import (
     OpenFootyTriggerClient,
     OpenFootyTriggerError,
     catalogue_status_message,
 )
+
+
+def selection_catalogue_payload():
+    return json.loads(
+        (Path(__file__).parent.parent / "contracts" / "examples" /
+         "fixture-selection-catalogue.v2.example.json").read_text(encoding="utf-8")
+    )
 
 
 def request():
