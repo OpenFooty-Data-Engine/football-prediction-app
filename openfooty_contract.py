@@ -121,6 +121,14 @@ def _source_snapshot(value: Any, field: str) -> str:
             raise OpenFootyContractError(
                 f"{field} validated status requires complete run and artifact identity."
             )
+        if value.get("reason") is not None:
+            raise OpenFootyContractError(
+                f"{field}.reason must be null when snapshot status is validated."
+            )
+    elif not value.get("reason"):
+        raise OpenFootyContractError(
+            f"{field}.reason is required when snapshot status is not validated."
+        )
     return str(value["status"])
 
 
