@@ -93,6 +93,7 @@ class OpenFootyContractTests(unittest.TestCase):
     def test_unavailable_snapshot_cannot_claim_data_available(self):
         payload = copy.deepcopy(EXAMPLE)
         payload["diagnostics"]["source_snapshot"]["status"] = "unavailable"
+        payload["diagnostics"]["source_snapshot"]["reason"] = "Snapshot unavailable."
         with self.assertRaisesRegex(OpenFootyContractError, "must produce an ERROR"):
             validate_openfooty_response(
                 payload, expected_request_id=EXAMPLE["request_id"]
