@@ -1,12 +1,12 @@
 {
   "automatic_mapping_approvals": 0,
   "canonical_fixture_writes": 0,
-  "generated_at_utc": "2026-11-28T20:37:24.407223+00:00",
+  "generated_at_utc": "2026-11-29T07:13:50.197325+00:00",
   "prediction_ledger_writes": 0,
   "provider_independent_catalogue": {
     "automatic_mapping_approvals": 0,
     "canonical_rows_created": 0,
-    "canonical_seed_review_candidate_count": 14,
+    "canonical_seed_review_candidate_count": 15,
     "canonical_seed_review_candidates": [
       {
         "automatic_approval": false,
@@ -161,9 +161,10 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "england",
         "normalized_name": "premier league",
-        "provider_count": 4,
+        "provider_count": 5,
         "provider_links_created": false,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball",
@@ -172,6 +173,9 @@
         "review_requirement": "Verify competition identity, competition type, active season, and cross-provider season alignment before any canonical catalogue entry or provider link is created.",
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -187,6 +191,15 @@
           },
           "season_records": [
             {
+              "observation_count": 840,
+              "provider": "api_ninjas",
+              "provider_season_id": "epl::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
+            {
               "observation_count": 72,
               "provider": "bzzoiro",
               "provider_season_id": "1::1058",
@@ -196,7 +209,7 @@
               ]
             },
             {
-              "observation_count": 116,
+              "observation_count": 122,
               "provider": "football_data_org",
               "provider_season_id": "2021::2502",
               "season_name": "2026-08-21",
@@ -233,6 +246,25 @@
             "competition_name": "Premier League",
             "competition_type": null,
             "country": "England",
+            "observation_count": 840,
+            "provider": "api_ninjas",
+            "provider_competition_id": "epl",
+            "seasons": [
+              {
+                "observation_count": 840,
+                "provider": "api_ninjas",
+                "provider_season_id": "epl::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
+          {
+            "competition_name": "Premier League",
+            "competition_type": null,
+            "country": "England",
             "observation_count": 72,
             "provider": "bzzoiro",
             "provider_competition_id": "1",
@@ -252,12 +284,12 @@
             "competition_name": "Premier League",
             "competition_type": "LEAGUE",
             "country": "England",
-            "observation_count": 116,
+            "observation_count": 122,
             "provider": "football_data_org",
             "provider_competition_id": "2021",
             "seasons": [
               {
-                "observation_count": 116,
+                "observation_count": 122,
                 "provider": "football_data_org",
                 "provider_season_id": "2021::2502",
                 "season_name": "2026-08-21",
@@ -311,6 +343,102 @@
       {
         "automatic_approval": false,
         "canonical_record_created": false,
+        "competition_name": "Europa League",
+        "competition_type_evidence": {
+          "status": "unknown_not_supplied",
+          "values": []
+        },
+        "country": "Europe",
+        "identity_candidate_key": null,
+        "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
+        "normalized_country": "europe",
+        "normalized_name": "europa league",
+        "provider_count": 2,
+        "provider_links_created": false,
+        "providers": [
+          "api_ninjas",
+          "openligadb"
+        ],
+        "review_requirement": "Verify competition identity, competition type, active season, and cross-provider season alignment before any canonical catalogue entry or provider link is created.",
+        "season_evidence": {
+          "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
+            "openligadb": [
+              2026
+            ]
+          },
+          "season_records": [
+            {
+              "observation_count": 216,
+              "provider": "api_ninjas",
+              "provider_season_id": "uel::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
+            {
+              "observation_count": 432,
+              "provider": "openligadb",
+              "provider_season_id": "6000::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ],
+          "shared_start_years": [
+            2026
+          ],
+          "status": "cross_provider_start_year_overlap"
+        },
+        "sources": [
+          {
+            "competition_name": "Europa League",
+            "competition_type": null,
+            "country": "Europe",
+            "observation_count": 216,
+            "provider": "api_ninjas",
+            "provider_competition_id": "uel",
+            "seasons": [
+              {
+                "observation_count": 216,
+                "provider": "api_ninjas",
+                "provider_season_id": "uel::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
+          {
+            "competition_name": "Europa League",
+            "competition_type": null,
+            "country": "Europe",
+            "observation_count": 432,
+            "provider": "openligadb",
+            "provider_competition_id": "6000",
+            "seasons": [
+              {
+                "observation_count": 432,
+                "provider": "openligadb",
+                "provider_season_id": "6000::2026",
+                "season_name": "2026",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          }
+        ],
+        "status": "eligible_for_manual_canonical_seed_review"
+      },
+      {
+        "automatic_approval": false,
+        "canonical_record_created": false,
         "competition_name": "Ligue 1",
         "competition_type_evidence": {
           "status": "single_provider_type_evidence",
@@ -327,9 +455,10 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "france",
         "normalized_name": "ligue 1",
-        "provider_count": 3,
+        "provider_count": 4,
         "provider_links_created": false,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball"
@@ -337,6 +466,9 @@
         "review_requirement": "Verify competition identity, competition type, active season, and cross-provider season alignment before any canonical catalogue entry or provider link is created.",
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -348,6 +480,15 @@
             ]
           },
           "season_records": [
+            {
+              "observation_count": 648,
+              "provider": "api_ninjas",
+              "provider_season_id": "ligue1::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
             {
               "observation_count": 38,
               "provider": "bzzoiro",
@@ -382,6 +523,25 @@
           "status": "cross_provider_start_year_overlap"
         },
         "sources": [
+          {
+            "competition_name": "Ligue 1",
+            "competition_type": null,
+            "country": "France",
+            "observation_count": 648,
+            "provider": "api_ninjas",
+            "provider_competition_id": "ligue1",
+            "seasons": [
+              {
+                "observation_count": 648,
+                "provider": "api_ninjas",
+                "provider_season_id": "ligue1::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
           {
             "competition_name": "Ligue 1",
             "competition_type": null,
@@ -557,9 +717,10 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "germany",
         "normalized_name": "bundesliga",
-        "provider_count": 4,
+        "provider_count": 5,
         "provider_links_created": false,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball",
@@ -568,6 +729,9 @@
         "review_requirement": "Verify competition identity, competition type, active season, and cross-provider season alignment before any canonical catalogue entry or provider link is created.",
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -583,6 +747,15 @@
           },
           "season_records": [
             {
+              "observation_count": 675,
+              "provider": "api_ninjas",
+              "provider_season_id": "bundesliga::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
+            {
               "observation_count": 40,
               "provider": "bzzoiro",
               "provider_season_id": "5::1091",
@@ -592,7 +765,7 @@
               ]
             },
             {
-              "observation_count": 54,
+              "observation_count": 56,
               "provider": "football_data_org",
               "provider_season_id": "2002::2522",
               "season_name": "2026-08-28",
@@ -629,6 +802,25 @@
             "competition_name": "Bundesliga",
             "competition_type": null,
             "country": "Germany",
+            "observation_count": 675,
+            "provider": "api_ninjas",
+            "provider_competition_id": "bundesliga",
+            "seasons": [
+              {
+                "observation_count": 675,
+                "provider": "api_ninjas",
+                "provider_season_id": "bundesliga::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
+          {
+            "competition_name": "Bundesliga",
+            "competition_type": null,
+            "country": "Germany",
             "observation_count": 40,
             "provider": "bzzoiro",
             "provider_competition_id": "5",
@@ -648,12 +840,12 @@
             "competition_name": "Bundesliga",
             "competition_type": "LEAGUE",
             "country": "Germany",
-            "observation_count": 54,
+            "observation_count": 56,
             "provider": "football_data_org",
             "provider_competition_id": "2002",
             "seasons": [
               {
-                "observation_count": 54,
+                "observation_count": 56,
                 "provider": "football_data_org",
                 "provider_season_id": "2002::2522",
                 "season_name": "2026-08-28",
@@ -819,9 +1011,10 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "italy",
         "normalized_name": "serie a",
-        "provider_count": 3,
+        "provider_count": 4,
         "provider_links_created": false,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball"
@@ -829,6 +1022,9 @@
         "review_requirement": "Verify competition identity, competition type, active season, and cross-provider season alignment before any canonical catalogue entry or provider link is created.",
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -840,6 +1036,15 @@
             ]
           },
           "season_records": [
+            {
+              "observation_count": 810,
+              "provider": "api_ninjas",
+              "provider_season_id": "seriea::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
             {
               "observation_count": 37,
               "provider": "bzzoiro",
@@ -874,6 +1079,25 @@
           "status": "cross_provider_start_year_overlap"
         },
         "sources": [
+          {
+            "competition_name": "Serie A",
+            "competition_type": null,
+            "country": "Italy",
+            "observation_count": 810,
+            "provider": "api_ninjas",
+            "provider_competition_id": "seriea",
+            "seasons": [
+              {
+                "observation_count": 810,
+                "provider": "api_ninjas",
+                "provider_season_id": "seriea::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
           {
             "competition_name": "Serie A",
             "competition_type": null,
@@ -984,7 +1208,7 @@
               ]
             },
             {
-              "observation_count": 54,
+              "observation_count": 56,
               "provider": "football_data_org",
               "provider_season_id": "2003::2493",
               "season_name": "2026-08-07",
@@ -1031,12 +1255,12 @@
             "competition_name": "Eredivisie",
             "competition_type": "LEAGUE",
             "country": "Netherlands",
-            "observation_count": 54,
+            "observation_count": 56,
             "provider": "football_data_org",
             "provider_competition_id": "2003",
             "seasons": [
               {
-                "observation_count": 54,
+                "observation_count": 56,
                 "provider": "football_data_org",
                 "provider_season_id": "2003::2493",
                 "season_name": "2026-08-07",
@@ -1105,7 +1329,7 @@
           },
           "season_records": [
             {
-              "observation_count": 54,
+              "observation_count": 52,
               "provider": "football_data_org",
               "provider_season_id": "2017::2526",
               "season_name": "2026-08-08",
@@ -1133,12 +1357,12 @@
             "competition_name": "Primeira Liga",
             "competition_type": "LEAGUE",
             "country": "Portugal",
-            "observation_count": 54,
+            "observation_count": 52,
             "provider": "football_data_org",
             "provider_competition_id": "2017",
             "seasons": [
               {
-                "observation_count": 54,
+                "observation_count": 52,
                 "provider": "football_data_org",
                 "provider_season_id": "2017::2526",
                 "season_name": "2026-08-08",
@@ -1408,7 +1632,7 @@
               ]
             },
             {
-              "observation_count": 12,
+              "observation_count": 8,
               "provider": "football_data_org",
               "provider_season_id": "2152::2466",
               "season_name": "2026-02-04",
@@ -1446,12 +1670,12 @@
             "competition_name": "Copa Libertadores",
             "competition_type": "CUP",
             "country": "South America",
-            "observation_count": 12,
+            "observation_count": 8,
             "provider": "football_data_org",
             "provider_competition_id": "2152",
             "seasons": [
               {
-                "observation_count": 12,
+                "observation_count": 8,
                 "provider": "football_data_org",
                 "provider_season_id": "2152::2466",
                 "season_name": "2026-02-04",
@@ -1477,15 +1701,19 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "spain",
         "normalized_name": "la liga",
-        "provider_count": 2,
+        "provider_count": 3,
         "provider_links_created": false,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "openfootball"
         ],
         "review_requirement": "Verify competition identity, competition type, active season, and cross-provider season alignment before any canonical catalogue entry or provider link is created.",
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -1494,6 +1722,15 @@
             ]
           },
           "season_records": [
+            {
+              "observation_count": 780,
+              "provider": "api_ninjas",
+              "provider_season_id": "laliga::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
             {
               "observation_count": 45,
               "provider": "bzzoiro",
@@ -1519,6 +1756,25 @@
           "status": "cross_provider_start_year_overlap"
         },
         "sources": [
+          {
+            "competition_name": "La Liga",
+            "competition_type": null,
+            "country": "Spain",
+            "observation_count": 780,
+            "provider": "api_ninjas",
+            "provider_competition_id": "laliga",
+            "seasons": [
+              {
+                "observation_count": 780,
+                "provider": "api_ninjas",
+                "provider_season_id": "laliga::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
           {
             "competition_name": "La Liga",
             "competition_type": null,
@@ -1657,7 +1913,7 @@
         "status": "eligible_for_manual_canonical_seed_review"
       }
     ],
-    "competition_count": 88,
+    "competition_count": 90,
     "competitions": [
       {
         "canonical_mapping_created": false,
@@ -2449,7 +2705,7 @@
           },
           "season_records": [
             {
-              "observation_count": 104,
+              "observation_count": 102,
               "provider": "football_data_org",
               "provider_season_id": "2013::2474",
               "season_name": "2026-01-28",
@@ -2466,12 +2722,12 @@
             "competition_name": "Campeonato Brasileiro S\u00e9rie A",
             "competition_type": "LEAGUE",
             "country": "Brazil",
-            "observation_count": 104,
+            "observation_count": 102,
             "provider": "football_data_org",
             "provider_competition_id": "2013",
             "seasons": [
               {
-                "observation_count": 104,
+                "observation_count": 102,
                 "provider": "football_data_org",
                 "provider_season_id": "2013::2474",
                 "season_name": "2026-01-28",
@@ -3586,8 +3842,9 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "england",
         "normalized_name": "premier league",
-        "provider_count": 4,
+        "provider_count": 5,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball",
@@ -3595,6 +3852,9 @@
         ],
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -3610,6 +3870,15 @@
           },
           "season_records": [
             {
+              "observation_count": 840,
+              "provider": "api_ninjas",
+              "provider_season_id": "epl::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
+            {
               "observation_count": 72,
               "provider": "bzzoiro",
               "provider_season_id": "1::1058",
@@ -3619,7 +3888,7 @@
               ]
             },
             {
-              "observation_count": 116,
+              "observation_count": 122,
               "provider": "football_data_org",
               "provider_season_id": "2021::2502",
               "season_name": "2026-08-21",
@@ -3656,6 +3925,25 @@
             "competition_name": "Premier League",
             "competition_type": null,
             "country": "England",
+            "observation_count": 840,
+            "provider": "api_ninjas",
+            "provider_competition_id": "epl",
+            "seasons": [
+              {
+                "observation_count": 840,
+                "provider": "api_ninjas",
+                "provider_season_id": "epl::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
+          {
+            "competition_name": "Premier League",
+            "competition_type": null,
+            "country": "England",
             "observation_count": 72,
             "provider": "bzzoiro",
             "provider_competition_id": "1",
@@ -3675,12 +3963,12 @@
             "competition_name": "Premier League",
             "competition_type": "LEAGUE",
             "country": "England",
-            "observation_count": 116,
+            "observation_count": 122,
             "provider": "football_data_org",
             "provider_competition_id": "2021",
             "seasons": [
               {
-                "observation_count": 116,
+                "observation_count": 122,
                 "provider": "football_data_org",
                 "provider_season_id": "2021::2502",
                 "season_name": "2026-08-21",
@@ -3730,6 +4018,69 @@
           }
         ],
         "status": "corroborated_multi_provider"
+      },
+      {
+        "canonical_mapping_created": false,
+        "competition_names": [
+          "Champions League"
+        ],
+        "competition_type_evidence": {
+          "status": "unknown_not_supplied",
+          "values": []
+        },
+        "countries": [
+          "Europe"
+        ],
+        "identity_candidate_key": null,
+        "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
+        "normalized_country": "europe",
+        "normalized_name": "champions league",
+        "provider_count": 1,
+        "providers": [
+          "api_ninjas"
+        ],
+        "season_evidence": {
+          "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ]
+          },
+          "season_records": [
+            {
+              "observation_count": 216,
+              "provider": "api_ninjas",
+              "provider_season_id": "ucl::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ],
+          "shared_start_years": [],
+          "status": "insufficient_provider_season_evidence"
+        },
+        "sources": [
+          {
+            "competition_name": "Champions League",
+            "competition_type": null,
+            "country": "Europe",
+            "observation_count": 216,
+            "provider": "api_ninjas",
+            "provider_competition_id": "ucl",
+            "seasons": [
+              {
+                "observation_count": 216,
+                "provider": "api_ninjas",
+                "provider_season_id": "ucl::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          }
+        ],
+        "status": "single_provider_only"
       },
       {
         "canonical_mapping_created": false,
@@ -3810,17 +4161,30 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "europe",
         "normalized_name": "europa league",
-        "provider_count": 1,
+        "provider_count": 2,
         "providers": [
+          "api_ninjas",
           "openligadb"
         ],
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "openligadb": [
               2026
             ]
           },
           "season_records": [
+            {
+              "observation_count": 216,
+              "provider": "api_ninjas",
+              "provider_season_id": "uel::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
             {
               "observation_count": 432,
               "provider": "openligadb",
@@ -3831,10 +4195,31 @@
               ]
             }
           ],
-          "shared_start_years": [],
-          "status": "insufficient_provider_season_evidence"
+          "shared_start_years": [
+            2026
+          ],
+          "status": "cross_provider_start_year_overlap"
         },
         "sources": [
+          {
+            "competition_name": "Europa League",
+            "competition_type": null,
+            "country": "Europe",
+            "observation_count": 216,
+            "provider": "api_ninjas",
+            "provider_competition_id": "uel",
+            "seasons": [
+              {
+                "observation_count": 216,
+                "provider": "api_ninjas",
+                "provider_season_id": "uel::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
           {
             "competition_name": "Europa League",
             "competition_type": null,
@@ -3855,7 +4240,7 @@
             ]
           }
         ],
-        "status": "single_provider_only"
+        "status": "corroborated_multi_provider"
       },
       {
         "canonical_mapping_created": false,
@@ -4096,14 +4481,18 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "france",
         "normalized_name": "ligue 1",
-        "provider_count": 3,
+        "provider_count": 4,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball"
         ],
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -4115,6 +4504,15 @@
             ]
           },
           "season_records": [
+            {
+              "observation_count": 648,
+              "provider": "api_ninjas",
+              "provider_season_id": "ligue1::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
             {
               "observation_count": 38,
               "provider": "bzzoiro",
@@ -4149,6 +4547,25 @@
           "status": "cross_provider_start_year_overlap"
         },
         "sources": [
+          {
+            "competition_name": "Ligue 1",
+            "competition_type": null,
+            "country": "France",
+            "observation_count": 648,
+            "provider": "api_ninjas",
+            "provider_competition_id": "ligue1",
+            "seasons": [
+              {
+                "observation_count": 648,
+                "provider": "api_ninjas",
+                "provider_season_id": "ligue1::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
           {
             "competition_name": "Ligue 1",
             "competition_type": null,
@@ -4517,8 +4934,9 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "germany",
         "normalized_name": "bundesliga",
-        "provider_count": 4,
+        "provider_count": 5,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball",
@@ -4526,6 +4944,9 @@
         ],
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -4541,6 +4962,15 @@
           },
           "season_records": [
             {
+              "observation_count": 675,
+              "provider": "api_ninjas",
+              "provider_season_id": "bundesliga::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
+            {
               "observation_count": 40,
               "provider": "bzzoiro",
               "provider_season_id": "5::1091",
@@ -4550,7 +4980,7 @@
               ]
             },
             {
-              "observation_count": 54,
+              "observation_count": 56,
               "provider": "football_data_org",
               "provider_season_id": "2002::2522",
               "season_name": "2026-08-28",
@@ -4587,6 +5017,25 @@
             "competition_name": "Bundesliga",
             "competition_type": null,
             "country": "Germany",
+            "observation_count": 675,
+            "provider": "api_ninjas",
+            "provider_competition_id": "bundesliga",
+            "seasons": [
+              {
+                "observation_count": 675,
+                "provider": "api_ninjas",
+                "provider_season_id": "bundesliga::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
+          {
+            "competition_name": "Bundesliga",
+            "competition_type": null,
+            "country": "Germany",
             "observation_count": 40,
             "provider": "bzzoiro",
             "provider_competition_id": "5",
@@ -4606,12 +5055,12 @@
             "competition_name": "Bundesliga",
             "competition_type": "LEAGUE",
             "country": "Germany",
-            "observation_count": 54,
+            "observation_count": 56,
             "provider": "football_data_org",
             "provider_competition_id": "2002",
             "seasons": [
               {
-                "observation_count": 54,
+                "observation_count": 56,
                 "provider": "football_data_org",
                 "provider_season_id": "2002::2522",
                 "season_name": "2026-08-28",
@@ -4907,14 +5356,18 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "italy",
         "normalized_name": "serie a",
-        "provider_count": 3,
+        "provider_count": 4,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "football_data_org",
           "openfootball"
         ],
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -4926,6 +5379,15 @@
             ]
           },
           "season_records": [
+            {
+              "observation_count": 810,
+              "provider": "api_ninjas",
+              "provider_season_id": "seriea::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
             {
               "observation_count": 37,
               "provider": "bzzoiro",
@@ -4960,6 +5422,25 @@
           "status": "cross_provider_start_year_overlap"
         },
         "sources": [
+          {
+            "competition_name": "Serie A",
+            "competition_type": null,
+            "country": "Italy",
+            "observation_count": 810,
+            "provider": "api_ninjas",
+            "provider_competition_id": "seriea",
+            "seasons": [
+              {
+                "observation_count": 810,
+                "provider": "api_ninjas",
+                "provider_season_id": "seriea::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
           {
             "competition_name": "Serie A",
             "competition_type": null,
@@ -5701,7 +6182,7 @@
               ]
             },
             {
-              "observation_count": 54,
+              "observation_count": 56,
               "provider": "football_data_org",
               "provider_season_id": "2003::2493",
               "season_name": "2026-08-07",
@@ -5748,12 +6229,12 @@
             "competition_name": "Eredivisie",
             "competition_type": "LEAGUE",
             "country": "Netherlands",
-            "observation_count": 54,
+            "observation_count": 56,
             "provider": "football_data_org",
             "provider_competition_id": "2003",
             "seasons": [
               {
-                "observation_count": 54,
+                "observation_count": 56,
                 "provider": "football_data_org",
                 "provider_season_id": "2003::2493",
                 "season_name": "2026-08-07",
@@ -6453,7 +6934,7 @@
           },
           "season_records": [
             {
-              "observation_count": 54,
+              "observation_count": 52,
               "provider": "football_data_org",
               "provider_season_id": "2017::2526",
               "season_name": "2026-08-08",
@@ -6481,12 +6962,12 @@
             "competition_name": "Primeira Liga",
             "competition_type": "LEAGUE",
             "country": "Portugal",
-            "observation_count": 54,
+            "observation_count": 52,
             "provider": "football_data_org",
             "provider_competition_id": "2017",
             "seasons": [
               {
-                "observation_count": 54,
+                "observation_count": 52,
                 "provider": "football_data_org",
                 "provider_season_id": "2017::2526",
                 "season_name": "2026-08-08",
@@ -6885,7 +7366,7 @@
               ]
             },
             {
-              "observation_count": 12,
+              "observation_count": 8,
               "provider": "football_data_org",
               "provider_season_id": "2152::2466",
               "season_name": "2026-02-04",
@@ -6923,12 +7404,12 @@
             "competition_name": "Copa Libertadores",
             "competition_type": "CUP",
             "country": "South America",
-            "observation_count": 12,
+            "observation_count": 8,
             "provider": "football_data_org",
             "provider_competition_id": "2152",
             "seasons": [
               {
-                "observation_count": 12,
+                "observation_count": 8,
                 "provider": "football_data_org",
                 "provider_season_id": "2152::2466",
                 "season_name": "2026-02-04",
@@ -7083,13 +7564,17 @@
         "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
         "normalized_country": "spain",
         "normalized_name": "la liga",
-        "provider_count": 2,
+        "provider_count": 3,
         "providers": [
+          "api_ninjas",
           "bzzoiro",
           "openfootball"
         ],
         "season_evidence": {
           "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ],
             "bzzoiro": [
               2026
             ],
@@ -7098,6 +7583,15 @@
             ]
           },
           "season_records": [
+            {
+              "observation_count": 780,
+              "provider": "api_ninjas",
+              "provider_season_id": "laliga::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            },
             {
               "observation_count": 45,
               "provider": "bzzoiro",
@@ -7123,6 +7617,25 @@
           "status": "cross_provider_start_year_overlap"
         },
         "sources": [
+          {
+            "competition_name": "La Liga",
+            "competition_type": null,
+            "country": "Spain",
+            "observation_count": 780,
+            "provider": "api_ninjas",
+            "provider_competition_id": "laliga",
+            "seasons": [
+              {
+                "observation_count": 780,
+                "provider": "api_ninjas",
+                "provider_season_id": "laliga::2026",
+                "season_name": "2026-27",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          },
           {
             "competition_name": "La Liga",
             "competition_type": null,
@@ -7964,6 +8477,69 @@
       {
         "canonical_mapping_created": false,
         "competition_names": [
+          "MLS"
+        ],
+        "competition_type_evidence": {
+          "status": "unknown_not_supplied",
+          "values": []
+        },
+        "countries": [
+          "United States and Canada"
+        ],
+        "identity_candidate_key": null,
+        "identity_candidate_key_status": "blocked_without_corroborated_competition_type",
+        "normalized_country": "united states and canada",
+        "normalized_name": "mls",
+        "provider_count": 1,
+        "providers": [
+          "api_ninjas"
+        ],
+        "season_evidence": {
+          "provider_start_years": {
+            "api_ninjas": [
+              2026
+            ]
+          },
+          "season_records": [
+            {
+              "observation_count": 60,
+              "provider": "api_ninjas",
+              "provider_season_id": "mls::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ],
+          "shared_start_years": [],
+          "status": "insufficient_provider_season_evidence"
+        },
+        "sources": [
+          {
+            "competition_name": "MLS",
+            "competition_type": null,
+            "country": "United States and Canada",
+            "observation_count": 60,
+            "provider": "api_ninjas",
+            "provider_competition_id": "mls",
+            "seasons": [
+              {
+                "observation_count": 60,
+                "provider": "api_ninjas",
+                "provider_season_id": "mls::2026",
+                "season_name": "2026",
+                "start_years": [
+                  2026
+                ]
+              }
+            ]
+          }
+        ],
+        "status": "single_provider_only"
+      },
+      {
+        "canonical_mapping_created": false,
+        "competition_names": [
           "Club Friendlies"
         ],
         "competition_type_evidence": {
@@ -8025,7 +8601,7 @@
         "status": "single_provider_only"
       }
     ],
-    "corroborated_competition_count": 14,
+    "corroborated_competition_count": 15,
     "country_unscoped_source_count": 29,
     "country_unscoped_sources": [
       {
@@ -8581,14 +9157,1424 @@
       }
     ],
     "method": "exact_normalized_competition_name_and_country",
-    "provider_count": 5,
+    "provider_count": 6,
     "provider_links_created": 0,
-    "single_provider_competition_count": 74
+    "single_provider_competition_count": 75
   },
   "providers": {
     "api_ninjas": {
-      "reason": "API Ninjas free-plan non-commercial-use confirmation is required.",
-      "status": "skipped"
+      "categories": {
+        "leagues": {
+          "candidate_count": 8,
+          "candidates": [
+            {
+              "canonical_entity_id": "sportmonks:564",
+              "canonical_name": "La Liga",
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "laliga",
+              "provider_name": "La Liga",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:8",
+              "canonical_name": "Premier League",
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "epl",
+              "provider_name": "Premier League",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:384",
+              "canonical_name": "Serie A",
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "seriea",
+              "provider_name": "Serie A",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Germany",
+              "provider_entity_id": "bundesliga",
+              "provider_name": "Bundesliga",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "ucl",
+              "provider_name": "Champions League",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "uel",
+              "provider_name": "Europa League",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "France",
+              "provider_entity_id": "ligue1",
+              "provider_name": "Ligue 1",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "league",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "United States and Canada",
+              "provider_entity_id": "mls",
+              "provider_name": "MLS",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            }
+          ],
+          "candidates_truncated": false,
+          "manual_review_candidate_count": 3,
+          "status_counts": {
+            "candidate_requires_manual_approval": 3,
+            "no_exact_contextual_match": 5
+          }
+        },
+        "seasons": {
+          "candidate_count": 8,
+          "candidates": [
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "mls::2026",
+              "provider_name": "2026",
+              "provider_parent_id": "mls",
+              "provider_parent_name": "MLS",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "bundesliga::2026",
+              "provider_name": "2026-27",
+              "provider_parent_id": "bundesliga",
+              "provider_parent_name": "Bundesliga",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "epl::2026",
+              "provider_name": "2026-27",
+              "provider_parent_id": "epl",
+              "provider_parent_name": "Premier League",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "laliga::2026",
+              "provider_name": "2026-27",
+              "provider_parent_id": "laliga",
+              "provider_parent_name": "La Liga",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "ligue1::2026",
+              "provider_name": "2026-27",
+              "provider_parent_id": "ligue1",
+              "provider_parent_name": "Ligue 1",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "seriea::2026",
+              "provider_name": "2026-27",
+              "provider_parent_id": "seriea",
+              "provider_parent_name": "Serie A",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "ucl::2026",
+              "provider_name": "2026-27",
+              "provider_parent_id": "ucl",
+              "provider_parent_name": "Champions League",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "season",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": null,
+              "provider_entity_id": "uel::2026",
+              "provider_name": "2026-27",
+              "provider_parent_id": "uel",
+              "provider_parent_name": "Europa League",
+              "reason": "A verified provider-competition to canonical-competition link is required first.",
+              "status": "parent_competition_unmapped"
+            }
+          ],
+          "candidates_truncated": false,
+          "manual_review_candidate_count": 0,
+          "status_counts": {
+            "parent_competition_unmapped": 8
+          }
+        },
+        "teams": {
+          "candidate_count": 151,
+          "candidates": [
+            {
+              "canonical_entity_id": "sportmonks:113",
+              "canonical_name": "AC Milan",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-ac-milan",
+              "provider_name": "AC Milan",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:52",
+              "canonical_name": "AFC Bournemouth",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-afc-bournemouth",
+              "provider_name": "AFC Bournemouth",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:19",
+              "canonical_name": "Arsenal",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-arsenal",
+              "provider_name": "Arsenal",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:15",
+              "canonical_name": "Aston Villa",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-aston-villa",
+              "provider_name": "Aston Villa",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:708",
+              "canonical_name": "Atalanta",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-atalanta",
+              "provider_name": "Atalanta",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:13258",
+              "canonical_name": "Athletic Club",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-athletic-club",
+              "provider_name": "Athletic Club",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:8513",
+              "canonical_name": "Bologna",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-bologna",
+              "provider_name": "Bologna",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:236",
+              "canonical_name": "Brentford",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-brentford",
+              "provider_name": "Brentford",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:78",
+              "canonical_name": "Brighton & Hove Albion",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-brighton-hove-albion",
+              "provider_name": "Brighton & Hove Albion",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:585",
+              "canonical_name": "Cagliari",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-cagliari",
+              "provider_name": "Cagliari",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:18",
+              "canonical_name": "Chelsea",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-chelsea",
+              "provider_name": "Chelsea",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:268",
+              "canonical_name": "Como",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-como",
+              "provider_name": "Como",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:117",
+              "canonical_name": "Coventry City",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-coventry-city",
+              "provider_name": "Coventry City",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:51",
+              "canonical_name": "Crystal Palace",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-crystal-palace",
+              "provider_name": "Crystal Palace",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:1099",
+              "canonical_name": "Elche",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-elche",
+              "provider_name": "Elche",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:528",
+              "canonical_name": "Espanyol",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-espanyol",
+              "provider_name": "Espanyol",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:13",
+              "canonical_name": "Everton",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-everton",
+              "provider_name": "Everton",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:109",
+              "canonical_name": "Fiorentina",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-fiorentina",
+              "provider_name": "Fiorentina",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:11",
+              "canonical_name": "Fulham",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-fulham",
+              "provider_name": "Fulham",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:102",
+              "canonical_name": "Genoa",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-genoa",
+              "provider_name": "Genoa",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:106",
+              "canonical_name": "Getafe",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-getafe",
+              "provider_name": "Getafe",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:22",
+              "canonical_name": "Hull City",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-hull-city",
+              "provider_name": "Hull City",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:116",
+              "canonical_name": "Ipswich Town",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-ipswich-town",
+              "provider_name": "Ipswich Town",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:625",
+              "canonical_name": "Juventus",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-juventus",
+              "provider_name": "Juventus",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:43",
+              "canonical_name": "Lazio",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-lazio",
+              "provider_name": "Lazio",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:7790",
+              "canonical_name": "Lecce",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-lecce",
+              "provider_name": "Lecce",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:71",
+              "canonical_name": "Leeds United",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-leeds-united",
+              "provider_name": "Leeds United",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:3457",
+              "canonical_name": "Levante",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-levante",
+              "provider_name": "Levante",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:8",
+              "canonical_name": "Liverpool",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-liverpool",
+              "provider_name": "Liverpool",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:9",
+              "canonical_name": "Manchester City",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-manchester-city",
+              "provider_name": "Manchester City",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:14",
+              "canonical_name": "Manchester United",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-manchester-united",
+              "provider_name": "Manchester United",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:126",
+              "canonical_name": "M\u00e1laga",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-malaga",
+              "provider_name": "M\u00e1laga",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:597",
+              "canonical_name": "Napoli",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-napoli",
+              "provider_name": "Napoli",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:20",
+              "canonical_name": "Newcastle United",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-newcastle-united",
+              "provider_name": "Newcastle United",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:63",
+              "canonical_name": "Nottingham Forest",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-nottingham-forest",
+              "provider_name": "Nottingham Forest",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:459",
+              "canonical_name": "Osasuna",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-osasuna",
+              "provider_name": "Osasuna",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:398",
+              "canonical_name": "Parma",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-parma",
+              "provider_name": "Parma",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:9818",
+              "canonical_name": "Racing Santander",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-racing-santander",
+              "provider_name": "Racing Santander",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:377",
+              "canonical_name": "Rayo Vallecano",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-rayo-vallecano",
+              "provider_name": "Rayo Vallecano",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:485",
+              "canonical_name": "Real Betis",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-real-betis",
+              "provider_name": "Real Betis",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:3468",
+              "canonical_name": "Real Madrid",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-real-madrid",
+              "provider_name": "Real Madrid",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:594",
+              "canonical_name": "Real Sociedad",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-real-sociedad",
+              "provider_name": "Real Sociedad",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:2714",
+              "canonical_name": "Sassuolo",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-sassuolo",
+              "provider_name": "Sassuolo",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:676",
+              "canonical_name": "Sevilla",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-sevilla",
+              "provider_name": "Sevilla",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:3",
+              "canonical_name": "Sunderland",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-sunderland",
+              "provider_name": "Sunderland",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:613",
+              "canonical_name": "Torino",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-torino",
+              "provider_name": "Torino",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:6",
+              "canonical_name": "Tottenham Hotspur",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "England",
+              "provider_entity_id": "soccer-tottenham-hotspur",
+              "provider_name": "Tottenham Hotspur",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:346",
+              "canonical_name": "Udinese",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-udinese",
+              "provider_name": "Udinese",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:214",
+              "canonical_name": "Valencia",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-valencia",
+              "provider_name": "Valencia",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": "sportmonks:3477",
+              "canonical_name": "Villarreal",
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": "exact_name_and_country_or_parent",
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-villarreal",
+              "provider_name": "Villarreal",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "Exact normalized name and required country/parent context match; explicit review is still mandatory.",
+              "status": "candidate_requires_manual_approval"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Germany",
+              "provider_entity_id": "soccer-1-fc-union-berlin",
+              "provider_name": "1. FC Union Berlin",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-aek-athens",
+              "provider_name": "AEK Athens",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "France",
+              "provider_entity_id": "soccer-aj-auxerre",
+              "provider_name": "AJ Auxerre",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-alaves",
+              "provider_name": "Alav\u00e9s",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-anderlecht",
+              "provider_name": "Anderlecht",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "France",
+              "provider_entity_id": "soccer-angers",
+              "provider_name": "Angers",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-ararat-armenia",
+              "provider_name": "Ararat-Armenia",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "France",
+              "provider_entity_id": "soccer-as-monaco",
+              "provider_name": "AS Monaco",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Italy",
+              "provider_entity_id": "soccer-as-roma",
+              "provider_name": "AS Roma",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-atletico-madrid",
+              "provider_name": "Atl\u00e9tico Madrid",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-az-alkmaar",
+              "provider_name": "AZ Alkmaar",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-barcelona",
+              "provider_name": "Barcelona",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Germany",
+              "provider_entity_id": "soccer-bayer-leverkusen",
+              "provider_name": "Bayer Leverkusen",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Germany",
+              "provider_entity_id": "soccer-bayern-munich",
+              "provider_name": "Bayern Munich",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-benfica",
+              "provider_name": "Benfica",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-besiktas",
+              "provider_name": "Besiktas",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-bodo-glimt",
+              "provider_name": "Bodo/Glimt",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Germany",
+              "provider_entity_id": "soccer-borussia-dortmund",
+              "provider_name": "Borussia Dortmund",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Germany",
+              "provider_entity_id": "soccer-borussia-monchengladbach",
+              "provider_name": "Borussia M\u00f6nchengladbach",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "France",
+              "provider_entity_id": "soccer-brest",
+              "provider_name": "Brest",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Spain",
+              "provider_entity_id": "soccer-celta-vigo",
+              "provider_name": "Celta Vigo",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-celtic",
+              "provider_name": "Celtic",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "United States and Canada",
+              "provider_entity_id": "soccer-charlotte-fc",
+              "provider_name": "Charlotte FC",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "United States and Canada",
+              "provider_entity_id": "soccer-chicago-fire-fc",
+              "provider_name": "Chicago Fire FC",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            },
+            {
+              "canonical_entity_id": null,
+              "canonical_name": null,
+              "canonical_parent_id": null,
+              "entity_type": "team",
+              "match_method": null,
+              "provider": "api_ninjas",
+              "provider_country": "Europe",
+              "provider_entity_id": "soccer-club-brugge",
+              "provider_name": "Club Brugge",
+              "provider_parent_id": null,
+              "provider_parent_name": null,
+              "reason": "No exact name plus country/parent-context match; no link is proposed.",
+              "status": "no_exact_contextual_match"
+            }
+          ],
+          "candidates_truncated": true,
+          "manual_review_candidate_count": 50,
+          "status_counts": {
+            "candidate_requires_manual_approval": 50,
+            "no_exact_contextual_match": 101
+          }
+        }
+      },
+      "existing_link_counts": {
+        "leagues": 0,
+        "seasons": 0,
+        "teams": 0
+      },
+      "observation_count": 4245,
+      "snapshot_count": 3,
+      "source_entity_counts": {
+        "leagues": 8,
+        "seasons": 8,
+        "teams": 151
+      },
+      "status": "ok"
     },
     "bzzoiro": {
       "categories": {
@@ -11078,7 +13064,7 @@
           }
         },
         "teams": {
-          "candidate_count": 177,
+          "candidate_count": 175,
           "candidates": [
             {
               "canonical_entity_id": "sportmonks:113",
@@ -11492,7 +13478,7 @@
               "entity_type": "team",
               "match_method": null,
               "provider": "football_data_org",
-              "provider_country": "",
+              "provider_country": "Germany",
               "provider_entity_id": "18",
               "provider_name": "Borussia M\u00f6nchengladbach",
               "provider_parent_id": null,
@@ -11535,7 +13521,7 @@
           "manual_review_candidate_count": 5,
           "status_counts": {
             "candidate_requires_manual_approval": 5,
-            "no_exact_contextual_match": 172
+            "no_exact_contextual_match": 170
           }
         }
       },
@@ -11544,12 +13530,12 @@
         "seasons": 0,
         "teams": 0
       },
-      "observation_count": 652,
+      "observation_count": 654,
       "snapshot_count": 3,
       "source_entity_counts": {
         "leagues": 10,
         "seasons": 10,
-        "teams": 177
+        "teams": 175
       },
       "status": "ok"
     },
