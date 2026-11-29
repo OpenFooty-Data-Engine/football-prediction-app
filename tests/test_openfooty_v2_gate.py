@@ -63,7 +63,7 @@ class OpenFootyV2GateTests(unittest.TestCase):
         data["preflight_response"]["request_id"] = "different-request"
         data["workflow_run"]["conclusion"] = "failure"
         assessed = self.assess(data)
-        self.assertIn("openfooty_preflight_request_id_missing", assessed["blockers"])
+        self.assertIn("openfooty_v2_contract_validation_failed:OpenFootyV2ContractError", assessed["blockers"])
         self.assertIn("openfooty_workflow_run_not_confirmed_success", assessed["blockers"])
 
     def test_gate_does_not_mutate_v2_payload(self):
