@@ -66,10 +66,10 @@ def _assess_openfooty_v2_prediction_action(
         if not selection_ready:
             blockers.append("openfooty_fixture_selection_not_ready")
             selection_blockers.append("openfooty_fixture_selection_not_ready")
-    else:
-        selection_blockers.append("openfooty_v2_response_not_validated")
         if response.get("prediction_action_ready") is not True:
             blockers.append("openfooty_v2_prediction_action_not_approved")
+    else:
+        selection_blockers.append("openfooty_v2_response_not_validated")
 
     # V2 carries evidence and identity, but no approved seven-component score
     # vector. Keep standard prediction execution disabled until that evidence
