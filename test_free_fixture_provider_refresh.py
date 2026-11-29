@@ -89,9 +89,7 @@ class FreeFixtureProviderRefreshTests(unittest.TestCase):
         )
         bzz_cls.assert_not_called()
 
-    def test_terms_acknowledgements_are_required_before_restricted_provider_collection(self):
-        from unittest.mock import patch
-
+    def test_api_ninjas_collection_requires_only_its_credential(self):
         with (
             patch("free_fixture_provider_refresh.OpenLigaDBAdapter") as openliga_cls,
             patch("free_fixture_provider_refresh.OpenFootballAdapter") as openfootball_cls,
@@ -102,6 +100,7 @@ class FreeFixtureProviderRefreshTests(unittest.TestCase):
             openliga_cls.return_value.__enter__.return_value.discover_scopes.return_value = []
             openfootball_cls.return_value.__enter__.return_value.discover_season_files.return_value = []
             livescore_cls.return_value.leagues.return_value = []
+            collect_ninjas.return_value = {"provider": "api_ninjas", "archived": True}
             report = refresh_free_fixture_sources(
                 "provider-db",
                 today=datetime(2026, 11, 11, tzinfo=timezone.utc),
@@ -110,20 +109,22 @@ class FreeFixtureProviderRefreshTests(unittest.TestCase):
             )
 
         collect_highlightly.assert_not_called()
-        collect_ninjas.assert_not_called()
+        collect_ninjas.assert_called_once()
         self.assertIn("non-betting-use confirmation is missing", report["providers"]["highlightly"]["skipped"])
-        self.assertIn("non-commercial-use confirmation is missing", report["providers"]["api_ninjas"]["skipped"])
+        self.assertTrue(report["providers"]["api_ninjas"]["readiness"]["collection_enabled"])
 
 
-    def test_readiness_report_identifies_each_missing_acknowledgement_without_exposing_keys(self):
+    def test_readiness_report_identifies_missing_credentials_without_exposing_keys(self):
         with (
             patch("free_fixture_provider_refresh.OpenLigaDBAdapter") as openliga_cls,
             patch("free_fixture_provider_refresh.OpenFootballAdapter") as openfootball_cls,
             patch("free_fixture_provider_refresh.LiveScoreFootballClient") as livescore_cls,
+            patch("free_fixture_provider_refresh.collect_api_ninjas_observations") as collect_ninjas,
         ):
             openliga_cls.return_value.__enter__.return_value.discover_scopes.return_value = []
             openfootball_cls.return_value.__enter__.return_value.discover_season_files.return_value = []
             livescore_cls.return_value.leagues.return_value = []
+            collect_ninjas.return_value = {"provider": "api_ninjas", "archived": True}
             report = refresh_free_fixture_sources(
                 "provider-db",
                 today=datetime(2026, 11, 11, tzinfo=timezone.utc),
@@ -132,7 +133,7 @@ class FreeFixtureProviderRefreshTests(unittest.TestCase):
                 highlightly_terms_acknowledged=True,
                 highlightly_non_betting_confirmed=False,
                 api_ninjas_terms_acknowledged=False,
-                api_ninjas_noncommercial_confirmed=True,
+                api_ninjas_noncommercial_confirmed=False,
             )
         highlightly = report["providers"]["highlightly"]
         ninjas = report["providers"]["api_ninjas"]
@@ -141,9 +142,9 @@ class FreeFixtureProviderRefreshTests(unittest.TestCase):
         self.assertFalse(highlightly["readiness"]["non_betting_use_confirmed"])
         self.assertFalse(highlightly["readiness"]["collection_enabled"])
         self.assertIn("non-betting-use confirmation is missing", highlightly["skipped"])
-        self.assertFalse(ninjas["readiness"]["terms_acknowledged"])
-        self.assertTrue(ninjas["readiness"]["noncommercial_use_confirmed"])
-        self.assertIn("provider terms acknowledgement is missing", ninjas["skipped"])
+        self.assertTrue(ninjas["readiness"]["credential_configured"])
+        self.assertTrue(ninjas["readiness"]["collection_enabled"])
+        collect_ninjas.assert_called_once()
         serialized = json.dumps(report)
         self.assertNotIn("do-not-report-this-key", serialized)
         self.assertNotIn("also-do-not-report-this-key", serialized)
