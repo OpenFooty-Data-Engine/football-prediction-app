@@ -4192,8 +4192,17 @@ try:
             _upload_report_once("prediction_readiness", component_readiness)
         except Exception as readiness_report_error:
             st.warning("Readiness decision could not be archived: " f"{type(readiness_report_error).__name__}.")
-        openfooty_prediction_gate = assess_openfooty_prediction_action(
-            fixture_provider=(
+        try:
+            openfooty_gate_freshness_limits = load_openfooty_freshness_limits(
+                os.environ, st.secrets
+            )
+        except Exception as openfooty_freshness_error:
+            openfooty_gate_freshness_limits = {}
+            st.warning(
+                "OpenFooty freshness settings are invalid; its prediction gate will fail closed: "
+                f"{type(openfooty_freshness_error).__name__}."
+            )
+        openfooty_prediction_gate = assess_openfooty_prediction_action(            fixture_provider=(
                 selected_fixture_provider
                 or (prediction_fixture or {}).get("source_provider")
             ),
@@ -4202,9 +4211,7 @@ try:
                 or None
             ),
             data_result=st.session_state.get("openfooty_fixture_data_result"),
-            freshness_limits_hours=load_openfooty_freshness_limits(
-                os.environ, st.secrets
-            ),
+            freshness_limits_hours=openfooty_gate_freshness_limits,
             now_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         )
         component_readiness["openfooty_prediction_gate"] = openfooty_prediction_gate
