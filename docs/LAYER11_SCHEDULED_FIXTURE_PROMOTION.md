@@ -1,8 +1,11 @@
 # Scheduled Layer 11 fixture promotion
 
 The six-hour fixture workflow can automatically promote cross-provider fixtures
-after the owner has explicitly approved the provider entity crosswalks and
-reviewed each provider's terms. This is deliberately opt-in.
+after the owner has explicitly approved provider entity crosswalks and each
+provider's technical promotion gates pass. Provider-level auto-promotion remains
+opt-in. API Ninjas use is authorized by the project owner for all intended
+project uses; it does not require a separate terms or non-commercial-use
+acknowledgement in this application.
 
 ## Default behavior
 
@@ -26,10 +29,9 @@ use is permitted:
   `FREE_FIXTURE_TERMS_ACK_OPENFOOTBALL=true`.
 - `FREE_FIXTURE_AUTO_PROMOTE_BZZOIRO=true` and
   `FREE_FIXTURE_TERMS_ACK_BZZOIRO=true`.
-- `FREE_FIXTURE_AUTO_PROMOTE_API_NINJAS=true`,
-  `FREE_FIXTURE_TERMS_ACK_API_NINJAS=true`, and
-  `FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS=true` only if the app and this
-  use are non-commercial under the free-plan terms.
+- `FREE_FIXTURE_AUTO_PROMOTE_API_NINJAS=true` — the independent API Ninjas
+  auto-promotion switch. No API Ninjas terms/non-commercial acknowledgement
+  variables are required under the project owner's authorization.
 - Open Matchday additionally requires
   `FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY=true`; it remains disabled
   unless its non-commercial licence is explicitly accepted.
@@ -44,7 +46,9 @@ because several providers reuse a season ID such as `2026` across leagues. The r
 already explicitly saved in CockroachDB (using the latest three observation snapshots) and reuses the existing checks for
 provider freshness, scheduled status, timezone-aware kickoff, seven-day
 window, exact league/season/home-team/away-team identity, canonical conflicts,
-and provider licence acknowledgements.
+and the applicable provider-specific acknowledgement gates. API Ninjas skips
+the former terms/non-commercial acknowledgement gate by owner authorization;
+all fixture identity, freshness, schedule and conflict checks still apply.
 
 Fixtures passing those checks are written to the canonical CockroachDB
 repository and then additively staged in the Neon upcoming-fixture catalogue.
@@ -58,6 +62,6 @@ TVD and model inference are unchanged.
 ## Provider terms gates
 
 - Highlightly fixture collection, crosswalk review, promotion and result verification are disabled unless both `FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY` and `HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED` are explicitly set. The second setting must only be enabled when the app will not use its data to support betting or wagering.
-- API Ninjas free-plan collection, crosswalk review, promotion and result verification require both `FREE_FIXTURE_TERMS_ACK_API_NINJAS` and `FREE_FIXTURE_NONCOMMERCIAL_ACK_API_NINJAS`.
+- API Ninjas collection, crosswalk review, promotion and result verification are enabled under the project owner's authorization. The API key and independent provider/global auto-promotion switches remain separate technical controls; identity, freshness, timezone, lifecycle and conflict checks are unchanged.
 - Open Matchday crosswalk review, promotion and result verification require both `FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY` and `FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY`; its collection remains disabled pending the licence review.
-- Coverage reports exclude providers whose required use acknowledgements are absent, so archived observations do not inflate the production-eligible fixture target.
+- Coverage reports exclude providers whose applicable acknowledgement gates are absent. API Ninjas is included under the project owner's authorization; its observations still count only when they pass the same technical freshness, schedule, identity and data-quality filters.
