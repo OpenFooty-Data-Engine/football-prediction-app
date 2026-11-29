@@ -18,6 +18,17 @@ AWAY_ID = "10000000-0000-4000-8000-000000000002"
 REQUEST_ID = "request:openfooty:20261129:0001"
 
 
+def history_provenance(record_id):
+    return {
+        "source_id": "provider-a", "source_record_id": record_id,
+        "source_url": "https://example.org/history",
+        "retrieved_at_utc": "2026-11-11T08:00:00Z",
+        "source_updated_at_utc": None, "payload_sha256": None,
+        "parser_version": "parser-v1", "validation_status": "accepted",
+        "raw_evidence_ref": None,
+    }
+
+
 def payload():
     return {
         "contract_version": "openfooty-prediction-data-v2",
@@ -68,14 +79,27 @@ def payload():
         "team_profiles": {
             "home": {
                 "canonical_team_id": HOME_ID, "team_name": "Home FC",
+                "profile_version": "openfooty-canonical-team-history-profile-v1",
+                "history_match_count": 1, "history_complete": False,
                 "recent_matches": [{
-                    "fixture_id": "history-1", "goals_for": 2,
-                    "goals_against": 1, "opponent_strength": None,
+                    "source_fixture_id": "history-1",
+                    "kickoff_at_utc": "2026-11-10T15:00:00Z",
+                    "venue": "home", "canonical_opponent_id": AWAY_ID,
+                    "opponent_name": "Away FC", "goals_for": 2,
+                    "goals_against": 1, "statistics": {},
+                    "source_provenance": [
+                        history_provenance("fixture-1"), history_provenance("result-1")
+                    ],
                 }],
-                "availability": None, "source_provenance": [],
+                "availability": None,
+                "source_provenance": [
+                    history_provenance("fixture-1"), history_provenance("result-1")
+                ],
             },
             "away": {
                 "canonical_team_id": AWAY_ID, "team_name": "Away FC",
+                "profile_version": "openfooty-canonical-team-history-profile-v1",
+                "history_match_count": 0, "history_complete": False,
                 "recent_matches": [], "availability": None, "source_provenance": [],
             },
         },
@@ -123,11 +147,9 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
                 "goals_for": 2,
                 "goals_against": 1,
                 "statistics": {"Shots": 12.0},
-                "source_provenance": [{
-                    "source_id": "provider-a",
-                    "source_record_id": "result-001",
-                    "retrieved_at_utc": "2026-11-11T08:00:00Z",
-                }],
+                "source_provenance": [
+                    history_provenance("fixture-001"), history_provenance("result-001")
+                ],
             },
             {
                 "source_fixture_id": "past-002",
@@ -138,10 +160,13 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
                 "goals_for": 0,
                 "goals_against": 0,
                 "statistics": {},
-                "source_provenance": [],
+                "source_provenance": [
+                    history_provenance("fixture-002"), history_provenance("result-002")
+                ],
             },
         ]
         source["team_profiles"]["home"]["recent_matches"] = history
+        source["team_profiles"]["home"]["history_match_count"] = len(history)
         source["diagnostics"]["missing_fields"] = [
             "team_profiles.home.history_fewer_than_10_verified_completed_matches"
         ]
@@ -159,6 +184,29 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         self.assertEqual(mapped["diagnostics"]["blockers"], ["team_profiles_home_history_incomplete"])
         for field in mapped["model_score_fields_unavailable_from_v2"]:
             self.assertIsNone(mapped["profiles"]["home"][field])
+
+    def test_history_profile_schema_rejects_unknown_match_fields(self):
+        source = payload()
+        source["team_profiles"]["home"]["recent_matches"][0]["opponent_strength"] = 0.9
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+    def test_history_profile_semantics_reject_inconsistent_count(self):
+        source = payload()
+        source["team_profiles"]["home"]["history_match_count"] = 10
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+    def test_history_profile_semantics_reject_non_chronological_matches(self):
+        source = payload()
+        first = copy.deepcopy(source["team_profiles"]["home"]["recent_matches"][0])
+        second = copy.deepcopy(first)
+        second["source_fixture_id"] = "history-2"
+        second["kickoff_at_utc"] = "2026-11-09T15:00:00Z"
+        source["team_profiles"]["home"]["recent_matches"] = [first, second]
+        source["team_profiles"]["home"]["history_match_count"] = 2
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
 
     def test_missing_model_scores_remain_null(self):
         mapped = adapt_openfooty_v2_response_to_model_profiles(
