@@ -22,7 +22,7 @@ def report():
         "contract_version": CONTRACT_VERSION,
         "request_id": REQUEST_ID,
         "generated_at_utc": NOW,
-        "source_calendar_window": WINDOW,
+        "source_calendar_window": dict(WINDOW),
         "scope": {"competition_ids": ["league-1"], "season_ids": ["season-2026"]},
         "engine_report_ref": "run:123/artifact:artifact-1",
         "engine_report_version": "openfooty-adapter-governance-v1",
