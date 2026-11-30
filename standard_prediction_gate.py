@@ -187,6 +187,11 @@ def assess_standard_prediction_action(
         or component_readiness.get("eligible") is not True
     ):
         blockers.append("model_component_readiness_not_eligible")
+    if (
+        not isinstance(engine_competition_gate, Mapping)
+        or engine_competition_gate.get("prediction_ready") is not True
+    ):
+        blockers.append("engine_competition_season_not_prediction_ready")
 
     unique_blockers = sorted(set(blockers))
     enabled = not unique_blockers
