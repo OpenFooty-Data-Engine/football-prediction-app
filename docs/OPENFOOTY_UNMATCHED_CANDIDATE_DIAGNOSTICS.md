@@ -20,7 +20,7 @@ cannot be used as app v2 selection catalogues.
 
 When the user refreshes the OpenFooty v2 fixture search, the app dispatches a
 second engine workflow using the same `request_id`. It supplies the exact
-UTC-date search window and explicit source competition/season scope arrays.
+UTC-date search window and the current all-scope request (empty source competition/season filters).
 The engine workflow reads only the latest successful retained offline fixture
 review packet; it does not run collectors or contact football providers.
 
