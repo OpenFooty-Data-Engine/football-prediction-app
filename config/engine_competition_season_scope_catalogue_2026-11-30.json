@@ -2,7 +2,7 @@
   "schema_version": 1,
   "report_type": "competition_season_scope_catalogue",
   "catalogue_version": "openfooty-official-competition-season-scope-v1",
-  "generated_at_utc": "2026-11-30T10:35:54Z",
+  "generated_at_utc": "2026-11-30T16:22:27.399Z",
   "source_files": {
     "official_competition_catalogue": {
       "path": "data/identity/official_competition_source_catalog_2026-11-29.v1.json",
@@ -14,15 +14,15 @@
     },
     "identity_registry": {
       "path": "data/identity/openfootball_seed_2026-11-29/identity_registry.v1.snapshot.json",
-      "git_blob_sha1": "c72c96cdee91c9e9bff695d258f8ca4fe79a38a4"
+      "git_blob_sha1": "092dc0abcadf6316fa218336a1f967c38a86b446"
     },
     "official_identity_decisions": {
       "path": "data/identity/openfootball_seed_2026-11-29/official_club_profile_decisions.v1.json",
-      "git_blob_sha1": "e6351ee55377e2230c99a868224ab721f9f62b79"
+      "git_blob_sha1": "c5276e81c4cf4acc336f186593da0e731d6ef4fe"
     },
     "model_readiness": {
       "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
-      "git_blob_sha1": "dca3f5166eea491647c8817a537daeb518d34a89"
+      "git_blob_sha1": "eb7f8797cb6d9195bfc745c9f72ee01be7170c20"
     }
   },
   "summary": {
@@ -30,8 +30,8 @@
     "official_team_memberships": 156,
     "confirmed_memberships": 156,
     "all_memberships_confirmed": true,
-    "identity_reviewed_teams": 7,
-    "identity_unreviewed_teams": 149,
+    "identity_reviewed_teams": 8,
+    "identity_unreviewed_teams": 148,
     "approved_provider_api_links": 0,
     "competition_seasons_prediction_ready": 0
   },
@@ -236,9 +236,11 @@
         "official_name_mismatches": 0
       },
       "team_identity": {
-        "reviewed": 0,
-        "unreviewed": 20,
-        "reviewed_canonical_team_ids": [],
+        "reviewed": 1,
+        "unreviewed": 19,
+        "reviewed_canonical_team_ids": [
+          "bfd7eee0-f4d0-47e4-af7a-0ace47b8fb4b"
+        ],
         "provider_api_links_approved": 0,
         "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
       },
