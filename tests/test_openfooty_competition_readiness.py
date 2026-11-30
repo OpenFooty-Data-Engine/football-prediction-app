@@ -10,7 +10,7 @@ from openfooty_competition_readiness import (
 from openfooty_v2_catalogue import OpenFootyV2CatalogueError
 
 EXAMPLE = (
-    Path(__file__).resolve().parent
+    Path(__file__).resolve().parents[1]
     / "contracts"
     / "examples"
     / "fixture-selection-catalogue.v2.example.json"
