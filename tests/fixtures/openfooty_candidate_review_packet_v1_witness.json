@@ -1,0 +1,128 @@
+{
+  "capture_metadata": {
+    "source_repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
+    "source_workflow_run_id": 46323288484,
+    "source_workflow_artifact_id": 15335230775,
+    "source_artifact_name": "openfooty-fixture-candidate-review-46323288484",
+    "captured_from_file": "fixture_candidate_review_packet.json",
+    "captured_packet_item_count": 30,
+    "note": "One exact item retained as a contract witness from the 30-item packet; this is not a complete copy of the packet."
+  },
+  "packet": {
+    "contract_version": "openfooty-fixture-candidate-review-packet-v1",
+    "generated_at_utc": "2026-11-29T23:26:11Z",
+    "source_snapshot": {
+      "artifact_id": 15293800014,
+      "run_id": 46219666784,
+      "sha256": "06074761efd9c22bd2f5d5779460e55372bdc41d21966b2983daa51d3a9938f0"
+    },
+    "summary": {
+      "audit_report_id": "layer4_30_fixture_official_schedule_crosscheck",
+      "audit_checked_at": "2026-11-29",
+      "sample_size": 30,
+      "exact_source_fixture_rows_joined": 30,
+      "source_team_references_resolved": 60,
+      "official_fixture_identity_confirmed": 30,
+      "official_kickoff_time_verified": 29,
+      "broadcaster_time_only": 1,
+      "openfootball_clock_outcomes": {
+        "broadcaster_match": 1,
+        "match": 9,
+        "mismatch": 12,
+        "missing": 8
+      },
+      "canonical_fixture_ids_assigned": 0,
+      "canonical_team_ids_assigned": 0,
+      "schedule_lifecycle_approvals": 0,
+      "selection_ready_count": 0,
+      "provider_requests_attempted": 0,
+      "production_writes_performed": 0
+    },
+    "guardrails": {
+      "offline_only": true,
+      "source_rows_modified": false,
+      "canonical_fixture_mappings_created": 0,
+      "canonical_team_mappings_created": 0,
+      "schedule_lifecycle_approvals": 0,
+      "provider_requests_attempted": 0,
+      "production_writes_performed": 0,
+      "prediction_execution_enabled": false,
+      "model_or_prediction_state_changed": false
+    },
+    "items": [
+      {
+        "review_key": "openfooty_football_json:openfooty:fixture:1a383637c90265fef2fa",
+        "source_identity": {
+          "source_id": "openfootball_football_json",
+          "source_fixture_id": "openfootball:fixture:1a383637c90265fef2fa",
+          "source_record_hash": "b0bac2d4c0961cf50849f3bc162b0bfaf3d16ff5690696cf436136d533ffcbb2",
+          "source_url": "https://github.com/openfootball/football.json/blob/master/2026-27/en.2.json",
+          "retrieved_at_utc": "2026-11-29T03:17:32Z",
+          "parser_version": "2",
+          "artifact_id": 15293800014,
+          "artifact_sha256": "06074761efd9c22bd2f5d5779460e55372bdc41d21966b2983daa51d3a9938f0"
+        },
+        "source_fixture": {
+          "competition_id": "eng-championship",
+          "season_id": "eng-championship:2026-27",
+          "kickoff_date": "2026-11-29",
+          "kickoff_time_local": "12:00",
+          "kickoff_timezone": null,
+          "raw_status": "unknown",
+          "home_team": {
+            "source_team_id": "openfootball:team:e14e67fe0037cedd40e3",
+            "source_team_record_hash": "9f869aeb7cdd7e35bea83cf109e86d25dd438ecb9e3f96e7b725c1e7117710ce",
+            "source_name": "Swansea City AFC"
+          },
+          "away_team": {
+            "source_team_id": "openfootball:team:db10c912206e4acdbf9b",
+            "source_team_record_hash": "5ca2b49920be4b90bd7b015c4a10e6c6ac80494fd0933a723e7305e2a1e290fc",
+            "source_name": "Cardiff City FC"
+          }
+        },
+        "official_crosscheck": {
+          "fixture_identity_confirmed_by_audit": true,
+          "official_home_name": "Swansea City",
+          "official_away_name": "Cardiff City",
+          "official_source_id": "efl_2026-11-27",
+          "football_data_event_id": "561976",
+          "football_data_utc": "12:00",
+          "football_charts_clock": null,
+          "official_local_time": null,
+          "official_timezone": null,
+          "broadcaster_time_source_id": "sky_sports_2026-11-29",
+          "official_time_status": "broadcaster_time_only",
+          "openfootball_clock_result": "broadcaster_match",
+          "openfootball_difference_minutes": null
+        },
+        "identity_review": {
+          "review_status": "pending_manual_review",
+          "canonical_fixture_id": null,
+          "canonical_home_team_id": null,
+          "canonical_away_team_id": null,
+          "canonical_mappings_created": 0
+        },
+        "schedule_review": {
+          "review_status": "not_reviewed",
+          "lifecycle_status": "unknown",
+          "confirmation_status": "unconfirmed",
+          "current_schedule_reconfirmation_required": true
+        },
+        "selection_ready": false,
+        "blockers": [
+          "canonical_team_identity_links_not_reviewed",
+          "canonical_fixture_identity_not_reviewed",
+          "schedule_lifecycle_not_reviewed",
+          "current_schedule_reconfirmation_required",
+          "openfootball_kickoff_timezone_missing_or_unverified"
+        ],
+        "evidence_refs": [
+          "artifact:15293800014#processed/fixtures.csv",
+          "official-source:efl_2026-11-27",
+          "football-data-event:561976",
+          "broadcaster-source:sky_sports_2026-11-29"
+        ]
+      }
+    ]
+  }
+}
