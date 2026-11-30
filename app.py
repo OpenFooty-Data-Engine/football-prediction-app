@@ -1456,7 +1456,7 @@ with st.sidebar:
         )
     else:
         st.caption(
-            "Highlightly match-statistics, lineup and player-enrichment options are disabled until permitted non-betting use is confirmed."
+            "Highlightly source use is authorized by the project owner. These optional features remain disabled unless you opt in; credentials, quota and exact-fixture quality checks still apply."
         )
         cross_check_highlightly_details = False
         use_highlightly_statistics_fallback = False
