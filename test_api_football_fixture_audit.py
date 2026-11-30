@@ -98,15 +98,21 @@ class APIFootballFixtureAuditTests(unittest.TestCase):
         self.assertEqual(report["daily_fixture_counts_utc"]["2026-11-18"], 1)
         self.assertNotIn("2026-11-18", report["daily_target_shortfalls_utc"])
 
-    def test_audit_skips_without_explicit_data_use_acknowledgement(self):
-        client_factory = MagicMock()
+    def test_audit_does_not_require_a_separate_use_acknowledgement(self):
+        client = MagicMock()
+        client.__enter__.return_value = client
+        client.status.return_value = {
+            "requests": {"current": 1, "limit_day": 100},
+            "subscription": {"plan": "Free"},
+        }
+        client.last_fixture_request_count = 1
+        client.fixtures_by_date.return_value = []
         report = build_api_football_fixture_audit(
-            client_factory=client_factory, now=NOW,
+            client_factory=lambda: client, now=NOW, data_use_allowed=False,
         )
-        self.assertEqual(report["status"], "skipped")
-        self.assertEqual(report["requests_made"], 0)
-        self.assertIn("APISPORTS_DATA_USE_ALLOWED_CONFIRMED", report["skip_reason"])
-        client_factory.assert_not_called()
+        self.assertNotEqual(report["status"], "skipped")
+        client.status.assert_called_once()
+        self.assertGreater(report["requests_made"], 0)
 
     def test_naive_now_is_rejected(self):
         client = MagicMock()
