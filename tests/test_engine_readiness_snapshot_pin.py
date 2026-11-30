@@ -1,7 +1,10 @@
+import hashlib
 import json
 from pathlib import Path
 
-from engine_readiness_bridge import git_blob_sha
+
+def git_blob_sha(payload: bytes) -> str:
+    return hashlib.sha1(f"blob {len(payload)}\\0".encode("utf-8") + payload).hexdigest()
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "config/engine_readiness_snapshot_2026-11-30.json"
@@ -31,6 +34,8 @@ def test_vendored_engine_catalogue_matches_exact_engine_blob_pin():
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     expected = snapshot["source_files"]["competition_season_scope_catalogue"]["git_blob_sha"]
     assert git_blob_sha(CATALOGUE.read_bytes()) == expected
+    assert snapshot["source_files"]["layer7_semantic_registry"]["git_blob_sha"] == "77fade6630bb91dc3077d4ebc02d7ff5e093f048"
+    assert snapshot["source_files"]["layer7_official_source_lineage"]["git_blob_sha"] == "a42f5c00f5bd020576b6b86d54537c6ec530f7fa"
 
 
 def test_layer7_source_lineage_is_visible_and_never_approves_independence():
