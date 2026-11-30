@@ -1,4 +1,3 @@
-import json
 import unittest
 from pathlib import Path
 
@@ -100,8 +99,6 @@ class EngineCompetitionReadinessGateTests(unittest.TestCase):
         self.assertIn("engine_global_model_readiness_not_prediction_ready", result["blockers"])
 
     def test_engine_competition_row_not_ready_blocks(self):
-        result = self.assess()
-        result = self.assess()
         snapshot, catalogue, crosswalk, pin = inputs(row_ready=False)
         result = assess_engine_competition_readiness(
             snapshot, catalogue, crosswalk, pin,
