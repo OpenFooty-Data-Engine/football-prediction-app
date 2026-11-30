@@ -84,6 +84,7 @@ def assess_standard_prediction_action(
     selected_match_diagnostic: Mapping[str, Any] | None,
     input_quality_report: Mapping[str, Any] | None,
     component_readiness: Mapping[str, Any] | None,
+    engine_competition_gate: Mapping[str, Any] | None,
     now_utc: str | None = None,
 ) -> dict[str, Any]:
     """Allow prediction only with exact selected, future and fresh fixture evidence."""
@@ -199,6 +200,7 @@ def assess_standard_prediction_action(
         "fixture_readiness_status": readiness.get("status"),
         "fixture_source_freshness": freshness,
         "blockers": unique_blockers,
+        "engine_competition_gate": dict(engine_competition_gate or {}),
         "missing_data_imputed": False,
         "weights_redistributed": False,
         "model_invoked": False,
