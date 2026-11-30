@@ -181,6 +181,7 @@ jobs:
         run: |
           set -euo pipefail
           archive_dir="$GITHUB_WORKSPACE/diagnostics-reports"
+          mkdir -p "$archive_dir/reports"
           for report_dir in free_fixture_provider_refresh free_fixture_window_coverage free_fixture_auto_promotion free_fixture_crosswalk_audit; do
             source_dir="$GITHUB_WORKSPACE/reports/$report_dir"
             if [ -d "$source_dir" ]; then
@@ -191,7 +192,7 @@ jobs:
           cd "$archive_dir"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/free_fixture_provider_refresh reports/free_fixture_window_coverage reports/free_fixture_auto_promotion reports/free_fixture_crosswalk_audit
+          git add -A reports
           if ! git diff --cached --quiet; then
             git commit -m "diagnostics: archive upcoming fixture collection run ${{ github.run_id }}"
             git push origin HEAD:diagnostics-reports
