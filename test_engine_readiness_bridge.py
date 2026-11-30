@@ -147,6 +147,8 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         return {
             "schema_version": 1,
             "crosswalk_version": "app-to-openfooty-competition-season-v1",
+            "app_identity_namespace": "app_football_repository_v1",
+            "engine_identity_namespace": "openfooty-official-competition-catalogue-v1",
             "mappings": [{
                 "app_canonical_competition_id": "app-league-8",
                 "app_canonical_season_id": "app-season-28083",
@@ -165,6 +167,23 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         self.assertEqual(row["engine_competition_season_join"]["status"], "APPROVED_EXACT_JOIN")
         self.assertEqual(row["effective_status"], "not_ready")
         self.assertFalse(row["effective_prediction_ready"])
+
+
+    def test_exact_join_never_overrides_unscoped_engine_feature_readiness(self):
+        report = self.build(
+            app=app_report("prediction_ready"),
+            engine=snapshot("PREDICTION_READY"),
+            crosswalk=self.crosswalk(),
+        )
+        row = report["competitions"][0]
+        self.assertEqual(row["engine_competition_season_join"]["status"], "APPROVED_EXACT_JOIN")
+        self.assertEqual(row["engine_competition_season_feature_gate"], "blocked")
+        self.assertEqual(row["effective_status"], "not_ready")
+        self.assertFalse(row["effective_prediction_ready"])
+        self.assertIn(
+            "engine_competition_season_feature_evidence_not_prediction_ready",
+            row["effective_hard_blockers"],
+        )
 
     def test_pending_mapping_does_not_join(self):
         row = self.build(crosswalk=self.crosswalk("pending_review"))["competitions"][0]
