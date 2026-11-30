@@ -271,6 +271,9 @@ with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded
         if st.button("Refresh OpenFooty v2 fixtures", key="openfooty_catalogue_search_button"):
             of_client = None
             try:
+                st.session_state["openfooty_unmatched_candidate_pages"] = []
+                st.session_state.pop("openfooty_unmatched_candidate_error", None)
+                st.session_state.pop("openfooty_unmatched_candidate_result", None)
                 of_client = OpenFootyTriggerClient(openfooty_token, max_wait_seconds=180)
                 of_request_id = f"catalogue-{time.time_ns()}"
                 st.session_state["openfooty_catalogue_result"] = of_client.search_fixtures(
@@ -278,6 +281,21 @@ with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded
                     search_term=of_search_term,
                     window_days=int(of_window_days),
                 )
+                st.session_state["openfooty_unmatched_candidate_pages"] = []
+                st.session_state.pop("openfooty_unmatched_candidate_error", None)
+                st.session_state.pop("openfooty_unmatched_candidate_result", None)
+                try:
+                    unmatched_result = of_client.search_unmatched_candidates(
+                        request_id=of_request_id,
+                        search_term=of_search_term,
+                        window_days=int(of_window_days),
+                    )
+                    st.session_state["openfooty_unmatched_candidate_result"] = unmatched_result
+                    st.session_state["openfooty_unmatched_candidate_pages"] = [unmatched_result]
+                except Exception as unmatched_error:
+                    st.session_state["openfooty_unmatched_candidate_error"] = (
+                        f"{type(unmatched_error).__name__}: {unmatched_error}"
+                    )
                 st.session_state.pop("openfooty_catalogue_selected_fixture", None)
                 st.session_state.pop("openfooty_fixture_data_result", None)
             except Exception as of_error:
@@ -387,6 +405,101 @@ with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded
                     )
             for of_warning in of_diagnostics.get("warnings", []):
                 st.caption(f"V2 catalogue note: {of_warning}")
+
+        st.subheader("Unmatched-candidate diagnostics — read-only")
+        st.caption(
+            "Separate request-correlated report from the retained offline review packet. "
+            "Names are display labels only. These records never enter the fixture picker, "
+            "prediction inputs or ledger. Coverage is limited to the retained review packet, "
+            "not the complete live fixture catalogue."
+        )
+        unmatched_error = st.session_state.get("openfooty_unmatched_candidate_error")
+        unmatched_result = st.session_state.get("openfooty_unmatched_candidate_result")
+        if unmatched_error:
+            st.warning(
+                "Unmatched-candidate diagnostics are unavailable; this is not a zero-candidate result. "
+                + str(unmatched_error)
+            )
+        elif isinstance(unmatched_result, dict):
+            unmatched_pages = st.session_state.get("openfooty_unmatched_candidate_pages", [])
+            unmatched_report = unmatched_result.get("report", {})
+            unmatched_summary = unmatched_report.get("summary", {})
+            unmatched_pagination = unmatched_report.get("pagination", {})
+            unmatched_source = unmatched_report.get("retained_source_artifact", {})
+            st.caption(
+                f"Request {unmatched_report.get('request_id')} · "
+                f"{unmatched_report.get('source_calendar_window', {}).get('start_date')} to "
+                f"{unmatched_report.get('source_calendar_window', {}).get('end_date')} · "
+                f"retained review run {unmatched_source.get('run_id')} · "
+                f"artifact {unmatched_source.get('artifact_id')}"
+            )
+            st.metric("Unmatched candidates in retained review packet", unmatched_summary.get("total_unmatched", 0))
+            st.caption(
+                f"Page {unmatched_pagination.get('offset', 0) + 1 if unmatched_pagination.get('returned_count', 0) else 0} "
+                f"returned {unmatched_pagination.get('returned_count', 0)} of "
+                f"{unmatched_pagination.get('total_count', 0)} · "
+                f"{'complete' if unmatched_pagination.get('complete') else 'more pages available'} · "
+                f"payload SHA-256 {unmatched_report.get('payload_sha256', 'unavailable')}"
+            )
+            search_folded = of_search_term.strip().casefold()
+            for page_index, page_result in enumerate(unmatched_pages):
+                page_report = page_result.get("report", {})
+                page_candidates = page_report.get("candidates", [])
+                if search_folded:
+                    page_candidates = [
+                        candidate for candidate in page_candidates
+                        if search_folded in " ".join(str(value or "") for value in
+                            candidate.get("display_labels", {}).values()).casefold()
+                    ]
+                if page_candidates:
+                    st.dataframe(pd.DataFrame([
+                        {
+                            "Candidate": candidate.get("candidate_key"),
+                            "Home (label)": candidate.get("display_labels", {}).get("home"),
+                            "Away (label)": candidate.get("display_labels", {}).get("away"),
+                            "Source": candidate.get("source_namespace"),
+                            "Source fixture ID": candidate.get("source_native_fixture_id"),
+                            "Competition ID": candidate.get("source_competition_id"),
+                            "Season ID": candidate.get("source_season_id"),
+                            "Disposition": candidate.get("primary_disposition"),
+                            "Review": candidate.get("review_status"),
+                            "Blockers": "; ".join(candidate.get("blocker_codes", [])),
+                            "Evidence": "; ".join(candidate.get("source_evidence_refs", [])),
+                        }
+                        for candidate in page_candidates
+                    ]), use_container_width=True, hide_index=True)
+                elif page_report.get("candidates") and search_folded:
+                    st.info("No candidate display labels on this page match the current team search.")
+            if unmatched_pagination.get("complete") is False and unmatched_pagination.get("next_cursor"):
+                if st.button("Load next unmatched-candidate page", key="openfooty_unmatched_next_page"):
+                    next_client = None
+                    try:
+                        next_client = OpenFootyTriggerClient(openfooty_token, max_wait_seconds=180)
+                        next_result = next_client.search_unmatched_candidates(
+                            request_id=unmatched_report["request_id"],
+                            search_term=of_search_term,
+                            window_days=int(unmatched_report["source_calendar_window"]["window_days"]),
+                            calendar_window=unmatched_report["source_calendar_window"],
+                            scope=unmatched_report["scope"],
+                            cursor=unmatched_pagination["next_cursor"],
+                            source_artifact_id=str(
+                                unmatched_report["retained_source_artifact"]["artifact_id"]
+                            ),
+                        )
+                        st.session_state["openfooty_unmatched_candidate_pages"] = [
+                            *unmatched_pages, next_result
+                        ]
+                        st.session_state["openfooty_unmatched_candidate_result"] = next_result
+                    except Exception as next_error:
+                        st.error(
+                            "The next diagnostic page could not be loaded: "
+                            f"{type(next_error).__name__}: {next_error}"
+                        )
+                    finally:
+                        if next_client:
+                            next_client.close()
+        else:
+            st.info("Refresh OpenFooty v2 fixtures to request the separate unmatched-candidate report.")
 
         of_data_result = st.session_state.get("openfooty_fixture_data_result")
         if isinstance(of_data_result, dict):

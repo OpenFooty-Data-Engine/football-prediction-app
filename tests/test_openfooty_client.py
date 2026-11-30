@@ -379,6 +379,138 @@ class OpenFootyClientTests(unittest.TestCase):
             )
 
 
+
+    def test_unmatched_sidecar_dispatch_uses_same_request_and_exact_window(self):
+        class Response:
+            status_code = 204
+
+        class Session:
+            def __init__(self):
+                self.headers = {}
+                self.calls = []
+
+            def request(self, method, url, **kwargs):
+                self.calls.append((method, url, kwargs))
+                return Response()
+
+            def close(self):
+                pass
+
+        session = Session()
+        client = OpenFootyTriggerClient("test-token", session=session)
+        captured = {}
+        client._wait_for_unmatched_report = lambda **kwargs: captured.update(kwargs) or {"ok": True}
+        window = {
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-08",
+            "window_days": 7,
+        }
+        result = client.search_unmatched_candidates(
+            request_id="catalogue-20261201-001",
+            search_term="Arsenal",
+            window_days=7,
+            calendar_window=window,
+            cursor="offset:100",
+            source_artifact_id="2",
+        )
+        self.assertTrue(result["ok"])
+        method, url, kwargs = session.calls[0]
+        self.assertEqual(method, "POST")
+        self.assertTrue(url.endswith("/actions/workflows/unmatched-candidate-report.yml/dispatches"))
+        inputs = kwargs["json"]["inputs"]
+        request_payload = json.loads(inputs["request_json"])
+        self.assertEqual(inputs["request_id"], "catalogue-20261201-001")
+        self.assertEqual(request_payload["request_id"], inputs["request_id"])
+        self.assertEqual(request_payload["source_calendar_window"], window)
+        self.assertEqual(request_payload["cursor"], "offset:100")
+        self.assertEqual(request_payload["retained_source_artifact_id"], "2")
+        self.assertEqual(request_payload["search_term"], "Arsenal")
+        self.assertTrue(inputs["dispatch_id"].startswith("unmatched-"))
+        self.assertEqual(captured["calendar_window"], window)
+
+    def test_unmatched_sidecar_download_checks_contract_and_artifact_digest(self):
+        import hashlib
+
+        request_id = "catalogue-20261201-001"
+        window = {
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-08",
+            "window_days": 7,
+        }
+        scope = {"competition_ids": [], "season_ids": []}
+        source_hash = hashlib.sha256(b"source").hexdigest()
+        report = {
+            "contract_version": "openfooty-unmatched-candidate-report-v1",
+            "request_id": request_id,
+            "generated_at_utc": "2026-12-01T00:00:00Z",
+            "source_calendar_window": window,
+            "scope": scope,
+            "engine_report_ref": "https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/actions/runs/1/artifacts/2",
+            "engine_report_version": "openfooty-adapter-governance-v1",
+            "retained_source_artifact": {
+                "artifact_id": "2", "run_id": "1", "sha256": source_hash,
+            },
+            "summary": {
+                "total_unmatched": 0,
+                "counts_by_disposition": {},
+                "counts_by_blocker": {},
+            },
+            "pagination": {
+                "page_size": 100, "offset": 0, "returned_count": 0,
+                "total_count": 0, "next_cursor": None, "complete": True,
+            },
+            "candidates": [],
+        }
+        report["payload_sha256"] = hashlib.sha256(
+            json.dumps(report, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as bundle:
+            bundle.writestr("unmatched_candidate_report.json", json.dumps(report))
+        archive_bytes = stream.getvalue()
+        digest = "sha256:" + hashlib.sha256(archive_bytes).hexdigest()
+
+        class Response:
+            status_code = 200
+
+            def __init__(self, body=None, content=b""):
+                self._body = body or {}
+                self.content = content
+
+            def json(self):
+                return self._body
+
+        class Session:
+            headers = {}
+
+            def request(self, method, url, **kwargs):
+                if url.endswith("/artifacts"):
+                    return Response(body={"artifacts": [{
+                        "name": "openfooty-unmatched-candidates-123",
+                        "expired": False,
+                        "digest": digest,
+                        "archive_download_url": "https://api.github.com/repos/example/repo/actions/artifacts/123/zip",
+                    }]})
+                if url.endswith("/actions/artifacts/123/zip"):
+                    return Response(content=archive_bytes)
+                raise AssertionError(url)
+
+            def close(self):
+                pass
+
+        client = OpenFootyTriggerClient("test-token", session=Session())
+        result = client._download_unmatched_report(
+            {"id": 123, "html_url": "https://github.com/run", "conclusion": "success"},
+            request_id=request_id,
+            calendar_window=window,
+            scope=scope,
+            search_term="",
+            request={"request_id": request_id, "retained_source_artifact_id": "2"},
+        )
+        self.assertTrue(result["validation"]["diagnostic_only"])
+        self.assertEqual(result["report"]["request_id"], request_id)
+        self.assertEqual(result["workflow_run"]["id"], 123)
+
 if __name__ == "__main__":
     unittest.main()
 

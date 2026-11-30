@@ -5,12 +5,13 @@ providers, changes prediction inputs, or writes to either database.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
 import time
 import zipfile
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -24,6 +25,9 @@ from openfooty_contract import (
 from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError
 from openfooty_v2_catalogue import (
     OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2,
+)
+from openfooty_unmatched_report import (
+    OpenFootyUnmatchedReportError, validate_unmatched_candidate_report,
 )
 
 
@@ -55,6 +59,7 @@ class OpenFootyTriggerClient:
     REPOSITORY = "OpenFooty-Data-Engine/OpenFooty-Data-Engine"
     WORKFLOW = "prediction-fixture-request.yml"
     CATALOGUE_WORKFLOW = "prediction-fixture-catalogue.yml"
+    UNMATCHED_WORKFLOW = "unmatched-candidate-report.yml"
     REQUEST_FIELDS = {
         "request_id", "competition_id", "season_id",
         "home_team", "away_team", "kickoff_date",
@@ -398,6 +403,205 @@ class OpenFootyTriggerClient:
         return {
             "catalogue_response": catalogue,
             "selection_catalogue_v2": selection_catalogue,
+            "workflow_run": {
+                "id": run_id,
+                "url": run.get("html_url"),
+                "conclusion": run.get("conclusion"),
+            },
+        }
+
+
+    def search_unmatched_candidates(
+        self,
+        *,
+        request_id: str,
+        window_days: int = 7,
+        search_term: str = "",
+        calendar_window: dict[str, Any] | None = None,
+        scope: dict[str, list[str]] | None = None,
+        cursor: str | None = None,
+        source_artifact_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Request a separate diagnostic page; never converts it to picker rows."""
+        if not isinstance(request_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._:-]{7,79}", request_id
+        ):
+            raise OpenFootyTriggerError("request_id must be 8-80 safe identifier characters.")
+        if isinstance(window_days, bool) or not isinstance(window_days, int) or not 1 <= window_days <= 14:
+            raise OpenFootyTriggerError("window_days must be an integer from 1 through 14.")
+        if not isinstance(search_term, str) or len(search_term.strip()) > 100:
+            raise OpenFootyTriggerError("search_term must be a string of at most 100 characters.")
+        if cursor is not None and (
+            not isinstance(cursor, str) or not re.fullmatch(r"offset:(0|[1-9][0-9]*)", cursor)
+        ):
+            raise OpenFootyTriggerError("cursor must use the stable offset:N format.")
+        if source_artifact_id is not None and (
+            not isinstance(source_artifact_id, str) or not source_artifact_id.isdigit()
+        ):
+            raise OpenFootyTriggerError("source_artifact_id must be a numeric retained artifact ID.")
+
+        if calendar_window is None:
+            start = datetime.now(timezone.utc).date()
+            calendar_window = {
+                "start_date": start.isoformat(),
+                "end_date": (start + timedelta(days=window_days)).isoformat(),
+                "window_days": window_days,
+            }
+        else:
+            calendar_window = dict(calendar_window)
+        try:
+            start = date.fromisoformat(calendar_window["start_date"])
+            end = date.fromisoformat(calendar_window["end_date"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise OpenFootyTriggerError("calendar_window must contain valid ISO start_date and end_date.") from error
+        if end < start or (end - start).days != window_days:
+            raise OpenFootyTriggerError("calendar_window must preserve the requested horizon exactly.")
+        calendar_window["window_days"] = window_days
+
+        scope = scope or {"competition_ids": [], "season_ids": []}
+        normalized_scope: dict[str, list[str]] = {}
+        for field in ("competition_ids", "season_ids"):
+            values = scope.get(field)
+            if not isinstance(values, list) or any(
+                not isinstance(value, str) or not value.strip() for value in values
+            ):
+                raise OpenFootyTriggerError(f"scope.{field} must be an array of non-empty strings.")
+            normalized_scope[field] = sorted(set(value.strip() for value in values))
+
+        request: dict[str, Any] = {
+            "request_id": request_id,
+            "source_calendar_window": calendar_window,
+            "scope": normalized_scope,
+            "search_term": search_term.strip(),
+        }
+        if cursor is not None:
+            request["cursor"] = cursor
+        if source_artifact_id is not None:
+            request["retained_source_artifact_id"] = source_artifact_id
+        dispatch_id = "unmatched-" + hashlib.sha256(
+            f"{request_id}:{cursor or 'first'}:{time.time_ns()}".encode("utf-8")
+        ).hexdigest()[:32]
+        dispatch_url = self._url(f"actions/workflows/{self.UNMATCHED_WORKFLOW}/dispatches")
+        self._request(
+            "POST",
+            dispatch_url,
+            expected=(204,),
+            json={
+                "ref": "main",
+                "inputs": {
+                    "request_id": request_id,
+                    "dispatch_id": dispatch_id,
+                    "request_json": json.dumps(request, separators=(",", ":"), ensure_ascii=False),
+                },
+            },
+        )
+        return self._wait_for_unmatched_report(
+            dispatch_id=dispatch_id,
+            request_id=request_id,
+            calendar_window=calendar_window,
+            scope=normalized_scope,
+            search_term=search_term.strip(),
+            request=request,
+        )
+
+    def _wait_for_unmatched_report(
+        self, *, dispatch_id: str, request_id: str,
+        calendar_window: dict[str, Any], scope: dict[str, list[str]],
+        search_term: str, request: dict[str, Any],
+    ) -> dict[str, Any]:
+        runs_url = self._url(
+            f"actions/workflows/{self.UNMATCHED_WORKFLOW}/runs"
+            "?event=workflow_dispatch&branch=main&per_page=30"
+        )
+        deadline = time.monotonic() + self.max_wait_seconds
+        while time.monotonic() < deadline:
+            response = self._request("GET", runs_url, expected=(200,))
+            payload = response.json()
+            matching = next((
+                candidate for candidate in payload.get("workflow_runs", [])
+                if dispatch_id in str(candidate.get("display_title") or candidate.get("name") or "")
+            ), None)
+            if matching and matching.get("status") == "completed":
+                if matching.get("conclusion") != "success":
+                    raise OpenFootyTriggerError(
+                        "OpenFooty unmatched-candidate diagnostic workflow failed; "
+                        "the report is unavailable, not an empty result."
+                    )
+                return self._download_unmatched_report(
+                    matching, request_id=request_id,
+                    calendar_window=calendar_window, scope=scope,
+                    search_term=search_term, request=request,
+                )
+            time.sleep(self.poll_interval_seconds)
+        raise OpenFootyTriggerError(
+            "Timed out waiting for the matching unmatched-candidate diagnostic report."
+        )
+
+    def _download_unmatched_report(
+        self, run: dict[str, Any], *, request_id: str,
+        calendar_window: dict[str, Any], scope: dict[str, list[str]],
+        search_term: str, request: dict[str, Any],
+    ) -> dict[str, Any]:
+        run_id = run.get("id")
+        if not isinstance(run_id, int):
+            raise OpenFootyTriggerError("OpenFooty diagnostic workflow run has no valid ID.")
+        artifacts_url = self._url(f"actions/runs/{run_id}/artifacts")
+        response = self._request("GET", artifacts_url, expected=(200,))
+        artifact_name = f"openfooty-unmatched-candidates-{run_id}"
+        artifact = next((
+            item for item in response.json().get("artifacts", [])
+            if item.get("name") == artifact_name and not item.get("expired")
+        ), None)
+        if not artifact or not artifact.get("archive_download_url"):
+            raise OpenFootyTriggerError("OpenFooty diagnostic artifact is missing or expired.")
+        archive_url = artifact["archive_download_url"]
+        parsed_url = urlparse(archive_url)
+        if parsed_url.scheme != "https" or parsed_url.hostname != "api.github.com":
+            raise OpenFootyTriggerError("OpenFooty returned an unexpected diagnostic artifact host.")
+        archive = self._request("GET", archive_url, expected=(200,))
+        if len(archive.content) > 2_000_000:
+            raise OpenFootyTriggerError("OpenFooty diagnostic ZIP exceeds the allowed download size.")
+        artifact_digest = str(artifact.get("digest") or "")
+        if artifact_digest.startswith("sha256:"):
+            if hashlib.sha256(archive.content).hexdigest() != artifact_digest.removeprefix("sha256:"):
+                raise OpenFootyTriggerError("OpenFooty diagnostic artifact ZIP digest does not match GitHub metadata.")
+        try:
+            with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle:
+                matches = [
+                    name for name in bundle.namelist()
+                    if name.endswith("unmatched_candidate_report.json")
+                ]
+                if len(matches) != 1:
+                    raise OpenFootyTriggerError(
+                        "Diagnostic artifact must contain exactly one unmatched_candidate_report.json."
+                    )
+                if bundle.getinfo(matches[0]).file_size > 1_000_000:
+                    raise OpenFootyTriggerError("Unmatched-candidate report exceeds the allowed file size.")
+                report = json.loads(bundle.read(matches[0]).decode("utf-8"))
+        except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise OpenFootyTriggerError("OpenFooty diagnostic artifact is not valid JSON ZIP data.") from error
+        if request.get("retained_source_artifact_id") is not None:
+            retained = report.get("retained_source_artifact")
+            if not isinstance(retained, dict) or str(retained.get("artifact_id")) != request["retained_source_artifact_id"]:
+                raise OpenFootyTriggerError(
+                    "Diagnostic page changed retained source artifact; pagination is rejected."
+                )
+        try:
+            validation = validate_unmatched_candidate_report(
+                report,
+                expected_request_id=request_id,
+                expected_calendar_window=calendar_window,
+                expected_scope=scope,
+            )
+        except OpenFootyUnmatchedReportError as error:
+            raise OpenFootyTriggerError(
+                f"OpenFooty unmatched-candidate report failed contract validation: {error}"
+            ) from error
+        return {
+            "report": report,
+            "validation": validation,
+            "request": request,
+            "search_term": search_term,
             "workflow_run": {
                 "id": run_id,
                 "url": run.get("html_url"),
