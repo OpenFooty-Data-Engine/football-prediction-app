@@ -25,8 +25,8 @@
     ]
   },
   "app_source": {
-    "report_generated_at_utc": "2026-11-30T19:13:40.506479+00:00",
-    "report_sha256": "a306ef38b9ed663105f51c88044d08675fcdf11f9f313da65c57d4c10b333964"
+    "report_generated_at_utc": "2026-11-30T19:17:48.192680+00:00",
+    "report_sha256": "4282ea1c86574a51ca86c6030ce4127746c8e2c33b6370c5c11341fad3762629"
   },
   "competitions": [
     {
@@ -64,8 +64,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-30T19:13:40.506479+00:00",
-      "evidence_generated_at": "2026-11-30T19:13:40.506479+00:00",
+      "evaluated_at": "2026-11-30T19:17:48.192680+00:00",
+      "evidence_generated_at": "2026-11-30T19:17:48.192680+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -2014,8 +2014,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-30T19:13:40.506479+00:00",
-      "evidence_generated_at": "2026-11-30T19:13:40.506479+00:00",
+      "evaluated_at": "2026-11-30T19:17:48.192680+00:00",
+      "evidence_generated_at": "2026-11-30T19:17:48.192680+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -3944,8 +3944,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-30T19:13:40.506479+00:00",
-      "evidence_generated_at": "2026-11-30T19:13:40.506479+00:00",
+      "evaluated_at": "2026-11-30T19:17:48.192680+00:00",
+      "evidence_generated_at": "2026-11-30T19:17:48.192680+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5894,8 +5894,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-30T19:13:40.506479+00:00",
-      "evidence_generated_at": "2026-11-30T19:13:40.506479+00:00",
+      "evaluated_at": "2026-11-30T19:17:48.192680+00:00",
+      "evidence_generated_at": "2026-11-30T19:17:48.192680+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5962,8 +5962,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-30T19:13:40.506479+00:00",
-      "evidence_generated_at": "2026-11-30T19:13:40.506479+00:00",
+      "evaluated_at": "2026-11-30T19:17:48.192680+00:00",
+      "evidence_generated_at": "2026-11-30T19:17:48.192680+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -7912,8 +7912,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-30T19:13:40.506479+00:00",
-      "evidence_generated_at": "2026-11-30T19:13:40.506479+00:00",
+      "evaluated_at": "2026-11-30T19:17:48.192680+00:00",
+      "evidence_generated_at": "2026-11-30T19:17:48.192680+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -9863,8 +9863,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-30T19:13:40.506479+00:00",
-      "evidence_generated_at": "2026-11-30T19:13:40.506479+00:00",
+      "evaluated_at": "2026-11-30T19:17:48.192680+00:00",
+      "evidence_generated_at": "2026-11-30T19:17:48.192680+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "insufficient_history:sportmonks:10008",
@@ -12751,10 +12751,10 @@
     }
   },
   "engine_source": {
-    "commit_sha": "2ce53816b18d8e4cd9a25fbbadab1753668a642d",
+    "commit_sha": "8bd96c5828519e68b13447f7791e4f3424e9e589",
     "repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
     "snapshot_date": "2026-11-30",
-    "snapshot_sha256": "c46a32b9ee6a093892fb8287e31753ad28478959cd010da5a22115c6d64e817a",
+    "snapshot_sha256": "9b332113b22e7b3fdb50161fe776fd647b9682d6db5e8d130b5b5cbc52dabb25",
     "source_files": {
       "competition_season_scope_catalogue": {
         "git_blob_sha": "8b4c9839d727763a0edd25fec13b40894a309cce",
@@ -12772,6 +12772,10 @@
         "git_blob_sha": "25dc4d420084d867ddf7b4da4d25961d759b10cd",
         "path": "data/identity/openfootball_seed_2026-11-29/team_identity_review_queue.v1.json"
       },
+      "layer6_competition_rules_evaluator": {
+        "git_blob_sha": "c35f73a57b07dd69e7d59f8172f2717da7166d2d",
+        "path": "src/openfooty/layer6_competition_rules.py"
+      },
       "layer6_lineage_asof_register": {
         "git_blob_sha": "333f38e6e7488d69cb861a8f7336084ce41b5272",
         "path": "data/verification/layer6_lineage_asof_register_2026-11-30.json"
@@ -12783,6 +12787,10 @@
       "layer6_official_rules_adjudication": {
         "git_blob_sha": "95e09238d9d6eb9530945182c06e560d6b6b0dca",
         "path": "data/verification/layer6_official_rules_adjudication_2026-11-30.json"
+      },
+      "layer6_rfef_circular84_rule_extract": {
+        "git_blob_sha": "c9503660bcd0b2ed899d5e96e6310600deeb4b29",
+        "path": "data/verification/layer6_rfef_circular84_rule_extract_2026-11-30.json"
       },
       "layer7_lineage": {
         "git_blob_sha": "0aad10f9f0115746ba3744a0fbfbfc061e684984",
@@ -12818,7 +12826,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-11-30T19:13:42.098474Z",
+  "generated_at_utc": "2026-11-30T19:17:49.248612Z",
   "global_engine_readiness": {
     "decision": "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
     "feature_components": {
@@ -12951,6 +12959,28 @@
         "standing_rows": 282,
         "status": "RAW_HASHES_VERIFIED_UPSTREAM_LINEAGE_AND_AS_OF_UNRESOLVED",
         "upstream_source": "UNKNOWN"
+      },
+      "rfef_circular84_rule_extract": {
+        "articles": [
+          "14",
+          "16",
+          "17",
+          "18",
+          "31"
+        ],
+        "canonical_rule_eligible": false,
+        "competition": "Segunda Divisi\u00f3n",
+        "evaluator": "src/openfooty/layer6_competition_rules.py",
+        "fair_play_direction_inferred": false,
+        "general_discretionary_points_deduction_schedule": "NOT_ESTABLISHED_BY_ARTICLE_18",
+        "integrated_into_prediction": false,
+        "multi_club_recursive_tie_break_inferred": false,
+        "official_publisher_as_of_verified": false,
+        "provider_rule_equivalence_approved": false,
+        "scope": "SEGUNDA_DIVISION_ONLY",
+        "season": "2026/27",
+        "source": "data/verification/layer6_rfef_circular84_rule_extract_2026-11-30.json",
+        "split_table_phase_established": false
       },
       "same_date_official": {
         "conflicts": 0,
