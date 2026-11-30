@@ -11,8 +11,9 @@
 5. The selected provider's kickoff must agree with the verified fixture. For non-Sportmonks providers, the existing cross-provider diagnostic must confirm canonical team/season identity and kickoff within five minutes.
 6. Both teams' core history must pass input-quality validation and have verified history-collection freshness.
 7. All seven model components and all four tactical subcomponents must pass the existing component-readiness gate.
+8. The pinned engine snapshot must have a global `PREDICTION_READY` decision, the exact app-to-engine canonical competition-season crosswalk must be approved, and the target engine catalogue row must itself be prediction-ready. Provider-native IDs, names and season labels are never join keys.
 
-The gate is provider-neutral at the action boundary. It does not change the current five-match minimum or ten-match preferred history target, the agreed component weights, TVD calculations, recency policy, or any model inputs.
+The gate is provider-neutral at the action boundary but also enforces the shared engine contract. The current engine snapshot has no global prediction-ready decision, the eight engine catalogue rows are not prediction-ready, and the app crosswalk has zero approved mappings; consequently all standard predictions remain blocked until those independent gates are satisfied. It does not change the current five-match minimum or ten-match preferred history target, the agreed component weights, TVD calculations, recency policy, or any model inputs.
 
 ## Fail-closed behaviour
 
