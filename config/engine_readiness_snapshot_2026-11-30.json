@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "snapshot_date": "2026-11-30",
-  "generated_at_utc": "2026-11-30T17:16:46Z",
+  "generated_at_utc": "2026-11-30T19:12:00Z",
   "source_repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
-  "source_commit_sha": "0b460de2531ce9b218d32ceaa9ac5a456f807a1f",
+  "source_commit_sha": "2ce53816b18d8e4cd9a25fbbadab1753668a642d",
   "source_files": {
     "readiness_report": {
       "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
@@ -43,7 +43,7 @@
     },
     "layer7_semantic_registry": {
       "path": "data/verification/layer7_metric_semantic_registry_2026-11-30.json",
-      "git_blob_sha": "f4f0cc2734e42e63b93ba6f54b67de28085a0a8c"
+      "git_blob_sha": "77fade6630bb91dc3077d4ebc02d7ff5e093f048"
     },
     "layer7_raw_item_scope_summary": {
       "path": "data/verification/layer7_raw_item_scope_summary_2026-11-30.json",
@@ -59,7 +59,11 @@
     },
     "competition_season_scope_catalogue": {
       "path": "diagnostics/competition_season_scope_catalogue_2026-11-30.json",
-      "git_blob_sha": "d1a30d6547d5bc9ea85306b9eaa45210915dad34"
+      "git_blob_sha": "8b4c9839d727763a0edd25fec13b40894a309cce"
+    },
+    "layer7_official_source_lineage": {
+      "path": "data/verification/layer7_official_source_lineage_2026-11-30.json",
+      "git_blob_sha": "a42f5c00f5bd020576b6b86d54537c6ec530f7fa"
     }
   },
   "readiness": {
@@ -281,6 +285,14 @@
         "semantic_equivalence_approved": false,
         "upstream_independence_verified": false,
         "expected_goals_model_eligible": false
+      },
+      "official_source_lineage": {
+        "source": "data/verification/layer7_official_source_lineage_2026-11-30.json",
+        "competitions_reviewed": 9,
+        "datasportsapi_upstream_identity": "UNKNOWN",
+        "official_provider_attributions": "SCOPED_AND_DATE_QUALIFIED",
+        "independence_verified": 0,
+        "metric_eligibility_effect": "NONE; ALL_17_METRIC_FAMILIES_REMAIN_INELIGIBLE"
       }
     },
     "layer8_evidence": {
