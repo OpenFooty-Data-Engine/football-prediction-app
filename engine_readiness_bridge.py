@@ -20,16 +20,17 @@ def sha256_bytes(payload: bytes) -> str:
 def build_engine_readiness_bridge(
     app_report: Mapping[str, Any],
     engine_snapshot: Mapping[str, Any],
+    engine_catalogue: Mapping[str, Any],
     *,
     app_report_sha256: str,
     engine_snapshot_sha256: str,
     generated_at_utc: str,
 ) -> dict[str, Any]:
-    """Join global engine feature gates to app rows without inventing row identity.
+    """Expose pinned engine competition-season evidence without guessing joins.
 
-    The current engine snapshot is global feature/identity evidence, not a
-    competition-season row catalogue. Therefore this bridge explicitly records
-    row-level engine identity as NOT_JOINED and never promotes app readiness.
+    The catalogue uses the engine's official competition/season namespace.
+    The app's repository IDs are a separate namespace, so rows remain unjoined
+    until an explicit approved crosswalk is supplied.
     """
     for name, value in (
         ("app_report_sha256", app_report_sha256),
@@ -51,6 +52,36 @@ def build_engine_readiness_bridge(
             str(source.get("git_blob_sha") or "")
         ):
             raise ValueError(f"invalid Git blob SHA for engine source {key}")
+    catalogue_pin = source_files.get("competition_season_scope_catalogue")
+    if not isinstance(catalogue_pin, Mapping):
+        raise ValueError("pinned competition-season catalogue is missing from engine snapshot")
+    if not GIT_SHA_RE.fullmatch(str(catalogue_pin.get("git_blob_sha") or "")):
+        raise ValueError("invalid Git blob SHA for competition-season catalogue")
+
+    if engine_catalogue.get("schema_version") != 1 or engine_catalogue.get(
+        "report_type"
+    ) != "competition_season_scope_catalogue":
+        raise ValueError("unsupported engine competition-season catalogue")
+    catalogue_rows = engine_catalogue.get("competitions")
+    catalogue_summary = engine_catalogue.get("summary")
+    if not isinstance(catalogue_rows, list) or not isinstance(catalogue_summary, Mapping):
+        raise ValueError("engine competition-season catalogue rows or summary are missing")
+    if catalogue_summary.get("competition_season_rows") != len(catalogue_rows):
+        raise ValueError("engine catalogue row count does not match its summary")
+    catalogue_keys: set[tuple[str, str]] = set()
+    for catalogue_row in catalogue_rows:
+        if not isinstance(catalogue_row, Mapping):
+            raise ValueError("engine catalogue contains a non-object row")
+        key = (
+            str(catalogue_row.get("competition_id") or ""),
+            str(catalogue_row.get("season_id") or ""),
+        )
+        if not all(key) or key in catalogue_keys:
+            raise ValueError("engine catalogue contains an empty or duplicate competition-season key")
+        catalogue_keys.add(key)
+        row_readiness = catalogue_row.get("readiness")
+        if not isinstance(row_readiness, Mapping) or row_readiness.get("prediction_ready") is not False:
+            raise ValueError("engine catalogue row is missing an explicit non-ready decision")
 
     readiness = engine_snapshot.get("readiness")
     if not isinstance(readiness, Mapping):
@@ -77,10 +108,21 @@ def build_engine_readiness_bridge(
         hard_blockers = list(row.get("hard_blockers") or [])
         if not global_ready:
             hard_blockers.append("engine_global_model_feature_readiness_not_prediction_ready")
+        app_competition = row.get("competition") or {}
+        app_season = row.get("season") or {}
         joined_rows.append({
             **dict(row),
             "app_legacy_status": existing_status,
-            "engine_competition_season_join": "NOT_JOINED_NO_ENGINE_ROW_LEVEL_CATALOGUE",
+            "engine_competition_season_join": {
+                "status": "NOT_JOINED_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
+                "join_attempted": False,
+                "app_identity_namespace": app_competition.get("identity_namespace"),
+                "app_canonical_competition_id": app_competition.get("id"),
+                "app_canonical_season_id": app_season.get("id"),
+                "engine_identity_namespace": engine_catalogue.get("catalogue_version"),
+                "engine_catalogue_rows_available": len(catalogue_rows),
+                "reason": "No approved exact app-to-engine competition-season crosswalk exists; names and season labels are not join keys.",
+            },
             "engine_global_prediction_gate": "ready" if global_ready else "blocked",
             "effective_status": (
                 existing_status if global_ready and existing_status == "prediction_ready"
@@ -125,13 +167,20 @@ def build_engine_readiness_bridge(
             "team_identity": dict(readiness.get("team_identity_evidence") or {}),
             "next_gates": list(readiness.get("next_gates") or []),
         },
+        "engine_competition_season_catalogue": {
+            "catalogue_version": engine_catalogue.get("catalogue_version"),
+            "feature_evidence_scope": engine_catalogue.get("feature_evidence_scope"),
+            "summary": dict(catalogue_summary),
+            "competitions": [dict(row) for row in catalogue_rows],
+        },
         "summary": summary,
         "competitions": joined_rows,
         "limitations": [
-            "The engine snapshot is global evidence; no engine competition-season row-level catalogue was supplied.",
-            "No name-only or provider-candidate join is attempted.",
+            "The engine competition-season catalogue is pinned and exposed, but no approved app-to-engine competition-season crosswalk exists.",
+            "No name-only, season-label or provider-candidate join is attempted.",
+            "The catalogue confirms official membership only; feature evidence remains global/unscoped and all eight rows remain not prediction-ready.",
             "The bridge can block readiness but cannot promote a competition.",
-            "The engine snapshot is pinned to its source commit and source Git blob SHAs; snapshot and app report SHA-256 values are calculated at runtime.",
+            "The engine snapshot and catalogue are pinned to source commit/blob SHAs; snapshot and app report SHA-256 values are calculated at runtime.",
         ],
     }
 
@@ -139,18 +188,28 @@ def build_engine_readiness_bridge(
 def write_engine_readiness_bridge(
     *,
     engine_snapshot_path: str = "config/engine_readiness_snapshot_2026-11-30.json",
+    engine_catalogue_path: str = "config/engine_competition_season_scope_catalogue_2026-11-30.json",
     app_report_path: str = "reports/competition_readiness/latest.json",
     output_dir: str = "reports/competition_readiness",
 ) -> dict[str, Any]:
-    """Build and archive the bridge from already-generated local JSON reports."""
+    """Build and archive the bridge from pinned local JSON reports."""
     snapshot_bytes = Path(engine_snapshot_path).read_bytes()
+    catalogue_bytes = Path(engine_catalogue_path).read_bytes()
     app_bytes = Path(app_report_path).read_bytes()
     snapshot = json.loads(snapshot_bytes)
+    engine_catalogue = json.loads(catalogue_bytes)
     app_report = json.loads(app_bytes)
+    catalogue_pin = (snapshot.get("source_files") or {}).get("competition_season_scope_catalogue") or {}
+    actual_catalogue_blob = hashlib.sha1(
+        f"blob {len(catalogue_bytes)}\\0".encode("utf-8") + catalogue_bytes
+    ).hexdigest()
+    if actual_catalogue_blob != catalogue_pin.get("git_blob_sha"):
+        raise ValueError("engine competition-season catalogue does not match the pinned Git blob SHA")
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     report = build_engine_readiness_bridge(
         app_report,
         snapshot,
+        engine_catalogue,
         app_report_sha256=sha256_bytes(app_bytes),
         engine_snapshot_sha256=sha256_bytes(snapshot_bytes),
         generated_at_utc=now,
