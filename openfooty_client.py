@@ -5,10 +5,10 @@ providers, changes prediction inputs, or writes to either database.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
-import hashlib
 import time
 import zipfile
 from datetime import date, datetime, timezone, timedelta
@@ -25,6 +25,9 @@ from openfooty_contract import (
 from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError
 from openfooty_v2_catalogue import (
     OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2,
+)
+from openfooty_unmatched_report import (
+    OpenFootyUnmatchedReportError, validate_unmatched_candidate_report,
 )
 
 
