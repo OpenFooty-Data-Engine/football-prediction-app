@@ -100,7 +100,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         pinned = json.loads(snapshot_path.read_text(encoding="utf-8"))
         self.assertEqual(
             pinned["source_commit_sha"],
-            "0b460de2531ce9b218d32ceaa9ac5a456f807a1f",
+            "3b0ce59aed12f811a253ddbcb5f9dec3c00b5a01",
         )
         expected_sources = {
             "readiness_report",
