@@ -58,7 +58,8 @@ class OpenFootyTriggerClient:
     API_ROOT = "https://api.github.com"
     REPOSITORY = "OpenFooty-Data-Engine/OpenFooty-Data-Engine"
     WORKFLOW = "prediction-fixture-request.yml"
-    CATALOGUE_WORKFLOW = "prediction-fixture-catalogue.yml"\n    UNMATCHED_WORKFLOW = "unmatched-candidate-report.yml"
+    CATALOGUE_WORKFLOW = "prediction-fixture-catalogue.yml"
+    UNMATCHED_WORKFLOW = "unmatched-candidate-report.yml"
     REQUEST_FIELDS = {
         "request_id", "competition_id", "season_id",
         "home_team", "away_team", "kickoff_date",
@@ -561,7 +562,11 @@ class OpenFootyTriggerClient:
         if len(archive.content) > 2_000_000:
             raise OpenFootyTriggerError("OpenFooty diagnostic ZIP exceeds the allowed download size.")
         artifact_digest = str(artifact.get("digest") or "")
-        if request.get("retained_source_artifact_id") is not None and str(\n            report.get("retained_source_artifact", {}).get("artifact_id")\n        ) != request["retained_source_artifact_id"]:\n            raise OpenFootyTriggerError("Diagnostic page changed retained source artifact; pagination is rejected.")\n        if artifact_digest.startswith("sha256:")
+        if request.get("retained_source_artifact_id") is not None and str(
+            report.get("retained_source_artifact", {}).get("artifact_id")
+        ) != request["retained_source_artifact_id"]:
+            raise OpenFootyTriggerError("Diagnostic page changed retained source artifact; pagination is rejected.")
+        if artifact_digest.startswith("sha256:")
             if hashlib.sha256(archive.content).hexdigest() != artifact_digest.removeprefix("sha256:"):
                 raise OpenFootyTriggerError("OpenFooty diagnostic artifact ZIP digest does not match GitHub metadata.")
         try:
