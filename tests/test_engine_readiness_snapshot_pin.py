@@ -62,6 +62,8 @@ def test_layer6_rfef_rules_are_visible_but_not_prediction_eligible():
     assert evidence["provider_rule_equivalence_approved"] is False
     assert evidence["official_publisher_as_of_verified"] is False
     assert evidence["integrated_into_prediction"] is False
+    assert snapshot["source_files"]["layer6_rfef_circular84_rule_extract"]["git_blob_sha"] == "c9503660bcd0b2ed899d5e96e6310600deeb4b29"
+    assert snapshot["source_files"]["layer6_competition_rules_evaluator"]["git_blob_sha"] == "c35f73a57b07dd69e7d59f8172f2717da7166d2d"
 
 
 def test_engine_catalogue_stays_not_prediction_ready():
