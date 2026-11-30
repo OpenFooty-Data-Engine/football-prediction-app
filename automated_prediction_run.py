@@ -33,6 +33,33 @@ def resolve_option(options: Iterable[object], requested: str, label: str) -> str
     raise ValueError(f"{label} '{wanted}' was not returned by the selected provider. Available options: {values[:30]}")
 
 
+
+
+def resolve_fixture_option(options: Iterable[object], home_team: str, away_team: str) -> str:
+    """Resolve an exact fixture pair, or the earliest option when both sides are AUTO."""
+    values = [str(value) for value in options]
+    if not values:
+        raise ValueError("The upcoming-fixture picker returned no selectable fixtures.")
+    home = str(home_team or "").strip()
+    away = str(away_team or "").strip()
+    if home.casefold() == "auto" and away.casefold() == "auto":
+        # The app's fixture query orders rows by kickoff ASC, then fixture ID.
+        return values[0]
+    if home.casefold() == "auto" or away.casefold() == "auto":
+        raise ValueError("Use AUTO for both home and away teams, or specify both teams.")
+    prefix = f"{home} vs {away} ·"
+    matches = [value for value in values if value.startswith(prefix)]
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        raise ValueError(
+            f"Fixture '{home} vs {away}' is ambiguous; use a unique fixture selection."
+        )
+    raise ValueError(
+        f"Upcoming fixture '{home} vs {away}' was not returned by the selected competition. "
+        f"Available options: {values[:20]}"
+    )
+
 def _widget_by_label(widgets, label: str):
     matches = [widget for widget in widgets if getattr(widget, "label", None) == label]
     if len(matches) != 1:
@@ -152,17 +179,52 @@ def run_prediction(season: int, competition: str, home_team: str, away_team: str
     competition_widget.select(selected_competition)
     app.run(timeout=900)
 
-    home_widget = _widget_by_label(app.selectbox, "Home team")
-    selected_home = resolve_option(home_widget.options, home_team, "home team")
-    home_widget.select(selected_home)
-    app.run(timeout=900)
+    # Current-season Sportmonks mode locks the team pairing to an upcoming
+    # fixture selected from the staged catalogue; it intentionally has no
+    # independent Home team / Away team widgets. Prefer that exact picker when
+    # it is present, while retaining the legacy selectors for older modes.
+    fixture_filter_widgets = [
+        widget for widget in app.selectbox
+        if getattr(widget, "label", None) == "Filter by competition"
+    ]
+    fixture_widgets = [
+        widget for widget in app.selectbox
+        if getattr(widget, "label", None) == "Upcoming fixture"
+    ]
+    selected_fixture_label = None
+    if fixture_filter_widgets and fixture_widgets:
+        fixture_filter = fixture_filter_widgets[0]
+        selected_fixture_competition = resolve_option(
+            fixture_filter.options, competition, "fixture competition"
+        )
+        fixture_filter.select(selected_fixture_competition)
+        app.run(timeout=900)
 
-    away_widget = _widget_by_label(app.selectbox, "Away team")
-    selected_away = resolve_option(away_widget.options, away_team, "away team")
-    if selected_home == selected_away:
-        raise ValueError("Home and away teams must be different.")
-    away_widget.select(selected_away)
-    app.run(timeout=900)
+        fixture_widget = _widget_by_label(app.selectbox, "Upcoming fixture")
+        selected_fixture_label = resolve_fixture_option(
+            fixture_widget.options, home_team, away_team
+        )
+        fixture_widget.select(selected_fixture_label)
+        app.run(timeout=900)
+        pair_label = selected_fixture_label.split(" · ", 1)[0]
+        pair = pair_label.split(" vs ", 1)
+        if len(pair) != 2 or not all(part.strip() for part in pair):
+            raise RuntimeError(
+                f"Could not read home/away teams from selected fixture label: {selected_fixture_label}"
+            )
+        selected_home, selected_away = (part.strip() for part in pair)
+    else:
+        home_widget = _widget_by_label(app.selectbox, "Home team")
+        selected_home = resolve_option(home_widget.options, home_team, "home team")
+        home_widget.select(selected_home)
+        app.run(timeout=900)
+
+        away_widget = _widget_by_label(app.selectbox, "Away team")
+        selected_away = resolve_option(away_widget.options, away_team, "away team")
+        if selected_home == selected_away:
+            raise ValueError("Home and away teams must be different.")
+        away_widget.select(selected_away)
+        app.run(timeout=900)
 
     prediction_button = _widget_by_label(app.button, "Collect data and predict")
     prediction_button.click()
