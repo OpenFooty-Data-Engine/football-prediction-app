@@ -411,6 +411,7 @@ class OpenFootyClientTests(unittest.TestCase):
             window_days=7,
             calendar_window=window,
             cursor="offset:100",
+            source_artifact_id="2",
         )
         self.assertTrue(result["ok"])
         method, url, kwargs = session.calls[0]
@@ -422,6 +423,7 @@ class OpenFootyClientTests(unittest.TestCase):
         self.assertEqual(request_payload["request_id"], inputs["request_id"])
         self.assertEqual(request_payload["source_calendar_window"], window)
         self.assertEqual(request_payload["cursor"], "offset:100")
+        self.assertEqual(request_payload["retained_source_artifact_id"], "2")
         self.assertEqual(request_payload["search_term"], "Arsenal")
         self.assertTrue(inputs["dispatch_id"].startswith("unmatched-"))
         self.assertEqual(captured["calendar_window"], window)
@@ -503,7 +505,7 @@ class OpenFootyClientTests(unittest.TestCase):
             calendar_window=window,
             scope=scope,
             search_term="",
-            request={"request_id": request_id},
+            request={"request_id": request_id, "retained_source_artifact_id": "2"},
         )
         self.assertTrue(result["validation"]["diagnostic_only"])
         self.assertEqual(result["report"]["request_id"], request_id)
