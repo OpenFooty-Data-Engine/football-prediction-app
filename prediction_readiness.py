@@ -14,7 +14,7 @@ FIXTURE_FRESHNESS_THRESHOLD = timedelta(hours=24)
 
 
 def _utc_datetime(value: Any) -> datetime | None:
-    if value is None or value == "":
+    if isinstance(value, bool) or value is None or value == "":
         return None
     if isinstance(value, (int, float)):
         try:
