@@ -70,8 +70,8 @@ class OpenFootyV2CatalogueTests(unittest.TestCase):
 
     def test_duplicate_canonical_fixture_id_is_rejected(self):
         source = payload()
+        source["fixtures"][0]["canonical_identity"]["fixture_id"] = "10000000-0000-4000-8000-000000000003"
         duplicate = copy.deepcopy(source["fixtures"][0])
-        duplicate["canonical_identity"]["fixture_id"] = "10000000-0000-4000-8000-000000000003"
         duplicate["source_identity"]["source_id"] = "independent-provider"
         duplicate["source_identity"]["source_fixture_id"] = "other-native-id"
         source["fixtures"].append(duplicate)
