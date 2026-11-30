@@ -47,6 +47,19 @@ def assess_engine_competition_readiness(
             "database_writes": 0,
             "prediction_writes": 0,
         }
+    if not all(
+        isinstance(value, Mapping)
+        for value in (engine_snapshot, engine_catalogue, app_crosswalk, crosswalk_pin)
+    ):
+        return {
+            "status": "not_ready",
+            "prediction_ready": False,
+            "blockers": ["pinned_engine_readiness_evidence_has_invalid_shape"],
+            "read_only": True,
+            "provider_requests": 0,
+            "database_writes": 0,
+            "prediction_writes": 0,
+        }
     blockers: list[str] = []
     source_commit = str(engine_snapshot.get("source_commit_sha") or "")
     if not GIT_SHA_RE.fullmatch(source_commit):
