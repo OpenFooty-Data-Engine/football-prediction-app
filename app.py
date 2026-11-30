@@ -314,6 +314,46 @@ with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded
             of_rows = of_selection_catalogue.get("fixtures", [])
             of_ready_rows = [row for row in of_rows if row.get("selection_ready") is True]
             of_diagnostics = of_selection_catalogue.get("diagnostics", {})
+            try:
+                from openfooty_competition_readiness import (
+                    summarize_openfooty_competition_readiness,
+                )
+
+                of_scope_readiness = summarize_openfooty_competition_readiness(
+                    of_selection_catalogue,
+                    expected_request_id=str(of_selection_catalogue.get("request_id") or ""),
+                )
+                st.subheader("Competition-season readiness")
+                if of_scope_readiness["competition_seasons"]:
+                    st.dataframe(
+                        pd.DataFrame([
+                            {
+                                "Canonical competition ID": row["competition_id"],
+                                "Canonical season ID": row["season_id"],
+                                "Candidates": row["candidate_fixture_count"],
+                                "Selectable": row["selection_ready_fixture_count"],
+                                "Blocked": row["blocked_fixture_count"],
+                                "Status": row["status"],
+                                "Blockers": "; ".join(row["blockers"]),
+                            }
+                            for row in of_scope_readiness["competition_seasons"]
+                        ]),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                else:
+                    st.info("The engine returned no fixture candidates for a competition-season scope.")
+                st.caption(
+                    "This is fixture-selection readiness only. The app still marks every "
+                    "competition as not prediction-ready because the v2 catalogue does not "
+                    "supply the approved model-component score vector."
+                )
+                st.json(of_scope_readiness["summary"])
+            except Exception as scope_error:
+                st.error(
+                    "OpenFooty competition readiness summary failed closed: "
+                    f"{type(scope_error).__name__}: {scope_error}"
+                )
             st.caption(
                 f"V2 catalogue: {of_selection_catalogue.get('response_status', 'unavailable')} · "
                 f"{len(of_rows)} candidate(s) · {len(of_ready_rows)} selectable"
