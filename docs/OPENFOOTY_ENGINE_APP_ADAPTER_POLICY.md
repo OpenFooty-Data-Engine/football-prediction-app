@@ -26,7 +26,7 @@ This specification defines the only acceptable direction for a future adapter. I
 | `kickoff` | UTC instant only when a current, reviewed schedule evidence record supplies a valid local clock/timezone conversion or exact UTC timestamp. | Historical audit, broadcaster-only time, missing timezone, ambiguous/nonexistent local time or unresolved clock yields null UTC and a non-ready status. |
 | `lifecycle` | Source-reported status from the source row; confirmed status and confirmation state only from a separately reviewed, current schedule evidence record. | Historical review packet status is not current lifecycle confirmation. Conflicts/unconfirmed status block selection. |
 | `provenance` | Exact source URL, retrieval timestamp, parser version and retained snapshot run/artifact/commit metadata. | Missing optional provenance stays null; do not synthesize identifiers or timestamps. Snapshot must be independently validated. |
-| `freshness` | Age computed from a valid source retrieval timestamp and adapter generation time, using an explicitly approved positive `limit_hours`. | No freshness limit is currently approved. Do not invent one or mark a row fresh until policy is approved. |
+| `freshness` | For source schedule evidence, compute age from the actual evidence retrieval timestamp to adapter generation/evaluation time using the approved `limit_hours: 24`. Age <= 24 hours is fresh; age > 24 hours is stale. | Missing or future retrieval timestamps are invalid and block readiness. No source-specific exceptions are approved. |
 | `selection_ready` | Derived, never copied from the review packet. True only when every app validator identity, lifecycle, kickoff, provenance and freshness condition is met and blockers are empty. | Otherwise false with explicit blockers. |
 | `diagnostics`, `response_status` | Counts derived from the actual converted rows and request outcome. | Counts must reconcile exactly. A catalogue with candidates but zero ready rows uses `NO_SELECTION_READY_FIXTURES`. |
 
@@ -36,7 +36,7 @@ This specification defines the only acceptable direction for a future adapter. I
 2. **No identity inference:** never use team-name similarity, fixture-name similarity, date proximity or source-native IDs as canonical identity.
 3. **No historical-to-current promotion:** official cross-check evidence in the review packet can support a human investigation, but cannot by itself confirm today's schedule or kickoff.
 4. **No implicit decision application:** a validated human worksheet is review evidence only. Canonical identity and schedule state must be applied through the separately controlled registry process before the adapter can consume them.
-5. **Freshness is policy-driven:** compute age from retained retrieval time; apply an approved positive limit and approved source-specific rules. Missing timestamps or undefined limits block readiness.
+5. **Freshness is policy-driven:** source schedule evidence has an approved maximum age of **24 hours** (ADP-01). Compute age from retained retrieval time to adapter evaluation time; age <= 24 hours is fresh and age > 24 hours is stale. Missing/future timestamps block readiness. No source-specific exceptions are approved.
 6. **Evidence-preserving:** retain source ID, source fixture ID, record hash, artifact/run references and relevant evidence references. Do not discard conflicting or superseded evidence.
 7. **Fail closed:** unknown, missing, stale, conflicted or structurally invalid evidence never produces a selectable fixture.
 8. **No side effects:** adapter is read-only. It must not collect, call providers, create mappings, approve lifecycle, write production data, predict, write the ledger or change model configuration.
@@ -45,14 +45,14 @@ This specification defines the only acceptable direction for a future adapter. I
 
 These are deliberately unresolved; neither repository currently supplies an approved value or rule for them.
 
-- **Freshness threshold:** positive maximum age in hours, plus whether the threshold differs by source or evidence type.
-- **Current schedule evidence policy:** eligible evidence sources, minimum evidence fields, maximum age, conflict handling and whether one or multiple independent current confirmations are required.
+- **Freshness threshold (ADP-01):** resolved. Source schedule evidence maximum age is 24 hours, measured from retrieval timestamp to adapter evaluation time; >24 hours is stale; missing/future timestamps are invalid; no source-specific exceptions are approved.
+- **Current schedule evidence policy (ADP-02):** partially unresolved. The 24-hour maximum age is approved under ADP-01; eligible evidence sources, minimum evidence fields, conflict handling and whether one or multiple independent current confirmations are required remain open.
 - **Kickoff authority:** precedence between official competition/club sources and other schedule sources; treatment of broadcaster-only times and timezone disputes.
 - **Canonical promotion process:** exact approved registry records and version identifiers the adapter may trust, including how a reviewed worksheet becomes an applied registry record.
 - **Competition/season scope:** authoritative canonical IDs and exact membership evidence required for each source candidate.
 - **Unmatched-candidate reporting:** whether unresolved competition/season candidates remain solely in an engine-side quarantine report or are represented through a separately versioned app diagnostic extension. They must not be forced into v2 required fields.
 
-No default values should be selected by implementation convenience. The app v2 schema requires `freshness.limit_hours > 0`, so a valid v2 row cannot honestly represent an undefined freshness policy. Until the decisions above are approved and the required registry/evidence records exist, the correct outcome is no adapter release and zero newly selectable fixtures.
+No default values should be selected by implementation convenience. The approved source schedule-evidence value is `freshness.limit_hours = 24`; this does not resolve other evidence, identity, schedule-authority or lifecycle policies. Until all remaining decisions above are approved and the required registry/evidence records exist, the correct outcome is no adapter release and zero newly selectable fixtures.
 
 ## Implementation acceptance gates
 
