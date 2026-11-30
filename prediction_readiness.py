@@ -26,7 +26,7 @@ def _utc_datetime(value: Any) -> datetime | None:
     except (TypeError, ValueError):
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        return None
     return parsed.astimezone(timezone.utc)
 
 
@@ -256,6 +256,8 @@ def build_prediction_readiness(
         overall = "insufficient_history"
     elif not fixture["verified"]:
         overall = "fixture_unverified"
+    elif fixture["source_freshness"] != "fresh":
+        overall = "fixture_freshness_unverified"
     elif history_target_met:
         overall = "ready"
     else:
