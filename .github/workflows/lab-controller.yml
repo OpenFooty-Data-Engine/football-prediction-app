@@ -44,6 +44,7 @@ on:
           - provider_source_api_ninjas_season_standings_stage
           - provider_competition_identity_approval
           - deployment_redeploy
+          - openfooty_unmatched_candidate_audit
         default: health_check
       season:
         description: "Season start year (Sportmonks current-season path: 2025+)"
@@ -153,7 +154,7 @@ jobs:
               trigger = json.loads(Path(".agent/trigger.json").read_text(encoding="utf-8"))
               operation = trigger.get("operation", "")
 
-          allowed = {"health_check", "test_suite", "full_check", "prediction_run", "result_sync", "tipmaster_refresh_verify", "openscores_connection_check", "openscores_entity_mapping_audit", "openscores_pending_disposition_audit", "openscores_discard_pending_observations", "openscores_sportmonks_reconciliation", "sportmonks_catalogue_access_audit", "sportmonks_team_scope_metadata_audit", "sportmonks_team_scope_metadata_stage", "provider_league_catalogue_audit", "provider_season_roster_audit", "provider_neutral_repository_audit", "provider_source_roster_stage", "provider_source_repository_audit", "provider_source_legacy_catalogue_stage", "provider_neutral_identity_candidate_audit", "provider_official_team_scope_audit", "provider_official_team_scope_stage", "provider_source_highlightly_roster_stage", "provider_source_api_football_roster_stage", "provider_source_api_ninjas_team_scope_stage", "provider_source_api_ninjas_season_standings_stage", "livescore_standings_evidence_stage", "provider_competition_identity_approval", "provider_team_scope_evidence_audit", "provider_team_scope_corroboration_audit", "provider_api_football_season_membership_audit", "provider_team_scope_weekly_audit", "provider_team_scope_corroboration_approval", "livescore_team_scope_metadata_audit", "highlightly_livescore_team_detail_audit", "highlightly_world_cup_official_roster_audit", "provider_link_approval_evidence_audit", "learning_audit", "deployment_redeploy"}
+          allowed = {"health_check", "test_suite", "full_check", "prediction_run", "result_sync", "openfooty_unmatched_candidate_audit", "tipmaster_refresh_verify", "openscores_connection_check", "openscores_entity_mapping_audit", "openscores_pending_disposition_audit", "openscores_discard_pending_observations", "openscores_sportmonks_reconciliation", "sportmonks_catalogue_access_audit", "sportmonks_team_scope_metadata_audit", "sportmonks_team_scope_metadata_stage", "provider_league_catalogue_audit", "provider_season_roster_audit", "provider_neutral_repository_audit", "provider_source_roster_stage", "provider_source_repository_audit", "provider_source_legacy_catalogue_stage", "provider_neutral_identity_candidate_audit", "provider_official_team_scope_audit", "provider_official_team_scope_stage", "provider_source_highlightly_roster_stage", "provider_source_api_football_roster_stage", "provider_source_api_ninjas_team_scope_stage", "provider_source_api_ninjas_season_standings_stage", "livescore_standings_evidence_stage", "provider_competition_identity_approval", "provider_team_scope_evidence_audit", "provider_team_scope_corroboration_audit", "provider_api_football_season_membership_audit", "provider_team_scope_weekly_audit", "provider_team_scope_corroboration_approval", "livescore_team_scope_metadata_audit", "highlightly_livescore_team_detail_audit", "highlightly_world_cup_official_roster_audit", "provider_link_approval_evidence_audit", "learning_audit", "deployment_redeploy"}
           if operation not in allowed:
               raise SystemExit("Rejected unsupported or missing operation")
           if operation == "prediction_run":
@@ -346,11 +347,94 @@ jobs:
           PY
 
       - name: Install health-check dependencies
-        if: steps.operation.outputs.operation == 'health_check' || steps.operation.outputs.operation == 'full_check' || steps.operation.outputs.operation == 'deployment_redeploy' || steps.operation.outputs.operation == 'result_sync' || steps.operation.outputs.operation == 'learning_audit' || steps.operation.outputs.operation == 'tipmaster_refresh_verify' || steps.operation.outputs.operation == 'openscores_connection_check' || steps.operation.outputs.operation == 'openscores_entity_mapping_audit' || steps.operation.outputs.operation == 'openscores_pending_disposition_audit' || steps.operation.outputs.operation == 'openscores_discard_pending_observations' || steps.operation.outputs.operation == 'openscores_sportmonks_reconciliation' || steps.operation.outputs.operation == 'provider_source_api_ninjas_team_scope_stage' || steps.operation.outputs.operation == 'provider_source_api_ninjas_season_standings_stage'
+        if: steps.operation.outputs.operation == 'health_check' || steps.operation.outputs.operation == 'full_check' || steps.operation.outputs.operation == 'deployment_redeploy' || steps.operation.outputs.operation == 'result_sync' || steps.operation.outputs.operation == 'learning_audit' || steps.operation.outputs.operation == 'tipmaster_refresh_verify' || steps.operation.outputs.operation == 'openscores_connection_check' || steps.operation.outputs.operation == 'openscores_entity_mapping_audit' || steps.operation.outputs.operation == 'openscores_pending_disposition_audit' || steps.operation.outputs.operation == 'openscores_discard_pending_observations' || steps.operation.outputs.operation == 'openscores_sportmonks_reconciliation' || steps.operation.outputs.operation == 'provider_source_api_ninjas_team_scope_stage' || steps.operation.outputs.operation == 'provider_source_api_ninjas_season_standings_stage' || steps.operation.outputs.operation == 'openfooty_unmatched_candidate_audit'
         run: |
           exec > >(tee -a controller-report.txt) 2>&1
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Run OpenFooty unmatched-candidate diagnostic through the controller
+        if: steps.operation.outputs.operation == 'openfooty_unmatched_candidate_audit'
+        env:
+          OPENFOOTY_GITHUB_TOKEN: ${{ secrets.OPENFOOTY_GITHUB_TOKEN }}
+          CONTROLLER_RUN_ID: ${{ github.run_id }}
+          CONTROLLER_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timedelta, timezone
+
+          from openfooty_client import OpenFootyTriggerClient, OpenFootyTriggerError
+
+          token = os.environ.get("OPENFOOTY_GITHUB_TOKEN", "").strip()
+          if not token:
+              raise SystemExit(
+                  "OPENFOOTY_GITHUB_TOKEN Actions secret is not configured; "
+                  "no request was sent to the engine."
+              )
+
+          now = datetime.now(timezone.utc)
+          start = now.date()
+          window_days = 7
+          calendar_window = {
+              "start_date": start.isoformat(),
+              "end_date": (start + timedelta(days=window_days)).isoformat(),
+              "window_days": window_days,
+          }
+          request_id = f"labctl-{os.environ['CONTROLLER_RUN_ID']}"
+          client = OpenFootyTriggerClient(
+              token,
+              poll_interval_seconds=5,
+              max_wait_seconds=600,
+          )
+          try:
+              result = client.search_unmatched_candidates(
+                  request_id=request_id,
+                  window_days=window_days,
+                  calendar_window=calendar_window,
+                  scope={"competition_ids": [], "season_ids": []},
+              )
+          except OpenFootyTriggerError as error:
+              raise SystemExit(f"OpenFooty diagnostic unavailable: {error}") from error
+
+          report = {
+              "operation": "openfooty_unmatched_candidate_audit",
+              "checked_at_utc": datetime.now(timezone.utc).isoformat(),
+              "controller_run_url": os.environ["CONTROLLER_RUN_URL"],
+              "request_id": request_id,
+              "source_calendar_window": calendar_window,
+              "scope": {"competition_ids": [], "season_ids": []},
+              "workflow_run": result["workflow_run"],
+              "validation": result["validation"],
+              "report": result["report"],
+              "read_only": True,
+              "provider_requests_attempted": 0,
+              "database_writes": False,
+              "prediction_or_ledger_writes": False,
+              "picker_rows_created": 0,
+          }
+          with open("openfooty-unmatched-candidate-controller-report.json", "w", encoding="utf-8") as handle:
+              json.dump(report, handle, indent=2, ensure_ascii=False)
+          summary = report["report"].get("summary", {})
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("## OpenFooty unmatched-candidate diagnostic\\n\\n")
+              out.write(f"- Request: `{request_id}`\\n")
+              out.write(f"- Window: {calendar_window['start_date']} to {calendar_window['end_date']} UTC dates\\n")
+              out.write(f"- Engine run: {result['workflow_run'].get('url')}\\n")
+              out.write(f"- Retained source artifact: {report['report'].get('retained_source_artifact', {}).get('artifact_id', 'unknown')}\\n")
+              out.write(f"- Candidate count in retained sample: {summary.get('candidate_count', 'not reported')}\\n")
+              out.write("- Provider requests: 0; database/prediction/ledger writes: none\\n")
+              out.write("- This is a diagnostic sidecar, not a selectable fixture catalogue.\\n")
+          print(json.dumps({
+              "request_id": request_id,
+              "workflow_run": result["workflow_run"],
+              "validation": result["validation"],
+              "summary": summary,
+              "read_only": True,
+          }, indent=2))
+          PY
 
       - name: Run application code smoke check
         if: steps.operation.outputs.operation == 'health_check' || steps.operation.outputs.operation == 'full_check' || steps.operation.outputs.operation == 'deployment_redeploy'
@@ -929,6 +1013,7 @@ jobs:
               ("provider-link-approval-evidence-audit.json", "Provider-link approval evidence coverage audit"),
               ("prediction-run-report.json", "Automated prediction run report"),
               ("learning-readiness-report.json", "Leakage-safe learning readiness report"),
+              ("openfooty-unmatched-candidate-controller-report.json", "OpenFooty unmatched-candidate diagnostic"),
           )
           for filename, heading in report_files:
               path = Path(filename)
@@ -1091,6 +1176,7 @@ jobs:
             provider-competition-identity-approval-report.json
             prediction-run-report.json
             learning-readiness-report.json
+            openfooty-unmatched-candidate-controller-report.json
             watchdog-report.json
             latest-controller-report.json
           if-no-files-found: warn
