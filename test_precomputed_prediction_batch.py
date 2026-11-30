@@ -59,7 +59,7 @@ class PrecomputedPredictionBatchTests(unittest.TestCase):
         ]
         selected, excluded = select_precompute_fixtures(rows, competition_ids=SCOPE, now=NOW)
         self.assertEqual([row["fixture_id"] for row in selected], ["fixture-1"])
-        self.assertEqual(len(excluded), 3)
+        self.assertEqual(len(excluded), 4)
 
     def test_batch_records_are_cache_only_not_training_records(self):
         batch = build_precomputed_prediction_batch(
