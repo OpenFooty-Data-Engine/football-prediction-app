@@ -328,8 +328,40 @@ def write_engine_readiness_bridge(
     archive.mkdir(parents=True, exist_ok=True)
     encoded = json.dumps(report, indent=2, sort_keys=True) + "\n"
     (destination / "engine_bridge_latest.json").write_text(encoded, encoding="utf-8")
+    markdown_lines = [
+        "# Engine-to-app competition-season readiness bridge",
+        "",
+        f"- Generated: {now}",
+        f"- Decision: {report['decision']}",
+        f"- App rows: {report['summary']['total_competition_seasons']}",
+        f"- Approved crosswalk mappings: {report['app_engine_crosswalk']['approved_mapping_count']}",
+        f"- Prediction-ready rows: {report['summary']['prediction_ready']}",
+        "",
+        "| App competition | App season | Join status | Effective status |",
+        "|---|---|---|---|",
+    ]
+    for item in report["competitions"]:
+        comp = item.get("competition") or {}
+        season = item.get("season") or {}
+        join = item.get("engine_competition_season_join") or {}
+        markdown_lines.append(
+            f"| {comp.get('name', '')} | {season.get('name', '')} | "
+            f"{join.get('status', '')} | {item.get('effective_status', '')} |"
+        )
+    markdown_lines.extend([
+        "",
+        "## Safeguards",
+        "",
+        "- Read-only: no fixture promotion, database writes, prediction-ledger writes, model training or model-weight changes.",
+        "- Global engine readiness remains a hard gate; identity joins alone cannot activate prediction.",
+        "- Names, season labels and provider-native IDs are not join keys.",
+        "",
+    ])
+    markdown_text = "\\n".join(markdown_lines)
+    (destination / "engine_bridge_latest.md").write_text(markdown_text, encoding="utf-8")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     (archive / f"engine-bridge-{stamp}.json").write_text(encoded, encoding="utf-8")
+    (archive / f"engine-bridge-{stamp}.md").write_text(markdown_text, encoding="utf-8")
     return report
 
 
