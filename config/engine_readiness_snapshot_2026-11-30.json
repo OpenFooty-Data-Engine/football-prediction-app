@@ -3,7 +3,7 @@
   "snapshot_date": "2026-11-30",
   "generated_at_utc": "2026-11-30T10:50:00Z",
   "source_repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
-  "source_commit_sha": "73ad838d47c9af68dfcddc80f0b1f9abe3f72968",
+  "source_commit_sha": "caccaf5f9a202f52100f6e5dcb5b8bba4ec4509f",
   "source_files": {
     "readiness_report": {
       "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
@@ -28,6 +28,10 @@
     "layer8_timeline": {
       "path": "data/verification/layer8_availability_timeline_2026-11-30.json",
       "git_blob_sha": "92d60ccfd931c066c5cf4545b45473aa89f6ca9c"
+    },
+    "competition_season_scope_catalogue": {
+      "path": "diagnostics/competition_season_scope_catalogue_2026-11-30.json",
+      "git_blob_sha": "8cedddaa725da5a7e95023f91863b5b1b7617038"
     }
   },
   "readiness": {
