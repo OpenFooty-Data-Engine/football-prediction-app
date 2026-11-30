@@ -13,6 +13,55 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 GIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
+def git_blob_sha(payload: bytes) -> str:
+    return hashlib.sha1(f"blob {len(payload)}\\0".encode("utf-8") + payload).hexdigest()
+
+
+def validate_app_engine_crosswalk(
+    crosswalk: Mapping[str, Any], engine_catalogue: Mapping[str, Any]
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """Validate mapping cardinality and exact engine catalogue targets."""
+    if crosswalk.get("schema_version") != 1:
+        raise ValueError("unsupported app-engine crosswalk schema_version")
+    if crosswalk.get("crosswalk_version") != "app-to-openfooty-competition-season-v1":
+        raise ValueError("unsupported app-engine crosswalk version")
+    mappings = crosswalk.get("mappings")
+    if not isinstance(mappings, list):
+        raise ValueError("app-engine crosswalk mappings must be a list")
+    engine_rows = engine_catalogue.get("competitions") or []
+    engine_keys = {
+        (str(row.get("competition_id") or ""), str(row.get("season_id") or ""))
+        for row in engine_rows if isinstance(row, Mapping)
+    }
+    by_app: dict[tuple[str, str], dict[str, Any]] = {}
+    seen_engine: set[tuple[str, str]] = set()
+    for item in mappings:
+        if not isinstance(item, Mapping):
+            raise ValueError("crosswalk contains a non-object mapping")
+        app_key = (
+            str(item.get("app_canonical_competition_id") or ""),
+            str(item.get("app_canonical_season_id") or ""),
+        )
+        engine_key = (
+            str(item.get("engine_competition_id") or ""),
+            str(item.get("engine_season_id") or ""),
+        )
+        if not all(app_key) or not all(engine_key):
+            raise ValueError("crosswalk mappings require exact app and engine competition-season IDs")
+        if app_key in by_app:
+            raise ValueError("duplicate app competition-season mapping / one-to-many mapping rejected")
+        if engine_key in seen_engine:
+            raise ValueError("duplicate engine target / many-to-one mapping rejected")
+        status = str(item.get("decision_status") or "")
+        if status not in {"approved", "pending_review", "blocked"}:
+            raise ValueError(f"unsupported crosswalk decision_status: {status}")
+        if status == "approved" and engine_key not in engine_keys:
+            raise ValueError("approved crosswalk target is not present in the pinned engine catalogue")
+        by_app[app_key] = dict(item)
+        seen_engine.add(engine_key)
+    return by_app
+
+
 def sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
@@ -25,6 +74,7 @@ def build_engine_readiness_bridge(
     app_report_sha256: str,
     engine_snapshot_sha256: str,
     generated_at_utc: str,
+    app_engine_crosswalk: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Expose pinned engine competition-season evidence without guessing joins.
 
@@ -99,6 +149,13 @@ def build_engine_readiness_bridge(
         and policy.get("renormalize_missing_components") is False
     )
 
+    crosswalk = app_engine_crosswalk or {
+        "schema_version": 1,
+        "crosswalk_version": "app-to-openfooty-competition-season-v1",
+        "mappings": [],
+    }
+    crosswalk_by_app = validate_app_engine_crosswalk(crosswalk, engine_catalogue)
+
     app_rows = app_report.get("competitions")
     if not isinstance(app_rows, list):
         raise ValueError("app report competitions must be a list")
@@ -113,19 +170,52 @@ def build_engine_readiness_bridge(
         hard_blockers.append("engine_app_competition_season_crosswalk_not_approved")
         app_competition = row.get("competition") or {}
         app_season = row.get("season") or {}
+        app_competition_id = str(app_competition.get("id") or "")
+        app_season_id = str(app_season.get("id") or "")
         row_join_ready = False
+        join_status = "NO_CANDIDATE"
+        mapping = None
+        engine_competition_id = None
+        engine_season_id = None
+        if not app_competition_id or not app_season_id:
+            join_status = "MISSING_APP_CANONICAL_IDENTITY"
+        else:
+            mapping = crosswalk_by_app.get((app_competition_id, app_season_id))
+            if mapping is None:
+                join_status = "NO_CANDIDATE"
+            elif mapping.get("decision_status") != "approved":
+                join_status = "PENDING_REVIEW"
+            else:
+                engine_competition_id = str(mapping.get("engine_competition_id") or "")
+                engine_season_id = str(mapping.get("engine_season_id") or "")
+                target = (engine_competition_id, engine_season_id)
+                if target not in catalogue_keys:
+                    join_status = "SEASON_MISMATCH"
+                else:
+                    join_status = "APPROVED_EXACT_JOIN"
+                    row_join_ready = True
+        if not row_join_ready:
+            hard_blockers.append("engine_app_competition_season_crosswalk_not_approved")
         joined_rows.append({
             **dict(row),
             "app_legacy_status": existing_status,
             "engine_competition_season_join": {
-                "status": "NOT_JOINED_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-                "join_attempted": False,
+                "status": join_status,
+                "join_attempted": bool(app_competition_id and app_season_id),
                 "app_identity_namespace": app_competition.get("identity_namespace"),
                 "app_canonical_competition_id": app_competition.get("id"),
                 "app_canonical_season_id": app_season.get("id"),
                 "engine_identity_namespace": engine_catalogue.get("catalogue_version"),
+                "engine_competition_id": engine_competition_id,
+                "engine_season_id": engine_season_id,
                 "engine_catalogue_rows_available": len(catalogue_rows),
-                "reason": "No approved exact app-to-engine competition-season crosswalk exists; names and season labels are not join keys.",
+                "crosswalk_version": crosswalk.get("crosswalk_version"),
+                "evidence_refs": list((mapping or {}).get("evidence_refs") or []),
+                "reason": (
+                    "Exact reviewed canonical competition and season IDs match the pinned engine catalogue."
+                    if row_join_ready else
+                    "No exact approved canonical competition-season mapping is available; labels and provider-native IDs are not join keys."
+                ),
             },
             "engine_global_prediction_gate": "ready" if global_ready else "blocked",
             "effective_status": (
@@ -180,10 +270,15 @@ def build_engine_readiness_bridge(
             "summary": dict(catalogue_summary),
             "competitions": [dict(row) for row in catalogue_rows],
         },
+        "app_engine_crosswalk": {
+            "crosswalk_version": crosswalk.get("crosswalk_version"),
+            "mapping_count": len(crosswalk.get("mappings") or []),
+            "approved_mapping_count": sum(1 for item in (crosswalk.get("mappings") or []) if item.get("decision_status") == "approved"),
+        },
         "summary": summary,
         "competitions": joined_rows,
         "limitations": [
-            "The engine competition-season catalogue is pinned and exposed, but no approved app-to-engine competition-season crosswalk exists.",
+            "The app-to-engine crosswalk is independently pinned by a Git blob SHA; only exact canonical competition and season IDs can join.",
             "No name-only, season-label or provider-candidate join is attempted.",
             "The catalogue confirms official membership only; feature evidence remains global/unscoped and all eight rows remain not prediction-ready.",
             "The bridge can block readiness but cannot promote a competition.",
@@ -198,11 +293,19 @@ def write_engine_readiness_bridge(
     engine_catalogue_path: str = "config/engine_competition_season_scope_catalogue_2026-11-30.json",
     app_report_path: str = "reports/competition_readiness/latest.json",
     output_dir: str = "reports/competition_readiness",
+    crosswalk_path: str = "config/app_engine_competition_season_crosswalk.v1.json",
+    crosswalk_pin_path: str = "config/app_engine_crosswalk_pin.v1.json",
 ) -> dict[str, Any]:
     """Build and archive the bridge from pinned local JSON reports."""
     snapshot_bytes = Path(engine_snapshot_path).read_bytes()
     catalogue_bytes = Path(engine_catalogue_path).read_bytes()
     app_bytes = Path(app_report_path).read_bytes()
+    crosswalk_bytes = Path(crosswalk_path).read_bytes()
+    pin = json.loads(Path(crosswalk_pin_path).read_text(encoding="utf-8"))
+    actual_crosswalk_blob = git_blob_sha(crosswalk_bytes)
+    if pin.get("crosswalk_path") != crosswalk_path or actual_crosswalk_blob != pin.get("git_blob_sha"):
+        raise ValueError("app-engine crosswalk does not match its pinned Git blob SHA")
+    crosswalk = json.loads(crosswalk_bytes)
     snapshot = json.loads(snapshot_bytes)
     engine_catalogue = json.loads(catalogue_bytes)
     app_report = json.loads(app_bytes)
@@ -220,6 +323,7 @@ def write_engine_readiness_bridge(
         app_report_sha256=sha256_bytes(app_bytes),
         engine_snapshot_sha256=sha256_bytes(snapshot_bytes),
         generated_at_utc=now,
+        app_engine_crosswalk=crosswalk,
     )
     destination = Path(output_dir)
     archive = destination / "archive"
