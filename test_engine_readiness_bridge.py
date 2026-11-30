@@ -1,6 +1,6 @@
 import unittest
 
-from engine_readiness_bridge import build_engine_readiness_bridge
+from engine_readiness_bridge import build_engine_readiness_bridge, validate_app_engine_crosswalk
 
 NOW = "2026-11-30T14:30:00Z"
 COMMIT = "caccaf5f9a202f52100f6e5dcb5b8bba4ec4509f"
@@ -89,6 +89,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             app_report_sha256=HASH,
             engine_snapshot_sha256=HASH,
             generated_at_utc=NOW,
+            app_engine_crosswalk=crosswalk,
         )
 
     def test_global_engine_blocker_cannot_promote_app_competition(self):
@@ -115,16 +116,16 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         join = report["competitions"][0]["engine_competition_season_join"]
         self.assertEqual(
             join["status"],
-            "NOT_JOINED_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
+            "NO_CANDIDATE",
         )
-        self.assertFalse(join["join_attempted"])
+        self.assertTrue(join["join_attempted"])
         self.assertEqual(join["engine_catalogue_rows_available"], 1)
 
     def test_matching_names_and_season_labels_do_not_create_a_join(self):
         row = self.build()["competitions"][0]
         self.assertEqual(row["competition"]["name"], "Premier League")
         self.assertEqual(row["season"]["name"], "2026/27")
-        self.assertFalse(row["engine_competition_season_join"]["join_attempted"])
+        self.assertEqual(row["engine_competition_season_join"]["status"], "NO_CANDIDATE")
 
     def test_catalogue_cannot_mark_a_competition_prediction_ready(self):
         with self.assertRaises(ValueError):
@@ -140,6 +141,63 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             "engine_app_competition_season_crosswalk_not_approved",
             row["effective_hard_blockers"],
         )
+
+
+    def crosswalk(self, status="approved", engine_season="eng-pl:2026-27"):
+        return {
+            "schema_version": 1,
+            "crosswalk_version": "app-to-openfooty-competition-season-v1",
+            "mappings": [{
+                "app_canonical_competition_id": "app-league-8",
+                "app_canonical_season_id": "app-season-28083",
+                "engine_competition_id": "eng-pl",
+                "engine_season_id": engine_season,
+                "decision_status": status,
+                "evidence_refs": ["review:fixture-scope-001"],
+                "reviewer": "owner",
+                "reviewed_at_utc": NOW,
+            }],
+        }
+
+    def test_exact_approved_canonical_pair_joins_but_global_gate_still_blocks(self):
+        report = self.build(crosswalk=self.crosswalk())
+        row = report["competitions"][0]
+        self.assertEqual(row["engine_competition_season_join"]["status"], "APPROVED_EXACT_JOIN")
+        self.assertEqual(row["effective_status"], "not_ready")
+        self.assertFalse(row["effective_prediction_ready"])
+
+    def test_pending_mapping_does_not_join(self):
+        row = self.build(crosswalk=self.crosswalk("pending_review"))["competitions"][0]
+        self.assertEqual(row["engine_competition_season_join"]["status"], "PENDING_REVIEW")
+        self.assertFalse(row["effective_prediction_ready"])
+
+    def test_season_mismatch_is_blocked(self):
+        row = self.build(crosswalk=self.crosswalk(engine_season="eng-pl:2025-26"))["competitions"][0]
+        self.assertEqual(row["engine_competition_season_join"]["status"], "SEASON_MISMATCH")
+        self.assertFalse(row["effective_prediction_ready"])
+
+    def test_missing_app_canonical_season_is_blocked(self):
+        app = app_report()
+        app["competitions"][0]["season"]["id"] = None
+        row = self.build(app=app, crosswalk=self.crosswalk())["competitions"][0]
+        self.assertEqual(row["engine_competition_season_join"]["status"], "MISSING_APP_CANONICAL_IDENTITY")
+
+    def test_duplicate_app_mapping_is_rejected(self):
+        crosswalk = self.crosswalk()
+        crosswalk["mappings"].append(dict(crosswalk["mappings"][0], engine_season_id="eng-pl:2025-26"))
+        with self.assertRaisesRegex(ValueError, "duplicate app"):
+            self.build(crosswalk=crosswalk)
+
+    def test_duplicate_engine_target_is_rejected(self):
+        crosswalk = self.crosswalk()
+        second = dict(crosswalk["mappings"][0], app_canonical_competition_id="app-league-9", app_canonical_season_id="app-season-9")
+        crosswalk["mappings"].append(second)
+        with self.assertRaisesRegex(ValueError, "duplicate engine"):
+            self.build(crosswalk=crosswalk)
+
+    def test_approved_mapping_target_must_match_catalogue_to_join(self):
+        row = self.build(crosswalk=self.crosswalk(engine_season="eng-pl:2025-26"))["competitions"][0]
+        self.assertNotEqual(row["engine_competition_season_join"]["status"], "APPROVED_EXACT_JOIN")
 
     def test_missing_engine_commit_pin_is_rejected(self):
         engine = snapshot()
