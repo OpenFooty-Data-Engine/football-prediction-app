@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "manifest_type": "app_engine_crosswalk_pin",
+  "crosswalk_path": "config/app_engine_competition_season_crosswalk.v1.json",
+  "git_blob_sha": "8042128d1a89232b245bab6907684cd532c08e1a",
+  "pin_policy": "The bridge verifies the exact Git blob SHA before evaluating any mapping."
+}
