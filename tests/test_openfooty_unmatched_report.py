@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import unittest
 
+from openfooty_v2_catalogue import OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2
 from openfooty_unmatched_report import (
     CONTRACT_VERSION, OpenFootyUnmatchedReportError,
     validate_unmatched_candidate_report,
@@ -117,6 +117,25 @@ class UnmatchedReportValidationTests(unittest.TestCase):
         })
         self._rehash(value)
         self.assertFalse(self.validate(value)["complete"])
+
+
+    def test_engine_review_packet_and_sidecar_are_not_picker_catalogues(self):
+        from pathlib import Path
+
+        witness_path = (
+            Path(__file__).parent / "fixtures"
+            / "openfooty_candidate_review_packet_v1_witness.json"
+        )
+        packet = json.loads(witness_path.read_text(encoding="utf-8"))["packet"]
+        with self.assertRaises(OpenFootyUnmatchedReportError):
+            validate_unmatched_candidate_report(
+                packet, expected_request_id=REQUEST_ID,
+                expected_calendar_window=WINDOW, expected_scope=SCOPE,
+            )
+        with self.assertRaises(OpenFootyV2CatalogueError):
+            validate_openfooty_fixture_selection_catalogue_v2(
+                report(), expected_request_id=REQUEST_ID,
+            )
 
     @staticmethod
     def _rehash(value):
