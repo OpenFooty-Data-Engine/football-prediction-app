@@ -130,11 +130,16 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build(engine_catalogue=catalogue(prediction_ready=True))
 
-    def test_bridge_preserves_app_status_when_global_gate_is_ready(self):
+    def test_global_ready_gate_still_requires_exact_app_engine_crosswalk(self):
         engine = snapshot("PREDICTION_READY")
-        report = self.build(app_report("partially_ready"), engine)
-        self.assertEqual(report["competitions"][0]["effective_status"], "partially_ready")
-        self.assertFalse(report["competitions"][0]["effective_prediction_ready"])
+        report = self.build(app_report("prediction_ready"), engine)
+        row = report["competitions"][0]
+        self.assertEqual(row["effective_status"], "not_ready")
+        self.assertFalse(row["effective_prediction_ready"])
+        self.assertIn(
+            "engine_app_competition_season_crosswalk_not_approved",
+            row["effective_hard_blockers"],
+        )
 
     def test_missing_engine_commit_pin_is_rejected(self):
         engine = snapshot()
