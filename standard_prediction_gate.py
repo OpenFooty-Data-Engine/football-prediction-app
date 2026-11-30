@@ -143,6 +143,8 @@ def assess_standard_prediction_action(
         blockers.append("selected_fixture_kickoff_conflicts_with_verified_fixture")
 
     readiness_fixture_id = _normalise_fixture_id(readiness.get("fixture_id"))
+    if not readiness_fixture_id:
+        blockers.append("verified_fixture_id_missing")
     if provider == "sportmonks":
         if readiness_fixture_id and selected_id and readiness_fixture_id != selected_id:
             blockers.append("sportmonks_fixture_identity_mismatch")
@@ -158,7 +160,9 @@ def assess_standard_prediction_action(
         if diagnostic.get("sportmonks_kickoff_corroborated_within_5_minutes") is not True:
             blockers.append("cross_provider_kickoff_not_corroborated_within_5_minutes")
         diagnostic_selected_id = _normalise_fixture_id(diagnostic.get("selected_fixture_id"))
-        if diagnostic_selected_id and selected_id and diagnostic_selected_id != selected_id:
+        if not diagnostic_selected_id:
+            blockers.append("cross_provider_selected_fixture_identity_missing")
+        elif diagnostic_selected_id and selected_id and diagnostic_selected_id != selected_id:
             blockers.append("cross_provider_selected_fixture_identity_mismatch")
         diagnostic_sportmonks_id = _normalise_fixture_id(
             diagnostic.get("sportmonks_fixture_id")
