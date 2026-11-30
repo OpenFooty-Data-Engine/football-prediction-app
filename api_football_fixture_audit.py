@@ -44,7 +44,7 @@ def build_api_football_fixture_audit(
     now: datetime | None = None,
     window_days: int = 7,
     daily_target: int = 90,
-    data_use_allowed: bool = True,
+    data_use_allowed: bool | None = None,  # Deprecated compatibility parameter; project authorization is recorded separately.
 ) -> dict[str, Any]:
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None:
