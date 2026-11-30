@@ -121,6 +121,13 @@ class EngineReadinessBridgeTests(unittest.TestCase):
                 self.assertEqual(len(source["git_blob_sha"]), 40)
                 self.assertTrue(source["path"])
 
+    def test_vendored_engine_catalogue_matches_pinned_git_blob(self):
+        root = Path(__file__).resolve().parent
+        snapshot = json.loads((root / "config" / "engine_readiness_snapshot_2026-11-30.json").read_text(encoding="utf-8"))
+        catalogue_bytes = (root / "config" / "engine_competition_season_scope_catalogue_2026-11-30.json").read_bytes()
+        expected_blob = snapshot["source_files"]["competition_season_scope_catalogue"]["git_blob_sha"]
+        self.assertEqual(git_blob_sha(catalogue_bytes), expected_blob)
+
     def test_git_blob_sha_matches_git_object_hash(self):
         self.assertEqual(git_blob_sha(b"hello\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
 
