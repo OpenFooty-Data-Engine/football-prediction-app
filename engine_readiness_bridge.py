@@ -201,7 +201,7 @@ def write_engine_readiness_bridge(
     app_report = json.loads(app_bytes)
     catalogue_pin = (snapshot.get("source_files") or {}).get("competition_season_scope_catalogue") or {}
     actual_catalogue_blob = hashlib.sha1(
-        f"blob {len(catalogue_bytes)}\\0".encode("utf-8") + catalogue_bytes
+        f"blob {len(catalogue_bytes)}\0".encode("utf-8") + catalogue_bytes
     ).hexdigest()
     if actual_catalogue_blob != catalogue_pin.get("git_blob_sha"):
         raise ValueError("engine competition-season catalogue does not match the pinned Git blob SHA")
