@@ -48,7 +48,7 @@ class StreamlitApplicationSmokeTests(unittest.TestCase):
         )
         labels = {item.label: item.value for item in app.checkbox}
         self.assertIn("Cross-check recent results with Highlightly and API Ninjas", labels)
-        self.assertFalse(labels["Cross-check recent results with API Ninjas"])
+        self.assertFalse(labels["Cross-check recent results with Highlightly and API Ninjas"])
         self.assertFalse(labels.get("Use exact verified results to fill missing recent history", False))
         self.assertFalse(labels.get("Use fresh LiveScoreFootball to fill missing Sportmonks results", False))
         self.assertNotIn("Use Highlightly to fill missing match statistics", labels)
