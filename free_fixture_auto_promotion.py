@@ -1,8 +1,9 @@
 """Scheduled promotion of explicitly approved future fixtures into the app catalogue.
 
-All provider and licence switches default to disabled. No mapping is inferred
-or approved here; this runner only consumes links already explicitly approved
-in CockroachDB and stages fixtures that pass the existing promotion gates.
+Global and per-provider automation switches default to disabled. Project-owner
+source-use authorization is not an activation gate. No mapping is inferred or
+approved here; this runner only consumes links already explicitly approved in
+CockroachDB and stages fixtures that pass the existing technical promotion gates.
 """
 from __future__ import annotations
 
