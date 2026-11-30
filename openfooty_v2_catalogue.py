@@ -15,6 +15,46 @@ class OpenFootyV2CatalogueError(ValueError):
     """A v2 fixture selection catalogue fails schema or semantic validation."""
 
 
+def _validate_unique_fixture_identities(fixtures: list[Mapping[str, Any]]) -> None:
+    """Reject duplicate canonical and source identities without name-based matching."""
+    canonical_fixture_ids: set[str] = set()
+    canonical_identity_keys: set[tuple[str, str, str, str, str]] = set()
+    source_identity_keys: set[tuple[str, str]] = set()
+
+    for index, row in enumerate(fixtures):
+        context = f"fixtures[{index}]"
+        identity = row["canonical_identity"]
+        fixture_id = identity["fixture_id"]
+        if fixture_id:
+            if fixture_id in canonical_fixture_ids:
+                raise OpenFootyV2CatalogueError(
+                    f"{context} duplicates a canonical fixture ID already present in the catalogue."
+                )
+            canonical_fixture_ids.add(fixture_id)
+
+        home_id = identity["home_team_id"]
+        away_id = identity["away_team_id"]
+        kickoff_at_utc = row["kickoff"]["kickoff_at_utc"]
+        if fixture_id and home_id and away_id and kickoff_at_utc:
+            key = (
+                row["competition_id"], row["season_id"],
+                home_id, away_id, kickoff_at_utc,
+            )
+            if key in canonical_identity_keys:
+                raise OpenFootyV2CatalogueError(
+                    f"{context} duplicates a canonical competition/season/team/kickoff identity."
+                )
+            canonical_identity_keys.add(key)
+
+        source = row["source_identity"]
+        source_key = (source["source_id"], source["source_fixture_id"])
+        if source_key in source_identity_keys:
+            raise OpenFootyV2CatalogueError(
+                f"{context} duplicates a provider-scoped source fixture identity."
+            )
+        source_identity_keys.add(source_key)
+
+
 def validate_openfooty_fixture_selection_catalogue_v2(
     payload: Mapping[str, Any], *, expected_request_id: str
 ) -> dict[str, Any]:
@@ -45,6 +85,7 @@ def validate_openfooty_fixture_selection_catalogue_v2(
         )
 
     fixtures = detached["fixtures"]
+    _validate_unique_fixture_identities(fixtures)
     diagnostics = detached["diagnostics"]
     ready_rows = [row for row in fixtures if row["selection_ready"] is True]
     if diagnostics["returned_count"] != len(fixtures):

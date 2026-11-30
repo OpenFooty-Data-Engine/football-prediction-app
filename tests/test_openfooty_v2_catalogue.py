@@ -68,6 +68,57 @@ class OpenFootyV2CatalogueTests(unittest.TestCase):
                 source, expected_request_id=REQUEST_ID
             )
 
+    def test_duplicate_canonical_fixture_id_is_rejected(self):
+        source = payload()
+        source["fixtures"][0]["canonical_identity"]["fixture_id"] = "10000000-0000-4000-8000-000000000003"
+        duplicate = copy.deepcopy(source["fixtures"][0])
+        duplicate["source_identity"]["source_id"] = "independent-provider"
+        duplicate["source_identity"]["source_fixture_id"] = "other-native-id"
+        source["fixtures"].append(duplicate)
+        source["diagnostics"]["returned_count"] += 1
+        source["diagnostics"]["blocked_count"] += 1
+        source["diagnostics"]["matched_count"] += 1
+        with self.assertRaisesRegex(OpenFootyV2CatalogueError, "canonical fixture ID"):
+            validate_openfooty_fixture_selection_catalogue_v2(
+                source, expected_request_id=REQUEST_ID
+            )
+
+    def test_duplicate_canonical_identity_tuple_is_rejected(self):
+        source = payload()
+        first = source["fixtures"][0]
+        first["canonical_identity"].update({
+            "fixture_id": "10000000-0000-4000-8000-000000000001",
+            "home_team_id": "20000000-0000-4000-8000-000000000001",
+            "away_team_id": "20000000-0000-4000-8000-000000000002",
+        })
+        first["kickoff"].update({
+            "kickoff_at_utc": "2026-12-01T19:00:00Z",
+            "evidence_status": "exact",
+        })
+        duplicate = copy.deepcopy(first)
+        duplicate["canonical_identity"]["fixture_id"] = "10000000-0000-4000-8000-000000000002"
+        duplicate["source_identity"]["source_id"] = "independent-provider"
+        duplicate["source_identity"]["source_fixture_id"] = "other-native-id"
+        source["fixtures"].append(duplicate)
+        source["diagnostics"]["returned_count"] += 1
+        source["diagnostics"]["blocked_count"] += 1
+        source["diagnostics"]["matched_count"] += 1
+        with self.assertRaisesRegex(OpenFootyV2CatalogueError, "canonical competition/season/team/kickoff"):
+            validate_openfooty_fixture_selection_catalogue_v2(
+                source, expected_request_id=REQUEST_ID
+            )
+
+    def test_duplicate_provider_scoped_source_identity_is_rejected(self):
+        source = payload()
+        source["fixtures"].append(copy.deepcopy(source["fixtures"][0]))
+        source["diagnostics"]["returned_count"] += 1
+        source["diagnostics"]["blocked_count"] += 1
+        source["diagnostics"]["matched_count"] += 1
+        with self.assertRaisesRegex(OpenFootyV2CatalogueError, "provider-scoped source fixture"):
+            validate_openfooty_fixture_selection_catalogue_v2(
+                source, expected_request_id=REQUEST_ID
+            )
+
     def test_validator_does_not_mutate_payload(self):
         source = payload()
         before = copy.deepcopy(source)
