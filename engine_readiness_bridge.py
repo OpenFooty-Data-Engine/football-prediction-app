@@ -150,6 +150,8 @@ def build_engine_readiness_bridge(
     crosswalk = app_engine_crosswalk or {
         "schema_version": 1,
         "crosswalk_version": "app-to-openfooty-competition-season-v1",
+        "app_identity_namespace": "app_football_repository_v1",
+        "engine_identity_namespace": "openfooty-official-competition-catalogue-v1",
         "mappings": [],
     }
     if crosswalk.get("app_identity_namespace") != "app_football_repository_v1":
@@ -233,7 +235,7 @@ def build_engine_readiness_bridge(
             "effective_status": (
                 existing_status
                 if global_ready and row_join_ready and engine_row_feature_ready and existing_status == "prediction_ready"
-                else "not_ready" if not global_ready or not row_join_ready else existing_status
+                else "not_ready" if not global_ready or not row_join_ready or not engine_row_feature_ready else existing_status
             ),
             "effective_prediction_ready": bool(
                 global_ready and row_join_ready and engine_row_feature_ready and existing_status == "prediction_ready"
