@@ -58,6 +58,8 @@ def build_engine_readiness_bridge(
     if not GIT_SHA_RE.fullmatch(str(catalogue_pin.get("git_blob_sha") or "")):
         raise ValueError("invalid Git blob SHA for competition-season catalogue")
 
+    if not isinstance(engine_catalogue, Mapping):
+        raise ValueError("engine competition-season catalogue must be an object")
     if engine_catalogue.get("schema_version") != 1 or engine_catalogue.get(
         "report_type"
     ) != "competition_season_scope_catalogue":
@@ -108,8 +110,10 @@ def build_engine_readiness_bridge(
         hard_blockers = list(row.get("hard_blockers") or [])
         if not global_ready:
             hard_blockers.append("engine_global_model_feature_readiness_not_prediction_ready")
+        hard_blockers.append("engine_app_competition_season_crosswalk_not_approved")
         app_competition = row.get("competition") or {}
         app_season = row.get("season") or {}
+        row_join_ready = False
         joined_rows.append({
             **dict(row),
             "app_legacy_status": existing_status,
@@ -125,10 +129,13 @@ def build_engine_readiness_bridge(
             },
             "engine_global_prediction_gate": "ready" if global_ready else "blocked",
             "effective_status": (
-                existing_status if global_ready and existing_status == "prediction_ready"
-                else "not_ready" if not global_ready else existing_status
+                existing_status
+                if global_ready and row_join_ready and existing_status == "prediction_ready"
+                else "not_ready" if not global_ready or not row_join_ready else existing_status
             ),
-            "effective_prediction_ready": bool(global_ready and existing_status == "prediction_ready"),
+            "effective_prediction_ready": bool(
+                global_ready and row_join_ready and existing_status == "prediction_ready"
+            ),
             "effective_hard_blockers": sorted(set(str(item) for item in hard_blockers)),
         })
 
