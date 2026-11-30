@@ -562,11 +562,7 @@ class OpenFootyTriggerClient:
         if len(archive.content) > 2_000_000:
             raise OpenFootyTriggerError("OpenFooty diagnostic ZIP exceeds the allowed download size.")
         artifact_digest = str(artifact.get("digest") or "")
-        if request.get("retained_source_artifact_id") is not None and str(
-            report.get("retained_source_artifact", {}).get("artifact_id")
-        ) != request["retained_source_artifact_id"]:
-            raise OpenFootyTriggerError("Diagnostic page changed retained source artifact; pagination is rejected.")
-        if artifact_digest.startswith("sha256:")
+        if artifact_digest.startswith("sha256:"):
             if hashlib.sha256(archive.content).hexdigest() != artifact_digest.removeprefix("sha256:"):
                 raise OpenFootyTriggerError("OpenFooty diagnostic artifact ZIP digest does not match GitHub metadata.")
         try:
@@ -584,6 +580,12 @@ class OpenFootyTriggerClient:
                 report = json.loads(bundle.read(matches[0]).decode("utf-8"))
         except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise OpenFootyTriggerError("OpenFooty diagnostic artifact is not valid JSON ZIP data.") from error
+        if request.get("retained_source_artifact_id") is not None:
+            retained = report.get("retained_source_artifact")
+            if not isinstance(retained, dict) or str(retained.get("artifact_id")) != request["retained_source_artifact_id"]:
+                raise OpenFootyTriggerError(
+                    "Diagnostic page changed retained source artifact; pagination is rejected."
+                )
         try:
             validation = validate_unmatched_candidate_report(
                 report,
