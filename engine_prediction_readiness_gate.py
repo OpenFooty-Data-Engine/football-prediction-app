@@ -9,8 +9,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from pathlib import Path
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from engine_readiness_bridge import validate_app_engine_crosswalk
