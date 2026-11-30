@@ -51,8 +51,14 @@ class StreamlitApplicationSmokeTests(unittest.TestCase):
         self.assertFalse(labels["Cross-check recent results with Highlightly and API Ninjas"])
         self.assertFalse(labels.get("Use exact verified results to fill missing recent history", False))
         self.assertFalse(labels.get("Use fresh LiveScoreFootball to fill missing Sportmonks results", False))
-        self.assertNotIn("Use Highlightly to fill missing match statistics", labels)
-        self.assertNotIn("Use Highlightly lineups when Sportmonks lineups are missing", labels)
+        self.assertIn("Use Highlightly to fill missing match statistics", labels)
+        self.assertFalse(labels["Use Highlightly to fill missing match statistics"])
+        self.assertIn("Use Highlightly lineups when Sportmonks lineups are missing", labels)
+        self.assertFalse(labels["Use Highlightly lineups when Sportmonks lineups are missing"])
+        self.assertIn("Cross-check match statistics and lineups with Highlightly", labels)
+        self.assertFalse(labels["Cross-check match statistics and lineups with Highlightly"])
+        self.assertIn("Fetch player and team-season performance statistics", labels)
+        self.assertFalse(labels["Fetch player and team-season performance statistics"])
 
 
 if __name__ == "__main__":
