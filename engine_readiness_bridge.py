@@ -28,11 +28,6 @@ def validate_app_engine_crosswalk(
     mappings = crosswalk.get("mappings")
     if not isinstance(mappings, list):
         raise ValueError("app-engine crosswalk mappings must be a list")
-    engine_rows = engine_catalogue.get("competitions") or []
-    engine_keys = {
-        (str(row.get("competition_id") or ""), str(row.get("season_id") or ""))
-        for row in engine_rows if isinstance(row, Mapping)
-    }
     by_app: dict[tuple[str, str], dict[str, Any]] = {}
     seen_engine: set[tuple[str, str]] = set()
     for item in mappings:
@@ -272,6 +267,7 @@ def build_engine_readiness_bridge(
             "crosswalk_version": crosswalk.get("crosswalk_version"),
             "mapping_count": len(crosswalk.get("mappings") or []),
             "approved_mapping_count": sum(1 for item in (crosswalk.get("mappings") or []) if item.get("decision_status") == "approved"),
+            "review_queue": list(crosswalk.get("review_queue") or []),
         },
         "summary": summary,
         "competitions": joined_rows,
