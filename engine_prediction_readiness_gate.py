@@ -10,7 +10,8 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from engine_readiness_bridge import validate_app_engine_crosswalk
 
@@ -38,6 +39,14 @@ def assess_engine_competition_readiness(
     if not GIT_SHA_RE.fullmatch(source_commit):
         blockers.append("engine_snapshot_source_commit_invalid")
     source_files = engine_snapshot.get("source_files")
+    if not isinstance(source_files, Mapping) or not source_files:
+        blockers.append("engine_snapshot_source_files_missing")
+    else:
+        for source_name, source in source_files.items():
+            if not isinstance(source, Mapping) or not GIT_SHA_RE.fullmatch(
+                str(source.get("git_blob_sha") or "")
+            ):
+                blockers.append(f"engine_snapshot_source_blob_invalid:{source_name}")
     catalogue_pin = (
         source_files.get("competition_season_scope_catalogue")
         if isinstance(source_files, Mapping) else None
@@ -73,6 +82,12 @@ def assess_engine_competition_readiness(
         rows = []
     elif summary.get("competition_season_rows") != len(rows):
         blockers.append("engine_competition_catalogue_row_count_mismatch")
+    for row in rows:
+        row_readiness = row.get("readiness") if isinstance(row, Mapping) else None
+        if not isinstance(row_readiness, Mapping) or not isinstance(
+            row_readiness.get("prediction_ready"), bool
+        ):
+            blockers.append("engine_catalogue_row_readiness_missing")
 
     readiness = engine_snapshot.get("readiness")
     model_contract = readiness.get("model_contract") if isinstance(readiness, Mapping) else None
@@ -89,6 +104,12 @@ def assess_engine_competition_readiness(
     if not global_ready:
         blockers.append("engine_global_model_readiness_not_prediction_ready")
 
+    if (
+        app_crosswalk.get("app_identity_namespace") != "app_football_repository_v1"
+        or app_crosswalk.get("engine_identity_namespace")
+        != "openfooty-official-competition-catalogue-v1"
+    ):
+        blockers.append("app_engine_crosswalk_namespace_mismatch")
     if not app_competition_id or not app_season_id:
         blockers.append("app_canonical_competition_season_identity_missing")
         crosswalk_status = "MISSING_APP_CANONICAL_IDENTITY"
