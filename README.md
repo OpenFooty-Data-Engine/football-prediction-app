@@ -2,6 +2,10 @@
 
 This version retains the Layer 1 weighted prediction model and `tvd.py` Tactical Vulnerability Detector while using a role-based multi-provider data architecture.
 
+## Project data-use authorization
+
+The project owner has authorized discovery, collection, retention, canonical ingestion, analytics, research, training, evaluation, prediction, redistribution and commercial use of publicly accessible source data. No separate source-use acknowledgement is required by the app. This project instruction does not bypass authentication, API keys, account plans, quotas, rate limits or other technical access controls. Fixture identity, provenance, timestamps, lifecycle, completeness and model-readiness checks remain mandatory.
+
 ## Files
 - `app.py` — Streamlit interface and data workflow
 - `engine.py` — weighted prediction engine with explicit missing-data handling
