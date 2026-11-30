@@ -61,6 +61,12 @@ class PredictionInputQualityTests(unittest.TestCase):
         self.home["matches"][0]["fixture_id"] = None
         self.assertFalse(self.report()["prediction_allowed"])
 
+    def test_naive_history_kickoff_timestamp_blocks_prediction(self):
+        self.home["matches"][0]["date"] = "2026-11-09T12:00:00"
+        result = self.report()
+        self.assertFalse(result["prediction_allowed"])
+        self.assertEqual(result["status"], "blocked")
+
     def test_missing_or_invalid_kickoff_blocks_prediction(self):
         for value in (None, "not-a-date"):
             with self.subTest(value=value):
