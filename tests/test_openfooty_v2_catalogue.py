@@ -71,6 +71,7 @@ class OpenFootyV2CatalogueTests(unittest.TestCase):
     def test_duplicate_canonical_fixture_id_is_rejected(self):
         source = payload()
         duplicate = copy.deepcopy(source["fixtures"][0])
+        duplicate["canonical_identity"]["fixture_id"] = "10000000-0000-4000-8000-000000000003"
         duplicate["source_identity"]["source_id"] = "independent-provider"
         duplicate["source_identity"]["source_fixture_id"] = "other-native-id"
         source["fixtures"].append(duplicate)
@@ -89,6 +90,10 @@ class OpenFootyV2CatalogueTests(unittest.TestCase):
             "fixture_id": "10000000-0000-4000-8000-000000000001",
             "home_team_id": "20000000-0000-4000-8000-000000000001",
             "away_team_id": "20000000-0000-4000-8000-000000000002",
+        })
+        first["kickoff"].update({
+            "kickoff_at_utc": "2026-12-01T19:00:00Z",
+            "evidence_status": "exact",
         })
         duplicate = copy.deepcopy(first)
         duplicate["canonical_identity"]["fixture_id"] = "10000000-0000-4000-8000-000000000002"
