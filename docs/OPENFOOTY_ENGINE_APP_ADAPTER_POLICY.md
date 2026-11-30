@@ -46,7 +46,7 @@ This specification defines the only acceptable direction for a future adapter. I
 These are deliberately unresolved; neither repository currently supplies an approved value or rule for them.
 
 - **Freshness threshold (ADP-01):** resolved. Source schedule evidence maximum age is 24 hours, measured from retrieval timestamp to adapter evaluation time; >24 hours is stale; missing/future timestamps are invalid; no source-specific exceptions are approved.
-- **Current schedule evidence policy (ADP-02):** partially unresolved. The 24-hour maximum age is approved under ADP-01; eligible evidence sources, minimum evidence fields, conflict handling and whether one or multiple independent current confirmations are required remain open.
+- **Current schedule evidence policy (ADP-02):** resolved on 2026-11-30. Apply the approved source activity-status gates, per-scope primary/corroborating role classification, mandatory evidence fields, tiered confirmation and fail-closed conflict rules in this specification and the engine decision register. This does not approve any individual source; source-specific activity status and downstream-use scope must already be approved.
 - **Kickoff authority:** precedence between official competition/club sources and other schedule sources; treatment of broadcaster-only times and timezone disputes.
 - **Canonical promotion process:** exact approved registry records and version identifiers the adapter may trust, including how a reviewed worksheet becomes an applied registry record.
 - **Competition/season scope:** authoritative canonical IDs and exact membership evidence required for each source candidate.
@@ -72,3 +72,36 @@ A future adapter PR must include:
 ## Current decision
 
 **Adapter status: blocked by policy and evidence prerequisites.** The current engine review packet remains a human-review artifact, not an app picker feed. This document changes no data, identity, schedule, prediction, ledger or model state.
+
+
+## Approved ADP-02 — current schedule evidence
+
+ADP-02 is approved as recorded in the engine decision register. The following requirements are mandatory for any future adapter:
+
+### Source activity-status gate
+
+- Public visibility permits discovery and assessment; it does not by itself authorize collection, retention, redistribution, training, prediction or app use.
+- Technical tests may use only permitted public routes/methods. No bypass of paywalls, authentication, CAPTCHA, anti-bot controls, rate limits or other technical restrictions.
+- Collection/retention requires the source's recorded activity-specific status. Any schedule evidence used to affect app fixture selection additionally requires explicit `DOWNSTREAM_USE_APPROVED` status scoped to current schedule confirmation / fixture-catalogue use.
+- `TECHNICAL_TEST_ONLY` evidence cannot feed production. `QUARANTINE_ONLY` may be retained as raw evidence but cannot establish canonical schedule state or selection readiness. `COLLECTION_APPROVED` alone does not authorize downstream app use.
+- The adapter must consume, not infer or create, source activity permissions and status.
+
+### Mandatory evidence fields
+
+Preserve source ID and publisher/operator; source-native event ID; exact URL/stable source reference; actual UTC retrieval timestamp; immutable payload SHA-256 and retained artifact/run reference; parser/software version where available; explicit source competition/season IDs and participant IDs; source-reported date and kickoff clock with IANA timezone or exact UTC instant; exact lifecycle/status code/text; and explicit correction/supersession reference where supplied. Missing values remain missing and block any gate that requires them. Names, browser locale, venue geography, page-modified time and file timestamps are not substitutes.
+
+### Source role and confirmation
+
+Classify a source's role per competition, season and schedule-data category in a versioned source assessment. A primary schedule publisher is the competition organiser or participating club publishing its own current schedule directly for the relevant scope. Other publishers are corroborating sources unless separately reviewed and explicitly classified. Do not infer role from popularity, search rank, provider marketing, domain count or API wrappers.
+
+One complete, current, eligible primary schedule observation may establish schedule state when no material conflict exists. If it is incomplete, ambiguous or contradicted, require independent corroboration and keep the candidate blocked until the conflict is resolved. Multiple redistributors of one upstream feed count as one evidence origin. Secondary corroboration cannot silently override primary evidence.
+
+### Freshness and conflicts
+
+ADP-01 remains unchanged: every schedule observation relied on for readiness must be no older than 24 hours at adapter evaluation; >24 hours is stale; missing or future retrieval timestamps are invalid; no source-specific exceptions.
+
+Preserve every observation and hash. Material disagreement about event identity, participants, competition/season, date, kickoff/timezone or lifecycle blocks `selection_ready`. No majority vote, averaging, automatic newest-record selection or name-based resolution. A correction may supersede an earlier record only with an explicit source correction relationship; retain both observations and re-evaluate freshness. Postponement, cancellation, abandonment or rescheduling requires an explicit current status observation; absence from a listing is not proof. Unresolved cases remain blocked/quarantined with machine-readable reason codes.
+
+### Decision scope and release gate
+
+This is technical project policy, not legal advice or an external rights determination. It does not approve any individual source, collection activity, canonical identity, kickoff precedence or fixture. ADP-03 through ADP-06 remain open, and no adapter release or fixture promotion is authorized until all remaining decisions and controlled registry/evidence prerequisites are resolved.
