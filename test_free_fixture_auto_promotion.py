@@ -27,7 +27,7 @@ class AutomaticFixturePromotionTests(unittest.TestCase):
         stage.assert_not_called()
 
     def test_provider_requires_explicit_opt_in_but_not_terms_acknowledgement(self):
-        promote = Mock()
+        promote = Mock(return_value={})
         stage = Mock()
         env = {
             "FREE_FIXTURE_AUTO_PROMOTION_ENABLED": "true",
@@ -40,7 +40,7 @@ class AutomaticFixturePromotionTests(unittest.TestCase):
         )
         self.assertEqual(report["providers"]["openligadb"]["status"], "completed")
         promote.assert_called_once()
-        stage.assert_called_once()
+        stage.assert_not_called()
 
     def test_api_ninjas_auto_promotion_needs_only_its_provider_switch(self):
         promote = Mock(return_value={})
@@ -58,7 +58,7 @@ class AutomaticFixturePromotionTests(unittest.TestCase):
         self.assertTrue(promote.call_args.kwargs["api_ninjas_noncommercial_confirmed"])
 
     def test_highlightly_does_not_require_non_betting_acknowledgement(self):
-        promote = Mock()
+        promote = Mock(return_value={})
         env = {
             "FREE_FIXTURE_AUTO_PROMOTION_ENABLED": "true",
             "FREE_FIXTURE_AUTO_PROMOTE_HIGHLIGHTLY": "true",
