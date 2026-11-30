@@ -1,6 +1,6 @@
 import unittest
 
-from engine_readiness_bridge import build_engine_readiness_bridge, validate_app_engine_crosswalk
+from engine_readiness_bridge import build_engine_readiness_bridge, git_blob_sha
 
 NOW = "2026-11-30T14:30:00Z"
 COMMIT = "caccaf5f9a202f52100f6e5dcb5b8bba4ec4509f"
@@ -91,6 +91,9 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             generated_at_utc=NOW,
             app_engine_crosswalk=crosswalk,
         )
+
+    def test_git_blob_sha_matches_git_object_hash(self):
+        self.assertEqual(git_blob_sha(b"hello\\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
 
     def test_global_engine_blocker_cannot_promote_app_competition(self):
         report = self.build(app_report("prediction_ready"))
