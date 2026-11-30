@@ -47,7 +47,7 @@ These are deliberately unresolved; neither repository currently supplies an appr
 
 - **Freshness threshold (ADP-01):** resolved. Source schedule evidence maximum age is 24 hours, measured from retrieval timestamp to adapter evaluation time; >24 hours is stale; missing/future timestamps are invalid; no source-specific exceptions are approved.
 - **Current schedule evidence policy (ADP-02):** resolved on 2026-11-30. Apply the approved source activity-status gates, per-scope primary/corroborating role classification, mandatory evidence fields, tiered confirmation and fail-closed conflict rules in this specification and the engine decision register. This does not approve any individual source; source-specific activity status and downstream-use scope must already be approved.
-- **Kickoff authority (ADP-03):** proposed on 2026-11-30; awaiting project-owner approval.
+- **Kickoff authority (ADP-03):** approved on 2026-11-30. Apply the organiser precedence and fail-closed timezone/conflict policy below.
 - **Canonical promotion process:** exact approved registry records and version identifiers the adapter may trust, including how a reviewed worksheet becomes an applied registry record.
 - **Competition/season scope:** authoritative canonical IDs and exact membership evidence required for each source candidate.
 - **Unmatched-candidate reporting:** whether unresolved competition/season candidates remain solely in an engine-side quarantine report or are represented through a separately versioned app diagnostic extension. They must not be forced into v2 required fields.
@@ -107,9 +107,9 @@ Preserve every observation and hash. Material disagreement about event identity,
 This is technical project policy, not legal advice or an external rights determination. It does not approve any individual source, collection activity, canonical identity, kickoff precedence or fixture. ADP-03 through ADP-06 remain open, and no adapter release or fixture promotion is authorized until all remaining decisions and controlled registry/evidence prerequisites are resolved.
 
 
-## Proposed ADP-03 — kickoff authority
+## Approved ADP-03 — kickoff authority
 
-This proposal is not yet approved. If adopted, the organiser controlling the relevant competition schedule is authoritative for the official fixture date, kickoff and lifecycle. Its role must be explicitly classified for the relevant competition, season and data category under ADP-02. Official club publications corroborate their own fixtures but do not override conflicting organiser evidence.
+ADP-03 is approved by the project owner as recorded in the engine decision register. The organiser controlling the relevant competition schedule is authoritative for the official fixture date, kickoff and lifecycle. Its role must be explicitly classified for the relevant competition, season and data category under ADP-02. Official club publications corroborate their own fixtures but do not override conflicting organiser evidence.
 
 If the organiser publishes no kickoff time, allow a **club-corroborated provisional** kickoff only when both participating clubs independently publish the same fixture date and exact kickoff instant (or same local clock and IANA timezone), both records pass ADP-01 and ADP-02, and there is no contrary organiser evidence. Preserve this provisional status distinctly; do not call it organiser-confirmed. One club's time or conflicting club times remain unverified and blocked.
 
@@ -119,4 +119,17 @@ Accept an exact UTC instant or explicit numeric UTC offset. A local clock requir
 
 Any material disagreement about date, clock, timezone or UTC instant between current eligible evidence and the controlling organiser blocks readiness. Do not average, majority-vote or auto-select the newest record. Only an explicitly linked organiser correction may supersede an earlier organiser observation; retain both records and re-evaluate freshness. Club corrections alone do not override the organiser. All relied-upon observations must independently pass the 24-hour ADP-01 threshold and ADP-02 activity/provenance gates.
 
-This is a proposed technical policy only. It approves no individual source, collection activity, canonical identity, competition/season mapping or fixture. ADP-03 remains a release blocker until explicitly approved. ADP-04 through ADP-06 remain open.
+This is approved technical project policy only. It approves no individual source, collection activity, canonical identity, competition/season mapping or fixture. ADP-04 through ADP-06 are also approved as recorded in the engine decision register.
+
+
+## Approved ADP-04 — canonical identity promotion
+
+The app may consume canonical identities only from the approved, versioned registries after the two-person review and append-only decision process in the engine decision register. It must validate the decision/registry versions and exact source namespace/native-ID crosswalk. No name/fuzzy matching, alias-only identity, or implicit application of worksheet proposals is permitted. Missing, duplicate, ambiguous or conflicting identities remain blocked.
+
+## Approved ADP-05 — competition and season scope
+
+The app must require an exact approved source-to-canonical competition/season crosswalk and exact season team-membership evidence. Both teams must map to approved canonical teams that belong to the exact season. Do not infer scope from names, date ranges, season labels or neighbouring seasons. Unresolved scope remains outside the v2 fixtures array and is reported through ADP-06 diagnostics.
+
+## Approved ADP-06 — unmatched-candidate diagnostics sidecar
+
+The app may consume openfooty-unmatched-candidate-report-v1 only as a separate, request-correlated diagnostics artifact, never as picker input. Validate exact request ID, window/scope, schema version, generation timestamp, provenance references, payload hash and reconciled counts. Display unresolved candidates only as non-selectable diagnostics/review links. Do not create fixture rows, canonical IDs, predictions, ledger entries or training examples from the sidecar. Missing, stale, mismatched or incomplete reports must be marked as diagnostics unavailable/failed, not interpreted as zero unmatched candidates. The engine quarantine remains the authoritative evidence store.
