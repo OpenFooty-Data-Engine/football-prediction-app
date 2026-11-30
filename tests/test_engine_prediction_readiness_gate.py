@@ -142,6 +142,27 @@ class EngineCompetitionReadinessGateTests(unittest.TestCase):
         )
         self.assertIn("engine_competition_season_target_missing", result["blockers"])
 
+    def test_app_wires_engine_gate_before_prediction_without_provider_native_join_keys(self):
+        app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        engine_gate_position = app_source.index(
+            "engine_competition_gate = load_engine_competition_readiness("
+        )
+        standard_gate_position = app_source.index(
+            "standard_prediction_gate = assess_standard_prediction_action(",
+            engine_gate_position,
+        )
+        model_position = app_source.index(
+            "result=predict_match(home,away,tactical_compatibility=overrides)",
+            standard_gate_position,
+        )
+        context = app_source[engine_gate_position:standard_gate_position]
+        self.assertLess(engine_gate_position, standard_gate_position)
+        self.assertLess(standard_gate_position, model_position)
+        self.assertIn("canonical_competition_id", context)
+        self.assertIn("canonical_season_id", context)
+        self.assertNotIn("league_id", context)
+        self.assertNotIn('get("season_id")', context)
+
     def test_actual_repository_snapshot_is_not_prediction_ready(self):
         result = load_engine_competition_readiness(
             app_competition_id=None, app_season_id=None,
