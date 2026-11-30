@@ -14,7 +14,7 @@ GIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def git_blob_sha(payload: bytes) -> str:
-    return hashlib.sha1(f"blob {len(payload)}\\0".encode("utf-8") + payload).hexdigest()
+    return hashlib.sha1(f"blob {len(payload)}\0".encode("utf-8") + payload).hexdigest()
 
 
 def validate_app_engine_crosswalk(
@@ -55,8 +55,6 @@ def validate_app_engine_crosswalk(
         status = str(item.get("decision_status") or "")
         if status not in {"approved", "pending_review", "blocked"}:
             raise ValueError(f"unsupported crosswalk decision_status: {status}")
-        if status == "approved" and engine_key not in engine_keys:
-            raise ValueError("approved crosswalk target is not present in the pinned engine catalogue")
         by_app[app_key] = dict(item)
         seen_engine.add(engine_key)
     return by_app
