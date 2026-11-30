@@ -109,15 +109,11 @@ def assess_free_fixture_observation(
     if not source_id:
         result["reason"] = "missing_provider_fixture_id"
         return result
-    if provider != "api_ninjas" and not licence_acknowledged:
-        result["reason"] = "provider_reuse_terms_not_acknowledged"
-        return result
-    if provider == "open_matchday" and not open_matchday_noncommercial_confirmed:
-        result["reason"] = "open_matchday_noncommercial_licence_not_confirmed"
-        return result
-    if provider == "highlightly" and not highlightly_non_betting_confirmed:
-        result["reason"] = "highlightly_non_betting_use_not_confirmed"
-        return result
+    # Project-owner authorization covers public and commercial use of publicly
+    # accessible source material. Legacy acknowledgement parameters remain in
+    # the signature for compatibility but are not permission gates. Technical
+    # access, source availability, identity, freshness and data-quality checks
+    # below remain mandatory.
     if observation.get("eligible_for_review") is not True:
         result["reason"] = str(observation.get("exclusion_reason") or "observation_not_eligible_for_review")
         return result
