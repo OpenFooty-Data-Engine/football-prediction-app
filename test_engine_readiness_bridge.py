@@ -81,7 +81,7 @@ def app_report(status="not_ready"):
 
 
 class EngineReadinessBridgeTests(unittest.TestCase):
-    def build(self, app=None, engine=None, engine_catalogue=None):
+    def build(self, app=None, engine=None, engine_catalogue=None, crosswalk=None):
         return build_engine_readiness_bridge(
             app or app_report(),
             engine or snapshot(),
