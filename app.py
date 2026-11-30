@@ -157,6 +157,7 @@ try:
     from prediction_results import verified_final_score, group_completed_fixture_candidates, automatic_result_check_due
     from prediction_readiness import build_prediction_readiness
     from standard_prediction_gate import assess_standard_prediction_action
+    from engine_prediction_readiness_gate import load_engine_competition_readiness
     from prediction_input_quality import build_prediction_input_quality_report
     from player_availability import (
         assess_player_availability,
@@ -4426,6 +4427,24 @@ try:
             st.error("Standard prediction blocked: all seven agreed components and all four tactical subcomponents must be available for both teams. Missing evidence is not imputed and weights are not redistributed.")
             st.json(component_readiness)
             st.stop()
+        selected_fixture_context = (
+            selected_fixture_row
+            if isinstance(selected_fixture_row, dict)
+            else selected_match_fixture
+            if isinstance(selected_match_fixture, dict)
+            else {}
+        )
+        engine_competition_gate = load_engine_competition_readiness(
+            app_competition_id=(
+                selected_fixture_context.get("app_canonical_competition_id")
+                or selected_fixture_context.get("canonical_competition_id")
+            ),
+            app_season_id=(
+                selected_fixture_context.get("app_canonical_season_id")
+                or selected_fixture_context.get("canonical_season_id")
+            ),
+        )
+        component_readiness["engine_competition_season_gate"] = engine_competition_gate
         standard_prediction_gate = assess_standard_prediction_action(
             fixture_provider=(
                 selected_fixture_provider
@@ -4438,6 +4457,7 @@ try:
             selected_match_diagnostic=selected_match_diagnostic,
             input_quality_report=input_quality_report,
             component_readiness=component_readiness,
+            engine_competition_gate=engine_competition_gate,
             now_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         )
         component_readiness["standard_prediction_action_gate"] = standard_prediction_gate
