@@ -86,7 +86,6 @@ jobs:
           test -f root.crt || { echo "::error::CockroachDB root.crt is missing."; exit 1; }
 
       - name: Refresh free-source fixture observations (staging only)
-        continue-on-error: true
         env:
           PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
           BZZOIRO_API_TOKEN: ${{ secrets.BZZOIRO_API_TOKEN }}
@@ -99,17 +98,8 @@ jobs:
           python free_fixture_provider_refresh.py | tee "reports/free_fixture_provider_refresh/archive/${stamp}.json"
           python -m json.tool "reports/free_fixture_provider_refresh/archive/${stamp}.json" >/dev/null
           cp "reports/free_fixture_provider_refresh/archive/${stamp}.json" reports/free_fixture_provider_refresh/latest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/free_fixture_provider_refresh
-          if ! git diff --cached --quiet; then
-            git commit -m "Archive free fixture provider refresh report ${stamp}"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
 
       - name: Build and archive seven-day cross-provider fixture coverage report
-        continue-on-error: true
         env:
           PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
           FREE_FIXTURE_WINDOW_DAYS: "7"
@@ -125,17 +115,8 @@ jobs:
           python free_fixture_window_coverage.py | tee "reports/free_fixture_window_coverage/archive/${stamp}.json"
           python -m json.tool "reports/free_fixture_window_coverage/archive/${stamp}.json" >/dev/null
           cp "reports/free_fixture_window_coverage/archive/${stamp}.json" reports/free_fixture_window_coverage/latest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/free_fixture_window_coverage
-          if ! git diff --cached --quiet; then
-            git commit -m "Archive seven-day provider fixture coverage report ${stamp}"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
 
       - name: Promote explicitly approved fixtures into Neon app catalogue
-        continue-on-error: true
         env:
           PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -162,17 +143,8 @@ jobs:
           python free_fixture_auto_promotion.py | tee "$report"
           python -m json.tool "$report" >/dev/null
           cp "$report" reports/free_fixture_auto_promotion/latest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/free_fixture_auto_promotion
-          if ! git diff --cached --quiet; then
-            git commit -m "Archive scheduled free fixture promotion report ${stamp}"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
 
       - name: Generate and archive provider crosswalk progress report
-        continue-on-error: true
         env:
           PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
         run: |
@@ -182,11 +154,47 @@ jobs:
           python free_fixture_crosswalk_audit.py
           python -m json.tool reports/free_fixture_crosswalk_audit/latest.json >/dev/null
           cp reports/free_fixture_crosswalk_audit/latest.json "reports/free_fixture_crosswalk_audit/archive/${stamp}.json"
+
+      - name: Upload timestamped collection reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upcoming-fixture-collection-${{ github.run_id }}
+          path: |
+            reports/free_fixture_provider_refresh/
+            reports/free_fixture_window_coverage/
+            reports/free_fixture_auto_promotion/
+            reports/free_fixture_crosswalk_audit/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Check out diagnostics archive branch
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: diagnostics-reports
+          path: diagnostics-reports
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish collection reports to diagnostics archive branch
+        if: always()
+        run: |
+          set -euo pipefail
+          archive_dir="$GITHUB_WORKSPACE/diagnostics-reports"
+          for report_dir in free_fixture_provider_refresh free_fixture_window_coverage free_fixture_auto_promotion free_fixture_crosswalk_audit; do
+            source_dir="$GITHUB_WORKSPACE/reports/$report_dir"
+            if [ -d "$source_dir" ]; then
+              mkdir -p "$archive_dir/reports/$report_dir"
+              cp -a "$source_dir/." "$archive_dir/reports/$report_dir/"
+            fi
+          done
+          cd "$archive_dir"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/free_fixture_crosswalk_audit
+          git add reports/free_fixture_provider_refresh reports/free_fixture_window_coverage reports/free_fixture_auto_promotion reports/free_fixture_crosswalk_audit
           if ! git diff --cached --quiet; then
-            git commit -m "Archive free fixture crosswalk audit ${stamp}"
-            git pull --rebase origin main
-            git push origin HEAD:main
+            git commit -m "diagnostics: archive upcoming fixture collection run ${{ github.run_id }}"
+            git push origin HEAD:diagnostics-reports
+          else
+            echo "No generated collection reports to publish."
           fi
