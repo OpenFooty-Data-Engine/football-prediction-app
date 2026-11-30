@@ -201,6 +201,8 @@ def build_live_readiness_records(
         )
         output.append({
             "competition": {
+                "id": canonical_league,
+                "identity_namespace": "app_football_repository_v1",
                 "name": league.get("name"),
                 "country": league.get("country"),
                 "type": league.get("competition_type"),
@@ -208,6 +210,7 @@ def build_live_readiness_records(
             },
             "season": {
                 "id": canonical_season,
+                "identity_namespace": "app_football_repository_v1",
                 "name": season.get("name"),
                 "active": season.get("is_current") is True,
                 "identity_verified": season_approved,
