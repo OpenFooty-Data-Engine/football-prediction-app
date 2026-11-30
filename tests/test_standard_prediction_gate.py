@@ -154,7 +154,10 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         fixture = valid_inputs()["prediction_fixture"]
         fixture["starting_at"] = "2026-11-08T16:00:00Z"
         result = self.assess(prediction_fixture=fixture)
-        self.assertIn("selected_fixture_kickoff_conflicts_with_verified_fixture", result["blockers"])
+        self.assertIn(
+            "selected_fixture_kickoff_conflicts_with_verified_fixture",
+            result["blockers"],
+        )
 
     def test_cross_provider_fixture_requires_exact_corroboration(self):
         args = valid_inputs("football_data_org")
@@ -186,7 +189,10 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         result = assess_standard_prediction_action(
             **{**args, "selected_match_diagnostic": diagnostic}
         )
-        self.assertIn("cross_provider_kickoff_not_corroborated_within_5_minutes", result["blockers"])
+        self.assertIn(
+            "cross_provider_kickoff_not_corroborated_within_5_minutes",
+            result["blockers"],
+        )
 
     def test_cross_provider_selected_fixture_identity_mismatch_blocks(self):
         args = valid_inputs("football_data_org")
@@ -215,10 +221,21 @@ class StandardPredictionActionGateTests(unittest.TestCase):
 
     def test_app_enforces_gate_before_model_and_ledger_actions(self):
         app_source = (ROOT / "app.py").read_text(encoding="utf-8")
-        gate_position = app_source.index("standard_prediction_gate = assess_standard_prediction_action(")
-        gate_check_position = app_source.index('if not standard_prediction_gate["prediction_action_enabled"]:', gate_position)
-        model_position = app_source.index("result=predict_match(home,away,tactical_compatibility=overrides)", gate_position)
-        ledger_position = app_source.index('st.session_state["prediction_ledger"] = merge_prediction_records(', model_position)
+        gate_position = app_source.index(
+            "standard_prediction_gate = assess_standard_prediction_action("
+        )
+        gate_check_position = app_source.index(
+            'if not standard_prediction_gate["prediction_action_enabled"]:',
+            gate_position,
+        )
+        model_position = app_source.index(
+            "result=predict_match(home,away,tactical_compatibility=overrides)",
+            gate_position,
+        )
+        ledger_position = app_source.index(
+            'st.session_state["prediction_ledger"] = merge_prediction_records(',
+            model_position,
+        )
         self.assertLess(gate_position, gate_check_position)
         self.assertLess(gate_check_position, model_position)
         self.assertLess(model_position, ledger_position)
