@@ -50,6 +50,11 @@ def validate_app_engine_crosswalk(
         status = str(item.get("decision_status") or "")
         if status not in {"approved", "pending_review", "blocked"}:
             raise ValueError(f"unsupported crosswalk decision_status: {status}")
+        if status == "approved" and (
+            not isinstance(item.get("evidence_refs"), list) or not item.get("evidence_refs")
+            or not item.get("reviewer") or not item.get("reviewed_at_utc")
+        ):
+            raise ValueError("approved crosswalk mappings require evidence, reviewer and reviewed timestamp")
         by_app[app_key] = dict(item)
         seen_engine.add(engine_key)
     return by_app
@@ -147,6 +152,10 @@ def build_engine_readiness_bridge(
         "crosswalk_version": "app-to-openfooty-competition-season-v1",
         "mappings": [],
     }
+    if crosswalk.get("app_identity_namespace") != "app_football_repository_v1":
+        raise ValueError("crosswalk app identity namespace does not match the app contract")
+    if crosswalk.get("engine_identity_namespace") != "openfooty-official-competition-catalogue-v1":
+        raise ValueError("crosswalk engine identity namespace does not match the engine catalogue")
     crosswalk_by_app = validate_app_engine_crosswalk(crosswalk, engine_catalogue)
 
     app_rows = app_report.get("competitions")
@@ -160,16 +169,16 @@ def build_engine_readiness_bridge(
         hard_blockers = list(row.get("hard_blockers") or [])
         if not global_ready:
             hard_blockers.append("engine_global_model_feature_readiness_not_prediction_ready")
-        hard_blockers.append("engine_app_competition_season_crosswalk_not_approved")
         app_competition = row.get("competition") or {}
         app_season = row.get("season") or {}
-        app_competition_id = str(app_competition.get("id") or "")
-        app_season_id = str(app_season.get("id") or "")
+        app_competition_id = str(app_competition.get("id") or row.get("canonical_competition_id") or "")
+        app_season_id = str(app_season.get("id") or row.get("canonical_season_id") or row.get("season_id") or "")
         row_join_ready = False
         join_status = "NO_CANDIDATE"
         mapping = None
         engine_competition_id = None
         engine_season_id = None
+        engine_row_feature_ready = False
         if not app_competition_id or not app_season_id:
             join_status = "MISSING_APP_CANONICAL_IDENTITY"
         else:
@@ -187,8 +196,17 @@ def build_engine_readiness_bridge(
                 else:
                     join_status = "APPROVED_EXACT_JOIN"
                     row_join_ready = True
+                    engine_row = next(
+                        item for item in catalogue_rows
+                        if (str(item.get("competition_id")), str(item.get("season_id"))) == target
+                    )
+                    engine_row_feature_ready = bool(
+                        (engine_row.get("readiness") or {}).get("prediction_ready") is True
+                    )
         if not row_join_ready:
             hard_blockers.append("engine_app_competition_season_crosswalk_not_approved")
+        if row_join_ready and not engine_row_feature_ready:
+            hard_blockers.append("engine_competition_season_feature_evidence_not_prediction_ready")
         joined_rows.append({
             **dict(row),
             "app_legacy_status": existing_status,
@@ -211,13 +229,14 @@ def build_engine_readiness_bridge(
                 ),
             },
             "engine_global_prediction_gate": "ready" if global_ready else "blocked",
+            "engine_competition_season_feature_gate": "ready" if engine_row_feature_ready else "blocked",
             "effective_status": (
                 existing_status
-                if global_ready and row_join_ready and existing_status == "prediction_ready"
+                if global_ready and row_join_ready and engine_row_feature_ready and existing_status == "prediction_ready"
                 else "not_ready" if not global_ready or not row_join_ready else existing_status
             ),
             "effective_prediction_ready": bool(
-                global_ready and row_join_ready and existing_status == "prediction_ready"
+                global_ready and row_join_ready and engine_row_feature_ready and existing_status == "prediction_ready"
             ),
             "effective_hard_blockers": sorted(set(str(item) for item in hard_blockers)),
         })
