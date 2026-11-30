@@ -372,7 +372,7 @@ def write_engine_readiness_bridge(
         "- Names, season labels and provider-native IDs are not join keys.",
         "",
     ])
-    markdown_text = "\\n".join(markdown_lines)
+    markdown_text = "\n".join(markdown_lines)
     (destination / "engine_bridge_latest.md").write_text(markdown_text, encoding="utf-8")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     (archive / f"engine-bridge-{stamp}.json").write_text(encoded, encoding="utf-8")
