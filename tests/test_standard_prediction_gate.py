@@ -84,6 +84,12 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         result = self.assess(fixture_readiness=readiness)
         self.assertIn("sportmonks_fixture_identity_mismatch", result["blockers"])
 
+    def test_missing_verified_fixture_id_blocks(self):
+        readiness = valid_inputs()["fixture_readiness"]
+        readiness["fixture_id"] = None
+        result = self.assess(fixture_readiness=readiness)
+        self.assertIn("verified_fixture_id_missing", result["blockers"])
+
     def test_unverified_fixture_blocks(self):
         readiness = valid_inputs()["fixture_readiness"]
         readiness["verified"] = False
@@ -154,6 +160,15 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         args = valid_inputs("football_data_org")
         result = assess_standard_prediction_action(**args)
         self.assertTrue(result["prediction_action_enabled"])
+
+    def test_cross_provider_missing_selected_id_in_diagnostic_blocks(self):
+        args = valid_inputs("football_data_org")
+        diagnostic = dict(args["selected_match_diagnostic"])
+        diagnostic["selected_fixture_id"] = None
+        result = assess_standard_prediction_action(
+            **{**args, "selected_match_diagnostic": diagnostic}
+        )
+        self.assertIn("cross_provider_selected_fixture_identity_missing", result["blockers"])
 
     def test_cross_provider_identity_conflict_blocks(self):
         args = valid_inputs("football_data_org")
