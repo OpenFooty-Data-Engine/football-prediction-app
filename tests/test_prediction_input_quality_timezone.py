@@ -22,6 +22,7 @@ def profile(team_id):
         ],
         "data_quality": {
             "matches_returned": 6,
+            "season_id": 2026,
             "history_collection_fetched_at": NOW.isoformat(),
         },
     }
