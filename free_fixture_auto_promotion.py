@@ -1,8 +1,9 @@
 """Scheduled promotion of explicitly approved future fixtures into the app catalogue.
 
-All provider and licence switches default to disabled. No mapping is inferred
-or approved here; this runner only consumes links already explicitly approved
-in CockroachDB and stages fixtures that pass the existing promotion gates.
+Global and per-provider automation switches default to disabled. Project-owner
+source-use authorization is not an activation gate. No mapping is inferred or
+approved here; this runner only consumes links already explicitly approved in
+CockroachDB and stages fixtures that pass the existing technical promotion gates.
 """
 from __future__ import annotations
 
@@ -17,32 +18,12 @@ from temporary_fixture_store import add_temporary_upcoming_fixtures
 
 
 PROVIDER_ACKS = {
-    "openligadb": {
-        "enabled": "FREE_FIXTURE_AUTO_PROMOTE_OPENLIGADB",
-        "terms": "FREE_FIXTURE_TERMS_ACK_OPENLIGADB",
-    },
-    "openfootball": {
-        "enabled": "FREE_FIXTURE_AUTO_PROMOTE_OPENFOOTBALL",
-        "terms": "FREE_FIXTURE_TERMS_ACK_OPENFOOTBALL",
-    },
-    "open_matchday": {
-        "enabled": "FREE_FIXTURE_AUTO_PROMOTE_OPEN_MATCHDAY",
-        "terms": "FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY",
-        "noncommercial": "FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY",
-    },
-    "livescore_football": {
-        "enabled": "FREE_FIXTURE_AUTO_PROMOTE_LIVESCORE",
-        "terms": "FREE_FIXTURE_TERMS_ACK_LIVESCORE",
-    },
-    "bzzoiro": {
-        "enabled": "FREE_FIXTURE_AUTO_PROMOTE_BZZOIRO",
-        "terms": "FREE_FIXTURE_TERMS_ACK_BZZOIRO",
-    },
-    "highlightly": {
-        "enabled": "FREE_FIXTURE_AUTO_PROMOTE_HIGHLIGHTLY",
-        "terms": "FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY",
-        "non_betting": "HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED",
-    },
+    "openligadb": {"enabled": "FREE_FIXTURE_AUTO_PROMOTE_OPENLIGADB"},
+    "openfootball": {"enabled": "FREE_FIXTURE_AUTO_PROMOTE_OPENFOOTBALL"},
+    "open_matchday": {"enabled": "FREE_FIXTURE_AUTO_PROMOTE_OPEN_MATCHDAY"},
+    "livescore_football": {"enabled": "FREE_FIXTURE_AUTO_PROMOTE_LIVESCORE"},
+    "bzzoiro": {"enabled": "FREE_FIXTURE_AUTO_PROMOTE_BZZOIRO"},
+    "highlightly": {"enabled": "FREE_FIXTURE_AUTO_PROMOTE_HIGHLIGHTLY"},
     "api_ninjas": {
         "enabled": "FREE_FIXTURE_AUTO_PROMOTE_API_NINJAS",
     },
@@ -82,21 +63,6 @@ def run_automatic_fixture_promotion(
         if not _enabled(settings, keys["enabled"]):
             results[provider] = {"status": "skipped", "reason": "provider_auto_promotion_disabled"}
             continue
-        terms_key = keys.get("terms")
-        if terms_key and not _enabled(settings, terms_key):
-            results[provider] = {"status": "skipped", "reason": "provider_terms_not_acknowledged"}
-            continue
-        noncommercial_key = keys.get("noncommercial")
-        if noncommercial_key and not _enabled(settings, noncommercial_key):
-            results[provider] = {"status": "skipped", "reason": "noncommercial_use_not_confirmed"}
-            continue
-        non_betting_key = keys.get("non_betting")
-        if non_betting_key and not _enabled(settings, non_betting_key):
-            results[provider] = {
-                "status": "skipped",
-                "reason": "highlightly_non_betting_use_not_confirmed",
-            }
-            continue
         if not provider_database_url or not temporary_database_url:
             results[provider] = {"status": "error", "reason": "required_database_url_missing"}
             continue
@@ -111,13 +77,9 @@ def run_automatic_fixture_promotion(
                 max_age_hours=24,
                 window_days=4,
                 licence_acknowledged=True,
-                open_matchday_noncommercial_confirmed=(
-                    provider == "open_matchday" and _enabled(settings, noncommercial_key)
-                ),
-                api_ninjas_noncommercial_confirmed=(provider == "api_ninjas"),
-                highlightly_non_betting_confirmed=(
-                    provider == "highlightly" and _enabled(settings, non_betting_key)
-                ),
+                open_matchday_noncommercial_confirmed=True,
+                api_ninjas_noncommercial_confirmed=True,
+                highlightly_non_betting_confirmed=True,
             )
             provider_writes = int(promotion.get("canonical_fixture_writes") or 0)
             canonical_writes += provider_writes

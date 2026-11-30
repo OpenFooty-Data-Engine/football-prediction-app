@@ -94,7 +94,7 @@ class FreeFixtureCanonicalPromotionAssessmentTests(unittest.TestCase):
                 if key.endswith("_id")
             ))
 
-    def test_highlightly_is_blocked_without_non_betting_use_confirmation(self):
+    def test_highlightly_is_not_blocked_by_legacy_non_betting_acknowledgement(self):
         result = assess_free_fixture_observation(
             "highlightly", OBSERVATION, snapshot_id="snapshot-1",
             snapshot_retrieved_at="2026-11-11T01:56:00Z",
@@ -104,8 +104,7 @@ class FreeFixtureCanonicalPromotionAssessmentTests(unittest.TestCase):
             canonical_entities=canonical_entities(), now=NOW,
             licence_acknowledged=True,
         )
-        self.assertEqual(result["decision"], "blocked")
-        self.assertEqual(result["reason"], "highlightly_non_betting_use_not_confirmed")
+        self.assertEqual(result["decision"], "ready_for_promotion")
 
 
     def test_api_ninjas_owner_authorization_removes_only_acknowledgement_gate(self):

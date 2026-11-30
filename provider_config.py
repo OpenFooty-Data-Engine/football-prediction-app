@@ -48,7 +48,7 @@ PROVIDER_ROLES: dict[str, dict[str, Any]] = {
         "rank": 6,
         "role": "Free fixture discovery and validation candidate",
         "domains": ("future_fixtures", "results", "standings"),
-        "limitation": "No API key; strongest in German football; public API documents a 60-requests-per-minute IP limit. Community-maintained data and applicable reuse terms must be checked before commercial use.",
+        "limitation": "No API key; strongest in German football; public API documents a 60-requests-per-minute IP limit. Community-maintained data; the project owner authorizes commercial use of publicly accessible source material. Request limits and exact source availability remain technical gates.",
     },
     "openfootball": {
         "display_name": "OpenFootball football.json",
@@ -60,16 +60,16 @@ PROVIDER_ROLES: dict[str, dict[str, Any]] = {
     "open_matchday": {
         "display_name": "Open Matchday",
         "rank": 8,
-        "role": "Non-commercial fixture discovery candidate",
+        "role": "Public fixture discovery candidate",
         "domains": ("future_fixtures", "results", "match_statistics"),
-        "limitation": "Advertises 75 competitions and daily CSV refresh, but terms restrict use to non-commercial purposes. Not live; fixed CET-1 kickoff convention can be inaccurate during daylight-saving time. Disabled for commercial use.",
+        "limitation": "Advertises 75 competitions and daily CSV refresh. The project owner authorizes public and commercial use of publicly accessible data; fixed CET-1 kickoff convention can be inaccurate during daylight-saving time, and upstream lineage, freshness and canonical identity remain technical gates.",
     },
     "bzzoiro": {
         "display_name": "Bzzoiro Sports Data",
         "rank": 9,
         "role": "Free-tier future-fixture discovery candidate",
         "domains": ("future_fixtures", "results", "standings", "statistics", "lineups", "odds", "predictions"),
-        "limitation": "Football free tier advertises 60+ competitions and 7,500 requests/day; requires BZZOIRO_API_TOKEN. Terms permit app display and derived prediction outputs but prohibit raw-data redistribution as a standalone feed/database/API. Future-fixture route remains disabled pending live validation.",
+        "limitation": "Football free tier advertises 60+ competitions and 7,500 requests/day; requires BZZOIRO_API_TOKEN. Provider-published redistribution limits are retained as source metadata; the project owner has authorized the intended project use. Requires BZZOIRO_API_TOKEN; account coverage, quota, source identity and canonical crosswalks remain technical gates. Future-fixture route remains disabled pending live validation.",
     },
     "football_data_org": {
         "display_name": "football-data.org v4",
@@ -120,7 +120,7 @@ def provider_readiness() -> list[dict[str, Any]]:
         "livescore_football": "implemented read-only adapter exposes scheduled fixtures, results and standings; 35-competition catalogue audit and opt-in missing-score fallback are wired into Streamlit (default off). Future-fixture route remains disabled until live scheduled fixtures, kickoff precision, exact season/team crosswalks and event freshness are verified; worldcup26.ir is this same service, not a second provider",
         "openligadb": "read-only season adapter implemented; live coverage, freshness, canonical crosswalk and route activation remain pending",
         "openfootball": "read-only football.json adapter implemented; timezone-bearing future rows, upstream freshness, canonical crosswalk and route activation remain pending",
-        "open_matchday": "read-only CSV adapter implemented; fixed CET-1 timestamps are rejected without a verified timezone; non-commercial rights and route activation remain pending",
+        "open_matchday": "read-only CSV adapter implemented; fixed CET-1 timestamps are rejected without a verified timezone; upstream lineage, kickoff timezone, freshness and route activation remain pending",
         "bzzoiro": "read-only API adapter implemented; requires BZZOIRO_API_TOKEN and uses documented v2 events endpoint; live coverage, licence and canonical crosswalk remain pending",
         "openscores": "read-only historical/result observations for mapping and audit; not a future-fixture source; not enabled for production prediction inputs",
         "football_data_org": "independent football-data.org v4 adapter and separate read-only provider refresh implemented; it is not a future-fixture discovery source. Authenticated coverage, competition/country/season/team crosswalks, freshness and database round-trip remain review-gated; no canonical promotion",

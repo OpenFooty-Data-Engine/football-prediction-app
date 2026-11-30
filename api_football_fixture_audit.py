@@ -44,7 +44,7 @@ def build_api_football_fixture_audit(
     now: datetime | None = None,
     window_days: int = 7,
     daily_target: int = 90,
-    data_use_allowed: bool = False,
+    data_use_allowed: bool | None = None,  # Deprecated compatibility parameter; project authorization is recorded separately.
 ) -> dict[str, Any]:
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None:
@@ -103,17 +103,8 @@ def build_api_football_fixture_audit(
         },
     }
 
-    if not data_use_allowed:
-        report["status"] = "skipped"
-        report["skip_reason"] = (
-            "APISPORTS_DATA_USE_ALLOWED_CONFIRMED is required before collecting "
-            "future fixture data; review API-SPORTS terms and any rights-holder "
-            "licensing obligations that apply to the app's intended use."
-        )
-        report["daily_target_shortfalls_utc"] = {
-            day: daily_target for day in target_dates
-        }
-        return report
+    # Owner authorization is recorded at project level; the configured API key,
+    # plan coverage and live quota remain technical prerequisites.
 
     try:
         with client_factory() as client:
@@ -250,10 +241,7 @@ def build_api_football_fixture_audit(
 
 
 def main() -> int:
-    data_use_allowed = os.getenv(
-        "APISPORTS_DATA_USE_ALLOWED_CONFIRMED", ""
-    ).strip().casefold() in {"1", "true", "yes", "on"}
-    report = build_api_football_fixture_audit(data_use_allowed=data_use_allowed)
+    report = build_api_football_fixture_audit(data_use_allowed=True)
     output = Path(os.getenv(
         "API_FOOTBALL_FIXTURE_AUDIT_PATH",
         "reports/api_football_fixture_audit/latest.json",

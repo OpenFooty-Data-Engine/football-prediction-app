@@ -26,8 +26,8 @@ class AutomaticFixturePromotionTests(unittest.TestCase):
         promote.assert_not_called()
         stage.assert_not_called()
 
-    def test_provider_requires_both_opt_in_and_terms_acknowledgement(self):
-        promote = Mock()
+    def test_provider_requires_explicit_opt_in_but_not_terms_acknowledgement(self):
+        promote = Mock(return_value={})
         stage = Mock()
         env = {
             "FREE_FIXTURE_AUTO_PROMOTION_ENABLED": "true",
@@ -38,11 +38,8 @@ class AutomaticFixturePromotionTests(unittest.TestCase):
             "provider-db", "neon-db", env=env, now=NOW,
             promotion_fn=promote, staging_fn=stage,
         )
-        self.assertEqual(
-            report["providers"]["openligadb"]["reason"],
-            "provider_terms_not_acknowledged",
-        )
-        promote.assert_not_called()
+        self.assertEqual(report["providers"]["openligadb"]["status"], "completed")
+        promote.assert_called_once()
         stage.assert_not_called()
 
     def test_api_ninjas_auto_promotion_needs_only_its_provider_switch(self):
@@ -60,8 +57,8 @@ class AutomaticFixturePromotionTests(unittest.TestCase):
         self.assertEqual(promote.call_args.kwargs["provider"], "api_ninjas")
         self.assertTrue(promote.call_args.kwargs["api_ninjas_noncommercial_confirmed"])
 
-    def test_highlightly_requires_non_betting_use_confirmation(self):
-        promote = Mock()
+    def test_highlightly_does_not_require_non_betting_acknowledgement(self):
+        promote = Mock(return_value={})
         env = {
             "FREE_FIXTURE_AUTO_PROMOTION_ENABLED": "true",
             "FREE_FIXTURE_AUTO_PROMOTE_HIGHLIGHTLY": "true",
@@ -71,11 +68,8 @@ class AutomaticFixturePromotionTests(unittest.TestCase):
             "provider-db", "neon-db", env=env, now=NOW,
             promotion_fn=promote,
         )
-        self.assertEqual(
-            report["providers"]["highlightly"]["reason"],
-            "highlightly_non_betting_use_not_confirmed",
-        )
-        promote.assert_not_called()
+        self.assertEqual(report["providers"]["highlightly"]["status"], "completed")
+        promote.assert_called_once()
 
     def test_only_explicitly_enabled_provider_is_promoted_and_staged(self):
         promote = Mock(return_value={

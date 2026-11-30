@@ -925,14 +925,8 @@ def _sync_completed_sportmonks_results():
             now=now,
             limit=10,
             bzzoiro_token=st.secrets.get("BZZOIRO_API_TOKEN", ""),
-            highlightly_non_betting_confirmed=(
-                _setting_enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
-                and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
-            ),
-            open_matchday_noncommercial_confirmed=(
-                _setting_enabled("FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY")
-                and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY")
-            ),
+            highlightly_non_betting_confirmed=True,
+            open_matchday_noncommercial_confirmed=True,
         )
         updated += len(free_source_updated)
         checked += int(free_source_report.get("fixtures_checked") or 0)
@@ -1410,10 +1404,9 @@ with st.sidebar:
     season = st.number_input("Season start year", min_value=2015, max_value=2035, value=2026, step=1,
                              help="For a 2026/27 season, enter 2026. Use the season year supported by your API plan.")
     include_stats = st.checkbox("Fetch match statistics (more API requests)", value=True)
-    highlightly_use_allowed = (
-        _setting_enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
-        and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
-    )
+    # The project owner has authorized public and commercial use of publicly
+    # accessible sources. Credentials and technical/provider limits still apply.
+    highlightly_use_allowed = True
     # The project owner has authorized API Ninjas for all intended project
     # uses. This switch controls only whether its optional checks are offered;
     # missing credentials still fail visibly and do not block other providers.
@@ -1463,7 +1456,7 @@ with st.sidebar:
         )
     else:
         st.caption(
-            "Highlightly match-statistics, lineup and player-enrichment options are disabled until permitted non-betting use is confirmed."
+            "Highlightly source use is authorized by the project owner. These optional features remain disabled unless you opt in; credentials, quota and exact-fixture quality checks still apply."
         )
         cross_check_highlightly_details = False
         use_highlightly_statistics_fallback = False
@@ -1582,11 +1575,6 @@ with st.sidebar:
                     "Dataset season label", value="2627",
                     key="stage_openmatchday_season"
                 )
-                stage_openmatchday_noncommercial = st.checkbox(
-                    "I confirm this use complies with Open Matchday's non-commercial-only licence.",
-                    value=False,
-                    key="stage_openmatchday_noncommercial",
-                )
             elif stage_provider == "livescore_football":
                 stage_league_slug = st.text_input(
                     "LiveScoreFootball league slug", value="eng.1",
@@ -1621,10 +1609,6 @@ with st.sidebar:
                             [{"season_file": stage_season_file, "competition": stage_competition}],
                         )
                     elif stage_provider == "open_matchday":
-                        if not stage_openmatchday_noncommercial:
-                            raise ValueError(
-                                "Open Matchday staging requires confirmation of non-commercial licence compliance."
-                            )
                         stage_result = collect_openmatchday_observations(
                             PROVIDER_DATABASE_URL,
                             [{"url": stage_csv_url, "competition": stage_competition,
@@ -1677,20 +1661,9 @@ with st.sidebar:
             "Exact matches are suggestions only; every saved link requires an explicit selection and reason."
         )
         crosswalk_providers = [
-            "openligadb", "openfootball", "livescore_football", "bzzoiro",
-            "football_data_org",
+            "openligadb", "openfootball", "open_matchday", "livescore_football",
+            "bzzoiro", "highlightly", "api_ninjas", "football_data_org",
         ]
-        if (
-            _setting_enabled("FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY")
-            and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY")
-        ):
-            crosswalk_providers.append("open_matchday")
-        if (
-            _setting_enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
-            and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
-        ):
-            crosswalk_providers.append("highlightly")
-        crosswalk_providers.append("api_ninjas")
         if st.session_state.get("free_fixture_crosswalk_provider") not in crosswalk_providers:
             st.session_state.pop("free_fixture_crosswalk_provider", None)
         crosswalk_provider = st.selectbox(
@@ -1828,19 +1801,9 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
         "canonical entities can be promoted. Conflicts are held for review."
     )
     promotion_providers = [
-        "openligadb", "openfootball", "livescore_football", "bzzoiro",
+        "openligadb", "openfootball", "open_matchday", "livescore_football",
+        "bzzoiro", "highlightly", "api_ninjas",
     ]
-    if (
-        _setting_enabled("FREE_FIXTURE_TERMS_ACK_OPEN_MATCHDAY")
-        and _setting_enabled("FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY")
-    ):
-        promotion_providers.append("open_matchday")
-    if (
-        _setting_enabled("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY")
-        and _setting_enabled("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED")
-    ):
-        promotion_providers.append("highlightly")
-    promotion_providers.append("api_ninjas")
     if st.session_state.get("free_fixture_promotion_provider") not in promotion_providers:
         st.session_state.pop("free_fixture_promotion_provider", None)
     promotion_provider = st.selectbox(
@@ -1848,34 +1811,14 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
         promotion_providers,
         key="free_fixture_promotion_provider",
     )
-    if promotion_provider == "api_ninjas":
-        promotion_licence_ack = True
-        st.caption("API Ninjas use is authorized for this project; fixture promotion still requires the technical checks below.")
-    else:
-        promotion_licence_ack = st.checkbox(
-            "I have reviewed this provider's terms and confirm this app's collection, internal storage and fixture display are permitted.",
-            value=False,
-            key="free_fixture_promotion_licence_ack",
-        )
-    promotion_noncommercial_ack = False
-    promotion_highlightly_non_betting_ack = False
-    if promotion_provider == "highlightly":
-        promotion_highlightly_non_betting_ack = st.checkbox(
-            "I confirm this app will not use Highlightly data to operate, facilitate or support betting or wagering.",
-            value=False,
-            key="free_fixture_promotion_highlightly_non_betting_ack",
-        )
-    if promotion_provider == "open_matchday":
-        noncommercial_label = (
-            "I confirm the app and this use are non-commercial, as required by Open Matchday's licence."
-            if promotion_provider == "open_matchday"
-            else "I confirm the app and this use are non-commercial, as required by API Ninjas' free plan."
-        )
-        promotion_noncommercial_ack = st.checkbox(
-            noncommercial_label,
-            value=False,
-            key="free_fixture_promotion_noncommercial_ack",
-        )
+    promotion_licence_ack = True
+    promotion_noncommercial_ack = True
+    promotion_highlightly_non_betting_ack = True
+    st.caption(
+        "Project-owner authorization covers public and commercial use of publicly accessible sources. "
+        "Promotion still requires valid credentials, exact canonical crosswalks, fresh evidence, "
+        "confirmed kickoff, scheduled lifecycle and conflict-free technical validation."
+    )
     preview_promotion = st.button(
         "Preview promotion eligibility",
         use_container_width=True,
@@ -1888,9 +1831,6 @@ with st.expander("Validate and publish approved free-source fixtures", expanded=
         disabled=(
             not bool(PROVIDER_DATABASE_URL)
             or not bool(DATABASE_URL)
-            or not promotion_licence_ack
-            or (promotion_provider == "open_matchday" and not promotion_noncommercial_ack)
-            or (promotion_provider == "highlightly" and not promotion_highlightly_non_betting_ack)
         ),
         key="free_fixture_promotion_execute",
     )

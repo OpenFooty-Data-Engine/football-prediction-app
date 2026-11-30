@@ -2,6 +2,10 @@
 
 This version retains the Layer 1 weighted prediction model and `tvd.py` Tactical Vulnerability Detector while using a role-based multi-provider data architecture.
 
+## Project data-use authorization
+
+The project owner has authorized discovery, collection, retention, canonical ingestion, analytics, research, training, evaluation, prediction, redistribution and commercial use of publicly accessible source data. No separate source-use acknowledgement is required by the app. This project instruction does not bypass authentication, API keys, account plans, quotas, rate limits or other technical access controls. Fixture identity, provenance, timestamps, lifecycle, completeness and model-readiness checks remain mandatory.
+
 ## Files
 - `app.py` — Streamlit interface and data workflow
 - `engine.py` — weighted prediction engine with explicit missing-data handling
@@ -91,7 +95,7 @@ The storage module is integrated into the Sportmonks collection path for leagues
 
 ### API-Football future-fixture audit
 
-The read-only future-fixture audit is disabled unless `APISPORTS_DATA_USE_ALLOWED_CONFIRMED=true` is explicitly configured. Set it only after reviewing API-SPORTS terms and confirming the app's use is permitted, including any rights-holder licences required for betting-platform use. Without this acknowledgement, the integration check reads account plan/quota metadata only and does not query the league catalogue or fixtures.
+The project owner has authorized public and commercial use of publicly accessible source data, so no separate `APISPORTS_DATA_USE_ALLOWED_CONFIRMED` acknowledgement is required. The audit still requires a configured API key, an account plan that supports the requested competitions, available quota, and valid fixture identity/timestamp/lifecycle evidence. It remains read-only and does not write to either football database or the prediction ledger.
 
 
 ## Automated build and Streamlit deployment
