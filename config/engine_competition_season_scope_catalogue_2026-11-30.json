@@ -2,7 +2,7 @@
   "schema_version": 1,
   "report_type": "competition_season_scope_catalogue",
   "catalogue_version": "openfooty-official-competition-season-scope-v1",
-  "generated_at_utc": "2026-11-30T16:22:27.399Z",
+  "generated_at_utc": "2026-11-30T16:55:00Z",
   "source_files": {
     "official_competition_catalogue": {
       "path": "data/identity/official_competition_source_catalog_2026-11-29.v1.json",
@@ -22,7 +22,11 @@
     },
     "model_readiness": {
       "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
-      "git_blob_sha1": "eb7f8797cb6d9195bfc745c9f72ee01be7170c20"
+      "git_blob_sha1": "facb95d61c181d9da92f1720667102391bf9c5d8"
+    },
+    "layer6_official_rules_adjudication": {
+      "path": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+      "git_blob_sha1": "95e09238d9d6eb9530945182c06e560d6b6b0dca"
     }
   },
   "summary": {
@@ -46,8 +50,10 @@
   "feature_evidence_scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
   "limitations": [
     "This catalogue confirms official 2026/27 team membership only; it does not approve canonical team identities or provider crosswalks.",
-    "Seven official sporting-club profile decisions exist; 149 seeded team identities remain unreviewed.",
+    "Eight official sporting-club profile decisions exist; 148 seeded team identities remain unreviewed.",
     "Layer 6, Layer 7, Layer 8 and tactical evidence is global or otherwise unscoped to these eight competition-season rows.",
+    "Layer 6 official-rule adjudication covers 13 provider snapshots but is not joined to canonical competition-season rows; no rule scope is promoted by name or season-label similarity.",
+    "Four current-season official rule scopes are verified and two are partial/final-classification only, but provider equivalence and canonical rule eligibility remain unapproved for all 13 snapshots.",
     "No approved app-to-engine competition-season crosswalk is present; app rows must remain unjoined until an exact, reviewed mapping exists.",
     "This artifact does not qualify fixtures, kickoff instants, lifecycle, ten-match history, feature completeness or prediction readiness."
   ],
@@ -86,10 +92,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -166,10 +181,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -249,10 +273,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -333,10 +366,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -413,10 +455,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -497,10 +548,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -577,10 +637,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -659,10 +728,19 @@
           "status": "PARTIAL",
           "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
-            "Per-record provider upstream lineage unresolved.",
-            "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
-            "Several official publishers do not expose source as-of timestamps."
-          ]
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "verified_current_rule_scopes": 4,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "canonical_rule_eligible": 0
+          }
         },
         "layer7": {
           "status": "IN_PROGRESS",
@@ -705,5 +783,21 @@
         "join_key_namespace": "openfooty-official-competition-catalogue-v1"
       }
     }
-  ]
+  ],
+  "layer6_official_rules_adjudication": {
+    "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+    "season": "2026/27",
+    "competition_snapshots": 13,
+    "verified_current_rule_scopes": 4,
+    "partial_or_final_only_current_rule_scopes": 2,
+    "prior_season_only": 1,
+    "current_document_located_content_unretrieved": 2,
+    "not_verified": 3,
+    "official_scope_not_extracted": 1,
+    "canonical_rule_eligible": 0,
+    "upstream_publisher_known": false,
+    "official_publisher_as_of_known": false,
+    "scope": "GLOBAL_ADJUDICATION_NOT_JOINED_TO_CANONICAL_ENGINE_COMPETITION_SEASON_ROWS",
+    "decision": "NO_CANONICAL_RULE_PROMOTION"
+  }
 }
