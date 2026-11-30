@@ -2,8 +2,8 @@ import unittest
 
 from engine_readiness_bridge import build_engine_readiness_bridge
 
-NOW = "2026-11-30T12:00:00Z"
-COMMIT = "73ad838d47c9af68dfcddc80f0b1f9abe3f72968"
+NOW = "2026-11-30T14:30:00Z"
+COMMIT = "caccaf5f9a202f52100f6e5dcb5b8bba4ec4509f"
 HASH = "a" * 64
 BLOB = "b" * 40
 
@@ -14,7 +14,13 @@ def snapshot(decision="NOT_PREDICTION_READY"):
         "snapshot_date": "2026-11-30",
         "source_repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
         "source_commit_sha": COMMIT,
-        "source_files": {"readiness_report": {"path": "diagnostics/report.json", "git_blob_sha": BLOB}},
+        "source_files": {
+            "readiness_report": {"path": "diagnostics/report.json", "git_blob_sha": BLOB},
+            "competition_season_scope_catalogue": {
+                "path": "diagnostics/competition_season_scope_catalogue_2026-11-30.json",
+                "git_blob_sha": BLOB,
+            },
+        },
         "readiness": {
             "decision": decision,
             "model_contract": {
@@ -35,21 +41,53 @@ def snapshot(decision="NOT_PREDICTION_READY"):
     }
 
 
+def catalogue(prediction_ready=False):
+    return {
+        "schema_version": 1,
+        "report_type": "competition_season_scope_catalogue",
+        "catalogue_version": "openfooty-official-competition-season-scope-v1",
+        "feature_evidence_scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+        "summary": {"competition_season_rows": 1},
+        "competitions": [
+            {
+                "competition_id": "eng-pl",
+                "season_id": "eng-pl:2026-27",
+                "readiness": {"prediction_ready": prediction_ready},
+            }
+        ],
+    }
+
+
 def app_report(status="not_ready"):
     return {
         "generated_at_utc": NOW,
         "competitions": [
-            {"competition": {"name": "Premier League"}, "season": {"name": "2026/27"},
-             "status": status, "hard_blockers": []}
+            {
+                "competition": {
+                    "id": "app-league-8",
+                    "identity_namespace": "app_football_repository_v1",
+                    "name": "Premier League",
+                },
+                "season": {
+                    "id": "app-season-28083",
+                    "identity_namespace": "app_football_repository_v1",
+                    "name": "2026/27",
+                },
+                "status": status,
+                "hard_blockers": [],
+            }
         ],
     }
 
 
 class EngineReadinessBridgeTests(unittest.TestCase):
-    def build(self, app=None, engine=None):
+    def build(self, app=None, engine=None, engine_catalogue=None):
         return build_engine_readiness_bridge(
-            app or app_report(), engine or snapshot(),
-            app_report_sha256=HASH, engine_snapshot_sha256=HASH,
+            app or app_report(),
+            engine or snapshot(),
+            engine_catalogue or catalogue(),
+            app_report_sha256=HASH,
+            engine_snapshot_sha256=HASH,
             generated_at_utc=NOW,
         )
 
@@ -60,13 +98,37 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         row = report["competitions"][0]
         self.assertEqual(row["effective_status"], "not_ready")
         self.assertFalse(row["effective_prediction_ready"])
-        self.assertIn("engine_global_model_feature_readiness_not_prediction_ready",
-                      row["effective_hard_blockers"])
+        self.assertIn(
+            "engine_global_model_feature_readiness_not_prediction_ready",
+            row["effective_hard_blockers"],
+        )
 
-    def test_engine_row_level_join_is_explicitly_unavailable(self):
+    def test_engine_catalogue_is_exposed_but_not_joined(self):
+        report = self.build()
+        self.assertEqual(
+            report["engine_competition_season_catalogue"]["catalogue_version"],
+            "openfooty-official-competition-season-scope-v1",
+        )
+        self.assertEqual(
+            len(report["engine_competition_season_catalogue"]["competitions"]), 1
+        )
+        join = report["competitions"][0]["engine_competition_season_join"]
+        self.assertEqual(
+            join["status"],
+            "NOT_JOINED_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
+        )
+        self.assertFalse(join["join_attempted"])
+        self.assertEqual(join["engine_catalogue_rows_available"], 1)
+
+    def test_matching_names_and_season_labels_do_not_create_a_join(self):
         row = self.build()["competitions"][0]
-        self.assertEqual(row["engine_competition_season_join"],
-                         "NOT_JOINED_NO_ENGINE_ROW_LEVEL_CATALOGUE")
+        self.assertEqual(row["competition"]["name"], "Premier League")
+        self.assertEqual(row["season"]["name"], "2026/27")
+        self.assertFalse(row["engine_competition_season_join"]["join_attempted"])
+
+    def test_catalogue_cannot_mark_a_competition_prediction_ready(self):
+        with self.assertRaises(ValueError):
+            self.build(engine_catalogue=catalogue(prediction_ready=True))
 
     def test_bridge_preserves_app_status_when_global_gate_is_ready(self):
         engine = snapshot("PREDICTION_READY")
@@ -80,6 +142,12 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build(engine=engine)
 
+    def test_missing_catalogue_pin_is_rejected(self):
+        engine = snapshot()
+        del engine["source_files"]["competition_season_scope_catalogue"]
+        with self.assertRaises(ValueError):
+            self.build(engine=engine)
+
     def test_bad_source_blob_hash_is_rejected(self):
         engine = snapshot()
         engine["source_files"]["readiness_report"]["git_blob_sha"] = "bad"
@@ -89,8 +157,12 @@ class EngineReadinessBridgeTests(unittest.TestCase):
     def test_invalid_runtime_hash_is_rejected(self):
         with self.assertRaises(ValueError):
             build_engine_readiness_bridge(
-                app_report(), snapshot(), app_report_sha256="bad",
-                engine_snapshot_sha256=HASH, generated_at_utc=NOW,
+                app_report(),
+                snapshot(),
+                catalogue(),
+                app_report_sha256="bad",
+                engine_snapshot_sha256=HASH,
+                generated_at_utc=NOW,
             )
 
 
