@@ -1,6 +1,9 @@
 import unittest
+from pathlib import Path
 
-from pathlib import Path\n\nfrom standard_prediction_gate import assess_standard_prediction_action\n\nROOT = Path(__file__).resolve().parents[1]
+from standard_prediction_gate import assess_standard_prediction_action
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 NOW = "2026-11-07T12:00:00Z"
