@@ -479,6 +479,9 @@ with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded
                                 calendar_window=unmatched_report["source_calendar_window"],
                                 scope=unmatched_report["scope"],
                                 cursor=unmatched_pagination["next_cursor"],
+                                source_artifact_id=str(
+                                    unmatched_report["retained_source_artifact"]["artifact_id"]
+                                ),
                             )
                             st.session_state["openfooty_unmatched_candidate_pages"] = [
                                 *unmatched_pages, next_result
