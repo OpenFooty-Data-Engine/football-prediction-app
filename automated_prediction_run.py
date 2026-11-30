@@ -192,6 +192,22 @@ def run_prediction(season: int, competition: str, home_team: str, away_team: str
         if getattr(widget, "label", None) == "Upcoming fixture"
     ]
     selected_fixture_label = None
+    if int(season) > 2024 and not (fixture_filter_widgets and fixture_widgets):
+        visible_messages = []
+        for level in ("error", "warning", "info"):
+            for item in getattr(app, level, []):
+                message = getattr(item, "value", getattr(item, "label", ""))
+                if message:
+                    visible_messages.append(f"{level}: {_safe_text(message)}")
+        database_configured = bool(os.environ.get("DATABASE_URL", "").strip())
+        detail = " | ".join(visible_messages[:12]) or "The app rendered no diagnostic message."
+        raise RuntimeError(
+            "Current-season Sportmonks fixture picker did not render; the controller cannot "
+            "safely substitute independent team selectors. "
+            f"DATABASE_URL configured in GitHub Actions: {database_configured}. "
+            f"Visible app messages: {detail}"
+        )
+
     if fixture_filter_widgets and fixture_widgets:
         fixture_filter = fixture_filter_widgets[0]
         selected_fixture_competition = resolve_option(
