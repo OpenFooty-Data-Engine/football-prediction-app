@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def git_blob_sha(payload: bytes) -> str:
-    return hashlib.sha1(f"blob {len(payload)}\\0".encode("utf-8") + payload).hexdigest()
+    return hashlib.sha1(f"blob {len(payload)}\0".encode("utf-8") + payload).hexdigest()
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "config/engine_readiness_snapshot_2026-11-30.json"
