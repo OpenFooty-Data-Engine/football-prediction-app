@@ -72,3 +72,38 @@ A future adapter PR must include:
 ## Current decision
 
 **Adapter status: blocked by policy and evidence prerequisites.** The current engine review packet remains a human-review artifact, not an app picker feed. This document changes no data, identity, schedule, prediction, ledger or model state.
+
+
+## ADP-02 proposal — current schedule evidence (NOT APPROVED)
+
+This section is a technical proposal for owner decision, not an active adapter policy.
+
+### Minimum evidence fields
+
+A schedule observation should retain source identifier, source-native event ID, exact source URL/reference, actual UTC retrieval timestamp, immutable payload/artifact SHA-256 and retained artifact reference, parser/software version, explicit source competition/season identifiers, explicit source participant IDs, source-reported date and kickoff clock with IANA timezone or exact UTC instant, source lifecycle/status code/text, and explicit correction/supersession reference where available.
+
+Missing values remain null; they must not be reconstructed from names, browser locale, venue geography, page-modified time, file timestamps or assumed season conventions. The approved ADP-01 24-hour age rule applies to every schedule observation used for readiness.
+
+### Choices requiring owner approval
+
+**Source eligibility**
+1. Broad public-source rule: any publicly accessible source may contribute evidence when it meets required technical fields; category affects confirmation only.
+2. Primary-authority-only: only official competition/club schedule publications establish schedule state; other sources are corroboration only.
+3. **Recommended tiered rule:** retain any publicly accessible source as an observation, but permit independent schedule-state authority only for source categories explicitly classified in a versioned policy. Do not infer authority from popularity, search ranking or provider claims.
+
+**Confirmation**
+1. One qualifying primary source is sufficient when complete, current and uncontradicted.
+2. Require two independently operated publishers to agree before readiness.
+3. **Recommended tiered confirmation:** one qualifying primary source is sufficient unless unavailable, ambiguous, incomplete or contradicted; then require independent corroboration. Different domains/API wrappers sharing one upstream feed are not independent.
+
+**Conflict handling — recommended**
+- Preserve all observations and hashes; never overwrite conflicting evidence.
+- Any material disagreement on fixture identity, participants, competition/season, date, kickoff/timezone or lifecycle blocks readiness.
+- No majority vote, averaging, newest-record auto-selection or name-based resolution.
+- A correction supersedes an earlier record only with an explicit source correction relationship; retain both records and re-evaluate freshness.
+- Postponement/cancellation/rescheduling requires an explicit current source status; absence from a listing is not proof.
+- Emit machine-readable blockers and keep unresolved candidates non-selectable.
+
+**Recommended package:** tiered source eligibility + tiered confirmation + conflict-blocking behavior. This allows broad public-source observation while ensuring that only explicitly classified, sufficiently evidenced schedule sources can support readiness.
+
+**Owner decision required:** approve this package, select alternatives, or amend it. Until recorded in the decision register with approver and UTC timestamp, ADP-02 remains open. No adapter implementation or fixture promotion may rely on this proposal.
