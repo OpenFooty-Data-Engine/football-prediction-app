@@ -60,11 +60,46 @@ jobs:
           python competition_readiness_live_audit.py
           python -m json.tool reports/competition_readiness/latest.json >/dev/null
           cp reports/free_fixture_crosswalk_audit/latest.json "reports/free_fixture_crosswalk_audit/archive/${stamp}.json"
+
+      - name: Upload read-only competition readiness reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: competition-readiness-audit-${{ github.run_id }}
+          path: |
+            reports/free_fixture_crosswalk_audit/
+            reports/competition_readiness/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Check out diagnostics archive branch
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: diagnostics-reports
+          path: diagnostics-reports
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish read-only competition readiness reports to diagnostics archive
+        if: always()
+        run: |
+          set -euo pipefail
+          archive_dir="$GITHUB_WORKSPACE/diagnostics-reports"
+          mkdir -p "$archive_dir/reports"
+          for report_dir in free_fixture_crosswalk_audit competition_readiness; do
+            source_dir="$GITHUB_WORKSPACE/reports/$report_dir"
+            if [ -d "$source_dir" ]; then
+              mkdir -p "$archive_dir/reports/$report_dir"
+              cp -a "$source_dir/." "$archive_dir/reports/$report_dir/"
+            fi
+          done
+          cd "$archive_dir"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/free_fixture_crosswalk_audit reports/competition_readiness
+          git add -A reports
           if ! git diff --cached --quiet; then
-            git commit -m "Archive read-only live crosswalk audit ${stamp}"
-            git pull --rebase origin main
-            git push origin HEAD:main
+            git commit -m "diagnostics: archive competition readiness audit ${{ github.run_id }}"
+            git push origin HEAD:diagnostics-reports
+          else
+            echo "No competition readiness reports to publish."
           fi
