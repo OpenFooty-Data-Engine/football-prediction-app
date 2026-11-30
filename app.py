@@ -4427,13 +4427,11 @@ try:
             st.error("Standard prediction blocked: all seven agreed components and all four tactical subcomponents must be available for both teams. Missing evidence is not imputed and weights are not redistributed.")
             st.json(component_readiness)
             st.stop()
-        selected_fixture_context = (
-            selected_fixture_row
-            if isinstance(selected_fixture_row, dict)
-            else selected_match_fixture
-            if isinstance(selected_match_fixture, dict)
-            else {}
-        )
+        selected_fixture_context = {}
+        if isinstance(selected_match_fixture, dict):
+            selected_fixture_context.update(selected_match_fixture)
+        if isinstance(selected_fixture_row, dict):
+            selected_fixture_context.update(selected_fixture_row)
         engine_competition_gate = load_engine_competition_readiness(
             app_competition_id=(
                 selected_fixture_context.get("app_canonical_competition_id")
