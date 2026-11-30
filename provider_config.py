@@ -69,7 +69,7 @@ PROVIDER_ROLES: dict[str, dict[str, Any]] = {
         "rank": 9,
         "role": "Free-tier future-fixture discovery candidate",
         "domains": ("future_fixtures", "results", "standings", "statistics", "lineups", "odds", "predictions"),
-        "limitation": "Football free tier advertises 60+ competitions and 7,500 requests/day; requires BZZOIRO_API_TOKEN. Terms permit app display and derived prediction outputs but prohibit raw-data redistribution as a standalone feed/database/API. Future-fixture route remains disabled pending live validation.",
+        "limitation": "Football free tier advertises 60+ competitions and 7,500 requests/day; requires BZZOIRO_API_TOKEN. Provider-published redistribution limits are retained as source metadata; the project owner has authorized the intended project use. Requires BZZOIRO_API_TOKEN; account coverage, quota, source identity and canonical crosswalks remain technical gates. Future-fixture route remains disabled pending live validation.",
     },
     "football_data_org": {
         "display_name": "football-data.org v4",
