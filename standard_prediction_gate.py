@@ -181,7 +181,10 @@ def assess_standard_prediction_action(
             blockers.append("prediction_input_quality_gate_blocked")
         blockers.extend(_history_freshness_blockers(input_quality_report))
 
-    if not isinstance(component_readiness, Mapping) or component_readiness.get("eligible") is not True:
+    if (
+        not isinstance(component_readiness, Mapping)
+        or component_readiness.get("eligible") is not True
+    ):
         blockers.append("model_component_readiness_not_eligible")
 
     unique_blockers = sorted(set(blockers))
