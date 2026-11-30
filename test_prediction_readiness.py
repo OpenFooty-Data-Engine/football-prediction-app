@@ -30,6 +30,7 @@ def fixture():
         "starting_at_timestamp": int(datetime(2026, 11, 8, 15, tzinfo=timezone.utc).timestamp()),
         "state": {"short_name": "NS", "name": "Not Started"},
         "updated_at": None,
+        "fixture_details_fetched_at": "2026-11-07T11:30:00+00:00",
         "participants": [
             {"id": 10, "name": "Home FC", "meta": {"location": "home"}},
             {"id": 20, "name": "Away FC", "meta": {"location": "away"}},
@@ -113,8 +114,25 @@ class PredictionReadinessTests(unittest.TestCase):
         self.assertEqual(report["fixture"]["source_freshness"], "unknown")
         self.assertIn("later than the diagnostic clock", report["fixture"]["freshness_note"])
 
+    def test_naive_fixture_kickoff_timestamp_is_invalid(self):
+        row = fixture()
+        row.pop("starting_at_timestamp")
+        row["starting_at"] = "2026-11-08T15:00:00"
+        report = self.report(selected_fixture=row)
+        self.assertFalse(report["fixture"]["verified"])
+        self.assertIn("kickoff is missing, invalid or not in the future", report["fixture"]["reason"])
+
+    def test_naive_fixture_fetch_timestamp_is_unknown_and_not_ready(self):
+        row = fixture()
+        row["fixture_details_fetched_at"] = "2026-11-07T11:30:00"
+        report = self.report(selected_fixture=row)
+        self.assertEqual(report["fixture"]["source_freshness"], "unknown")
+        self.assertEqual(report["overall_status"], "fixture_freshness_unverified")
+
     def test_fixture_fetch_age_stays_unknown_when_timestamp_missing(self):
-        report = self.report(selected_fixture=fixture())
+        row = fixture()
+        row.pop("fixture_details_fetched_at")
+        report = self.report(selected_fixture=row)
         self.assertIsNone(report["fixture"]["source_fetched_at"])
         self.assertIsNone(report["fixture"]["source_age_seconds"])
         self.assertEqual(report["fixture"]["source_freshness"], "unknown")

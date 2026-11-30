@@ -156,6 +156,8 @@ try:
     )
     from prediction_results import verified_final_score, group_completed_fixture_candidates, automatic_result_check_due
     from prediction_readiness import build_prediction_readiness
+    from standard_prediction_gate import assess_standard_prediction_action
+    from engine_prediction_readiness_gate import load_engine_competition_readiness
     from prediction_input_quality import build_prediction_input_quality_report
     from player_availability import (
         assess_player_availability,
@@ -3279,6 +3281,7 @@ try:
                     try:
                         match_detail, fixture_detail_fetch_seconds = fixture_detail_future.result()
                         if match_detail:
+                            selected_match_fixture["fixture_details_fetched_at"] = datetime.now(timezone.utc).isoformat()
                             match_details = extract_sportmonks_match_details(
                                 match_detail,
                                 home_team_id=int(team_map[home_name]["id"]),
@@ -4422,6 +4425,55 @@ try:
             st.stop()
         if not component_readiness["eligible"]:
             st.error("Standard prediction blocked: all seven agreed components and all four tactical subcomponents must be available for both teams. Missing evidence is not imputed and weights are not redistributed.")
+            st.json(component_readiness)
+            st.stop()
+        selected_fixture_context = {}
+        if isinstance(selected_match_fixture, dict):
+            selected_fixture_context.update(selected_match_fixture)
+        if isinstance(selected_fixture_row, dict):
+            selected_fixture_context.update(selected_fixture_row)
+        engine_competition_gate = load_engine_competition_readiness(
+            app_competition_id=(
+                selected_fixture_context.get("app_canonical_competition_id")
+                or selected_fixture_context.get("canonical_competition_id")
+            ),
+            app_season_id=(
+                selected_fixture_context.get("app_canonical_season_id")
+                or selected_fixture_context.get("canonical_season_id")
+            ),
+        )
+        component_readiness["engine_competition_season_gate"] = engine_competition_gate
+        standard_prediction_gate = assess_standard_prediction_action(
+            fixture_provider=(
+                selected_fixture_provider
+                or (prediction_fixture or {}).get("source_provider")
+                or ("sportmonks" if sportmonks_mode else None)
+            ),
+            selected_fixture_id=selected_discovered_fixture_id,
+            prediction_fixture=prediction_fixture,
+            fixture_readiness=readiness.get("fixture"),
+            selected_match_diagnostic=selected_match_diagnostic,
+            input_quality_report=input_quality_report,
+            component_readiness=component_readiness,
+            engine_competition_gate=engine_competition_gate,
+            now_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        )
+        component_readiness["standard_prediction_action_gate"] = standard_prediction_gate
+        st.session_state["last_prediction_readiness"] = component_readiness
+        try:
+            _upload_report_once("standard_prediction_action_gate", standard_prediction_gate)
+        except Exception as gate_report_error:
+            st.warning(
+                "Standard prediction action-gate report could not be archived: "
+                f"{type(gate_report_error).__name__}."
+            )
+        if not standard_prediction_gate["prediction_action_enabled"]:
+            st.error(
+                "Standard prediction blocked: an explicitly selected, exact, future and "
+                "freshly verified fixture is required. Team-history provenance and all "
+                "seven model components must also pass. No model score or ledger write "
+                "was performed."
+            )
             st.json(component_readiness)
             st.stop()
         try:
