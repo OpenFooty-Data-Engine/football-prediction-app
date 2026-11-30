@@ -49,7 +49,10 @@ class StrictPredictionReadinessTimestampTests(unittest.TestCase):
         row["starting_at"] = "2026-11-08T15:00:00"
         result = self.report(row)
         self.assertFalse(result["fixture"]["verified"])
-        self.assertIn("kickoff is missing, invalid or not in the future", result["fixture"]["reason"])
+        self.assertIn(
+            "kickoff is missing, invalid or not in the future",
+            result["fixture"]["reason"],
+        )
 
     def test_naive_fetch_timestamp_is_unknown_and_not_ready(self):
         row = fixture()
