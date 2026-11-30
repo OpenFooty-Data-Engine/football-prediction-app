@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "snapshot_date": "2026-11-30",
+  "generated_at_utc": "2026-11-30T10:50:00Z",
+  "source_repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
+  "source_commit_sha": "73ad838d47c9af68dfcddc80f0b1f9abe3f72968",
+  "source_files": {
+    "readiness_report": {
+      "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
+      "git_blob_sha": "dca3f5166eea491647c8817a537daeb518d34a89"
+    },
+    "identity_registry": {
+      "path": "data/identity/openfootball_seed_2026-11-29/identity_registry.v1.snapshot.json",
+      "git_blob_sha": "c72c96cdee91c9e9bff695d258f8ca4fe79a38a4"
+    },
+    "identity_decisions": {
+      "path": "data/identity/openfootball_seed_2026-11-29/official_club_profile_decisions.v1.json",
+      "git_blob_sha": "e6351ee55377e2230c99a868224ab721f9f62b79"
+    },
+    "layer6_manifest": {
+      "path": "data/verification/layer6_provider_standings_raw_manifest_2026-11-30.json",
+      "git_blob_sha": "5c0af6ed245e29ed08f22170a257bf255f2f3926"
+    },
+    "layer7_lineage": {
+      "path": "data/verification/layer7_full_metric_raw_lineage_2026-11-30.json",
+      "git_blob_sha": "0aad10f9f0115746ba3744a0fbfbfc061e684984"
+    },
+    "layer8_timeline": {
+      "path": "data/verification/layer8_availability_timeline_2026-11-30.json",
+      "git_blob_sha": "92d60ccfd931c066c5cf4545b45473aa89f6ca9c"
+    }
+  },
+  "readiness": {
+    "decision": "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
+    "model_contract": {
+      "weight_config_id": "openfooty-original-model-weights-v1",
+      "model_weights_percent": {
+        "recent_form": 20,
+        "goals_scored": 10,
+        "goals_conceded": 10,
+        "home_away": 10,
+        "strength_of_schedule": 15,
+        "player_availability": 5,
+        "tactical_analysis": 30
+      },
+      "tactical_subweights_percent": {
+        "playing_style": 6,
+        "defensive_structure": 7,
+        "attacking_approach": 7,
+        "tactical_compatibility": 10
+      },
+      "history_window_matches": 10,
+      "latest_five_weight": 0.6,
+      "preceding_five_weight": 0.4,
+      "weight_config_policy": {
+        "apply_weights": false,
+        "normalize_features": false,
+        "renormalize_missing_components": false,
+        "impute_missing_values": false,
+        "emit_prediction": false,
+        "allow_training_rows": false
+      }
+    },
+    "feature_components": {
+      "recent_form": {
+        "weight_percent": 20,
+        "status": "IMPLEMENTED_PARTIAL_NOT_PRODUCTION_READY",
+        "implementation": "src/openfooty/temporal_features.py",
+        "blockers": [
+          "Requires ten exact completed matches strictly before target kickoff.",
+          "Current-season fixture identity, lifecycle, source freshness and record provenance must pass."
+        ]
+      },
+      "goals_scored": {
+        "weight_percent": 10,
+        "status": "IMPLEMENTED_PARTIAL_NOT_PRODUCTION_READY",
+        "implementation": "src/openfooty/temporal_features.py",
+        "blockers": [
+          "Requires ten exact completed matches with valid final scores and provenance.",
+          "No imputation or history-window extension."
+        ]
+      },
+      "goals_conceded": {
+        "weight_percent": 10,
+        "status": "IMPLEMENTED_PARTIAL_NOT_PRODUCTION_READY",
+        "implementation": "src/openfooty/temporal_features.py",
+        "blockers": [
+          "Requires ten exact completed matches with valid final scores and provenance.",
+          "No imputation or history-window extension."
+        ]
+      },
+      "home_away": {
+        "weight_percent": 10,
+        "status": "IMPLEMENTED_PARTIAL_NOT_PRODUCTION_READY",
+        "implementation": "src/openfooty/temporal_features.py",
+        "blockers": [
+          "Venue-specific ten-match history must be complete and strictly pre-kickoff.",
+          "Current-season identity and freshness gates remain open."
+        ]
+      },
+      "strength_of_schedule": {
+        "weight_percent": 15,
+        "status": "CALCULATION_IMPLEMENTED_NOT_PRODUCTION_READY",
+        "implementation": "src/openfooty/canonical_strength_of_schedule.py",
+        "contract": "contracts/strength-of-schedule-feature.v1.schema.json",
+        "blockers": [
+          "Historical opponent strength is rated as of each historical fixture kickoff.",
+          "Official standings as-of timestamps and provider lineage remain incomplete.",
+          "Seven of 156 team identities are evidence-reviewed; 149 remain unreviewed and provider API links remain unapproved."
+        ]
+      },
+      "player_availability": {
+        "weight_percent": 5,
+        "status": "OBSERVATIONS_ONLY_IMPACT_NOT_VALIDATED",
+        "implementation": "src/openfooty/layer8_prematch_availability.py",
+        "blockers": [
+          "Five retained FPL snapshots cover the Premier League only; the latest snapshot has 675 players and 275 missing news timestamps.",
+          "DataSportsAPI squad audits remain four fixtures across four competitions only.",
+          "No calibrated player-role importance or team-impact formula has passed prospective validation."
+        ]
+      },
+      "tactical_analysis": {
+        "weight_percent": 30,
+        "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
+        "subcomponents": {
+          "playing_style": {
+            "weight_percent": 6,
+            "status": "HISTORICAL_FEATURE_BUILDER_PARTIAL"
+          },
+          "defensive_structure": {
+            "weight_percent": 7,
+            "status": "HISTORICAL_FEATURE_BUILDER_PARTIAL"
+          },
+          "attacking_approach": {
+            "weight_percent": 7,
+            "status": "HISTORICAL_FEATURE_BUILDER_PARTIAL"
+          },
+          "tactical_compatibility": {
+            "weight_percent": 10,
+            "status": "INCONCLUSIVE_NOT_APPROVED"
+          }
+        },
+        "blockers": [
+          "11footy archive current-season played data ends 2026-11-08.",
+          "The tactical archive is one competition and upstream per-record lineage is unresolved.",
+          "Candidate compatibility formula has inconclusive out-of-sample results."
+        ]
+      }
+    },
+    "layer6_evidence": {
+      "source": "data/verification/layer6_standings_validation_update_2026-11-29.json",
+      "status": "PARTIAL",
+      "same_date_official": {
+        "rows": 42,
+        "exact": 42,
+        "conflicts": 0
+      },
+      "official_expansion": {
+        "rows": 52,
+        "direct_exact": 49,
+        "adjudicated": 3,
+        "unresolved_after_adjudication": 0
+      },
+      "spfl_and_saudi_expansion": {
+        "rows": 18,
+        "exact": 18
+      },
+      "uefa_europa": {
+        "rows": 20,
+        "exact_rows": 20,
+        "exact_field_values": 180
+      },
+      "premier_league": {
+        "rows": 20,
+        "exact_rows": 20,
+        "exact_field_values": 80
+      },
+      "older_laliga_context": {
+        "rows": 20,
+        "counted_in_same_date_denominator": false
+      },
+      "blockers": [
+        "Per-record provider upstream lineage unresolved.",
+        "Provider tie-break metadata, deductions, postponed-match timing and split/group-table semantics remain incomplete.",
+        "Several official publishers do not expose source as-of timestamps."
+      ],
+      "raw_lineage": {
+        "source": "data/verification/layer6_provider_standings_raw_manifest_2026-11-30.json",
+        "status": "RAW_HASHES_VERIFIED_UPSTREAM_LINEAGE_AND_AS_OF_UNRESOLVED",
+        "snapshot_count": 13,
+        "standing_rows": 282,
+        "all_http_200": true,
+        "all_hashes_verified": true,
+        "upstream_source": "UNKNOWN",
+        "official_publisher_as_of": "NOT_EXPOSED",
+        "preserved_fields": [
+          "provider-native tieBreakRule",
+          "provider-native scoreUnit"
+        ],
+        "official_rule_evidence": {
+          "rfef_circular_84_index_found": true,
+          "primary_pdf_content_verified": false,
+          "official_tie_break_rules_verified": false
+        },
+        "blockers": [
+          "Upstream source identity remains unknown.",
+          "Official publisher as-of timestamps are not exposed in the retained snapshots.",
+          "Official tie-break rules, deductions, postponed-match timing and split/group-table semantics remain incomplete."
+        ]
+      }
+    },
+    "layer7_evidence": {
+      "source": "data/verification/datasportsapi_official_statistics_consolidated_2026-11-28.json",
+      "status": "IN_PROGRESS",
+      "completed_fixtures": 11,
+      "competitions": 9,
+      "observed_metric_families": 17,
+      "comparison_records": {
+        "total": 75,
+        "exact": 63,
+        "rounded": 4,
+        "conflicting": 8
+      },
+      "scalar_values": {
+        "total": 145,
+        "exact": 124,
+        "rounded": 8,
+        "conflicting": 13
+      },
+      "blockers": [
+        "Metric definition, period and denominator equivalence is incomplete.",
+        "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
+        "Provider upstream lineage and independence remain unresolved.",
+        "xG is excluded where methodology equivalence is not established."
+      ],
+      "raw_lineage": {
+        "source": "data/verification/layer7_full_metric_raw_lineage_2026-11-30.json",
+        "status": "RAW_LINEAGE_RECOVERED_SEMANTIC_QUALIFICATION_IN_PROGRESS",
+        "comparison_fixtures": 11,
+        "raw_hashes_verified": 11,
+        "raw_hash_mismatches": 0,
+        "missing_raw_fixtures": 0,
+        "comparison_records": 75,
+        "metric_link_rows": 73,
+        "unique_raw_item_links": 51,
+        "ambiguous_raw_item_links": 22,
+        "snapshot_summary_raw_count_mismatches": 8,
+        "comparison_records_without_metric_detail": 0,
+        "semantic_equivalence_approved": false,
+        "upstream_independence_verified": false,
+        "expected_goals_model_eligible": false
+      }
+    },
+    "layer8_evidence": {
+      "fpl": {
+        "source": "data/verification/layer8_availability_timeline_2026-11-30.json",
+        "competition_scope": "Premier League only",
+        "archived_snapshots": 5,
+        "teams": 20,
+        "unique_player_records": 675,
+        "player_records": 675,
+        "missing_news_timestamps": 275,
+        "future_news_timestamps": 0,
+        "missing_minutes": 0,
+        "missing_starts": 0,
+        "latest_snapshot_id": "2026-11-30T03:51:00.293028Z",
+        "latest_snapshot_retrieved_at_utc": "2026-11-30T03:51:00.293028Z",
+        "latest_adjacent_comparison": {
+          "from_snapshot_id": "2026-11-29T03:24:03.808005Z",
+          "to_snapshot_id": "2026-11-30T03:51:00.293028Z",
+          "matched_players": 674,
+          "added_players": 1,
+          "removed_players": 0,
+          "status_changes": 25,
+          "chance_this_round_changes": 0,
+          "chance_next_round_changes": 25,
+          "news_timestamp_changes": 12,
+          "minutes_changes": 187,
+          "starts_changes": 132,
+          "team_id_changes": 0,
+          "position_changes": 0
+        },
+        "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
+      },
+      "datasportsapi": {
+        "source": "data/verification/layer8_prematch_availability_aggregate_2026-11-29.json",
+        "fixtures": 4,
+        "competitions": 4,
+        "squad_player_records": 118,
+        "players_with_injury_object": 17,
+        "players_without_injury_object": 101,
+        "suspension_entries": 0,
+        "status": "PARTIAL_NOT_PREDICTION_READY"
+      },
+      "blockers": [
+        "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
+        "Null current/next-round chance fields remain unknown; no imputation is allowed.",
+        "DataSportsAPI squad evidence remains four fixtures across four competitions only; null injury objects do not prove fit.",
+        "Suspension completeness and provider independence are not established.",
+        "No calibrated player-role importance or player-to-team impact score is validated."
+      ],
+      "timeline": {
+        "source": "data/verification/layer8_availability_timeline_2026-11-30.json",
+        "snapshot_count": 5,
+        "player_snapshot_records": 3371,
+        "latest_player_count": 675,
+        "availability_feature_activated": false,
+        "player_to_team_impact_validated": false
+      }
+    },
+    "team_identity_evidence": {
+      "canonical_teams": 156,
+      "evidence_reviewed_teams": 7,
+      "source_seeded_unreviewed_teams": 149,
+      "source_links": 163,
+      "approved_source_links": 14,
+      "accepted_aliases": 7,
+      "confirmed_memberships": 156,
+      "provider_api_links_approved": 0,
+      "missing_official_profile_references": 53,
+      "association_scope_populated_for_reviewed_teams": 0
+    },
+    "layer6_manifest_snapshot_count": 13,
+    "layer7_lineage_summary": {
+      "comparison_fixtures": 11,
+      "raw_hashes_verified": 11,
+      "raw_hash_mismatches": 0,
+      "missing_raw_fixtures": 0,
+      "comparison_records": 75,
+      "metric_link_rows": 73,
+      "unique_raw_item_links": 51,
+      "ambiguous_raw_item_links": 22,
+      "snapshot_summary_raw_count_mismatches": 8,
+      "comparison_records_without_metric_detail": 0
+    },
+    "layer8_timeline_summary": {
+      "snapshot_count": 5,
+      "unique_player_count": 675,
+      "player_record_count": 3371,
+      "latest_team_count": 20,
+      "latest_player_count": 675,
+      "latest_missing_news_timestamp_count": 275,
+      "latest_future_news_timestamp_count": 0,
+      "latest_missing_minutes_count": 0,
+      "latest_missing_starts_count": 0,
+      "availability_feature_activated": false,
+      "player_to_team_impact_validated": false
+    },
+    "next_gates": [
+      "Review the remaining 149 canonical team identities and 53 missing official profile references with row-specific evidence; do not bulk approve or use name-only links.",
+      "Build a read-only engine-to-app readiness bridge that pins and hashes the engine identity snapshot and feature evidence; do not write CockroachDB or activate predictions.",
+      "Complete Layer 6 official as-of timestamps, tie-break rules, deductions, postponed-match timing and split/group-table semantics.",
+      "Complete Layer 7 metric definitions, period/unit/denominator equivalence and upstream-source independence; retain the 22 ambiguous raw-item links without auto-selection.",
+      "Continue Layer 8 prospective availability snapshots and validate role-impact methodology; keep the 5% component inactive.",
+      "Repeat tactical compatibility validation only with broader multi-competition, multi-source chronological evidence.",
+      "Do not implement weighted scoring or enable prediction until every component passes the agreed completeness and provenance gates."
+    ]
+  }
+}
