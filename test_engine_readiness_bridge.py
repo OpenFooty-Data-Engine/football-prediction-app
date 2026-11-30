@@ -100,7 +100,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         pinned = json.loads(snapshot_path.read_text(encoding="utf-8"))
         self.assertEqual(
             pinned["source_commit_sha"],
-            "cef49f533ffcbee76a548dcd7390222b06b5b2ba",
+            "7ada6bb5a1ae2a7c1e266aec3bb6148f7058d1bc",
         )
         expected_sources = {
             "readiness_report",
@@ -108,6 +108,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             "identity_decisions",
             "layer6_manifest",
             "layer6_lineage_asof_register",
+            "layer6_official_rules_adjudication",
             "layer7_lineage",
             "layer7_semantic_registry",
             "layer8_timeline",
