@@ -173,6 +173,8 @@ class EngineCompetitionReadinessGateTests(unittest.TestCase):
         self.assertIn("app_canonical_competition_season_identity_missing", result["blockers"])
         self.assertEqual(result["provider_requests"], 0)
         self.assertEqual(result["prediction_writes"], 0)
+        self.assertTrue(result["engine_catalogue_blob_pin_matches"])
+        self.assertTrue(result["app_crosswalk_blob_pin_matches"])
 
 
 if __name__ == "__main__":
