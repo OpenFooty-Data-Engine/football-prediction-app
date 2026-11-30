@@ -1,4 +1,6 @@
+import json
 import unittest
+from pathlib import Path
 
 from engine_readiness_bridge import build_engine_readiness_bridge, git_blob_sha
 
@@ -91,6 +93,32 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             generated_at_utc=NOW,
             app_engine_crosswalk=crosswalk,
         )
+
+
+    def test_pinned_engine_snapshot_tracks_latest_readiness_contracts(self):
+        snapshot_path = Path(__file__).resolve().parent / "config" / "engine_readiness_snapshot_2026-11-30.json"
+        pinned = json.loads(snapshot_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            pinned["source_commit_sha"],
+            "cef49f533ffcbee76a548dcd7390222b06b5b2ba",
+        )
+        expected_sources = {
+            "readiness_report",
+            "identity_registry",
+            "identity_decisions",
+            "layer6_manifest",
+            "layer6_lineage_asof_register",
+            "layer7_lineage",
+            "layer7_semantic_registry",
+            "layer8_timeline",
+            "layer8_player_impact_contract",
+            "competition_season_scope_catalogue",
+        }
+        self.assertEqual(set(pinned["source_files"]), expected_sources)
+        for key, source in pinned["source_files"].items():
+            with self.subTest(source=key):
+                self.assertEqual(len(source["git_blob_sha"]), 40)
+                self.assertTrue(source["path"])
 
     def test_git_blob_sha_matches_git_object_hash(self):
         self.assertEqual(git_blob_sha(b"hello\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
