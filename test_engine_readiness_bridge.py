@@ -93,7 +93,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         )
 
     def test_git_blob_sha_matches_git_object_hash(self):
-        self.assertEqual(git_blob_sha(b"hello\\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
+        self.assertEqual(git_blob_sha(b"hello\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
 
     def test_global_engine_blocker_cannot_promote_app_competition(self):
         report = self.build(app_report("prediction_ready"))
