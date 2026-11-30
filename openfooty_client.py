@@ -419,6 +419,7 @@ class OpenFootyTriggerClient:
         calendar_window: dict[str, Any] | None = None,
         scope: dict[str, list[str]] | None = None,
         cursor: str | None = None,
+        source_artifact_id: str | None = None,
     ) -> dict[str, Any]:
         """Request a separate diagnostic page; never converts it to picker rows."""
         if not isinstance(request_id, str) or not re.fullmatch(
@@ -433,6 +434,10 @@ class OpenFootyTriggerClient:
             not isinstance(cursor, str) or not re.fullmatch(r"offset:(0|[1-9][0-9]*)", cursor)
         ):
             raise OpenFootyTriggerError("cursor must use the stable offset:N format.")
+        if source_artifact_id is not None and (
+            not isinstance(source_artifact_id, str) or not source_artifact_id.isdigit()
+        ):
+            raise OpenFootyTriggerError("source_artifact_id must be a numeric retained artifact ID.")
 
         if calendar_window is None:
             start = datetime.now(timezone.utc).date()
@@ -470,6 +475,8 @@ class OpenFootyTriggerClient:
         }
         if cursor is not None:
             request["cursor"] = cursor
+        if source_artifact_id is not None:
+            request["retained_source_artifact_id"] = source_artifact_id
         dispatch_id = "unmatched-" + hashlib.sha256(
             f"{request_id}:{cursor or 'first'}:{time.time_ns()}".encode("utf-8")
         ).hexdigest()[:32]
@@ -554,7 +561,7 @@ class OpenFootyTriggerClient:
         if len(archive.content) > 2_000_000:
             raise OpenFootyTriggerError("OpenFooty diagnostic ZIP exceeds the allowed download size.")
         artifact_digest = str(artifact.get("digest") or "")
-        if artifact_digest.startswith("sha256:"):
+        if request.get("retained_source_artifact_id") is not None and str(\n            report.get("retained_source_artifact", {}).get("artifact_id")\n        ) != request["retained_source_artifact_id"]:\n            raise OpenFootyTriggerError("Diagnostic page changed retained source artifact; pagination is rejected.")\n        if artifact_digest.startswith("sha256:")
             if hashlib.sha256(archive.content).hexdigest() != artifact_digest.removeprefix("sha256:"):
                 raise OpenFootyTriggerError("OpenFooty diagnostic artifact ZIP digest does not match GitHub metadata.")
         try:
