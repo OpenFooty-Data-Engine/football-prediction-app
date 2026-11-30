@@ -9,7 +9,7 @@ def git_blob_sha(payload: bytes) -> str:
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "config/engine_readiness_snapshot_2026-11-30.json"
 CATALOGUE = ROOT / "config/engine_competition_season_scope_catalogue_2026-11-30.json"
-EXPECTED_ENGINE_COMMIT = "2ce53816b18d8e4cd9a25fbbadab1753668a642d"
+EXPECTED_ENGINE_COMMIT = "8bd96c5828519e68b13447f7791e4f3424e9e589"
 
 
 def test_engine_snapshot_pins_current_engine_commit_and_sources():
@@ -21,6 +21,7 @@ def test_engine_snapshot_pins_current_engine_commit_and_sources():
         "layer6_lineage_asof_register", "layer6_official_rules_adjudication",
         "layer7_lineage", "layer7_semantic_registry",
         "layer7_raw_item_scope_summary", "layer7_official_source_lineage",
+        "layer6_rfef_circular84_rule_extract", "layer6_competition_rules_evaluator",
         "layer8_timeline", "layer8_player_impact_contract",
         "competition_season_scope_catalogue",
     }
@@ -47,6 +48,22 @@ def test_layer7_source_lineage_is_visible_and_never_approves_independence():
     assert evidence["datasportsapi_upstream_identity"] == "UNKNOWN"
     assert evidence["independence_verified"] == 0
     assert "ALL_17_METRIC_FAMILIES_REMAIN_INELIGIBLE" in evidence["metric_eligibility_effect"]
+
+
+def test_layer6_rfef_rules_are_visible_but_not_prediction_eligible():
+    snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    evidence = snapshot["readiness"]["layer6_evidence"]["rfef_circular84_rule_extract"]
+    assert evidence["source"] == snapshot["source_files"]["layer6_rfef_circular84_rule_extract"]["path"]
+    assert evidence["evaluator"] == snapshot["source_files"]["layer6_competition_rules_evaluator"]["path"]
+    assert evidence["competition"] == "Segunda División"
+    assert evidence["season"] == "2026/27"
+    assert evidence["articles"] == ["14", "16", "17", "18", "31"]
+    assert evidence["canonical_rule_eligible"] is False
+    assert evidence["provider_rule_equivalence_approved"] is False
+    assert evidence["official_publisher_as_of_verified"] is False
+    assert evidence["integrated_into_prediction"] is False
+    assert snapshot["source_files"]["layer6_rfef_circular84_rule_extract"]["git_blob_sha"] == "c9503660bcd0b2ed899d5e96e6310600deeb4b29"
+    assert snapshot["source_files"]["layer6_competition_rules_evaluator"]["git_blob_sha"] == "c35f73a57b07dd69e7d59f8172f2717da7166d2d"
 
 
 def test_engine_catalogue_stays_not_prediction_ready():

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "snapshot_date": "2026-11-30",
-  "generated_at_utc": "2026-11-30T19:12:00Z",
+  "generated_at_utc": "2026-11-30T19:15:00Z",
   "source_repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
-  "source_commit_sha": "2ce53816b18d8e4cd9a25fbbadab1753668a642d",
+  "source_commit_sha": "8bd96c5828519e68b13447f7791e4f3424e9e589",
   "source_files": {
     "readiness_report": {
       "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
@@ -64,6 +64,14 @@
     "layer7_official_source_lineage": {
       "path": "data/verification/layer7_official_source_lineage_2026-11-30.json",
       "git_blob_sha": "a42f5c00f5bd020576b6b86d54537c6ec530f7fa"
+    },
+    "layer6_rfef_circular84_rule_extract": {
+      "path": "data/verification/layer6_rfef_circular84_rule_extract_2026-11-30.json",
+      "git_blob_sha": "c9503660bcd0b2ed899d5e96e6310600deeb4b29"
+    },
+    "layer6_competition_rules_evaluator": {
+      "path": "src/openfooty/layer6_competition_rules.py",
+      "git_blob_sha": "c35f73a57b07dd69e7d59f8172f2717da7166d2d"
     }
   },
   "readiness": {
@@ -243,6 +251,28 @@
           "Official publisher as-of timestamps are not exposed in the retained snapshots.",
           "Official tie-break rules, deductions, postponed-match timing and split/group-table semantics remain incomplete."
         ]
+      },
+      "rfef_circular84_rule_extract": {
+        "source": "data/verification/layer6_rfef_circular84_rule_extract_2026-11-30.json",
+        "evaluator": "src/openfooty/layer6_competition_rules.py",
+        "competition": "Segunda División",
+        "season": "2026/27",
+        "articles": [
+          "14",
+          "16",
+          "17",
+          "18",
+          "31"
+        ],
+        "scope": "SEGUNDA_DIVISION_ONLY",
+        "official_publisher_as_of_verified": false,
+        "provider_rule_equivalence_approved": false,
+        "canonical_rule_eligible": false,
+        "general_discretionary_points_deduction_schedule": "NOT_ESTABLISHED_BY_ARTICLE_18",
+        "split_table_phase_established": false,
+        "fair_play_direction_inferred": false,
+        "multi_club_recursive_tie_break_inferred": false,
+        "integrated_into_prediction": false
       }
     },
     "layer7_evidence": {
