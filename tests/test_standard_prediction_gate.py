@@ -1,6 +1,6 @@
 import unittest
 
-from standard_prediction_gate import assess_standard_prediction_action
+from pathlib import Path\n\nfrom standard_prediction_gate import assess_standard_prediction_action\n\nROOT = Path(__file__).resolve().parents[1]
 
 
 NOW = "2026-11-07T12:00:00Z"
@@ -170,6 +170,15 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         )
         self.assertIn("cross_provider_kickoff_not_corroborated_within_5_minutes", result["blockers"])
 
+    def test_cross_provider_selected_fixture_identity_mismatch_blocks(self):
+        args = valid_inputs("football_data_org")
+        diagnostic = dict(args["selected_match_diagnostic"])
+        diagnostic["selected_fixture_id"] = "football_data_org:999"
+        result = assess_standard_prediction_action(
+            **{**args, "selected_match_diagnostic": diagnostic}
+        )
+        self.assertIn("cross_provider_selected_fixture_identity_mismatch", result["blockers"])
+
     def test_missing_history_freshness_blocks(self):
         quality = valid_inputs()["input_quality_report"]
         quality["teams"]["away"]["checks"] = []
@@ -185,6 +194,17 @@ class StandardPredictionActionGateTests(unittest.TestCase):
     def test_missing_model_component_blocks(self):
         result = self.assess(component_readiness={"eligible": False})
         self.assertIn("model_component_readiness_not_eligible", result["blockers"])
+
+    def test_app_enforces_gate_before_model_and_ledger_actions(self):
+        app_source = (ROOT / "app.py").read_text(encoding="utf-8")
+        gate_position = app_source.index("standard_prediction_gate = assess_standard_prediction_action(")
+        gate_check_position = app_source.index('if not standard_prediction_gate["prediction_action_enabled"]:', gate_position)
+        model_position = app_source.index("result=predict_match(home,away,tactical_compatibility=overrides)", gate_position)
+        ledger_position = app_source.index('st.session_state["prediction_ledger"] = merge_prediction_records(', model_position)
+        self.assertLess(gate_position, gate_check_position)
+        self.assertLess(gate_check_position, model_position)
+        self.assertLess(model_position, ledger_position)
+        self.assertIn("st.stop()", app_source[gate_check_position:model_position])
 
     def test_blocked_gate_never_claims_model_or_ledger_action(self):
         result = self.assess(selected_fixture_id=None)
