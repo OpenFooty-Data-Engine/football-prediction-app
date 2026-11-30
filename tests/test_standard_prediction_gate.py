@@ -54,6 +54,7 @@ def valid_inputs(provider="sportmonks"):
         "selected_match_diagnostic": diagnostic,
         "input_quality_report": quality,
         "component_readiness": {"eligible": True},
+        "engine_competition_gate": {"prediction_ready": True, "status": "prediction_ready"},
         "now_utc": NOW,
     }
 
@@ -240,6 +241,20 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         self.assertLess(gate_check_position, model_position)
         self.assertLess(model_position, ledger_position)
         self.assertIn("st.stop()", app_source[gate_check_position:model_position])
+
+    def test_engine_competition_season_not_ready_blocks(self):
+        result = self.assess(
+            engine_competition_gate={
+                "prediction_ready": False,
+                "status": "not_ready",
+                "blockers": ["engine_global_model_readiness_not_prediction_ready"],
+            }
+        )
+        self.assertIn("engine_competition_season_not_prediction_ready", result["blockers"])
+
+    def test_missing_engine_competition_gate_blocks(self):
+        result = self.assess(engine_competition_gate=None)
+        self.assertIn("engine_competition_season_not_prediction_ready", result["blockers"])
 
     def test_blocked_gate_never_claims_model_or_ledger_action(self):
         result = self.assess(selected_fixture_id=None)
