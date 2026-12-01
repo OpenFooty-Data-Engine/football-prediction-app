@@ -573,7 +573,8 @@
               ]
             },
             "age_hours": {
-              "type": "number"
+              "type": "number",
+              "minimum": 0
             },
             "limit_hours": {
               "type": "number",
