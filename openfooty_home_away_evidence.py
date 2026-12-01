@@ -186,6 +186,11 @@ def validate_openfooty_home_away_evidence(
                     raise OpenFootyHomeAwayEvidenceError("Score correction requires model-feature score provenance.")
                 if _instant(match["score_correction"]["verified_at_utc"], "Score correction verification") >= target_kickoff:
                     raise OpenFootyHomeAwayEvidenceError("Score correction was verified at or after target kickoff.")
+                regulation_score = match["score_correction"].get("regulation_score")
+                if regulation_score is not None:
+                    expected_pair = (regulation_score[0], regulation_score[1]) if match["venue"] == "home" else (regulation_score[1], regulation_score[0])
+                    if expected_pair != (match["goals_for"], match["goals_against"]):
+                        raise OpenFootyHomeAwayEvidenceError("Corrected regulation score contradicts team-side goals.")
             for row in match["source_provenance"]:
                 if _instant(row["retrieved_at_utc"], "Evidence retrieval") >= target_kickoff:
                     raise OpenFootyHomeAwayEvidenceError(
