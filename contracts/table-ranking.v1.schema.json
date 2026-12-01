@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/table-ranking.v1.schema.json",
+  "title": "OpenFooty as-of table ranking v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "competition",
+    "season",
+    "as_of_utc",
+    "ranking_status",
+    "blocked_reasons",
+    "rows",
+    "rule_evidence_ref",
+    "rule_id",
+    "classification_stage",
+    "canonical_standings_eligible",
+    "model_feature_eligible"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "openfooty-table-ranking-v1"
+    },
+    "competition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "season": {
+      "type": "string",
+      "minLength": 1
+    },
+    "as_of_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ranking_status": {
+      "enum": [
+        "BLOCKED_RULE_EVIDENCE_OR_INPUT",
+        "RANKED",
+        "RANKED_WITH_UNRESOLVED_TIES"
+      ]
+    },
+    "blocked_reasons": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "points",
+          "table_position",
+          "position_range_start",
+          "position_range_end",
+          "tie_break_status",
+          "criteria_applied"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "integer"
+          },
+          "table_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "position_range_start": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "position_range_end": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tie_break_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "criteria_applied": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "rule_evidence_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rule_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "classification_stage": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "canonical_standings_eligible": {
+      "const": false
+    },
+    "model_feature_eligible": {
+      "const": false
+    }
+  }
+}
