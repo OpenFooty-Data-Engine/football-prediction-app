@@ -175,10 +175,17 @@ def validate_openfooty_home_away_evidence(
                 raise OpenFootyHomeAwayEvidenceError(
                     f"{side} match must preserve fixture and result provenance."
                 )
-            if any(row["source_id"] != target["source_id"] for row in match["source_provenance"][:2]):
+            if any(row["source_id"] != target["source_id"] for row in match["source_provenance"]):
                 raise OpenFootyHomeAwayEvidenceError(
-                    f"{side} history cannot join fixture and result evidence across providers."
+                    f"{side} history cannot join fixture, result or model-feature evidence across providers."
                 )
+            if match["score_correction"] is not None:
+                if match["score_semantics"] != "After90Minutes":
+                    raise OpenFootyHomeAwayEvidenceError("Score correction must explicitly resolve an After90Minutes score.")
+                if "model_feature_score" not in roles:
+                    raise OpenFootyHomeAwayEvidenceError("Score correction requires model-feature score provenance.")
+                if _instant(match["score_correction"]["verified_at_utc"], "Score correction verification") >= target_kickoff:
+                    raise OpenFootyHomeAwayEvidenceError("Score correction was verified at or after target kickoff.")
             for row in match["source_provenance"]:
                 if _instant(row["retrieved_at_utc"], "Evidence retrieval") >= target_kickoff:
                     raise OpenFootyHomeAwayEvidenceError(
