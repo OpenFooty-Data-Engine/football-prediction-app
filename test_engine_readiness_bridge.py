@@ -1,8 +1,9 @@
 import json
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from engine_readiness_bridge import build_engine_readiness_bridge, git_blob_sha
+from engine_readiness_bridge import build_engine_readiness_bridge, git_blob_sha, write_engine_readiness_bridge
 
 NOW = "2026-11-30T14:30:00Z"
 COMMIT = "caccaf5f9a202f52100f6e5dcb5b8bba4ec4509f"
@@ -338,3 +339,67 @@ class EngineReadinessBridgeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_writer_renders_flat_app_report_competition_and_season_names(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            catalogue_value = catalogue()
+            catalogue_bytes = json.dumps(catalogue_value, sort_keys=True).encode("utf-8")
+            snapshot_value = snapshot()
+            snapshot_value["source_files"]["competition_season_scope_catalogue"] = {
+                "path": "diagnostics/catalogue.json",
+                "git_blob_sha": git_blob_sha(catalogue_bytes),
+            }
+            app_value = {
+                "generated_at_utc": NOW,
+                "competitions": [
+                    {
+                        "competition_name": "Premier League",
+                        "season_name": "2025/2026",
+                        "status": "not_ready",
+                        "hard_blockers": [],
+                    }
+                ],
+            }
+            crosswalk_value = {
+                "schema_version": 1,
+                "crosswalk_version": "app-engine-competition-season-crosswalk-v1",
+                "app_identity_namespace": "app_football_repository_v1",
+                "engine_identity_namespace": "openfooty-official-competition-catalogue-v1",
+                "mappings": [],
+                "review_queue": [],
+            }
+            crosswalk_bytes = json.dumps(crosswalk_value, sort_keys=True).encode("utf-8")
+            snapshot_path = root / "snapshot.json"
+            catalogue_path = root / "catalogue.json"
+            app_path = root / "app.json"
+            crosswalk_path = root / "crosswalk.json"
+            pin_path = root / "crosswalk-pin.json"
+            output_dir = root / "output"
+            snapshot_path.write_text(json.dumps(snapshot_value), encoding="utf-8")
+            catalogue_path.write_bytes(catalogue_bytes)
+            app_path.write_text(json.dumps(app_value), encoding="utf-8")
+            crosswalk_path.write_bytes(crosswalk_bytes)
+            pin_path.write_text(
+                json.dumps(
+                    {
+                        "crosswalk_path": str(crosswalk_path),
+                        "git_blob_sha": git_blob_sha(crosswalk_bytes),
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            report = write_engine_readiness_bridge(
+                engine_snapshot_path=str(snapshot_path),
+                engine_catalogue_path=str(catalogue_path),
+                app_report_path=str(app_path),
+                output_dir=str(output_dir),
+                crosswalk_path=str(crosswalk_path),
+                crosswalk_pin_path=str(pin_path),
+            )
+            markdown = (output_dir / "engine_bridge_latest.md").read_text(encoding="utf-8")
+            self.assertIn("| Premier League | 2025/2026 |", markdown)
+            self.assertEqual(report["app_engine_crosswalk"]["approved_mapping_count"], 0)
+            self.assertEqual(report["summary"]["prediction_ready"], 0)
