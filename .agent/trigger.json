@@ -1,5 +1,6 @@
 {
   "operation": "test_suite",
   "requested_for": "PR #677 final exact-head verification including API-Football audit",
-  "source_commit": "7ac665bea832f3ba4649e5b6f9c0ec542e32b739"
+  "source_commit": "7ac665bea832f3ba4649e5b6f9c0ec542e32b739",
+  "request_id": "final-verification-2"
 }
