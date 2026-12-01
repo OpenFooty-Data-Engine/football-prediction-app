@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-import pytest
+import unittest
 
 from openfooty_feature_bundle import (
     OpenFootyFeatureBundleError,
@@ -75,65 +75,67 @@ def expected_identity(response):
     }
 
 
-def test_bundle_validator_accepts_exact_fixture_and_request_binding():
-    response = v2_payload()
-    bundle = bundle_for_response(response)
-    validated = validate_openfooty_feature_bundle(
-        bundle,
-        expected_request_id=REQUEST_ID,
-        expected_fixture_identity=expected_identity(response),
-    )
-    assert validated["bundle_sha256"] == bundle["bundle_sha256"]
-    assert set(feature_contract_payloads(validated)) == set(bundle["contracts"])
-
-
-def test_bundle_validator_rejects_request_mismatch():
-    response = v2_payload()
-    with pytest.raises(OpenFootyFeatureBundleError, match="request ID"):
-        validate_openfooty_feature_bundle(
-            bundle_for_response(response),
-            expected_request_id="different-request",
-            expected_fixture_identity=expected_identity(response),
-        )
-
-
-def test_bundle_validator_rejects_fixture_mismatch():
-    response = v2_payload()
-    wrong = dict(expected_identity(response))
-    wrong["fixture_id"] = "different-fixture"
-    with pytest.raises(OpenFootyFeatureBundleError, match="fixture identity mismatch"):
-        validate_openfooty_feature_bundle(
-            bundle_for_response(response),
-            expected_request_id=REQUEST_ID,
-            expected_fixture_identity=wrong,
-        )
-
-
-def test_bundle_validator_rejects_tampered_content_hash():
-    response = v2_payload()
-    bundle = bundle_for_response(response)
-    bundle["contracts"]["table_ranking"]["status"] = "INVALID"
-    with pytest.raises(OpenFootyFeatureBundleError, match="SHA-256"):
-        validate_openfooty_feature_bundle(
+class OpenFootyFeatureBundleTests(unittest.TestCase):
+        def test_bundle_validator_accepts_exact_fixture_and_request_binding(self,):
+        response = v2_payload()
+        bundle = bundle_for_response(response)
+        validated = validate_openfooty_feature_bundle(
             bundle,
             expected_request_id=REQUEST_ID,
             expected_fixture_identity=expected_identity(response),
         )
+        assert validated["bundle_sha256"] == bundle["bundle_sha256"]
+        assert set(feature_contract_payloads(validated)) == set(bundle["contracts"])
 
 
-def test_blocked_response_requires_bundle_without_fixture_identity():
-    response = v2_payload()
-    response["response_status"] = "DATA_INCOMPLETE"
-    bundle = bundle_for_response(response)
-    validated = validate_openfooty_feature_bundle(
-        bundle,
-        expected_request_id=REQUEST_ID,
-        expected_fixture_identity=None,
-    )
-    assert validated["bundle_status"] == "BLOCKED_RESPONSE"
-    with pytest.raises(OpenFootyFeatureBundleError, match="Available v2 response"):
-        validate_openfooty_feature_bundle(
+        def test_bundle_validator_rejects_request_mismatch(self,):
+        response = v2_payload()
+            with self.assertRaisesRegex(OpenFootyFeatureBundleError, "request ID"):
+            validate_openfooty_feature_bundle(
+                bundle_for_response(response),
+                expected_request_id="different-request",
+                expected_fixture_identity=expected_identity(response),
+            )
+
+
+        def test_bundle_validator_rejects_fixture_mismatch(self,):
+        response = v2_payload()
+        wrong = dict(expected_identity(response))
+        wrong["fixture_id"] = "different-fixture"
+            with self.assertRaisesRegex(OpenFootyFeatureBundleError, "fixture identity mismatch"):
+            validate_openfooty_feature_bundle(
+                bundle_for_response(response),
+                expected_request_id=REQUEST_ID,
+                expected_fixture_identity=wrong,
+            )
+
+
+        def test_bundle_validator_rejects_tampered_content_hash(self,):
+        response = v2_payload()
+        bundle = bundle_for_response(response)
+        bundle["contracts"]["table_ranking"]["status"] = "INVALID"
+            with self.assertRaisesRegex(OpenFootyFeatureBundleError, "SHA-256"):
+            validate_openfooty_feature_bundle(
+                bundle,
+                expected_request_id=REQUEST_ID,
+                expected_fixture_identity=expected_identity(response),
+            )
+
+
+        def test_blocked_response_requires_bundle_without_fixture_identity(self,):
+        response = v2_payload()
+        response["response_status"] = "DATA_INCOMPLETE"
+        bundle = bundle_for_response(response)
+        validated = validate_openfooty_feature_bundle(
             bundle,
             expected_request_id=REQUEST_ID,
-            expected_fixture_identity=expected_identity(v2_payload()),
+            expected_fixture_identity=None,
         )
+        assert validated["bundle_status"] == "BLOCKED_RESPONSE"
+            with self.assertRaisesRegex(OpenFootyFeatureBundleError, "Available v2 response"):
+            validate_openfooty_feature_bundle(
+                bundle,
+                expected_request_id=REQUEST_ID,
+                expected_fixture_identity=expected_identity(v2_payload()),
+            )
+
