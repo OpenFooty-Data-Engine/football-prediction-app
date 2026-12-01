@@ -17,7 +17,6 @@ from tests.test_openfooty_v2_compatibility import (
     REQUEST_ID,
     payload as v2_payload,
 )
-from tests.test_openfooty_feature_bundle import bundle_for_response
 
 V1_GOLDEN = (
     Path(__file__).parents[1]
@@ -129,6 +128,7 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
             },
         )
         self.assertIn("strength_of_schedule_contract_not_supplied", snapshot["blockers"])
+        self.assertIn("feature_bundle_not_supplied", snapshot["blockers"])
         self.assertFalse(snapshot["prediction_action_ready"])
 
     def test_invalid_optional_contract_is_recorded_and_keeps_snapshot_blocked(self):
@@ -196,9 +196,19 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
         self.assertEqual(source, before)
 
 
-    def test_validated_feature_bundle_is_bound_and_preserved_in_snapshot(self):
+    def test_mismatched_feature_bundle_forces_fail_closed_snapshot(self):
         source = v2_payload()
         bundle = bundle_for_response(source)
+        bundle["fixture_identity"]["fixture_id"] = "different-fixture"
+        unsigned = {key: value for key, value in bundle.items() if key != "bundle_sha256"}
+        import hashlib
+        import json
+        bundle["bundle_sha256"] = hashlib.sha256(
+            json.dumps(
+                unsigned, sort_keys=True, separators=(",", ":"),
+                ensure_ascii=False, allow_nan=False,
+            ).encode("utf-8")
+        ).hexdigest()
         snapshot = build_openfooty_evidence_snapshot(
             source,
             expected_request_id=REQUEST_ID,
@@ -206,12 +216,8 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
             captured_at_utc=CAPTURED_AT,
             feature_bundle=bundle,
         )
-        self.assertEqual(
-            snapshot["source_evidence"]["feature_bundle"]["bundle_sha256"],
-            bundle["bundle_sha256"],
-        )
-        self.assertNotIn("feature_bundle_not_supplied", snapshot["blockers"])
-        self.assertIn("strength_of_schedule_contract_not_supplied", snapshot["blockers"])
+        self.assertIn("feature_bundle_invalid_or_mismatched", snapshot["blockers"])
+        self.assertFalse(snapshot["prediction_action_ready"])
 
     def test_non_available_response_produces_blocked_snapshot_without_profiles(self):
         source = v2_payload()
