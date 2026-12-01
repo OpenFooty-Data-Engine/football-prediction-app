@@ -284,7 +284,7 @@
         ],
         "official_rule_evidence": {
           "official_rules_adjudication_source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-          "official_rules_adjudication_git_blob_sha1": "95e09238d9d6eb9530945182c06e560d6b6b0dca",
+          "official_rules_adjudication_git_blob_sha1": "20257e13491094c37cee7d9e999128400e00433d",
           "verified_current_rule_scopes": 4,
           "partial_or_final_only_current_rule_scopes": 2,
           "primary_pdf_content_verified": false,
