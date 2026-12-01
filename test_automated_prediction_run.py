@@ -24,15 +24,13 @@ class AutomatedPredictionRunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "was not returned"):
             resolve_option(["Premier League — England"], "Bundesliga", "competition")
 
-    def test_auto_fixture_selection_uses_earliest_app_option(self):
-        self.assertEqual(
+    def test_auto_fixture_selection_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Automatic fixture selection is disabled"):
             resolve_fixture_option(
                 ["Fulham vs Brighton · Sat 05 Dec 15:00 UTC", "Arsenal vs Chelsea · Sun 06 Dec 16:00 UTC"],
                 "AUTO",
                 "AUTO",
-            ),
-            "Fulham vs Brighton · Sat 05 Dec 15:00 UTC",
-        )
+            )
 
     def test_exact_fixture_pair_resolves_full_picker_label(self):
         self.assertEqual(
@@ -44,9 +42,13 @@ class AutomatedPredictionRunTests(unittest.TestCase):
             "Fulham vs Brighton · Sat 05 Dec 15:00 UTC · Premier League · 123",
         )
 
-    def test_auto_must_be_supplied_for_both_sides(self):
-        with self.assertRaisesRegex(ValueError, "both home and away"):
+    def test_auto_is_rejected_even_when_only_one_side_uses_it(self):
+        with self.assertRaisesRegex(ValueError, "Automatic fixture selection is disabled"):
             resolve_fixture_option(["Fulham vs Brighton · Sat 05 Dec"], "AUTO", "Brighton")
+
+    def test_missing_home_or_away_selection_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "explicitly selected"):
+            resolve_fixture_option(["Fulham vs Brighton · Sat 05 Dec"], "", "Brighton")
 
     def test_empty_fixture_picker_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "no selectable fixtures"):
