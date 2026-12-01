@@ -1,5 +1,3 @@
-import copy
-
 import pytest
 
 from openfooty_standings_evidence import (
