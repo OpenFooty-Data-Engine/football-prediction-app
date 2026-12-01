@@ -63,6 +63,7 @@ def validate_openfooty_v2_response(
         kickoff = fixture["kickoff"]
         provenance = fixture["provenance"]
         freshness = fixture["freshness"]
+        schedule_evidence = fixture["schedule_evidence"]
         valid_selection = (
             identity["status"] == "evidence_reviewed"
             and bool(identity["fixture_id"])
@@ -76,7 +77,26 @@ def validate_openfooty_v2_response(
             and bool(provenance["retrieved_at_utc"])
             and bool(provenance["parser_version"])
             and freshness["status"] == "fresh"
-            and freshness["limit_hours"] > 0
+            and freshness["limit_hours"] == 24
+            and isinstance(freshness["age_hours"], (int, float))
+            and not isinstance(freshness["age_hours"], bool)
+            and 0 <= freshness["age_hours"] <= 24
+            and isinstance(schedule_evidence, Mapping)
+            and schedule_evidence["freshness_status"] == "fresh"
+            and bool(schedule_evidence["source_publisher"])
+            and bool(schedule_evidence["source_url"])
+            and bool(schedule_evidence["retrieved_at_utc"])
+            and bool(schedule_evidence["payload_sha256"])
+            and bool(schedule_evidence["retained_artifact_ref"])
+            and bool(schedule_evidence["evidence_refs"])
+            and bool(schedule_evidence["reviewer_id"])
+            and bool(schedule_evidence["reviewed_at_utc"])
+            and schedule_evidence["kickoff_evidence_status"] == "exact"
+            and schedule_evidence["kickoff_at_utc"] == kickoff["kickoff_at_utc"]
+            and schedule_evidence["limit_hours"] == 24
+            and isinstance(schedule_evidence["age_hours"], (int, float))
+            and not isinstance(schedule_evidence["age_hours"], bool)
+            and 0 <= schedule_evidence["age_hours"] <= schedule_evidence["limit_hours"]
         )
         if not valid_selection:
             raise OpenFootyV2ContractError(

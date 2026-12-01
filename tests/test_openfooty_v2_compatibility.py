@@ -40,8 +40,8 @@ def payload():
             "team_identity_registry_version": "team-registry-v1",
             "fixture_identity_registry_version": "fixture-registry-v1",
             "fixture_projection_version": "fixture-projection-v1",
-            "schedule_evidence_registry_version": "schedule-evidence-v1",
-            "readiness_assessment_version": "readiness-v1",
+            "schedule_evidence_registry_version": "openfooty-fixture-schedule-evidence-v2",
+            "readiness_assessment_version": "openfooty-fixture-readiness-assessment-v2",
         },
         "fixture": {
             "canonical_identity": {
@@ -57,6 +57,19 @@ def payload():
             "lifecycle": {
                 "source_reported_status": "scheduled",
                 "confirmed_status": "scheduled", "confirmation_status": "confirmed",
+            },
+            "schedule_evidence": {
+                "source_publisher": "Competition organiser",
+                "source_url": "https://official.example/fixture",
+                "retrieved_at_utc": "2026-11-29T17:30:00Z",
+                "payload_sha256": "c" * 64,
+                "retained_artifact_ref": "artifact:official-schedule:123",
+                "evidence_refs": ["official:fixture-page"],
+                "kickoff_date": "2026-11-30", "kickoff_time_local": "19:00",
+                "kickoff_timezone": "Europe/London", "kickoff_at_utc": "2026-11-30T19:00:00Z",
+                "kickoff_evidence_status": "exact",
+                "reviewer_id": "reviewer-1", "reviewed_at_utc": "2026-11-29T18:00:00Z",
+                "freshness_status": "fresh", "age_hours": 0.5, "limit_hours": 24,
             },
             "kickoff": {
                 "kickoff_at_utc": "2026-11-30T19:00:00Z", "evidence_status": "exact",
@@ -201,6 +214,31 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         checked = validate_openfooty_v2_response(payload(), expected_request_id=REQUEST_ID)
         self.assertEqual(checked["contract_version"], "openfooty-prediction-data-v2")
         self.assertTrue(SCHEMA_PATH.is_file())
+
+    def test_stale_schedule_evidence_cannot_claim_fresh_selection(self):
+        source = payload()
+        source["fixture"]["schedule_evidence"]["age_hours"] = 25
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+    def test_schedule_freshness_limit_cannot_override_adp01(self):
+        source = payload()
+        source["fixture"]["freshness"]["limit_hours"] = 36
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+    def test_fixture_kickoff_must_match_reviewed_schedule_evidence(self):
+        source = payload()
+        source["fixture"]["schedule_evidence"]["kickoff_at_utc"] = "2026-11-30T20:00:00Z"
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
+    def test_future_source_age_cannot_claim_fresh_selection(self):
+        source = payload()
+        source["fixture"]["freshness"]["status"] = "future_timestamp"
+        source["fixture"]["freshness"]["age_hours"] = -0.5
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
 
     def test_canonical_and_source_ids_remain_separate(self):
         source = payload()

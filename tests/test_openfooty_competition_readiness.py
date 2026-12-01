@@ -63,7 +63,23 @@ class OpenFootyCompetitionReadinessTests(unittest.TestCase):
             "confirmed_status": "scheduled",
             "confirmation_status": "confirmed",
         }
-        ready["freshness"] = {"status": "fresh", "age_hours": 1.0, "limit_hours": 36}
+        ready["schedule_evidence"] = {
+            "source_publisher": "Competition organiser",
+            "source_url": "https://official.example/fixture",
+            "retrieved_at_utc": "2026-11-28T11:00:00Z",
+            "payload_sha256": "d" * 64,
+            "retained_artifact_ref": "artifact:official-schedule:ready-fixture",
+            "kickoff_date": "2026-12-01",
+            "kickoff_time_local": "20:00",
+            "kickoff_timezone": "Europe/London",
+            "kickoff_at_utc": "2026-12-01T20:00:00Z",
+            "kickoff_evidence_status": "exact",
+            "evidence_refs": ["official:fixture-page"],
+            "reviewer_id": "reviewer-1",
+            "reviewed_at_utc": "2026-11-28T11:30:00Z",
+            "freshness_status": "fresh", "age_hours": 1.0, "limit_hours": 24,
+        }
+        ready["freshness"] = {"status": "fresh", "age_hours": 1.0, "limit_hours": 24}
         ready["blockers"] = []
         ready["selection_ready"] = True
         ready["source_identity"]["source_fixture_id"] = "future-2"

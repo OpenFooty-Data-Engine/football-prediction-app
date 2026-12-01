@@ -14,7 +14,7 @@
     "fixture_identity_registry_version": null,
     "fixture_projection_version": "canonical-fixture-projection-v1",
     "schedule_evidence_registry_version": null,
-    "readiness_assessment_version": "fixture-readiness-assessment-v1"
+    "readiness_assessment_version": "openfooty-fixture-readiness-assessment-v2"
   },
   "fixtures": [
     {
@@ -56,7 +56,7 @@
       "freshness": {
         "status": "fresh",
         "age_hours": 0.5,
-        "limit_hours": 36
+        "limit_hours": 24
       },
       "selection_ready": false,
       "blockers": [
@@ -64,7 +64,8 @@
         "reviewed_fixture_identity_registry_missing",
         "reviewed_schedule_evidence_registry_missing",
         "kickoff_timezone_missing"
-      ]
+      ],
+      "schedule_evidence": null
     }
   ],
   "diagnostics": {
