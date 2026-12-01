@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/schemas/openfooty-model-evidence-snapshot.v1.schema.json",
+  "title": "OpenFooty Model Evidence Snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "adapter_version",
+    "contract_version",
+    "request_id",
+    "captured_at_utc",
+    "selected_fixture_id",
+    "response_status",
+    "status",
+    "fixture_context",
+    "model_profiles",
+    "prediction_feature_snapshot",
+    "component_readiness",
+    "component_scores",
+    "source_evidence",
+    "blockers",
+    "prediction_action_ready",
+    "prediction_execution_enabled",
+    "prediction_executed",
+    "ledger_write_performed",
+    "missing_data_imputed",
+    "weights_redistributed",
+    "snapshot_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "openfooty-model-evidence-snapshot-v1"
+    },
+    "adapter_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contract_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "captured_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "selected_fixture_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "response_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "EVIDENCE_SNAPSHOT_CREATED",
+        "BLOCKED_RESPONSE"
+      ]
+    },
+    "fixture_context": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "model_profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "home",
+        "away"
+      ],
+      "properties": {
+        "home": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "away": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "prediction_feature_snapshot": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "component_readiness": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "component_scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "home",
+        "away"
+      ],
+      "properties": {
+        "home": {
+          "$ref": "#/$defs/unavailableScores"
+        },
+        "away": {
+          "$ref": "#/$defs/unavailableScores"
+        }
+      }
+    },
+    "source_evidence": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prediction_action_ready": {
+      "const": false
+    },
+    "prediction_execution_enabled": {
+      "const": false
+    },
+    "prediction_executed": {
+      "const": false
+    },
+    "ledger_write_performed": {
+      "const": false
+    },
+    "missing_data_imputed": {
+      "const": false
+    },
+    "weights_redistributed": {
+      "const": false
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "unavailableScores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "home_rating",
+        "away_rating",
+        "player_availability",
+        "playing_style",
+        "defensive_structure",
+        "attacking_approach",
+        "tactical_compatibility"
+      ],
+      "properties": {
+        "home_rating": {
+          "type": "null"
+        },
+        "away_rating": {
+          "type": "null"
+        },
+        "player_availability": {
+          "type": "null"
+        },
+        "playing_style": {
+          "type": "null"
+        },
+        "defensive_structure": {
+          "type": "null"
+        },
+        "attacking_approach": {
+          "type": "null"
+        },
+        "tactical_compatibility": {
+          "type": "null"
+        }
+      }
+    }
+  }
+}

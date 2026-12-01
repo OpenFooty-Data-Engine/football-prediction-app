@@ -30,6 +30,7 @@ def _model_match(match: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "fixture_id": match.get("fixture_id"),
         "kickoff_at_utc": match.get("kickoff_at_utc"),
+        "kickoff_at": match.get("kickoff_at_utc"),
         "venue": match.get("venue"),
         "opponent_id": match.get("opponent_id"),
         "opponent_name": match.get("opponent_name"),

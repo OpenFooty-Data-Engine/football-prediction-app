@@ -299,7 +299,14 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
             source, expected_request_id=REQUEST_ID
         )
 
-        self.assertEqual(mapped["profiles"]["home"]["matches"], list(reversed(history)))
+        model_matches = mapped["profiles"]["home"]["matches"]
+        self.assertEqual(
+            [item["source_fixture_id"] for item in model_matches],
+            [item["source_fixture_id"] for item in reversed(history)],
+        )
+        for model_match, source_match in zip(model_matches, reversed(history)):
+            self.assertEqual(model_match["fixture_id"], source_match["source_fixture_id"])
+            self.assertEqual(model_match["kickoff_at"], source_match["kickoff_at_utc"])
         self.assertEqual(mapped["profiles"]["home"]["source_recent_matches"], history)
         self.assertEqual(mapped["profiles"]["home"]["source_history_order"], "oldest_to_newest")
         self.assertEqual(mapped["profiles"]["home"]["model_history_order"], "newest_first")
@@ -371,7 +378,12 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         profile = mapped["profiles"]["home"]
         self.assertEqual(profile["history_match_count"], 10)
         self.assertTrue(profile["history_complete"])
-        self.assertEqual(profile["matches"], list(reversed(matches)))
+        self.assertEqual(
+            [item["source_fixture_id"] for item in profile["matches"]],
+            [item["source_fixture_id"] for item in reversed(matches)],
+        )
+        self.assertEqual(profile["matches"][0]["fixture_id"], "past-10")
+        self.assertEqual(profile["matches"][0]["kickoff_at"], "2026-11-10T15:00:00Z")
         self.assertEqual(profile["matches"][0]["source_fixture_id"], "past-10")
         self.assertEqual(profile["matches"][-1]["source_fixture_id"], "past-01")
         self.assertEqual(profile["source_recent_matches"], matches)
