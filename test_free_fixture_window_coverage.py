@@ -56,7 +56,7 @@ class FreeFixtureWindowCoverageTests(unittest.TestCase):
             ])],
         }
         report = build_window_coverage_report(
-            snapshots, now=NOW, daily_target=2,
+            snapshots, now=NOW,
             highlightly_use_allowed=True, api_ninjas_noncommercial_confirmed=True,
         )
         self.assertEqual(report["fresh_provider_fixture_records_in_window"], 3)
@@ -65,18 +65,12 @@ class FreeFixtureWindowCoverageTests(unittest.TestCase):
         self.assertEqual(report["daily_unique_fixture_counts_utc"]["2026-11-12"], 2)
         self.assertEqual(report["daily_counts_by_provider_utc"]["highlightly"]["2026-11-12"], 1)
         self.assertEqual(report["daily_counts_by_provider_utc"]["api_ninjas"]["2026-11-12"], 1)
-        self.assertEqual(report["target_shortfall_total"], 12)
-        self.assertEqual(report["minimum_target_shortfall_total"], 68)
-        self.assertEqual(report["stretch_target_shortfall_total"], 208)
-        self.assertFalse(report["minimum_target_met"])
-        self.assertFalse(report["target_met"])
-        self.assertFalse(report["stretch_target_met"])
-        self.assertIsNone(report["max_highlights"])
+        self.assertEqual(report["complete_days_in_window"], 7)
+        self.assertEqual(report["unique_fixtures_in_window"], 2)
         self.assertEqual(report["calendar_days_in_window"], 9)
-        self.assertEqual(report["target_days_in_window"], 7)
-        self.assertIn("2026-11-15", report["daily_target_shortfalls_utc"])
-        self.assertNotIn("2026-11-11", report["daily_target_shortfalls_utc"])
-        self.assertNotIn("2026-11-20", report["daily_target_shortfalls_utc"])
+        self.assertIn("2026-11-15", report["complete_dates_utc"])
+        self.assertNotIn("2026-11-11", report["complete_dates_utc"])
+        self.assertNotIn("2026-11-20", report["complete_dates_utc"])
         self.assertEqual(report["partial_boundary_days_utc"], {
             "2026-11-11": 0, "2026-11-19": 0,
         })
@@ -181,7 +175,7 @@ class FreeFixtureWindowCoverageTests(unittest.TestCase):
             {call.kwargs["provider"] for call in load.call_args_list},
             set(PROVIDERS),
         )
-        self.assertTrue(all(call.kwargs["limit"] == 5 for call in load.call_args_list))
+        self.assertTrue(all(call.kwargs["limit"] == 1000 for call in load.call_args_list))
         self.assertEqual(report["unique_fixtures_in_window"], 0)
 
     @patch("free_fixture_window_coverage.load_provider_observation_snapshots", return_value=[])
@@ -195,14 +189,11 @@ class FreeFixtureWindowCoverageTests(unittest.TestCase):
             {"highlightly", "open_matchday"},
         )
 
-    def test_loader_defaults_match_seven_day_target_and_highlight_cap(self):
-        with patch("free_fixture_window_coverage.load_provider_observation_snapshots", return_value=[]):
+    def test_loader_defaults_to_unbounded_recent_snapshot_review(self):
+        with patch("free_fixture_window_coverage.load_provider_observation_snapshots", return_value=[]) as load:
             report = build_free_fixture_window_coverage("provider-db", now=NOW)
         self.assertEqual(report["window_days"], 7)
-        self.assertEqual(report["daily_target"], 20)
-        self.assertEqual(report["minimum_daily_target"], 10)
-        self.assertEqual(report["stretch_daily_target"], 30)
-        self.assertIsNone(report["max_highlights"])
+        self.assertTrue(all(call.kwargs["limit"] == 1000 for call in load.call_args_list))
 
     def test_requires_timezone_aware_now(self):
         with self.assertRaises(ValueError):
