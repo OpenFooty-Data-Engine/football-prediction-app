@@ -1,4 +1,4 @@
-import pytest
+import unittest
 
 from openfooty_standings_evidence import (
     OpenFootyStandingsEvidenceError,
@@ -40,30 +40,30 @@ def test_accepts_valid_read_only_engine_contract():
 def test_rejects_home_away_sum_mismatch():
     value=sample()
     value["rows"][0]["home"]["played"]=0
-    with pytest.raises(OpenFootyStandingsEvidenceError,match="does not reconcile"):
+    with unittest.TestCase().assertRaisesRegex(OpenFootyStandingsEvidenceError,"does not reconcile"):
         validate_openfooty_standings_evidence(value)
 
 
 def test_rejects_unverified_ranking_or_points_promotion():
     value=sample()
     value["rows"][0]["table_position"]=1
-    with pytest.raises(OpenFootyStandingsEvidenceError,match="unverified table ranking"):
+    with unittest.TestCase().assertRaisesRegex(OpenFootyStandingsEvidenceError,"unverified table ranking"):
         validate_openfooty_standings_evidence(value)
     value=sample()
     value["rows"][0]["points_before_deductions"]=3
-    with pytest.raises(OpenFootyStandingsEvidenceError,match="without verified"):
+    with unittest.TestCase().assertRaisesRegex(OpenFootyStandingsEvidenceError,"without verified"):
         validate_openfooty_standings_evidence(value)
 
 
 def test_rejects_model_or_canonical_eligibility():
     value=sample()
     value["model_feature_eligible"]=True
-    with pytest.raises(OpenFootyStandingsEvidenceError,match="not eligible"):
+    with unittest.TestCase().assertRaisesRegex(OpenFootyStandingsEvidenceError,"not eligible"):
         validate_openfooty_standings_evidence(value)
 
 
 def test_rejects_knowledge_cutoff_mode_mismatch():
     value=sample()
     value["knowledge_cutoff_utc"]="2026-11-26T00:00:00Z"
-    with pytest.raises(OpenFootyStandingsEvidenceError,match="mode contradicts"):
+    with unittest.TestCase().assertRaisesRegex(OpenFootyStandingsEvidenceError,"mode contradicts"):
         validate_openfooty_standings_evidence(value)
