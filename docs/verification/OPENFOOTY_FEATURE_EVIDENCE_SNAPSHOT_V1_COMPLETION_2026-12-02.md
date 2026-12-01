@@ -73,10 +73,10 @@ This is intentionally a blocker, not a reason to substitute local provider data 
 
 ## Validation
 
-- App PR #694: **1,397 Python tests passed** before merge.
+- App PR #694: **1,397 Python tests passed** before merge; post-merge app main after payload-hash/status-coherence hardening: **1,399 tests passed**.
 - App deployment verification on merged main commit `fcab0b485adb93e3f755dbec9d8fd0595dc8b383`: **105 checks passed**.
 - Engine PR #1104: **1,662 tests and 87 subtests passed; Ruff passed**.
-- Follow-up app payload-hash/status-coherence hardening is validated by the current main-branch test workflow; its final result is recorded in GitHub Actions.
+- Follow-up app payload-hash/status-coherence hardening: **1,399 main-branch tests passed**.
 - No natural collection, provider request, prediction or ledger write was initiated by P10.
 
 ## Remaining blockers — prediction is still disabled
