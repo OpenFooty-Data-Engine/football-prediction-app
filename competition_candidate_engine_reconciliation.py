@@ -15,7 +15,7 @@ DEFAULT_OUTPUT_DIR = "reports/competition_candidate_reconciliation"
 
 
 def _normalise_label(value: Any) -> str:
-    return re.sub(r"\\s+", " ", re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold())).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold())).strip()
 
 
 def _contains_exact_label(candidate: Any, official_title: Any) -> bool:
@@ -175,7 +175,7 @@ def write_candidate_engine_reconciliation(
     destination = Path(output_dir)
     archive = destination / "archive"
     archive.mkdir(parents=True, exist_ok=True)
-    encoded = json.dumps(report, indent=2, sort_keys=True) + "\\n"
+    encoded = json.dumps(report, indent=2, sort_keys=True) + "\n"
     (destination / "latest.json").write_text(encoded, encoding="utf-8")
     (archive / f"{now.strftime('%Y%m%dT%H%M%SZ')}.json").write_text(encoded, encoding="utf-8")
 
@@ -204,7 +204,7 @@ def write_candidate_engine_reconciliation(
         lines.append(f"- Provider independence: {row['provider_independence_status']}")
         lines.append("- Canonical join approved: false")
         lines.append("")
-    (destination / "latest.md").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    (destination / "latest.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return report
 
 
