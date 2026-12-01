@@ -136,7 +136,7 @@ class CandidateEngineReconciliationTests(unittest.TestCase):
             (ROOT / "reports" / "free_fixture_crosswalk_audit" / "latest.json").read_text(encoding="utf-8")
         )
         catalogue = json.loads(
-            (ROOT / "config" / "engine_competition_season_scope_catalogue_2026-11-30.json").read_text(encoding="utf-8")
+            (ROOT / "config" / "engine_competition_season_scope_catalogue_2026-12-01.json").read_text(encoding="utf-8")
         )
         report = build_candidate_engine_reconciliation(crosswalk, catalogue)
         self.assertEqual(report["summary"]["candidate_count"], 12)
