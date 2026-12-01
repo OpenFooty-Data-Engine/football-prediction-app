@@ -8,6 +8,7 @@ cross-source link.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -77,7 +78,7 @@ def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any])
         / "contracts"
         / "cross-source-fixture-identity.v1.schema.json"
     )
-    schema = __import__("json").loads(schema_path.read_text(encoding="utf-8"))
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
     errors = list(Draft202012Validator(
         schema, format_checker=FormatChecker()
     ).iter_errors(dict(registry)))
