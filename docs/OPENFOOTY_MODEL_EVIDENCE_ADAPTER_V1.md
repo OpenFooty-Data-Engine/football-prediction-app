@@ -24,6 +24,29 @@ scorer or prediction adapter.
   the existing read-only consumers when supplied. Missing contracts are
   explicitly marked `NOT_SUPPLIED`; invalid contracts remain blocked.
 
+## Companion feature-contract bundle
+
+The selected-fixture workflow now returns a separate
+`openfooty-prediction-feature-bundle-v1` artifact alongside the existing v1/v2
+responses. The client validates its schema, request correlation, fixture
+identity and SHA-256 before exposing any contract payloads.
+
+The bundle carries fixture-scoped entries for strength-of-schedule,
+standings-reconstruction, official-standings-comparison and table-ranking.
+Each entry records its schema validation status, fixture binding, payload hash
+and eligibility. The app revalidates the bundle and each payload before
+including them in the evidence snapshot.
+
+- `NOT_SUPPLIED`, `INVALID`, `MISMATCHED` and `NOT_PRE_KICKOFF` remain blockers.
+- Competition/season-scoped standings, official-comparison and table-ranking
+  payloads are marked `SCOPE_UNVERIFIED` until their display labels can be
+  independently mapped to canonical competition/season registry rows.
+- The workflow packages only existing fixture-scoped contract files under
+  `data/prediction_feature_contracts/<fixture_id>/`; it makes no provider calls.
+- The current directory contains the input-format README but no contract
+  payloads, so the four optional entries remain `NOT_SUPPLIED` and the app
+  stays fail-closed.
+
 ## Evidence snapshot
 
 `openfooty_evidence_snapshot.py` creates
