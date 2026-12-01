@@ -62,6 +62,8 @@ def validate_openfooty_standings_evidence(value: dict[str, Any]) -> dict[str, An
     if team_ids != sorted(team_ids):
         raise OpenFootyStandingsEvidenceError("standings rows must use deterministic team-ID ordering")
 
+    if value["result_coverage_status"] == "OFFICIAL_RESULT_REGISTER_COMPLETE" and not value["result_coverage_evidence_ref"]:
+        raise OpenFootyStandingsEvidenceError("complete result register requires a retained evidence reference")
     points_system = value["points_system"]
     if value["points_system_status"] == "OFFICIAL_RULE_VERIFIED":
         if not isinstance(points_system, Mapping) or points_system.get("evidence_ref") != value["points_system_evidence_ref"]:
