@@ -8,6 +8,8 @@ on:
       - ".github/workflows/read-only-live-crosswalk-audit.yml"
       - "competition_readiness.py"
       - "competition_readiness_audit.py"
+      - "competition_candidate_engine_reconciliation.py"
+      - "test_competition_candidate_engine_reconciliation.py"
       - "test_competition_readiness.py"
       - "test_competition_readiness_audit.py"
       - "competition_readiness_live_audit.py"
@@ -51,7 +53,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Test competition readiness evaluator
-        run: python -m unittest -v test_competition_readiness test_competition_readiness_audit test_competition_readiness_live_audit test_engine_readiness_bridge
+        run: python -m unittest -v test_competition_readiness test_competition_readiness_audit test_competition_readiness_live_audit test_engine_readiness_bridge test_competition_candidate_engine_reconciliation
       - name: Validate database credentials and certificate
         run: |
           test -n "$PROVIDER_DATABASE_URL" || { echo "::error::PROVIDER_DATABASE_URL secret is missing."; exit 1; }
@@ -65,6 +67,8 @@ jobs:
           python -m json.tool reports/free_fixture_crosswalk_audit/latest.json >/dev/null
           python competition_readiness_audit.py
           python -m json.tool reports/competition_readiness_candidates/latest.json >/dev/null
+          python competition_candidate_engine_reconciliation.py
+          python -m json.tool reports/competition_candidate_reconciliation/latest.json >/dev/null
           python competition_readiness_live_audit.py
           python -m json.tool reports/competition_readiness/latest.json >/dev/null
           python engine_readiness_bridge.py
@@ -81,6 +85,7 @@ jobs:
             reports/free_fixture_crosswalk_audit/
             reports/competition_readiness/
             reports/competition_readiness_candidates/
+            reports/competition_candidate_reconciliation/
           if-no-files-found: warn
           retention-days: 90
 
@@ -98,7 +103,7 @@ jobs:
           set -euo pipefail
           archive_dir="$GITHUB_WORKSPACE/diagnostics-reports"
           mkdir -p "$archive_dir/reports"
-          for report_dir in free_fixture_crosswalk_audit competition_readiness competition_readiness_candidates; do
+          for report_dir in free_fixture_crosswalk_audit competition_readiness competition_readiness_candidates competition_candidate_reconciliation; do
             source_dir="$GITHUB_WORKSPACE/reports/$report_dir"
             if [ -d "$source_dir" ]; then
               mkdir -p "$archive_dir/reports/$report_dir"
