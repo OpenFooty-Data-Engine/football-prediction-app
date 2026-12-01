@@ -1,7 +1,7 @@
 # Competition candidate / engine catalogue reconciliation
 
-Generated: 2026-12-01T12:44:55.591557+00:00
-Crosswalk source: 2026-12-01T12:44:55.300440+00:00
+Generated: 2026-12-01T23:54:58.160746+00:00
+Crosswalk source: 2026-12-01T23:54:57.763933+00:00
 Engine catalogue: openfooty-official-competition-season-scope-v1
 
 | Measure | Count |

@@ -4276,9 +4276,9 @@
       ]
     }
   ],
-  "engine_catalogue_generated_at": "2026-11-30T19:55:57.794Z",
+  "engine_catalogue_generated_at": "2026-12-01T14:41:48.813Z",
   "engine_catalogue_version": "openfooty-official-competition-season-scope-v1",
-  "generated_at_utc": "2026-12-01T12:44:55.591557+00:00",
+  "generated_at_utc": "2026-12-01T23:54:58.160746+00:00",
   "policy": {
     "canonical_or_provider_writes": false,
     "country_must_be_explicitly_comparable": true,
@@ -4290,7 +4290,7 @@
   },
   "report_type": "competition_candidate_engine_reconciliation",
   "schema_version": 1,
-  "source_crosswalk_audit_generated_at": "2026-12-01T12:44:55.300440+00:00",
+  "source_crosswalk_audit_generated_at": "2026-12-01T23:54:57.763933+00:00",
   "summary": {
     "approved_canonical_joins": 0,
     "automatic_approvals": 0,
