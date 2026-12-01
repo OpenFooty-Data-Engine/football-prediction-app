@@ -9,8 +9,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from uuid import UUID
+
+from jsonschema import Draft202012Validator, FormatChecker
 
 REGISTRY_VERSION = "openfooty-cross-source-fixture-identity-v1"
 
@@ -69,6 +72,19 @@ def _source(row: Any, field: str) -> dict[str, Any]:
 def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(registry, Mapping) or registry.get("registry_version") != REGISTRY_VERSION:
         raise OpenFootyCrossSourceFixtureIdentityError("unsupported cross-source identity registry")
+    schema_path = (
+        Path(__file__).resolve().parent
+        / "contracts"
+        / "cross-source-fixture-identity.v1.schema.json"
+    )
+    schema = __import__("json").loads(schema_path.read_text(encoding="utf-8"))
+    errors = list(Draft202012Validator(
+        schema, format_checker=FormatChecker()
+    ).iter_errors(dict(registry)))
+    if errors:
+        raise OpenFootyCrossSourceFixtureIdentityError(
+            f"cross-source identity schema validation failed: {errors[0].message}"
+        )
     _utc(registry.get("generated_at_utc"), "generated_at_utc")
     links = registry.get("links")
     if not isinstance(links, list):
