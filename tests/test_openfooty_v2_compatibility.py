@@ -210,6 +210,12 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         self.assertEqual(checked["contract_version"], "openfooty-prediction-data-v2")
         self.assertTrue(SCHEMA_PATH.is_file())
 
+    def test_stale_schedule_evidence_cannot_claim_fresh_selection(self):
+        source = payload()
+        source["fixture"]["schedule_evidence"]["age_hours"] = 25
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
     def test_canonical_and_source_ids_remain_separate(self):
         source = payload()
         mapped = adapt_openfooty_v2_response_to_model_profiles(
