@@ -46,6 +46,16 @@
         }
       ]
     },
+    "cross_source_fixture_identity_registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["registry_version", "generated_at_utc", "links"],
+      "properties": {
+        "registry_version": {"const": "openfooty-cross-source-fixture-identity-v1"},
+        "generated_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "links": {"type": "array", "items": {"type": "object"}}
+      }
+    },
     "contracts": {
       "type": "object",
       "additionalProperties": false,
