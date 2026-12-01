@@ -207,6 +207,10 @@ def build_openfooty_evidence_snapshot(
                 optional_blockers.append(
                     f"{name}_bundle_{bundle_status.lower()}"
                 )
+            elif entry["feature_eligible"] is not True:
+                optional_blockers.append(
+                    f"{name}_bundle_not_feature_eligible"
+                )
     score_fields = {
         side: {field: None for field in MODEL_SCORE_FIELDS}
         for side in ("home", "away")
