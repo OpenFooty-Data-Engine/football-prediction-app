@@ -9,6 +9,11 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from openfooty_cross_source_fixture_identity import (
+    OpenFootyCrossSourceFixtureIdentityError,
+    validate_cross_source_fixture_identity_registry,
+)
+
 
 class OpenFootyFeatureBundleError(ValueError):
     """Raised when a companion feature bundle is invalid or mismatched."""
@@ -109,6 +114,15 @@ def validate_openfooty_feature_bundle(
             raise OpenFootyFeatureBundleError(
                 f"Feature bundle entry {name} cannot be feature eligible with status {status}."
             )
+
+    cross_source_registry = payload.get("cross_source_fixture_identity_registry")
+    if cross_source_registry is not None:
+        try:
+            validate_cross_source_fixture_identity_registry(cross_source_registry)
+        except OpenFootyCrossSourceFixtureIdentityError as error:
+            raise OpenFootyFeatureBundleError(
+                f"Feature bundle cross-source identity registry is invalid: {error}"
+            ) from error
 
     identity = payload.get("fixture_identity")
     if expected_fixture_identity is None:

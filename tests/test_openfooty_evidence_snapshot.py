@@ -240,5 +240,53 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
         self.assertFalse(snapshot["prediction_execution_enabled"])
 
 
+    def test_cross_source_registry_is_taken_from_validated_feature_bundle(self):
+        source = v2_payload()
+        bundle = bundle_for_response(source)
+        snapshot = build_openfooty_evidence_snapshot(
+            source,
+            expected_request_id=REQUEST_ID,
+            selected_fixture_id=FIXTURE_ID,
+            captured_at_utc=CAPTURED_AT,
+            feature_bundle=bundle,
+        )
+        self.assertEqual(
+            snapshot["source_evidence"]["feature_bundle"]["cross_source_fixture_identity_registry"],
+            bundle["cross_source_fixture_identity_registry"],
+        )
+
+    def test_external_cross_source_registry_cannot_override_bundle_registry(self):
+        source = v2_payload()
+        bundle = bundle_for_response(source)
+        other_registry = {
+            "registry_version": "openfooty-cross-source-fixture-identity-v1",
+            "generated_at_utc": "2026-12-02T00:00:00Z",
+            "links": [{"unapproved": "different"}],
+        }
+        with self.assertRaisesRegex(OpenFootyEvidenceSnapshotError, "does not match the validated bundle"):
+            build_openfooty_evidence_snapshot(
+                source,
+                expected_request_id=REQUEST_ID,
+                selected_fixture_id=FIXTURE_ID,
+                captured_at_utc=CAPTURED_AT,
+                feature_bundle=bundle,
+                cross_source_identity_registry=other_registry,
+            )
+
+
+    def test_external_feature_contracts_cannot_override_validated_bundle_payloads(self):
+        source = v2_payload()
+        bundle = bundle_for_response(source)
+        with self.assertRaisesRegex(OpenFootyEvidenceSnapshotError, "do not match the validated bundle"):
+            build_openfooty_evidence_snapshot(
+                source,
+                expected_request_id=REQUEST_ID,
+                selected_fixture_id=FIXTURE_ID,
+                captured_at_utc=CAPTURED_AT,
+                feature_bundle=bundle,
+                feature_contracts={"table_ranking": {}},
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

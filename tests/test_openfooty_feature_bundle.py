@@ -48,6 +48,11 @@ def bundle_for_response(response):
         "response_status": response["response_status"],
         "bundle_status": status,
         "fixture_identity": identity,
+        "cross_source_fixture_identity_registry": {
+            "registry_version": "openfooty-cross-source-fixture-identity-v1",
+            "generated_at_utc": "2026-12-02T00:00:00Z",
+            "links": [],
+        },
         "contracts": {
             name: dict(entry) for name in (
                 "strength_of_schedule", "standings_reconstruction",
@@ -183,5 +188,23 @@ class OpenFootyFeatureBundleTests(unittest.TestCase):
             )
 
 
+    def test_bundle_validator_rejects_invalid_embedded_cross_source_registry(self):
+        response = v2_payload()
+        bundle = bundle_for_response(response)
+        bundle["cross_source_fixture_identity_registry"]["registry_version"] = "wrong"
+        unsigned = {key: value for key, value in bundle.items() if key != "bundle_sha256"}
+        bundle["bundle_sha256"] = hashlib.sha256(json.dumps(
+            unsigned, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        with self.assertRaisesRegex(OpenFootyFeatureBundleError, "schema validation failed"):
+            validate_openfooty_feature_bundle(
+                bundle,
+                expected_request_id=REQUEST_ID,
+                expected_fixture_identity=expected_identity(response),
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
+

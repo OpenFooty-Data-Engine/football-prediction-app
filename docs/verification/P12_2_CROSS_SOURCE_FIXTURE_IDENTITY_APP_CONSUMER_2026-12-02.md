@@ -20,3 +20,8 @@ This consumer only validates. It performs no provider collection, writes, canoni
 ## Review-control alignment
 
 The app requires two distinct reviewer identities for any approved canonical fixture link, matching the engine contract and the project's two-person canonical identity review control. One reviewer or duplicate reviewer identities remain invalid. The app does not create approvals.
+
+
+## Bundle transport integration
+
+The engine's companion feature bundle now embeds the exact cross-source identity registry snapshot and includes it in the bundle SHA-256. The app validates that registry as part of bundle validation and passes only the bundle-bound registry to the SoS consumer. The committed registry is empty, so the app currently rejects any attempt to bind a source-native SoS target through an unapproved or absent link. A separate out-of-band registry cannot override the validated bundle.

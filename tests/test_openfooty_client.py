@@ -57,6 +57,11 @@ def feature_bundle_payload(data_response, request_id):
         "response_status": data_response["response_status"],
         "bundle_status": bundle_status,
         "fixture_identity": identity,
+        "cross_source_fixture_identity_registry": {
+            "registry_version": "openfooty-cross-source-fixture-identity-v1",
+            "generated_at_utc": "2026-12-02T00:00:00Z",
+            "links": [],
+        },
         "contracts": {
             name: dict(empty)
             for name in (

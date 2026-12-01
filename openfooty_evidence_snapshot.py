@@ -231,8 +231,26 @@ def build_openfooty_evidence_snapshot(
             )
         except OpenFootyFeatureBundleError:
             bundle_blockers.append("feature_bundle_invalid_or_mismatched")
-    if feature_contracts is None and validated_feature_bundle is not None:
-        feature_contracts = feature_contract_payloads(validated_feature_bundle)
+    if validated_feature_bundle is not None:
+        bundled_cross_source_registry = validated_feature_bundle.get(
+            "cross_source_fixture_identity_registry"
+        )
+        if cross_source_identity_registry is None:
+            cross_source_identity_registry = bundled_cross_source_registry
+        elif (
+            bundled_cross_source_registry is not None
+            and dict(cross_source_identity_registry) != dict(bundled_cross_source_registry)
+        ):
+            raise OpenFootyEvidenceSnapshotError(
+                "External cross-source identity registry does not match the validated bundle registry."
+            )
+    if validated_feature_bundle is not None:
+        bundled_contracts = feature_contract_payloads(validated_feature_bundle)
+        if feature_contracts is not None and dict(feature_contracts) != bundled_contracts:
+            raise OpenFootyEvidenceSnapshotError(
+                "External feature contracts do not match the validated bundle payloads."
+            )
+        feature_contracts = bundled_contracts
     optional_contracts, optional_blockers = _optional_contracts(
         feature_contracts,
         fixture if response_available else None,
