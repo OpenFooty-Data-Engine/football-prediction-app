@@ -242,6 +242,7 @@ def build_openfooty_evidence_snapshot(
             optional_contracts[name]["feature_eligible"] = (
                 entry["feature_eligible"] is True
                 and optional_contracts[name]["status"] == "VALIDATED_CONTEXT_ONLY"
+                and optional_contracts[name].get("feature_eligible", True) is not False
             )
             if bundle_status != "VALIDATED":
                 optional_contracts[name]["status"] = bundle_status
