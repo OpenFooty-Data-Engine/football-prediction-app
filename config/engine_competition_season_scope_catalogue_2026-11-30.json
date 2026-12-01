@@ -1,96 +1,122 @@
 {
-  "schema_version": 1,
-  "report_type": "competition_season_scope_catalogue",
   "catalogue_version": "openfooty-official-competition-season-scope-v1",
-  "generated_at_utc": "2026-11-30T17:18:50Z",
-  "source_files": {
-    "official_competition_catalogue": {
-      "path": "data/identity/official_competition_source_catalog_2026-11-29.v1.json",
-      "git_blob_sha1": "3883730e6eeaf0d98656665358bf16c60ed644d1"
-    },
-    "membership_decisions": {
-      "path": "data/identity/openfootball_seed_2026-11-29/official_membership_decisions.v1.json",
-      "git_blob_sha1": "e66703e393b13276b6065bcbd9e76f6a0e95848b"
-    },
-    "identity_registry": {
-      "path": "data/identity/openfootball_seed_2026-11-29/identity_registry.v1.snapshot.json",
-      "git_blob_sha1": "e19d65502dbc07ca79e046538fa722c584faa82e"
-    },
-    "official_identity_decisions": {
-      "path": "data/identity/openfootball_seed_2026-11-29/official_club_profile_decisions.v1.json",
-      "git_blob_sha1": "c4a816ccef386e359b4a86aa96e6f163b59e61b1"
-    },
-    "model_readiness": {
-      "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
-      "git_blob_sha1": "50335bca02ffc32b9715726d3c8aadb26acf8304"
-    },
-    "layer6_official_rules_adjudication": {
-      "path": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-      "git_blob_sha1": "95e09238d9d6eb9530945182c06e560d6b6b0dca"
-    }
-  },
-  "summary": {
-    "competition_season_rows": 8,
-    "official_team_memberships": 156,
-    "confirmed_memberships": 156,
-    "all_memberships_confirmed": true,
-    "identity_reviewed_teams": 27,
-    "identity_unreviewed_teams": 129,
-    "approved_provider_api_links": 0,
-    "competition_seasons_prediction_ready": 0
-  },
-  "policy": {
-    "membership_is_not_identity_approval": true,
-    "source_name_similarity_is_not_identity_proof": true,
-    "feature_evidence_must_be_scoped_to_exact_competition_and_season": true,
-    "no_imputation": true,
-    "model_weights_changed": false,
-    "prediction_or_training_enabled": false
-  },
-  "feature_evidence_scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-  "limitations": [
-    "This catalogue confirms official 2026/27 team membership only; it does not approve canonical team identities or provider crosswalks.",
-    "Twenty-seven official sporting-club profile decisions exist; 129 seeded team identities remain unreviewed.",
-    "Layer 6, Layer 7, Layer 8 and tactical evidence is global or otherwise unscoped to these eight competition-season rows.",
-    "Layer 6 official-rule adjudication covers 13 provider snapshots but is not joined to canonical competition-season rows; no rule scope is promoted by name or season-label similarity.",
-    "Four current-season official rule scopes are verified and two are partial/final-classification only, but provider equivalence and canonical rule eligibility remain unapproved for all 13 snapshots.",
-    "No approved app-to-engine competition-season crosswalk is present; app rows must remain unjoined until an exact, reviewed mapping exists.",
-    "This artifact does not qualify fixtures, kickoff instants, lifecycle, ten-match history, feature completeness or prediction readiness."
-  ],
   "competitions": [
     {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
+      },
       "competition_id": "de-bundesliga",
-      "season_id": "de-bundesliga:2026-27",
-      "season": "2026/27",
+      "feature_evidence": {
+        "layer6": {
+          "blockers": [
+            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
+            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
+            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
+            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
+            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
+          ],
+          "official_rules_adjudication": {
+            "canonical_rule_eligible": 0,
+            "partial_or_final_only_current_rule_scopes": 2,
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
+        },
+        "layer7": {
+          "blockers": [
+            "Metric definition, period and denominator equivalence is incomplete.",
+            "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
+            "Provider upstream lineage and independence remain unresolved.",
+            "xG is excluded where methodology equivalence is not established."
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
+        },
+        "layer8": {
+          "blockers": [
+            "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
+            "Null current/next-round chance fields remain unknown; no imputation is allowed.",
+            "DataSportsAPI squad evidence remains four fixtures across four competitions only; null injury objects do not prove fit.",
+            "Suspension completeness and provider independence are not established.",
+            "No calibrated player-role importance or player-to-team impact score is validated."
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
+        },
+        "tactical_analysis": {
+          "blockers": [
+            "11footy archive current-season played data ends 2026-11-08.",
+            "The tactical archive is one competition and upstream per-record lineage is unresolved.",
+            "Candidate compatibility formula has inconclusive out-of-sample results."
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
+        }
+      },
+      "membership": {
+        "confirmed": 18,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 15,
+        "explicit_one_to_one_variants": 3,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 18,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 18
+      },
       "official_authority": "DFL / Bundesliga",
-      "official_title": "Bundesliga clubs 2026/27",
       "official_source_urls": [
         "https://www.bundesliga.com/de/bundesliga/clubs"
       ],
       "official_team_count": 18,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 18,
-        "unique_canonical_teams": 18,
-        "confirmed": 18,
-        "exact_name_matches": 15,
-        "explicit_one_to_one_variants": 3,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "Bundesliga clubs 2026/27",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "de-bundesliga:2026-27",
       "team_identity": {
-        "reviewed": 0,
-        "unreviewed": 18,
-        "reviewed_canonical_team_ids": [],
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
+        "reviewed": 18,
+        "reviewed_canonical_team_ids": [
+          "238d50da-7222-43d4-89e9-647c0de2e8ff",
+          "3291c736-bc82-40b7-a80f-d015ca77a2a9",
+          "33616e2c-bf3a-41d2-af0a-d10af38a701a",
+          "454e251c-4f9b-4a04-972d-dbb49364b9d6",
+          "50c0b605-6f9d-41ac-8d51-f1029eaafbbb",
+          "51385187-c73f-4442-b7b9-0939c5508aae",
+          "58d7b002-1167-4d71-9287-454ce0d8357e",
+          "80c796d8-41cd-428c-b8bd-cfa9b7797101",
+          "81bef8f6-d6c6-4ac6-afc4-c6f88b233558",
+          "8d076167-326b-4a33-a2a0-34b4ea280b84",
+          "95d2f8fa-ddb2-4dda-9112-f9225f959f8e",
+          "a1cf2a2f-1215-482c-8b97-67da140f7169",
+          "a422bcc8-1e3f-4c92-a4fc-e7e65e08eb6a",
+          "b4927015-2cda-4e54-a10d-a6637cbf761e",
+          "ee736309-3452-4841-af8d-ed772297d43a",
+          "f2a24c26-4160-4310-8b8e-ef7843ffe97d",
+          "f374cd40-29c3-4397-8e16-c59e32ba2dce",
+          "f6009d48-b4d0-4cd9-a92d-5f6db3247c5f"
+        ],
+        "unreviewed": 0
+      }
+    },
+    {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
       },
+      "competition_id": "eng-championship",
       "feature_evidence": {
         "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
             "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
@@ -99,25 +125,26 @@
             "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
           ],
           "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
+            "canonical_rule_eligible": 0,
             "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
         },
         "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Metric definition, period and denominator equivalence is incomplete.",
             "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
             "Provider upstream lineage and independence remain unresolved.",
             "xG is excluded where methodology equivalence is not established."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
         },
         "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
             "Null current/next-round chance fields remain unknown; no imputation is allowed.",
@@ -125,61 +152,60 @@
             "Suspension completeness and provider independence are not established.",
             "No calibrated player-role importance or player-to-team impact score is validated."
           ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
         },
         "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "11footy archive current-season played data ends 2026-11-08.",
             "The tactical archive is one competition and upstream per-record lineage is unresolved.",
             "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
         }
       },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
+      "membership": {
+        "confirmed": 24,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 0,
+        "explicit_one_to_one_variants": 24,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 24,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 24
       },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
-      }
-    },
-    {
-      "competition_id": "eng-championship",
-      "season_id": "eng-championship:2026-27",
-      "season": "2026/27",
       "official_authority": "English Football League",
-      "official_title": "EFL Championship 2026/27 league table",
       "official_source_urls": [
         "https://www.efl.com/competitions/efl-championship/"
       ],
       "official_team_count": 24,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 24,
-        "unique_canonical_teams": 24,
-        "confirmed": 24,
-        "exact_name_matches": 0,
-        "explicit_one_to_one_variants": 24,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "EFL Championship 2026/27 league table",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "eng-championship:2026-27",
       "team_identity": {
-        "reviewed": 0,
-        "unreviewed": 24,
-        "reviewed_canonical_team_ids": [],
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
+        "reviewed": 0,
+        "reviewed_canonical_team_ids": [],
+        "unreviewed": 24
+      }
+    },
+    {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
       },
+      "competition_id": "eng-pl",
       "feature_evidence": {
         "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
             "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
@@ -188,25 +214,26 @@
             "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
           ],
           "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
+            "canonical_rule_eligible": 0,
             "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
         },
         "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Metric definition, period and denominator equivalence is incomplete.",
             "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
             "Provider upstream lineage and independence remain unresolved.",
             "xG is excluded where methodology equivalence is not established."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
         },
         "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
             "Null current/next-round chance fields remain unknown; no imputation is allowed.",
@@ -214,54 +241,49 @@
             "Suspension completeness and provider independence are not established.",
             "No calibrated player-role importance or player-to-team impact score is validated."
           ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
         },
         "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "11footy archive current-season played data ends 2026-11-08.",
             "The tactical archive is one competition and upstream per-record lineage is unresolved.",
             "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
         }
       },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
+      "membership": {
+        "confirmed": 20,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 1,
+        "explicit_one_to_one_variants": 19,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 20,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 20
       },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
-      }
-    },
-    {
-      "competition_id": "eng-pl",
-      "season_id": "eng-pl:2026-27",
-      "season": "2026/27",
       "official_authority": "Premier League",
-      "official_title": "Premier League 2026/27 clubs",
       "official_source_urls": [
         "https://www.premierleague.com/en/clubs?se=8",
         "https://www.premierleague.com/en/news/4365156"
       ],
       "official_team_count": 20,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 20,
-        "unique_canonical_teams": 20,
-        "confirmed": 20,
-        "exact_name_matches": 1,
-        "explicit_one_to_one_variants": 19,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "Premier League 2026/27 clubs",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "eng-pl:2026-27",
       "team_identity": {
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
+        "provider_api_links_approved": 0,
         "reviewed": 20,
-        "unreviewed": 0,
         "reviewed_canonical_team_ids": [
           "021b8bc7-32bb-4fc2-833e-a245d2980070",
           "046c6f93-9f0c-431a-9036-bdc3f8a15ece",
@@ -284,13 +306,17 @@
           "d735df4f-891a-406f-a165-0f78885c2089",
           "f1210eff-2509-47ba-8c90-4bc33a994ef6"
         ],
-        "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
+        "unreviewed": 0
+      }
+    },
+    {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
       },
+      "competition_id": "es-laliga",
       "feature_evidence": {
         "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
             "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
@@ -299,25 +325,26 @@
             "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
           ],
           "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
+            "canonical_rule_eligible": 0,
             "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
         },
         "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Metric definition, period and denominator equivalence is incomplete.",
             "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
             "Provider upstream lineage and independence remain unresolved.",
             "xG is excluded where methodology equivalence is not established."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
         },
         "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
             "Null current/next-round chance fields remain unknown; no imputation is allowed.",
@@ -325,65 +352,64 @@
             "Suspension completeness and provider independence are not established.",
             "No calibrated player-role importance or player-to-team impact score is validated."
           ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
         },
         "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "11footy archive current-season played data ends 2026-11-08.",
             "The tactical archive is one competition and upstream per-record lineage is unresolved.",
             "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
         }
       },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
+      "membership": {
+        "confirmed": 20,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 12,
+        "explicit_one_to_one_variants": 8,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 20,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 20
       },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
-      }
-    },
-    {
-      "competition_id": "es-laliga",
-      "season_id": "es-laliga:2026-27",
-      "season": "2026/27",
       "official_authority": "LALIGA",
-      "official_title": "LALIGA EA SPORTS clubs 2026/27",
       "official_source_urls": [
         "https://www.laliga.com/en-US/laliga-easports/clubs"
       ],
       "official_team_count": 20,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 20,
-        "unique_canonical_teams": 20,
-        "confirmed": 20,
-        "exact_name_matches": 12,
-        "explicit_one_to_one_variants": 8,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "LALIGA EA SPORTS clubs 2026/27",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "es-laliga:2026-27",
       "team_identity": {
-        "reviewed": 3,
-        "unreviewed": 17,
-        "reviewed_canonical_team_ids": [
-          "82c14c81-a447-4fac-801a-1537669c63f5",
-          "9223353f-37f9-489b-afbf-8ab553a3b740",
-          "2289576d-4fec-4f75-99e6-dbb0aad6672a"
-        ],
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
+        "reviewed": 3,
+        "reviewed_canonical_team_ids": [
+          "2289576d-4fec-4f75-99e6-dbb0aad6672a",
+          "82c14c81-a447-4fac-801a-1537669c63f5",
+          "9223353f-37f9-489b-afbf-8ab553a3b740"
+        ],
+        "unreviewed": 17
+      }
+    },
+    {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
       },
+      "competition_id": "fr-ligue-1",
       "feature_evidence": {
         "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
             "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
@@ -392,25 +418,26 @@
             "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
           ],
           "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
+            "canonical_rule_eligible": 0,
             "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
         },
         "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Metric definition, period and denominator equivalence is incomplete.",
             "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
             "Provider upstream lineage and independence remain unresolved.",
             "xG is excluded where methodology equivalence is not established."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
         },
         "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
             "Null current/next-round chance fields remain unknown; no imputation is allowed.",
@@ -418,61 +445,79 @@
             "Suspension completeness and provider independence are not established.",
             "No calibrated player-role importance or player-to-team impact score is validated."
           ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
         },
         "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "11footy archive current-season played data ends 2026-11-08.",
             "The tactical archive is one competition and upstream per-record lineage is unresolved.",
             "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
         }
       },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
+      "membership": {
+        "confirmed": 18,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 9,
+        "explicit_one_to_one_variants": 9,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 18,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 18
       },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
-      }
-    },
-    {
-      "competition_id": "fr-ligue-1",
-      "season_id": "fr-ligue-1:2026-27",
-      "season": "2026/27",
       "official_authority": "Ligue de Football Professionnel / Ligue 1",
-      "official_title": "Ligue 1 McDonald's 2026/27 standings",
       "official_source_urls": [
         "https://ligue1.com/?type_classement=EXT"
       ],
       "official_team_count": 18,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 18,
-        "unique_canonical_teams": 18,
-        "confirmed": 18,
-        "exact_name_matches": 9,
-        "explicit_one_to_one_variants": 9,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "Ligue 1 McDonald's 2026/27 standings",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "fr-ligue-1:2026-27",
       "team_identity": {
-        "reviewed": 0,
-        "unreviewed": 18,
-        "reviewed_canonical_team_ids": [],
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
+        "reviewed": 18,
+        "reviewed_canonical_team_ids": [
+          "11b38c45-4762-405f-9fe2-10e64ac969ea",
+          "1bc6668f-1ce9-4a8c-bbc4-f64098482ae6",
+          "1fc9f800-db84-44ef-9caa-bacd929d44b2",
+          "374315d6-6b56-47be-8153-7c2ec0f0f402",
+          "38270ee5-e2ff-48f5-836e-c904841858da",
+          "3da9fab5-b5bb-4e20-aa8b-d8a0f3877c94",
+          "441ff397-f2ba-4fea-89ab-aa90c7b408db",
+          "53c90815-c5a1-4166-b057-5b1bec82487c",
+          "720af35b-dc07-49c0-81b8-9f614c6b29e3",
+          "76c400f6-1c52-4d10-875e-34a664d03466",
+          "799a6e51-0750-4976-9f12-ac336356af09",
+          "a91f66e2-17fc-4da0-b2ff-38dc85efd4a4",
+          "b2d8a7c9-fbf3-4133-b263-1ea74c4c945c",
+          "bc2d68f8-c4c5-4b4a-87b5-789e2d027735",
+          "c50ec01e-2460-48c9-9b44-35e48f8f9a4a",
+          "dcf052bb-e3ef-4988-9d47-b69fa15219c8",
+          "fa73b65f-3567-4429-9a0f-87ddaf2cce3b",
+          "fd5858fb-eb09-4df0-9d3e-6fb1057f88e4"
+        ],
+        "unreviewed": 0
+      }
+    },
+    {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
       },
+      "competition_id": "it-serie-a",
       "feature_evidence": {
         "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
             "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
@@ -481,25 +526,26 @@
             "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
           ],
           "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
+            "canonical_rule_eligible": 0,
             "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
         },
         "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Metric definition, period and denominator equivalence is incomplete.",
             "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
             "Provider upstream lineage and independence remain unresolved.",
             "xG is excluded where methodology equivalence is not established."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
         },
         "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
             "Null current/next-round chance fields remain unknown; no imputation is allowed.",
@@ -507,65 +553,64 @@
             "Suspension completeness and provider independence are not established.",
             "No calibrated player-role importance or player-to-team impact score is validated."
           ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
         },
         "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "11footy archive current-season played data ends 2026-11-08.",
             "The tactical archive is one competition and upstream per-record lineage is unresolved.",
             "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
         }
       },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
+      "membership": {
+        "confirmed": 20,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 0,
+        "explicit_one_to_one_variants": 20,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 20,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 20
       },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
-      }
-    },
-    {
-      "competition_id": "it-serie-a",
-      "season_id": "it-serie-a:2026-27",
-      "season": "2026/27",
       "official_authority": "Lega Serie A",
-      "official_title": "Serie A Enilive 2026/27 club statistics",
       "official_source_urls": [
         "https://en.legaseriea.it/serie-a/statistiche/clubs"
       ],
       "official_team_count": 20,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 20,
-        "unique_canonical_teams": 20,
-        "confirmed": 20,
-        "exact_name_matches": 0,
-        "explicit_one_to_one_variants": 20,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "Serie A Enilive 2026/27 club statistics",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "it-serie-a:2026-27",
       "team_identity": {
-        "reviewed": 3,
-        "unreviewed": 17,
-        "reviewed_canonical_team_ids": [
-          "2180c1d3-c973-45da-9998-1ffc871dc138",
-          "99778eed-9c0f-40ed-9eda-745587232b49",
-          "1d7f2332-5537-4129-8913-b8f3c5fae41d"
-        ],
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
+        "reviewed": 3,
+        "reviewed_canonical_team_ids": [
+          "1d7f2332-5537-4129-8913-b8f3c5fae41d",
+          "2180c1d3-c973-45da-9998-1ffc871dc138",
+          "99778eed-9c0f-40ed-9eda-745587232b49"
+        ],
+        "unreviewed": 17
+      }
+    },
+    {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
       },
+      "competition_id": "nl-eredivisie",
       "feature_evidence": {
         "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
             "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
@@ -574,25 +619,26 @@
             "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
           ],
           "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
+            "canonical_rule_eligible": 0,
             "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
         },
         "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Metric definition, period and denominator equivalence is incomplete.",
             "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
             "Provider upstream lineage and independence remain unresolved.",
             "xG is excluded where methodology equivalence is not established."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
         },
         "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
             "Null current/next-round chance fields remain unknown; no imputation is allowed.",
@@ -600,61 +646,60 @@
             "Suspension completeness and provider independence are not established.",
             "No calibrated player-role importance or player-to-team impact score is validated."
           ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
         },
         "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "11footy archive current-season played data ends 2026-11-08.",
             "The tactical archive is one competition and upstream per-record lineage is unresolved.",
             "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
         }
       },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
+      "membership": {
+        "confirmed": 18,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 9,
+        "explicit_one_to_one_variants": 9,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 18,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 18
       },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
-      }
-    },
-    {
-      "competition_id": "nl-eredivisie",
-      "season_id": "nl-eredivisie:2026-27",
-      "season": "2026/27",
       "official_authority": "Eredivisie",
-      "official_title": "Eredivisie clubs",
       "official_source_urls": [
         "https://eredivisie.nl/competitie/clubs/"
       ],
       "official_team_count": 18,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 18,
-        "unique_canonical_teams": 18,
-        "confirmed": 18,
-        "exact_name_matches": 9,
-        "explicit_one_to_one_variants": 9,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "Eredivisie clubs",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "nl-eredivisie:2026-27",
       "team_identity": {
-        "reviewed": 0,
-        "unreviewed": 18,
-        "reviewed_canonical_team_ids": [],
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
+        "reviewed": 0,
+        "reviewed_canonical_team_ids": [],
+        "unreviewed": 18
+      }
+    },
+    {
+      "app_join": {
+        "join_key_namespace": "openfooty-official-competition-catalogue-v1",
+        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
       },
+      "competition_id": "pt-primeira-liga",
       "feature_evidence": {
         "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
             "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
@@ -663,25 +708,26 @@
             "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
           ],
           "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
+            "canonical_rule_eligible": 0,
             "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
+            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+            "verified_current_rule_scopes": 4
+          },
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL"
         },
         "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "Metric definition, period and denominator equivalence is incomplete.",
             "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
             "Provider upstream lineage and independence remain unresolved.",
             "xG is excluded where methodology equivalence is not established."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "IN_PROGRESS"
         },
         "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
             "Null current/next-round chance fields remain unknown; no imputation is allowed.",
@@ -689,134 +735,126 @@
             "Suspension completeness and provider independence are not established.",
             "No calibrated player-role importance or player-to-team impact score is validated."
           ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
         },
         "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
           "blockers": [
             "11footy archive current-season played data ends 2026-11-08.",
             "The tactical archive is one competition and upstream per-record lineage is unresolved.",
             "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
+          ],
+          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY"
         }
       },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
+      "membership": {
+        "confirmed": 18,
+        "duplicate_team_ids": 0,
+        "exact_name_matches": 9,
+        "explicit_one_to_one_variants": 9,
+        "missing_registry_teams": 0,
+        "official_name_mismatches": 0,
+        "records": 18,
+        "status": "CONFIRMED",
+        "unconfirmed": 0,
+        "unique_canonical_teams": 18
       },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
-      }
-    },
-    {
-      "competition_id": "pt-primeira-liga",
-      "season_id": "pt-primeira-liga:2026-27",
-      "season": "2026/27",
       "official_authority": "Liga Portugal",
-      "official_title": "Liga Portugal Betclic 2026/27 calendar and table",
       "official_source_urls": [
         "https://www.ligaportugal.pt/competicao/911/liga-portugal-betclic/20262027/calendario"
       ],
       "official_team_count": 18,
-      "membership": {
-        "status": "CONFIRMED",
-        "records": 18,
-        "unique_canonical_teams": 18,
-        "confirmed": 18,
-        "exact_name_matches": 9,
-        "explicit_one_to_one_variants": 9,
-        "unconfirmed": 0,
-        "duplicate_team_ids": 0,
-        "missing_registry_teams": 0,
-        "official_name_mismatches": 0
+      "official_title": "Liga Portugal Betclic 2026/27 calendar and table",
+      "readiness": {
+        "prediction_ready": false,
+        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied.",
+        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING"
       },
+      "season": "2026/27",
+      "season_id": "pt-primeira-liga:2026-27",
       "team_identity": {
+        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
+        "provider_api_links_approved": 0,
         "reviewed": 1,
-        "unreviewed": 17,
         "reviewed_canonical_team_ids": [
           "1f811de0-4b44-4c3f-a741-aa3cb3cceb45"
         ],
-        "provider_api_links_approved": 0,
-        "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY"
-      },
-      "feature_evidence": {
-        "layer6": {
-          "status": "PARTIAL",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-          "blockers": [
-            "Per-record DataSportsAPI upstream publisher identity remains unknown for all 13 snapshots.",
-            "Official publisher as-of timestamps are not exposed; provider retrieval time is not an official table as-of time.",
-            "Current-season official rule text is verified only for selected competition scopes; two scopes are partial/final-classification only, one is prior-season only, two current documents remain unextracted, three are not verified and the Primera scope remains unextracted.",
-            "Provider tie-break equivalence remains conditional or incomplete even where official rules are verified; zero of 13 snapshots is approved for canonical rule use.",
-            "Per-tie head-to-head completion timing, general points deductions, postponed-match timing and split/group-table semantics remain incomplete or competition-specific."
-          ],
-          "official_rules_adjudication": {
-            "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-            "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-            "verified_current_rule_scopes": 4,
-            "partial_or_final_only_current_rule_scopes": 2,
-            "canonical_rule_eligible": 0
-          }
-        },
-        "layer7": {
-          "status": "IN_PROGRESS",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-          "blockers": [
-            "Metric definition, period and denominator equivalence is incomplete.",
-            "Eight comparison-record conflicts and thirteen scalar conflicts remain preserved.",
-            "Provider upstream lineage and independence remain unresolved.",
-            "xG is excluded where methodology equivalence is not established."
-          ]
-        },
-        "layer8": {
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-          "blockers": [
-            "275 latest FPL records have no news timestamp; missing news remains unknown rather than fit.",
-            "Null current/next-round chance fields remain unknown; no imputation is allowed.",
-            "DataSportsAPI squad evidence remains four fixtures across four competitions only; null injury objects do not prove fit.",
-            "Suspension completeness and provider independence are not established.",
-            "No calibrated player-role importance or player-to-team impact score is validated."
-          ],
-          "status": "OBSERVATIONS_ONLY_NOT_IMPACT_VALIDATED"
-        },
-        "tactical_analysis": {
-          "status": "PARTIAL_HISTORICAL_ARCHIVE_NOT_PRODUCTION_READY",
-          "scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-          "blockers": [
-            "11footy archive current-season played data ends 2026-11-08.",
-            "The tactical archive is one competition and upstream per-record lineage is unresolved.",
-            "Candidate compatibility formula has inconclusive out-of-sample results."
-          ]
-        }
-      },
-      "readiness": {
-        "status": "NOT_EVALUATED_ROW_LEVEL_FEATURE_EVIDENCE_MISSING",
-        "prediction_ready": false,
-        "reason": "Membership confirmation is not identity approval; global feature evidence is not competition-season-scoped; no approved app-to-engine competition-season crosswalk is supplied."
-      },
-      "app_join": {
-        "status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
-        "join_key_namespace": "openfooty-official-competition-catalogue-v1"
+        "unreviewed": 17
       }
     }
   ],
+  "feature_evidence_scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+  "generated_at_utc": "2026-11-30T19:55:57.794Z",
   "layer6_official_rules_adjudication": {
-    "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
-    "season": "2026/27",
+    "canonical_rule_eligible": 0,
     "competition_snapshots": 13,
-    "verified_current_rule_scopes": 4,
+    "current_document_located_content_unretrieved": 2,
+    "decision": "NO_CANONICAL_RULE_PROMOTION",
+    "not_verified": 3,
+    "official_publisher_as_of_known": false,
+    "official_scope_not_extracted": 1,
     "partial_or_final_only_current_rule_scopes": 2,
     "prior_season_only": 1,
-    "current_document_located_content_unretrieved": 2,
-    "not_verified": 3,
-    "official_scope_not_extracted": 1,
-    "canonical_rule_eligible": 0,
-    "upstream_publisher_known": false,
-    "official_publisher_as_of_known": false,
     "scope": "GLOBAL_ADJUDICATION_NOT_JOINED_TO_CANONICAL_ENGINE_COMPETITION_SEASON_ROWS",
-    "decision": "NO_CANONICAL_RULE_PROMOTION"
+    "season": "2026/27",
+    "source": "data/verification/layer6_official_rules_adjudication_2026-11-30.json",
+    "upstream_publisher_known": false,
+    "verified_current_rule_scopes": 4
+  },
+  "limitations": [
+    "This catalogue confirms official 2026/27 team membership only; it does not approve canonical team identities or provider crosswalks.",
+    "63 official sporting-club profile decisions exist; 93 seeded team identities remain unreviewed.",
+    "Layer 6, Layer 7, Layer 8 and tactical evidence is global or otherwise unscoped to these eight competition-season rows.",
+    "Layer 6 official-rule adjudication covers 13 provider snapshots but is not joined to canonical competition-season rows; no rule scope is promoted by name or season-label similarity.",
+    "Four current-season official rule scopes are verified and two are partial/final-classification only, but provider equivalence and canonical rule eligibility remain unapproved for all 13 snapshots.",
+    "No approved app-to-engine competition-season crosswalk is present; app rows must remain unjoined until an exact, reviewed mapping exists.",
+    "This artifact does not qualify fixtures, kickoff instants, lifecycle, ten-match history, feature completeness or prediction readiness."
+  ],
+  "policy": {
+    "feature_evidence_must_be_scoped_to_exact_competition_and_season": true,
+    "membership_is_not_identity_approval": true,
+    "model_weights_changed": false,
+    "no_imputation": true,
+    "prediction_or_training_enabled": false,
+    "source_name_similarity_is_not_identity_proof": true
+  },
+  "report_type": "competition_season_scope_catalogue",
+  "schema_version": 1,
+  "source_files": {
+    "identity_registry": {
+      "git_blob_sha1": "0fc0360d3325873081890bbf035dfd884166127d",
+      "path": "data/identity/openfootball_seed_2026-11-29/identity_registry.v1.snapshot.json"
+    },
+    "layer6_official_rules_adjudication": {
+      "git_blob_sha1": "f0cc8660b1010d4bfadff212aeb66e43b8469c80",
+      "path": "data/verification/layer6_official_rules_adjudication_2026-11-30.json"
+    },
+    "membership_decisions": {
+      "git_blob_sha1": "e66703e393b13276b6065bcbd9e76f6a0e95848b",
+      "path": "data/identity/openfootball_seed_2026-11-29/official_membership_decisions.v1.json"
+    },
+    "model_readiness": {
+      "git_blob_sha1": "e4dd00c60258a8ff702b525299abe443e5f36ade",
+      "path": "diagnostics/model_feature_readiness_review_2026-11-30.json"
+    },
+    "official_competition_catalogue": {
+      "git_blob_sha1": "3883730e6eeaf0d98656665358bf16c60ed644d1",
+      "path": "data/identity/official_competition_source_catalog_2026-11-29.v1.json"
+    },
+    "official_identity_decisions": {
+      "git_blob_sha1": "149009416e370326858db590f6d5f18f91de2379",
+      "path": "data/identity/openfootball_seed_2026-11-29/official_club_profile_decisions.v1.json"
+    }
+  },
+  "summary": {
+    "all_memberships_confirmed": true,
+    "approved_provider_api_links": 0,
+    "competition_season_rows": 8,
+    "competition_seasons_prediction_ready": 0,
+    "confirmed_memberships": 156,
+    "identity_reviewed_teams": 63,
+    "identity_unreviewed_teams": 93,
+    "official_team_memberships": 156
   }
 }
