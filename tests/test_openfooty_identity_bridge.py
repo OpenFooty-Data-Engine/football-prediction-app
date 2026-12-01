@@ -76,7 +76,7 @@ class OpenFootyAppIdentityBridgeTests(unittest.TestCase):
     def test_candidate_mapping_is_not_usable(self):
         bridge = registry()
         bridge["mappings"][0]["mapping_status"] = "candidate"
-        bridge["mappings"][0]["reviewer_ids"] = []
+        bridge["mappings"][0]["reviewer_ids"] = None
         bridge["mappings"][0]["reviewed_at_utc"] = None
         result = self.assess(bridge)
         self.assertEqual(result["status"], "blocked")
