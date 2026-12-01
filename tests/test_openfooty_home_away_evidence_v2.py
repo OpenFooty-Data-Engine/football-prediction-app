@@ -64,7 +64,7 @@ def team(team_id, role):
             "venue": "home" if index % 2 == 0 else "away",
             "canonical_opponent_id": OPPONENT,
             "goals_for": gf, "goals_against": ga,
-            "score_semantics": "After90Minutes", "score_correction": None,
+            "score_semantics": "provider_final", "score_correction": None,
             "outcome": outcome, "points": points,
             "source_provenance": [
                 {
@@ -165,6 +165,7 @@ class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
     def test_app_preserves_correction_lineage_and_checks_regulation_score_orientation(self):
         corrected = payload()
         match = corrected["home_team"]["matches"][0]
+        match["score_semantics"] = "After90Minutes"
         match["score_correction"] = {
             "correction_id": "openfootball-wm26-2026-001",
             "basis": "CC0 reference with explicit regulation score",
@@ -187,6 +188,7 @@ class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
 
         bad = payload()
         bad_match = bad["home_team"]["matches"][0]
+        bad_match["score_semantics"] = "After90Minutes"
         bad_match["score_correction"] = {
             "correction_id": "openfootball-wm26-2026-001",
             "basis": "CC0 reference with explicit regulation score",
