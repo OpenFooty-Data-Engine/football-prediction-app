@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import unittest
@@ -18,6 +19,56 @@ def selection_catalogue_payload():
         (Path(__file__).parent.parent / "contracts" / "examples" /
          "fixture-selection-catalogue.v2.example.json").read_text(encoding="utf-8")
     )
+
+
+def feature_bundle_payload(data_response, request_id):
+    fixture = data_response.get("fixture")
+    identity = None
+    bundle_status = "BLOCKED_RESPONSE"
+    if data_response.get("response_status") == "DATA_AVAILABLE" and isinstance(fixture, dict):
+        canonical = fixture.get("canonical_identity") or {}
+        kickoff = fixture.get("kickoff") or {}
+        identity = {
+            "fixture_id": canonical.get("fixture_id"),
+            "competition_id": fixture.get("competition_id"),
+            "season_id": fixture.get("season_id"),
+            "home_team_id": canonical.get("home_team_id"),
+            "away_team_id": canonical.get("away_team_id"),
+            "kickoff_at_utc": kickoff.get("kickoff_at_utc"),
+        }
+        bundle_status = "BUNDLE_AVAILABLE"
+    empty = {
+        "status": "NOT_SUPPLIED",
+        "binding_status": "NOT_CHECKED",
+        "contract_version": None,
+        "feature_eligible": False,
+        "binding": None,
+        "payload": None,
+        "payload_sha256": None,
+        "validation_errors": [],
+    }
+    payload = {
+        "schema_version": "openfooty-prediction-feature-bundle-v1",
+        "request_correlation_id": request_id,
+        "generated_at_utc": data_response["generated_at_utc"],
+        "response_status": data_response["response_status"],
+        "bundle_status": bundle_status,
+        "fixture_identity": identity,
+        "contracts": {
+            name: dict(empty)
+            for name in (
+                "strength_of_schedule",
+                "standings_reconstruction",
+                "official_standings_comparison",
+                "table_ranking",
+            )
+        },
+    }
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+    payload["bundle_sha256"] = hashlib.sha256(canonical).hexdigest()
+    return payload
 
 
 def request():
@@ -147,6 +198,10 @@ class OpenFootyClientTests(unittest.TestCase):
             v2_payload = v2_data_payload()
             v2_payload["request_correlation_id"] = request_id
             bundle.writestr("prediction_data_response_v2.json", json.dumps(v2_payload))
+            bundle.writestr(
+                "prediction_feature_contract_bundle_v1.json",
+                json.dumps(feature_bundle_payload(v2_payload, request_id)),
+            )
 
         class Response:
             def __init__(self, body=None, content=b""):
@@ -184,6 +239,14 @@ class OpenFootyClientTests(unittest.TestCase):
         self.assertEqual(result["data_response"]["request_correlation_id"], request_id)
         self.assertEqual(result["data_response_v1"]["contract_version"], "openfooty-prediction-data-v1")
         self.assertEqual(result["data_response_v1"]["request_id"], request_id)
+        self.assertEqual(result["feature_bundle"]["request_correlation_id"], request_id)
+        self.assertEqual(
+            result["feature_bundle"]["bundle_status"], "BUNDLE_AVAILABLE"
+        )
+        self.assertEqual(set(result["feature_contracts"]), {
+            "strength_of_schedule", "standings_reconstruction",
+            "official_standings_comparison", "table_ranking",
+        })
         self.assertFalse(result["preflight_response"]["prediction_ready"])
         self.assertEqual(result["workflow_run"]["id"], 123)
 
@@ -218,6 +281,10 @@ class OpenFootyClientTests(unittest.TestCase):
             bundle.writestr("prediction_request_response.json", json.dumps(preflight))
             bundle.writestr("prediction_data_response.json", json.dumps(data_payload_v1))
             bundle.writestr("prediction_data_response_v2.json", json.dumps(invalid_v2_payload))
+            bundle.writestr(
+                "prediction_feature_contract_bundle_v1.json",
+                json.dumps(feature_bundle_payload(invalid_v2_payload, request_id)),
+            )
 
         class Response:
             status_code = 200
