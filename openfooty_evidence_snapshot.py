@@ -173,6 +173,8 @@ def build_openfooty_evidence_snapshot(
             "home_team_id": fixture.get("home_team_id"),
             "away_team_id": fixture.get("away_team_id"),
             "kickoff_at_utc": fixture.get("starting_at"),
+            "source_id": (fixture.get("source_identity") or {}).get("source_id"),
+            "source_fixture_id": (fixture.get("source_identity") or {}).get("source_fixture_id"),
         }
     validated_feature_bundle = None
     bundle_blockers: list[str] = []

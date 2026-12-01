@@ -85,7 +85,9 @@
         "season_id",
         "home_team_id",
         "away_team_id",
-        "kickoff_at_utc"
+        "kickoff_at_utc",
+        "source_id",
+        "source_fixture_id"
       ],
       "properties": {
         "fixture_id": {
@@ -124,6 +126,18 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_fixture_id": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

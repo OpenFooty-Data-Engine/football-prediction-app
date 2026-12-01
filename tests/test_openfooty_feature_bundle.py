@@ -19,6 +19,7 @@ def bundle_for_response(response):
     if response.get("response_status") == "DATA_AVAILABLE" and isinstance(fixture, dict):
         canonical = fixture.get("canonical_identity") or {}
         kickoff = fixture.get("kickoff") or {}
+        source = fixture.get("source_identity") or {}
         identity = {
             "fixture_id": canonical.get("fixture_id"),
             "competition_id": fixture.get("competition_id"),
@@ -26,6 +27,8 @@ def bundle_for_response(response):
             "home_team_id": canonical.get("home_team_id"),
             "away_team_id": canonical.get("away_team_id"),
             "kickoff_at_utc": kickoff.get("kickoff_at_utc"),
+            "source_id": source.get("source_id"),
+            "source_fixture_id": source.get("source_fixture_id"),
         }
         status = "BUNDLE_AVAILABLE"
     entry = {
@@ -71,6 +74,8 @@ def expected_identity(response):
         "home_team_id": canonical["home_team_id"],
         "away_team_id": canonical["away_team_id"],
         "kickoff_at_utc": kickoff["kickoff_at_utc"],
+        "source_id": response["fixture"]["source_identity"]["source_id"],
+        "source_fixture_id": response["fixture"]["source_identity"]["source_fixture_id"],
     }
 
 
