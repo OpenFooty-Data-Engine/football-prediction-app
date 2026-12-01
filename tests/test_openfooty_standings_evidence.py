@@ -21,7 +21,7 @@ def sample():
             {"team_id":"A","team_name":"Alpha","overall":stats(1,1,0,0,2,0,1),"home":stats(1,1,0,0,2,0,1),"away":stats(),"points_before_deductions":None,"points_after_explicit_deductions":None,"points":None,"deduction_status":"NOT_EVALUATED_RULES_UNVERIFIED","table_position":None,"ranking_status":"NOT_RANKED_OFFICIAL_TIE_BREAK_EVIDENCE_REQUIRED","opponent_strength":None,"opponent_strength_status":"NOT_COMPUTED"},
             {"team_id":"B","team_name":"Beta","overall":stats(1,0,0,1,0,2,0),"home":stats(),"away":stats(1,0,0,1,0,2,0),"points_before_deductions":None,"points_after_explicit_deductions":None,"points":None,"deduction_status":"NOT_EVALUATED_RULES_UNVERIFIED","table_position":None,"ranking_status":"NOT_RANKED_OFFICIAL_TIE_BREAK_EVIDENCE_REQUIRED","opponent_strength":None,"opponent_strength_status":"NOT_COMPUTED"}
         ],
-        "points_system_status":"UNVERIFIED","points_system_evidence_ref":None,
+        "points_system_status":"UNVERIFIED","points_system_evidence_ref":None,"points_system":None,
         "event_coverage_status":"UNKNOWN","result_coverage_status":"UNKNOWN","result_coverage_evidence_ref":None,
         "applied_events":[],"excluded_events":[],"table_ranking_status":"NOT_APPLIED_OFFICIAL_COMPETITION_RULE_REQUIRED",
         "opponent_strength_status":"NOT_COMPUTED_REQUIRES_COMPLETE_VALIDATED_TABLE",
