@@ -21,7 +21,8 @@ the agreed chronological 60/40 form calculation.
 - Incomplete ten-match windows retain null weighted features; incomplete venue
   samples remain explicit.
 - Raw evidence is preserved. OpenLigaDB `After90Minutes` scores require
-  model-feature score provenance; any correction must carry its ID, basis,
+  model-feature score provenance; other providers currently supply normalized
+  `provider_final` scores only. Any correction must carry its ID, basis,
   source URLs, verification timestamp and available source hash/license. The app
   checks that verification predates target kickoff and that any supplied
   regulation score matches the home/away-oriented goals.
