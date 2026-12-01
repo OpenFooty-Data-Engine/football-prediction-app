@@ -4452,7 +4452,8 @@ try:
                     "prediction_execution_enabled": False,
                     "ledger_write_performed": False,
                 }
-        openfooty_prediction_gate = assess_openfooty_prediction_action(            fixture_provider=(
+        openfooty_prediction_gate = assess_openfooty_prediction_action(
+            fixture_provider=(
                 selected_fixture_provider
                 or (prediction_fixture or {}).get("source_provider")
             ),
