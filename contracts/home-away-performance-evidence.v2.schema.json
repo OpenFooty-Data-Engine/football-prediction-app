@@ -1,0 +1,681 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/home-away-performance-evidence.v2.schema.json",
+  "title": "OpenFooty home/away performance evidence v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "feature_version",
+    "target_fixture",
+    "history_policy",
+    "home_team",
+    "away_team"
+  ],
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence_role",
+        "source_id",
+        "source_record_id",
+        "record_hash",
+        "source_url",
+        "retrieved_at_utc"
+      ],
+      "properties": {
+        "evidence_role": {
+          "enum": [
+            "fixture",
+            "result",
+            "team_statistics",
+            "model_feature_score"
+          ]
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_record_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "retrieved_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "parser_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "payload_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^([a-f0-9]{64})?$"
+        },
+        "validation_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "raw_evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_updated_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match_count",
+        "points",
+        "points_rate",
+        "goals_for",
+        "goals_against",
+        "goal_difference"
+      ],
+      "properties": {
+        "match_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "points_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "goals_for": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_against": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goal_difference": {
+          "type": "integer"
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match_count",
+        "form",
+        "points",
+        "points_rate",
+        "goals_for",
+        "goals_against",
+        "goals_for_per_match",
+        "goals_against_per_match",
+        "goal_difference_per_match"
+      ],
+      "properties": {
+        "match_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "form": {
+          "type": "string",
+          "pattern": "^[WDL]{1,5}$"
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "points_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "goals_for": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_against": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_for_per_match": {
+          "type": "number",
+          "minimum": 0
+        },
+        "goals_against_per_match": {
+          "type": "number",
+          "minimum": 0
+        },
+        "goal_difference_per_match": {
+          "type": "number"
+        }
+      }
+    },
+    "weighted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "latest_five_weight",
+        "preceding_five_weight",
+        "weighted_points_rate",
+        "weighted_goals_for_per_match",
+        "weighted_goals_against_per_match",
+        "weighted_goal_difference_per_match"
+      ],
+      "properties": {
+        "latest_five_weight": {
+          "const": 0.6
+        },
+        "preceding_five_weight": {
+          "const": 0.4
+        },
+        "weighted_points_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "weighted_goals_for_per_match": {
+          "type": "number",
+          "minimum": 0
+        },
+        "weighted_goals_against_per_match": {
+          "type": "number",
+          "minimum": 0
+        },
+        "weighted_goal_difference_per_match": {
+          "type": "number"
+        }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_fixture_id",
+        "competition_id",
+        "season_id",
+        "kickoff_at_utc",
+        "venue",
+        "canonical_opponent_id",
+        "goals_for",
+        "goals_against",
+        "score_semantics",
+        "score_correction",
+        "outcome",
+        "points",
+        "source_provenance"
+      ],
+      "properties": {
+        "source_fixture_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "competition_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "season_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kickoff_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "venue": {
+          "enum": [
+            "home",
+            "away"
+          ]
+        },
+        "canonical_opponent_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "goals_for": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_against": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "enum": [
+            "W",
+            "D",
+            "L"
+          ]
+        },
+        "points": {
+          "enum": [
+            0,
+            1,
+            3
+          ]
+        },
+        "source_provenance": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/provenance"
+          }
+        },
+        "score_semantics": {
+          "enum": [
+            "provider_final",
+            "After90Minutes"
+          ]
+        },
+        "score_correction": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/scoreCorrection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "team": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_team_id",
+        "target_role",
+        "profile_version",
+        "history_match_count",
+        "history_complete",
+        "matches",
+        "home_venue",
+        "away_venue",
+        "form_last_10",
+        "latest_five",
+        "preceding_five",
+        "weighted_features",
+        "quality_flags"
+      ],
+      "properties": {
+        "canonical_team_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_role": {
+          "enum": [
+            "home",
+            "away"
+          ]
+        },
+        "profile_version": {
+          "const": "openfooty-canonical-team-history-profile-v1"
+        },
+        "history_match_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "history_complete": {
+          "type": "boolean"
+        },
+        "matches": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/match"
+          }
+        },
+        "home_venue": {
+          "$ref": "#/$defs/summary"
+        },
+        "away_venue": {
+          "$ref": "#/$defs/summary"
+        },
+        "form_last_10": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[WDL]*$"
+        },
+        "latest_five": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/component"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preceding_five": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/component"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weighted_features": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/weighted"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quality_flags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "scoreCorrection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "correction_id",
+        "basis",
+        "source_urls",
+        "verified_at_utc"
+      ],
+      "properties": {
+        "correction_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_urls": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "source_blob_sha": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "source_match_number": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "verified_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "openfootball_kickoff_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "openfootball_utc_offset": {
+          "type": "string"
+        },
+        "regulation_score": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "half_time_score": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "extra_time_score": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "penalty_shootout_score": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "openligadb_result_kind_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "openligadb_unknown_result_semantics": {
+          "type": "string"
+        },
+        "openligadb_unknown_result_scores": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "resolved_quality_flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "feature_version": {
+      "const": "home-away-performance-evidence-v2"
+    },
+    "target_fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_fixture_id",
+        "source_id",
+        "source_fixture_id",
+        "source_record_hash",
+        "source_url",
+        "retrieved_at_utc",
+        "competition_id",
+        "season_id",
+        "kickoff_at_utc",
+        "canonical_home_team_id",
+        "canonical_away_team_id"
+      ],
+      "properties": {
+        "canonical_fixture_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_fixture_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_record_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "retrieved_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "competition_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "season_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kickoff_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "canonical_home_team_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "canonical_away_team_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_updated_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "history_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current_season_id",
+        "previous_season_id",
+        "history_season_ids",
+        "history_window",
+        "latest_five_weight",
+        "preceding_five_weight",
+        "same_competition_only",
+        "as_of_target_kickoff_only",
+        "missing_data_policy",
+        "model_score_computed"
+      ],
+      "properties": {
+        "current_season_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "previous_season_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "history_season_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "history_window": {
+          "const": 10
+        },
+        "latest_five_weight": {
+          "const": 0.6
+        },
+        "preceding_five_weight": {
+          "const": 0.4
+        },
+        "same_competition_only": {
+          "const": true
+        },
+        "as_of_target_kickoff_only": {
+          "const": true
+        },
+        "missing_data_policy": {
+          "const": "preserve incomplete history and empty venue samples; no imputation"
+        },
+        "model_score_computed": {
+          "const": false
+        }
+      }
+    },
+    "home_team": {
+      "$ref": "#/$defs/team"
+    },
+    "away_team": {
+      "$ref": "#/$defs/team"
+    }
+  }
+}
