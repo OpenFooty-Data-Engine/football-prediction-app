@@ -9,9 +9,14 @@ The selected v2 response still binds to its own `source_identity.source_id` and 
 ## Exact binding requirements
 - SoS target `source_id`, `source_record_id`, `record_hash`, source competition/season IDs and explicit UTC kickoff match one registry source record exactly.
 - Selected v2 `source_identity` source ID and fixture ID and selected UTC kickoff match the other registry source record exactly.
-- Registry approval requires two different source namespaces, exact UTC kickoff equality, evidence references, reviewer, review timestamp and canonical fixture UUID.
+- Registry approval requires two different source namespaces, exact UTC kickoff equality, evidence references, two distinct reviewers, review timestamp and canonical fixture UUID.
 - Canonical fixture UUID, competition, season and ordered home/away canonical team UUIDs must exactly match the selected fixture.
 - Candidate, blocked, stale/missing registry, duplicate, hash mismatch, source mismatch or tuple mismatch remains ineligible.
 
 ## Safety
 This consumer only validates. It performs no provider collection, writes, canonical ID creation, approvals, prediction or training. It does not assess freshness, nor does it claim the existing stale 11footy snapshot is usable. The return value explicitly reports `feature_eligible: false` and `freshness_assessed: false`; a later integrated gate must combine this result with freshness and competition/season approval.
+
+
+## Review-control alignment
+
+The app requires two distinct reviewer identities for any approved canonical fixture link, matching the engine contract and the project's two-person canonical identity review control. One reviewer or duplicate reviewer identities remain invalid. The app does not create approvals.

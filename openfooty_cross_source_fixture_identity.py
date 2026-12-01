@@ -8,9 +8,13 @@ cross-source link.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from uuid import UUID
+
+from jsonschema import Draft202012Validator, FormatChecker
 
 REGISTRY_VERSION = "openfooty-cross-source-fixture-identity-v1"
 
@@ -69,6 +73,19 @@ def _source(row: Any, field: str) -> dict[str, Any]:
 def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(registry, Mapping) or registry.get("registry_version") != REGISTRY_VERSION:
         raise OpenFootyCrossSourceFixtureIdentityError("unsupported cross-source identity registry")
+    schema_path = (
+        Path(__file__).resolve().parent
+        / "contracts"
+        / "cross-source-fixture-identity.v1.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    errors = list(Draft202012Validator(
+        schema, format_checker=FormatChecker()
+    ).iter_errors(dict(registry)))
+    if errors:
+        raise OpenFootyCrossSourceFixtureIdentityError(
+            f"cross-source identity schema validation failed: {errors[0].message}"
+        )
     _utc(registry.get("generated_at_utc"), "generated_at_utc")
     links = registry.get("links")
     if not isinstance(links, list):
@@ -107,7 +124,7 @@ def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any])
         if decision == "KICKOFF_UNVERIFIABLE" and ka is not None and kb is not None:
             raise OpenFootyCrossSourceFixtureIdentityError(f"{field} kickoff is verifiable")
         canonical_fixture_id = link.get("canonical_fixture_id")
-        reviewer, reviewed_at = link.get("reviewer_id"), link.get("reviewed_at_utc")
+        reviewers, reviewed_at = link.get("reviewer_ids"), link.get("reviewed_at_utc")
         evidence = link.get("evidence_refs")
         if not isinstance(evidence, list) or any(not isinstance(x, str) or not x.strip() for x in evidence):
             raise OpenFootyCrossSourceFixtureIdentityError(f"{field}.evidence_refs must be an array of non-empty strings")
@@ -118,11 +135,19 @@ def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any])
             if canonical_fixture_id in canonical_ids:
                 raise OpenFootyCrossSourceFixtureIdentityError("duplicate approved canonical fixture ID")
             canonical_ids.add(canonical_fixture_id)
-            if not evidence or not isinstance(reviewer, str) or not reviewer.strip():
-                raise OpenFootyCrossSourceFixtureIdentityError(f"{field} approval requires evidence and reviewer")
+            if (
+                not evidence
+                or not isinstance(reviewers, list)
+                or len(reviewers) < 2
+                or any(not isinstance(item, str) or not item.strip() for item in reviewers)
+                or len(set(reviewers)) != len(reviewers)
+            ):
+                raise OpenFootyCrossSourceFixtureIdentityError(
+                    f"{field} approval requires evidence and two distinct reviewers"
+                )
             _utc(reviewed_at, f"{field}.reviewed_at_utc")
             approved += 1
-        elif canonical_fixture_id is not None or reviewer is not None or reviewed_at is not None:
+        elif canonical_fixture_id is not None or reviewers is not None or reviewed_at is not None:
             raise OpenFootyCrossSourceFixtureIdentityError(f"{field} unapproved link cannot carry canonical ID or review metadata")
         if status == "candidate" and decision != "EXACT_UTC_MATCH":
             raise OpenFootyCrossSourceFixtureIdentityError(f"{field} candidate requires exact kickoff")

@@ -38,7 +38,7 @@ def registry(status="approved", decision="EXACT_UTC_MATCH"):
             "identity_status": status,
             "canonical_fixture_id": FIXTURE if status == "approved" else None,
             "evidence_refs": ["artifact:11footy", "artifact:openfootball"] if status == "approved" else [],
-            "reviewer_id": "reviewer" if status == "approved" else None,
+            "reviewer_ids": ["reviewer-one", "reviewer-two"] if status == "approved" else None,
             "reviewed_at_utc": "2026-12-02T11:00:00Z" if status == "approved" else None,
         }],
     }
@@ -120,3 +120,16 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_approved_link_requires_two_distinct_reviewers(self):
+        value = registry()
+        value["links"][0]["reviewer_ids"] = ["reviewer-one"]
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "two distinct reviewers"):
+            validate_cross_source_fixture_identity_registry(value)
+
+    def test_duplicate_reviewer_identity_is_rejected(self):
+        value = registry()
+        value["links"][0]["reviewer_ids"] = ["reviewer-one", "reviewer-one"]
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "two distinct reviewers"):
+            validate_cross_source_fixture_identity_registry(value)
