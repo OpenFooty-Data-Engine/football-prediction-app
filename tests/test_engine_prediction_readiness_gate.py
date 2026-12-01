@@ -57,7 +57,7 @@ def inputs(global_ready=True, row_ready=True, mapping_status="approved"):
             "engine_season_id": ENGINE_SEASON,
             "decision_status": mapping_status,
             "evidence_refs": ["audit:approved-evidence"],
-            "reviewer": "reviewer",
+            "reviewer_ids": ["reviewer-one", "reviewer-two"],
             "reviewed_at_utc": "2026-11-30T12:00:00Z",
         }],
     }
