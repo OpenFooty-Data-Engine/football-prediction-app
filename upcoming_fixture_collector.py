@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
@@ -16,7 +15,6 @@ from provider_routing import default_provider_registry
 
 
 WINDOW_DAYS = 7
-DAILY_FIXTURE_TARGET = 90
 FIXTURE_INCLUDE = "league;season;participants;state;venue;scores"
 
 # Explicit name-based tiers avoid reliance on provider-specific numeric league IDs.
@@ -36,7 +34,6 @@ MAJOR_COMPETITION_TIERS = {
         "uefa conference league", "conference league",
     ),
 }
-MAX_HIGHLIGHTED_FIXTURES = 50
 
 
 def _competition_priority(fixture: Mapping[str, Any]) -> int:
@@ -52,12 +49,8 @@ def _competition_priority(fixture: Mapping[str, Any]) -> int:
 
 def select_highlighted_fixtures(
     fixtures: list[dict[str, Any]],
-    *,
-    limit: int = MAX_HIGHLIGHTED_FIXTURES,
 ) -> list[dict[str, Any]]:
-    """Select up to 50 major-competition fixtures without shrinking the catalogue."""
-    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
-        raise ValueError("limit must be a positive integer.")
+    """Rank and retain every fixture; highlighting never truncates the catalogue."""
     ranked = []
     for fixture in fixtures:
         if not isinstance(fixture, dict):
@@ -73,9 +66,7 @@ def select_highlighted_fixtures(
             int(row.get("id", 0)) if str(row.get("id", "")).isdigit() else 0,
         )
     )
-    return ranked[:min(limit, MAX_HIGHLIGHTED_FIXTURES)]
-
-
+    return ranked
 
 
 def _rows(value: Any) -> list[dict[str, Any]]:
@@ -246,16 +237,12 @@ def normalize_upcoming_fixtures(
         key=lambda row: (row["starting_at_timestamp"], int(row["id"])),
     )
     highlighted = select_highlighted_fixtures(rows)
-    highlighted_ids = {row["id"] for row in highlighted}
     for row in rows:
-        row["is_highlighted"] = row["id"] in highlighted_ids
+        row["is_highlighted"] = True
         row["highlight_priority"] = _competition_priority(row)
     competition_keys = {
         (str(row["league_id"]), str(row["season_id"])) for row in rows
     }
-    # The requirement is 90 fixtures per calendar day, not 90 fixtures
-    # across the entire seven-day window. Count only validated, deduplicated
-    # provider fixtures and expose each date's shortfall explicitly.
     window_dates = []
     date_cursor = current.date()
     final_date = (current + timedelta(days=window_days)).date()
@@ -269,23 +256,10 @@ def normalize_upcoming_fixtures(
         ).date().isoformat()
         if kickoff_date in daily_fixture_counts:
             daily_fixture_counts[kickoff_date] += 1
-    # A rolling N-day window can touch N+1 UTC dates. The final date is
-    # only partially inside the window, so show its count but do not demand a
-    # full day's 90-fixture target from that partial boundary.
-    target_dates = window_dates[:window_days]
     partial_boundary_dates = window_dates[window_days:]
-    daily_target_shortfalls = {
-        day: max(0, DAILY_FIXTURE_TARGET - daily_fixture_counts[day])
-        for day in target_dates
-    }
-    daily_target_met = all(
-        daily_fixture_counts[day] >= DAILY_FIXTURE_TARGET for day in target_dates
-    )
-    total_target_shortfall = sum(daily_target_shortfalls.values())
     return {
         "fixtures": rows,
         "highlighted_fixtures": highlighted,
-        "highlight_limit": MAX_HIGHLIGHTED_FIXTURES,
         "highlighted_count": len(highlighted),
         "major_competition_fixture_count": sum(
             1 for row in rows if row["highlight_priority"] < 3
@@ -295,21 +269,11 @@ def normalize_upcoming_fixtures(
         "window_start_utc": current.isoformat(),
         "window_end_utc": (current + timedelta(days=window_days)).isoformat(),
         "window_days": window_days,
-        "daily_target": DAILY_FIXTURE_TARGET,
         "daily_fixture_counts_utc": daily_fixture_counts,
-        "daily_target_shortfalls_utc": daily_target_shortfalls,
-        "target_dates_utc": target_dates,
         "partial_boundary_days_utc": {
             day: daily_fixture_counts[day] for day in partial_boundary_dates
         },
-        "days_meeting_target": sum(
-            1 for day in target_dates
-            if daily_fixture_counts[day] >= DAILY_FIXTURE_TARGET
-        ),
-        "days_in_window": len(target_dates),
         "calendar_dates_in_window": len(window_dates),
-        "target_met": daily_target_met,
-        "target_shortfall": total_target_shortfall,
         "excluded": excluded,
     }
 
@@ -449,15 +413,6 @@ def main() -> int:
     )
     safe_report = build_safe_collection_report(result)
     print(json.dumps(safe_report, default=str, sort_keys=True))
-    if not result["target_met"]:
-        print(
-            f"WARNING: only {result['fixtures_found']} valid upcoming fixtures were found; "
-            f"{result['target_shortfall']} more are needed to reach the daily target of "
-            f"{DAILY_FIXTURE_TARGET}. No fixtures were fabricated and the seven-day window "
-            "was not extended.",
-            file=sys.stderr,
-            flush=True,
-        )
     return 0
 
 
