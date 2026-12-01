@@ -2,6 +2,11 @@ name: P12 app canonical scope export
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/p12-app-canonical-scope-export.yml"
 
 permissions:
   contents: read
