@@ -1,7 +1,7 @@
 # Competition readiness audit
 
-Generated: 2026-12-01T09:07:25.733492+00:00
-Source crosswalk audit: 2026-12-01T09:07:25.513445+00:00
+Generated: 2026-12-01T09:10:39.558419+00:00
+Source crosswalk audit: 2026-12-01T09:10:39.294960+00:00
 
 | Status | Competition-seasons |
 |---|---:|
