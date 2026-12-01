@@ -313,7 +313,7 @@ def main() -> int:
         database_url or "",
         window_days=int(os.getenv("FREE_FIXTURE_WINDOW_DAYS", "7")),
         max_age_hours=int(os.getenv("FREE_FIXTURE_WINDOW_MAX_AGE_HOURS", "24")),
-        snapshot_limit=int(os.getenv("FREE_FIXTURE_WINDOW_SNAPSHOT_LIMIT", "5")),
+        snapshot_limit=int(os.getenv("FREE_FIXTURE_WINDOW_SNAPSHOT_LIMIT", "1000")),
         highlightly_use_allowed=(
             os.getenv("FREE_FIXTURE_TERMS_ACK_HIGHLIGHTLY", "").casefold() in {"1", "true", "yes", "on"}
             and os.getenv("HIGHLIGHTLY_NON_BETTING_USE_CONFIRMED", "").casefold() in {"1", "true", "yes", "on"}
