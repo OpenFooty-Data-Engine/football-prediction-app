@@ -20,6 +20,11 @@ from openfooty_official_standings_comparison import validate_official_standings_
 from openfooty_standings_evidence import validate_openfooty_standings_evidence
 from openfooty_strength_of_schedule import adapt_openfooty_strength_of_schedule_feature
 from openfooty_table_ranking import validate_openfooty_table_ranking
+from openfooty_feature_bundle import (
+    OpenFootyFeatureBundleError,
+    feature_contract_payloads,
+    validate_openfooty_feature_bundle,
+)
 
 
 class OpenFootyEvidenceSnapshotError(ValueError):
@@ -111,6 +116,7 @@ def build_openfooty_evidence_snapshot(
     selected_fixture_id: str,
     captured_at_utc: str,
     feature_contracts: Mapping[str, Any] | None = None,
+    feature_bundle: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a deterministic evidence snapshot without producing a prediction."""
     if not isinstance(payload, Mapping):
@@ -158,9 +164,49 @@ def build_openfooty_evidence_snapshot(
         }
         feature_snapshot = None
 
+    expected_bundle_identity = None
+    if response_available and isinstance(fixture, Mapping):
+        expected_bundle_identity = {
+            "fixture_id": fixture.get("fixture_id"),
+            "competition_id": fixture.get("competition_id"),
+            "season_id": fixture.get("season_id"),
+            "home_team_id": fixture.get("home_team_id"),
+            "away_team_id": fixture.get("away_team_id"),
+            "kickoff_at_utc": fixture.get("starting_at"),
+        }
+    validated_feature_bundle = None
+    bundle_blockers: list[str] = []
+    if feature_bundle is None:
+        bundle_blockers.append("feature_bundle_not_supplied")
+    else:
+        try:
+            validated_feature_bundle = validate_openfooty_feature_bundle(
+                feature_bundle,
+                expected_request_id=expected_request_id,
+                expected_fixture_identity=expected_bundle_identity,
+            )
+        except OpenFootyFeatureBundleError:
+            bundle_blockers.append("feature_bundle_invalid_or_mismatched")
+    if feature_contracts is None and validated_feature_bundle is not None:
+        feature_contracts = feature_contract_payloads(validated_feature_bundle)
     optional_contracts, optional_blockers = _optional_contracts(
         feature_contracts, fixture if response_available else None
     )
+    if validated_feature_bundle is not None:
+        for name, entry in validated_feature_bundle["contracts"].items():
+            bundle_status = entry["status"]
+            optional_contracts[name]["bundle_status"] = bundle_status
+            optional_contracts[name]["bundle_binding_status"] = entry["binding_status"]
+            optional_contracts[name]["bundle_validation_errors"] = entry["validation_errors"]
+            optional_contracts[name]["feature_eligible"] = (
+                entry["feature_eligible"] is True
+                and optional_contracts[name]["status"] == "VALIDATED_CONTEXT_ONLY"
+            )
+            if bundle_status != "VALIDATED":
+                optional_contracts[name]["status"] = bundle_status
+                optional_blockers.append(
+                    f"{name}_bundle_{bundle_status.lower()}"
+                )
     score_fields = {
         side: {field: None for field in MODEL_SCORE_FIELDS}
         for side in ("home", "away")
@@ -211,6 +257,11 @@ def build_openfooty_evidence_snapshot(
         },
         "embedded_player_availability": availability_evidence,
         "optional_contracts": optional_contracts,
+        "feature_bundle": (
+            dict(validated_feature_bundle)
+            if validated_feature_bundle is not None
+            else {"status": "INVALID_OR_MISSING"}
+        ),
     }
     snapshot = {
         "schema_version": "openfooty-model-evidence-snapshot-v1",
@@ -227,7 +278,7 @@ def build_openfooty_evidence_snapshot(
         "component_readiness": readiness,
         "component_scores": score_fields,
         "source_evidence": source_evidence,
-        "blockers": sorted(set(optional_blockers)),
+        "blockers": sorted(set(optional_blockers + bundle_blockers)),
         "prediction_action_ready": False,
         "prediction_execution_enabled": False,
         "prediction_executed": False,
