@@ -104,7 +104,7 @@ jobs:
           PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
           FREE_FIXTURE_WINDOW_DAYS: "7"
           FREE_FIXTURE_WINDOW_MAX_AGE_HOURS: "24"
-          FREE_FIXTURE_WINDOW_SNAPSHOT_LIMIT: "5"
+          FREE_FIXTURE_WINDOW_SNAPSHOT_LIMIT: "1000"
         run: |
           set -euo pipefail
           mkdir -p reports/free_fixture_window_coverage/archive
