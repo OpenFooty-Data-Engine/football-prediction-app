@@ -1,0 +1,57 @@
+# P12.1 — app-to-engine competition/season crosswalk evidence review
+
+## Database export completed
+
+The manual read-only GitHub Actions export succeeded.
+
+- Workflow run: [#46771807843](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46771807843)
+- Artifact ID: `15553431176`
+- Artifact: `app-canonical-scope-evidence-export-46771807843`
+- Export generated: `2026-12-01T23:39:38.337247Z`
+- Export JSON SHA-256: `77cb8a86bb7b2fda949463cc17951e12b29f7243bc60a9d5ed131b4a55fa7375`
+- Transaction mode: `READ_ONLY_TRANSACTION`
+- Database writes: 0; provider requests: 0.
+
+Exact export counts: **4 leagues, 7 seasons, 168 provider entity links and 3 approval-audit rows**.
+
+## Exact app repository IDs
+
+| Competition | App repository ID | Season | App repository season ID |
+|---|---|---|---|
+| Premier League | `sportmonks:8` | 2025/26 | `sportmonks:25583` |
+| Premier League | `sportmonks:8` | 2026/27 | `sportmonks:28083` |
+| La Liga | `sportmonks:564` | 2025/26 | `sportmonks:25659` |
+| La Liga | `sportmonks:564` | 2026/27 | `sportmonks:27965` |
+| Serie A | `sportmonks:384` | 2025/26 | `sportmonks:25533` |
+| Serie A | `sportmonks:384` | 2026/27 | `sportmonks:27895` |
+| La Liga 2 | `sportmonks:567` | 2026/27 | `sportmonks:28479` |
+
+These are preserved as repository IDs exactly as stored. They are provider-shaped Sportmonks IDs, not renamed as app-owned canonical IDs.
+
+## Candidate crosswalk prepared
+
+The engine's official competition source catalogue contains these current-season candidate IDs:
+- Premier League: `eng-pl` / `eng-pl:2026-27`
+- La Liga: `es-laliga` / `es-laliga:2026-27`
+- Serie A: `it-serie-a` / `it-serie-a:2026-27`
+
+The catalogue's decision is `official_membership_evidence_candidates_only`. Based on this and the exact app repository records, a separate review queue has been prepared with **3 competition candidates and 3 2026/27 season candidates**. It does not change the approved crosswalk config.
+
+## Why no mapping is approved
+
+The export contains only three legacy approval-audit rows:
+- API-Football league `39` → app repository league `sportmonks:8`
+- API-Football league `140` → app repository league `sportmonks:564`
+- API-Football league `135` → app repository league `sportmonks:384`
+
+Each audit reason explicitly says competition-only. The audit table contains no reviewer identity, so none proves two-person review. There are **zero season approval-audit rows**. Sportmonks self-links and OpenScores links also have no approval audit.
+
+Consequently:
+- 3 competition mappings and 3 season mappings remain candidates only.
+- La Liga 2 remains unmapped because no matching engine competition scope exists in the retained catalogue.
+- All three 2025/26 app seasons remain unmapped because the inspected engine scope catalogue has no 2025/26 season rows.
+- The approved app crosswalk remains empty. No names, season labels, dates or provider IDs were used to silently approve a mapping.
+
+## Next gate
+
+Two distinct reviewers must review each candidate with retained evidence before an approved mapping is added to `config/app_engine_competition_season_crosswalk.v1.json`. Until then, standings and SoS feature scope remains unverified and ineligible.
