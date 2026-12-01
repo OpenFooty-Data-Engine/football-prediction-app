@@ -188,10 +188,6 @@ class OpenFootyFeatureBundleTests(unittest.TestCase):
             )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_bundle_validator_rejects_invalid_embedded_cross_source_registry(self):
         response = v2_payload()
         bundle = bundle_for_response(response)
@@ -207,3 +203,8 @@ if __name__ == "__main__":
                 expected_request_id=REQUEST_ID,
                 expected_fixture_identity=expected_identity(response),
             )
+
+
+if __name__ == "__main__":
+    unittest.main()
+
