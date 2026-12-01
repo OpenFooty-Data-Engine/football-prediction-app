@@ -36,6 +36,20 @@ class AppEngineCrosswalkCandidateTests(unittest.TestCase):
             self.assertEqual(row["reviewer_ids"], [])
             self.assertIsNone(row["reviewed_at_utc"])
 
+    def test_candidates_reference_exact_engine_scope_catalogue_rows(self):
+        reference = self.candidates["engine_scope_catalogue_reference"]
+        self.assertEqual(reference["competition_season_rows"], 8)
+        self.assertEqual(reference["prediction_ready_rows"], 0)
+        rows = {row["competition_id"]: row for row in reference["relevant_rows"]}
+        self.assertEqual(rows["eng-pl"]["season_id"], "eng-pl:2026-27")
+        self.assertEqual(rows["es-laliga"]["season_id"], "es-laliga:2026-27")
+        self.assertEqual(rows["it-serie-a"]["season_id"], "it-serie-a:2026-27")
+        self.assertTrue(all(
+            row["app_join_status"] == "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK"
+            and row["prediction_ready"] is False
+            for row in rows.values()
+        ))
+
     def test_legacy_audit_rows_are_not_two_person_approval(self):
         for row in self.candidates["competition_candidates"]:
             self.assertEqual(row["legacy_audit_reviewer_identity_status"], "NOT_RECORDED")

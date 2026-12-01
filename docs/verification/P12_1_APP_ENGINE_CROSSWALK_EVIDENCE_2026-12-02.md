@@ -30,12 +30,12 @@ These are preserved as repository IDs exactly as stored. They are provider-shape
 
 ## Candidate crosswalk prepared
 
-The engine's official competition source catalogue contains these current-season candidate IDs:
+The retained engine scope catalogue (`config/engine_competition_season_scope_catalogue_2026-12-01.json`) independently lists 8 competition-season rows, but **0/8 are prediction-ready** and every app join is explicitly `NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK`. It provides these exact current-season candidate IDs:
 - Premier League: `eng-pl` / `eng-pl:2026-27`
 - La Liga: `es-laliga` / `es-laliga:2026-27`
 - Serie A: `it-serie-a` / `it-serie-a:2026-27`
 
-The catalogue's decision is `official_membership_evidence_candidates_only`. Based on this and the exact app repository records, a separate review queue has been prepared with **3 competition candidates and 3 2026/27 season candidates**. It does not change the approved crosswalk config.
+The engine source catalogue decision is `official_membership_evidence_candidates_only`. Membership is confirmed for these three current scopes, but the engine catalogue records zero approved provider API links and no app join. Based on these scope rows and the exact app repository records, a separate review queue has been prepared with **3 competition candidates and 3 2026/27 season candidates**. It does not change the approved crosswalk config.
 
 ## Why no mapping is approved
 
