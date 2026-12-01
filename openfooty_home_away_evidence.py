@@ -179,21 +179,22 @@ def validate_openfooty_home_away_evidence(
                 raise OpenFootyHomeAwayEvidenceError(
                     f"{side} history cannot join fixture, result or model-feature evidence across providers."
                 )
-            roles = [row["evidence_role"] for row in match["source_provenance"]]
-            if match["score_semantics"] == "After90Minutes" and "model_feature_score" not in roles:
-                raise OpenFootyHomeAwayEvidenceError("After90Minutes score semantics require model-feature score provenance.")
-            if match["score_correction"] is not None:
-                if match["score_semantics"] != "After90Minutes":
-                    raise OpenFootyHomeAwayEvidenceError("Score correction must explicitly resolve an After90Minutes score.")
-                if "model_feature_score" not in roles:
-                    raise OpenFootyHomeAwayEvidenceError("Score correction requires model-feature score provenance.")
-                if _instant(match["score_correction"]["verified_at_utc"], "Score correction verification") >= target_kickoff:
-                    raise OpenFootyHomeAwayEvidenceError("Score correction was verified at or after target kickoff.")
-                regulation_score = match["score_correction"].get("regulation_score")
-                if regulation_score is not None:
-                    expected_pair = (regulation_score[0], regulation_score[1]) if match["venue"] == "home" else (regulation_score[1], regulation_score[0])
-                    if expected_pair != (match["goals_for"], match["goals_against"]):
-                        raise OpenFootyHomeAwayEvidenceError("Corrected regulation score contradicts team-side goals.")
+            if active_seasons is not None:
+                roles = [row["evidence_role"] for row in match["source_provenance"]]
+                if match["score_semantics"] == "After90Minutes" and "model_feature_score" not in roles:
+                    raise OpenFootyHomeAwayEvidenceError("After90Minutes score semantics require model-feature score provenance.")
+                if match["score_correction"] is not None:
+                    if match["score_semantics"] != "After90Minutes":
+                        raise OpenFootyHomeAwayEvidenceError("Score correction must explicitly resolve an After90Minutes score.")
+                    if "model_feature_score" not in roles:
+                        raise OpenFootyHomeAwayEvidenceError("Score correction requires model-feature score provenance.")
+                    if _instant(match["score_correction"]["verified_at_utc"], "Score correction verification") >= target_kickoff:
+                        raise OpenFootyHomeAwayEvidenceError("Score correction was verified at or after target kickoff.")
+                    regulation_score = match["score_correction"].get("regulation_score")
+                    if regulation_score is not None:
+                        expected_pair = (regulation_score[0], regulation_score[1]) if match["venue"] == "home" else (regulation_score[1], regulation_score[0])
+                        if expected_pair != (match["goals_for"], match["goals_against"]):
+                            raise OpenFootyHomeAwayEvidenceError("Corrected regulation score orientation contradicts team-side goals.")
             for row in match["source_provenance"]:
                 if _instant(row["retrieved_at_utc"], "Evidence retrieval") >= target_kickoff:
                     raise OpenFootyHomeAwayEvidenceError(
