@@ -43,7 +43,6 @@ def build_api_football_fixture_audit(
     client_factory: Callable[[], Any] = APIFootballClient,
     now: datetime | None = None,
     window_days: int = 7,
-    daily_target: int = 90,
     data_use_allowed: bool | None = None,  # Deprecated compatibility parameter; project authorization is recorded separately.
 ) -> dict[str, Any]:
     current = now or datetime.now(timezone.utc)
@@ -51,8 +50,6 @@ def build_api_football_fixture_audit(
         raise ValueError("now must be timezone-aware.")
     if not 1 <= int(window_days) <= 14:
         raise ValueError("window_days must be between 1 and 14.")
-    if int(daily_target) < 1:
-        raise ValueError("daily_target must be positive.")
 
     current = current.astimezone(timezone.utc)
     window_end = current + timedelta(days=window_days)
@@ -62,8 +59,7 @@ def build_api_football_fixture_audit(
         (first_date + timedelta(days=offset)).isoformat()
         for offset in range((last_date - first_date).days + 1)
     ]
-    target_dates = calendar_dates[:window_days]
-    partial_boundary_dates = calendar_dates[window_days:]
+    partial_boundary_dates = [calendar_dates[0], *calendar_dates[window_days:]]
     daily_counts = {day: 0 for day in calendar_dates}
     rejected = Counter()
     competition_counts: Counter[str] = Counter()
@@ -76,13 +72,8 @@ def build_api_football_fixture_audit(
         "window_start_utc": current.isoformat(),
         "window_end_utc": window_end.isoformat(),
         "window_days": window_days,
-        "target_dates_utc": target_dates,
         "partial_boundary_days_utc": partial_boundary_dates,
-        "daily_target": daily_target,
         "daily_fixture_counts_utc": daily_counts,
-        "daily_target_shortfalls_utc": {},
-        "target_shortfall_total": daily_target * len(target_dates),
-        "target_met": False,
         "future_fixture_count": 0,
         "prediction_ready_fixture_count": 0,
         "duplicate_fixture_ids": 0,
@@ -218,16 +209,6 @@ def build_api_football_fixture_audit(
         report["errors"].append(str(exc))
         report["status"] = "error"
     else:
-        report["daily_target_shortfalls_utc"] = {
-            day: max(0, daily_target - daily_counts[day])
-            for day in target_dates
-        }
-        report["target_shortfall_total"] = sum(
-            report["daily_target_shortfalls_utc"].values()
-        )
-        report["target_met"] = all(
-            daily_counts[day] >= daily_target for day in target_dates
-        )
         report["rejected_fixture_counts"] = dict(rejected)
         report["competition_counts"] = dict(competition_counts)
         report["sample_fixtures"] = samples
