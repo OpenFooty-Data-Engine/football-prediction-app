@@ -226,7 +226,6 @@ def build_window_coverage_report(
         }
         for (provider, country, competition, season), count in competition_counts.most_common()
     ]
-    total_target = daily_target * len(target_days)
     total_unique = len(unique_rows)
     cross_provider_duplicates = max(0, len(provider_rows) - total_unique)
 
