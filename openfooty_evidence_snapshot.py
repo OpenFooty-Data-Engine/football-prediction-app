@@ -165,13 +165,47 @@ def build_openfooty_evidence_snapshot(
         side: {field: None for field in MODEL_SCORE_FIELDS}
         for side in ("home", "away")
     }
+    statistics_coverage: dict[str, Any] = {}
+    availability_evidence: dict[str, Any] = {}
+    for side in ("home", "away"):
+        profile = profiles.get(side)
+        matches = profile.get("matches", []) if isinstance(profile, Mapping) else []
+        statistics_coverage[side] = {
+            "history_match_count": len(matches),
+            "non_empty_statistics_count": sum(
+                isinstance(match.get("statistics"), Mapping) and bool(match.get("statistics"))
+                for match in matches if isinstance(match, Mapping)
+            ),
+            "empty_statistics_count": sum(
+                isinstance(match.get("statistics"), Mapping) and not match.get("statistics")
+                for match in matches if isinstance(match, Mapping)
+            ),
+            "statistics_values_preserved": True,
+        }
+        availability = (
+            profile.get("availability_evidence")
+            if isinstance(profile, Mapping) else None
+        )
+        if not isinstance(availability, Mapping):
+            availability_evidence[side] = {"status": "NOT_SUPPLIED", "player_count": None}
+        else:
+            players = availability.get("players")
+            availability_evidence[side] = {
+                "status": availability.get("status"),
+                "player_count": len(players) if isinstance(players, list) else None,
+                "source_provenance_count": len(availability.get("source_provenance", []))
+                if isinstance(availability.get("source_provenance"), list) else 0,
+            }
     source_evidence = {
         "diagnostics": adapted.get("diagnostics"),
         "fixture_readiness": adapted.get("fixture_readiness"),
         "model_readiness": adapted.get("model_readiness"),
         "home_away_evidence": adapted.get("home_away_evidence"),
-        "embedded_history_statistics": "SCHEMA_VALIDATED_WITH_RESPONSE",
-        "embedded_player_availability": "SCHEMA_VALIDATED_WITH_RESPONSE",
+        "embedded_history_statistics": {
+            "status": "SCHEMA_VALIDATED_WITH_RESPONSE",
+            "coverage": statistics_coverage,
+        },
+        "embedded_player_availability": availability_evidence,
         "optional_contracts": optional_contracts,
     }
     snapshot = {
