@@ -70,6 +70,8 @@ def _parse_datetime(value: Any) -> datetime | None:
 
 
 def _valid_probabilities(values: Mapping[str, Any]) -> dict[str, float] | None:
+    if not isinstance(values, Mapping):
+        return None
     if any(isinstance(values.get(key), bool) for key in PROBABILITY_FIELDS):
         return None
     try:
