@@ -6,6 +6,8 @@ import json
 import unittest
 from pathlib import Path
 
+import jsonschema
+
 from openfooty_evidence_snapshot import (
     OpenFootyEvidenceSnapshotError,
     build_openfooty_evidence_snapshot,
@@ -23,6 +25,11 @@ V1_GOLDEN = (
     / "prediction-data-response.v1.example.json"
 )
 CAPTURED_AT = "2026-12-02T10:00:00Z"
+SCHEMA_PATH = (
+    Path(__file__).parents[1]
+    / "contracts"
+    / "openfooty-model-evidence-snapshot.v1.schema.json"
+)
 
 
 def v1_payload():
@@ -30,6 +37,10 @@ def v1_payload():
 
 
 class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
+    def assert_snapshot_schema(self, snapshot):
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        jsonschema.validate(instance=snapshot, schema=schema)
+
     def test_v1_snapshot_preserves_history_identity_and_blocks_scores(self):
         source = v1_payload()
         snapshot = build_openfooty_evidence_snapshot(
@@ -38,6 +49,7 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
             selected_fixture_id=source["fixture"]["fixture_id"],
             captured_at_utc=CAPTURED_AT,
         )
+        self.assert_snapshot_schema(snapshot)
         self.assertEqual(snapshot["schema_version"], "openfooty-model-evidence-snapshot-v1")
         self.assertEqual(snapshot["status"], "EVIDENCE_SNAPSHOT_CREATED")
         self.assertEqual(
@@ -67,6 +79,7 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
         self.assertEqual(identity["fixture_id"], "history-1")
         self.assertEqual(identity["kickoff_at"], "2026-11-10T15:00:00Z")
         self.assertEqual(identity["status"], "identified")
+        self.assert_snapshot_schema(snapshot)
         self.assertEqual(snapshot["contract_version"], "openfooty-prediction-data-v2")
 
     def test_embedded_statistics_availability_and_provenance_are_retained(self):
@@ -194,6 +207,7 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
             selected_fixture_id=FIXTURE_ID,
             captured_at_utc=CAPTURED_AT,
         )
+        self.assert_snapshot_schema(snapshot)
         self.assertEqual(snapshot["status"], "BLOCKED_RESPONSE")
         self.assertIsNone(snapshot["prediction_feature_snapshot"])
         self.assertIsNone(snapshot["model_profiles"]["home"])
