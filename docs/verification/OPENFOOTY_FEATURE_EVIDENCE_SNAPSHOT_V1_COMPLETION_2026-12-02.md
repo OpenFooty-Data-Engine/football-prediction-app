@@ -1,4 +1,4 @@
-# OpenFooty feature evidence snapshot — P8 technical completion review
+# OpenFooty feature evidence snapshot — P8 and P10 technical integration review
 
 ## Decision
 
@@ -33,18 +33,31 @@ The implementation reuses, rather than duplicates:
 6. The OpenFooty selected-fixture path now builds and archives the snapshot before the prediction gate. A missing, invalid or incomplete snapshot forces readiness false.
 7. All model component scores, including all four tactical subcomponents for both teams, remain null in the evidence snapshot. The snapshot explicitly records that prediction execution, prediction writes, ledger writes, missing-data imputation and weight redistribution are false.
 
+## P10 companion feature-contract bundle — merged PR #694
+
+The engine now publishes a separate `openfooty-prediction-feature-bundle-v1` artifact alongside the unchanged v1/v2 response files (engine PR #1104). The app consumes it through the selected-fixture workflow (app PR #694).
+
+Before any optional payload is exposed, the app validates:
+- the bundle JSON Schema and version;
+- exact request correlation with the v2 response;
+- exact canonical fixture, competition, season, home/away team and timezone-aware UTC kickoff binding;
+- the envelope SHA-256 and each supplied contract payload SHA-256;
+- status/payload consistency, including rejecting a `VALIDATED` entry without a bound payload.
+
+The app then reuses its existing strength-of-schedule, standings, official-comparison and table-ranking validators. It does not duplicate their calculations. The validated bundle is embedded in the evidence snapshot before the standard prediction gate. Missing, invalid, mismatched, scope-unverified or non-feature-eligible contracts force readiness false.
+
 ## Current contract coverage
 
-The currently published v1/v2 response carries history, match statistics, availability observations and v2 home/away evidence. The standalone optional contracts are supported by the snapshot adapter but are not currently supplied through the selected-fixture response wrapper:
+The currently published v1/v2 response carries history, match statistics, availability observations and v2 home/away evidence. The companion v1 feature-contract bundle now provides explicit fixture-bound slots for the standalone contracts. The engine's `data/prediction_feature_contracts/<canonical_fixture_id>/` directory currently contains only the input-format README and no fixture-scoped payload wrappers, so the four entries remain:
 
-| Optional contract | Current snapshot status |
+| Optional contract | Current bundle status |
 |---|---|
-| Strength of schedule | `NOT_SUPPLIED` unless explicitly attached |
-| Standings reconstruction | `NOT_SUPPLIED` unless explicitly attached |
-| Official standings comparison | `NOT_SUPPLIED` unless explicitly attached |
-| Table ranking | `NOT_SUPPLIED` unless explicitly attached |
+| Strength of schedule | `NOT_SUPPLIED` |
+| Standings reconstruction | `NOT_SUPPLIED` |
+| Official standings comparison | `NOT_SUPPLIED` |
+| Table ranking | `NOT_SUPPLIED` |
 
-This is intentionally a blocker, not a reason to substitute local provider data or infer missing values. The engine-to-app contract bundle remains a future coordination requirement.
+This is intentionally a blocker, not a reason to substitute local provider data or infer missing values. When wrappers are eventually supplied, the engine marks standings-family contracts `SCOPE_UNVERIFIED` until their competition/season display labels are independently resolved to canonical IDs. The app preserves this as a blocker. A successfully transported bundle is not equivalent to evidence coverage or model-feature eligibility.
 
 ## Readiness and safety
 
@@ -53,20 +66,18 @@ This is intentionally a blocker, not a reason to substitute local provider data 
 - Unsupported or incomplete responses produce no model profiles or feature snapshot.
 - The source-native history arrays are not mutated.
 - Source provenance and raw statistics/availability values are retained in the model-profile evidence.
-- Optional contract absence or invalidity forces standard readiness false.
+- Optional contract absence, invalidity, mismatch, unverified scope or non-feature-eligible status forces standard readiness false.
 - The OpenFooty prediction gate remains before `predict_match`.
 - No direct provider fallback is introduced for an OpenFooty-selected fixture.
 - No prediction is executed and no prediction ledger record is written.
 
 ## Validation
 
-Merged app main commit: `2fe0f8b394f5fdb8ac04dc3da33467f7aef60c4d`.
-
-- Python tests: **1,391 passed**.
-- Deployment verification: **105 checks passed**.
-- PR #690 checks passed before merge.
-- The feature snapshot unit tests cover v1/v2 identity mapping, UTC kickoff mapping, statistics/provenance retention, missing and invalid optional contracts, fixture mismatch, blocked responses, deterministic hashing and non-mutation.
-- Static app integration tests verify that snapshot creation and archival occur before the OpenFooty prediction gate, and that incomplete snapshots force readiness false.
+- App PR #694: **1,397 Python tests passed** before merge.
+- App deployment verification on merged main commit `fcab0b485adb93e3f755dbec9d8fd0595dc8b383`: **105 checks passed**.
+- Engine PR #1104: **1,662 tests and 87 subtests passed; Ruff passed**.
+- Follow-up app payload-hash/status-coherence hardening is validated by the current main-branch test workflow; its final result is recorded in GitHub Actions.
+- No natural collection, provider request, prediction or ledger write was initiated by P10.
 
 ## Remaining blockers — prediction is still disabled
 
