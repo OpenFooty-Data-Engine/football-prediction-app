@@ -360,9 +360,11 @@ def write_engine_readiness_bridge(
     for item in report["competitions"]:
         comp = item.get("competition") or {}
         season = item.get("season") or {}
+        comp_name = comp.get("name") or item.get("competition_name") or item.get("app_competition_label") or ""
+        season_name = season.get("name") or item.get("season_name") or item.get("app_season_label") or ""
         join = item.get("engine_competition_season_join") or {}
         markdown_lines.append(
-            f"| {comp.get('name', '')} | {season.get('name', '')} | "
+            f"| {comp_name} | {season_name} | "
             f"{join.get('status', '')} | {item.get('effective_status', '')} |"
         )
     markdown_lines.extend([
