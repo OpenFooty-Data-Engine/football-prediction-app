@@ -85,7 +85,7 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
     def test_embedded_statistics_availability_and_provenance_are_retained(self):
         source = v2_payload()
         source["team_profiles"]["home"]["recent_matches"][0]["statistics"] = {
-            "shots": {"value": 12, "unit": "count"}
+            "shots": 12
         }
         snapshot = build_openfooty_evidence_snapshot(
             source,
