@@ -175,6 +175,10 @@ def validate_openfooty_home_away_evidence(
                 raise OpenFootyHomeAwayEvidenceError(
                     f"{side} match must preserve fixture and result provenance."
                 )
+            if any(row["source_id"] != target["source_id"] for row in match["source_provenance"][:2]):
+                raise OpenFootyHomeAwayEvidenceError(
+                    f"{side} history cannot join fixture and result evidence across providers."
+                )
             for row in match["source_provenance"]:
                 if _instant(row["retrieved_at_utc"], "Evidence retrieval") >= target_kickoff:
                     raise OpenFootyHomeAwayEvidenceError(
