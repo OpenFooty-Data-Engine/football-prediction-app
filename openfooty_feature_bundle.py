@@ -29,6 +29,14 @@ def _canonical_hash(payload: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _payload_hash(payload: Mapping[str, Any]) -> str:
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
 def validate_openfooty_feature_bundle(
     payload: Mapping[str, Any],
     *,
@@ -56,6 +64,50 @@ def validate_openfooty_feature_bundle(
         raise OpenFootyFeatureBundleError("Feature bundle request ID does not match the v2 response.")
     if payload.get("bundle_sha256") != _canonical_hash(payload):
         raise OpenFootyFeatureBundleError("Feature bundle SHA-256 does not match its contents.")
+
+    contracts = payload.get("contracts")
+    if not isinstance(contracts, Mapping):
+        raise OpenFootyFeatureBundleError("Feature bundle contracts must be an object.")
+    for name, entry in contracts.items():
+        if not isinstance(entry, Mapping):
+            raise OpenFootyFeatureBundleError(f"Feature bundle entry {name} must be an object.")
+        status = entry.get("status")
+        feature_eligible = entry.get("feature_eligible") is True
+        contract_payload = entry.get("payload")
+        contract_binding = entry.get("binding")
+        payload_digest = entry.get("payload_sha256")
+        binding_status = entry.get("binding_status")
+        if contract_payload is None:
+            if payload_digest is not None:
+                raise OpenFootyFeatureBundleError(
+                    f"Feature bundle entry {name} has a hash without a payload."
+                )
+        elif not isinstance(contract_payload, Mapping) or payload_digest != _payload_hash(contract_payload):
+            raise OpenFootyFeatureBundleError(
+                f"Feature bundle entry {name} payload SHA-256 does not match its contents."
+            )
+        if status == "NOT_SUPPLIED":
+            if (
+                contract_payload is not None or contract_binding is not None
+                or payload_digest is not None or entry.get("contract_version") is not None
+                or feature_eligible or binding_status != "NOT_CHECKED"
+            ):
+                raise OpenFootyFeatureBundleError(
+                    f"Feature bundle entry {name} has inconsistent NOT_SUPPLIED metadata."
+                )
+        elif status == "VALIDATED":
+            if (
+                not isinstance(contract_payload, Mapping)
+                or not isinstance(contract_binding, Mapping)
+                or not payload_digest or binding_status != "MATCHED"
+            ):
+                raise OpenFootyFeatureBundleError(
+                    f"Feature bundle entry {name} claims VALIDATED without a bound payload."
+                )
+        elif feature_eligible:
+            raise OpenFootyFeatureBundleError(
+                f"Feature bundle entry {name} cannot be feature eligible with status {status}."
+            )
 
     identity = payload.get("fixture_identity")
     if expected_fixture_identity is None:
