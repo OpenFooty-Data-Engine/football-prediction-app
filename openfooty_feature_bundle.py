@@ -17,6 +17,7 @@ class OpenFootyFeatureBundleError(ValueError):
 IDENTITY_FIELDS = (
     "fixture_id", "competition_id", "season_id",
     "home_team_id", "away_team_id", "kickoff_at_utc",
+    "source_id", "source_fixture_id",
 )
 
 
