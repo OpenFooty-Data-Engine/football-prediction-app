@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from engine_readiness_bridge import build_engine_readiness_bridge, git_blob_sha, write_engine_readiness_bridge
+from engine_readiness_bridge import build_engine_readiness_bridge, git_blob_sha, validate_app_engine_crosswalk, write_engine_readiness_bridge
 
 NOW = "2026-11-30T14:30:00Z"
 COMMIT = "caccaf5f9a202f52100f6e5dcb5b8bba4ec4509f"
@@ -245,8 +245,8 @@ class EngineReadinessBridgeTests(unittest.TestCase):
                 "engine_season_id": engine_season,
                 "decision_status": status,
                 "evidence_refs": ["review:fixture-scope-001"],
-                "reviewer": "owner",
-                "reviewed_at_utc": NOW,
+                "reviewer_ids": ["reviewer-one", "reviewer-two"] if status == "approved" else [],
+                "reviewed_at_utc": NOW if status == "approved" else None,
             }],
         }
 
@@ -335,6 +335,25 @@ class EngineReadinessBridgeTests(unittest.TestCase):
                 engine_snapshot_sha256=HASH,
                 generated_at_utc=NOW,
             )
+
+
+    def test_approved_crosswalk_requires_two_distinct_reviewers(self):
+        value = self.crosswalk()
+        value["mappings"][0]["reviewer_ids"] = ["reviewer-one"]
+        with self.assertRaisesRegex(ValueError, "two distinct reviewer identities"):
+            validate_app_engine_crosswalk(value, catalogue())
+
+    def test_duplicate_crosswalk_reviewer_identity_is_rejected(self):
+        value = self.crosswalk()
+        value["mappings"][0]["reviewer_ids"] = ["reviewer-one", " reviewer-one "]
+        with self.assertRaisesRegex(ValueError, "two distinct reviewer identities"):
+            validate_app_engine_crosswalk(value, catalogue())
+
+    def test_pending_crosswalk_cannot_carry_approval_metadata(self):
+        value = self.crosswalk(status="pending_review")
+        value["mappings"][0]["reviewer_ids"] = ["reviewer-one", "reviewer-two"]
+        with self.assertRaisesRegex(ValueError, "cannot carry approval review metadata"):
+            validate_app_engine_crosswalk(value, catalogue())
 
 
 if __name__ == "__main__":

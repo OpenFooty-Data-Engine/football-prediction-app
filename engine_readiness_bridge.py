@@ -50,11 +50,32 @@ def validate_app_engine_crosswalk(
         status = str(item.get("decision_status") or "")
         if status not in {"approved", "pending_review", "blocked"}:
             raise ValueError(f"unsupported crosswalk decision_status: {status}")
-        if status == "approved" and (
-            not isinstance(item.get("evidence_refs"), list) or not item.get("evidence_refs")
-            or not item.get("reviewer") or not item.get("reviewed_at_utc")
-        ):
-            raise ValueError("approved crosswalk mappings require evidence, reviewer and reviewed timestamp")
+        reviewer_ids = item.get("reviewer_ids")
+        reviewed_at = item.get("reviewed_at_utc")
+        evidence_refs = item.get("evidence_refs")
+        if status == "approved":
+            if (
+                not isinstance(evidence_refs, list)
+                or not evidence_refs
+                or any(not isinstance(ref, str) or not ref.strip() for ref in evidence_refs)
+                or not isinstance(reviewer_ids, list)
+                or len(reviewer_ids) < 2
+                or any(not isinstance(reviewer, str) or not reviewer.strip() for reviewer in reviewer_ids)
+                or len({reviewer.strip() for reviewer in reviewer_ids}) != len(reviewer_ids)
+            ):
+                raise ValueError(
+                    "approved crosswalk mappings require evidence and two distinct reviewer identities"
+                )
+            if not isinstance(reviewed_at, str) or not reviewed_at.endswith("Z"):
+                raise ValueError("approved crosswalk mappings require an explicit UTC review timestamp")
+            try:
+                parsed_reviewed_at = datetime.fromisoformat(reviewed_at[:-1] + "+00:00")
+            except ValueError as error:
+                raise ValueError("approved crosswalk review timestamp must be ISO-8601 UTC") from error
+            if parsed_reviewed_at.utcoffset() != timezone.utc.utcoffset(parsed_reviewed_at):
+                raise ValueError("approved crosswalk review timestamp must be UTC")
+        elif reviewer_ids not in (None, []) or reviewed_at is not None:
+            raise ValueError("pending or blocked crosswalk mappings cannot carry approval review metadata")
         by_app[app_key] = dict(item)
         seen_engine.add(engine_key)
     return by_app

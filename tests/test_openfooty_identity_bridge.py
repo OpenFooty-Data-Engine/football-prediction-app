@@ -30,7 +30,7 @@ def mapping(canonical_id, app_id, **changes):
         "evidence_refs": ["review:evidence-1"],
         "created_at_utc": NOW,
         "created_by": "test",
-        "reviewer_id": "reviewer-1",
+        "reviewer_ids": ["reviewer-one", "reviewer-two"],
         "reviewed_at_utc": NOW,
     }
     return {**row, **changes}
@@ -76,6 +76,8 @@ class OpenFootyAppIdentityBridgeTests(unittest.TestCase):
     def test_candidate_mapping_is_not_usable(self):
         bridge = registry()
         bridge["mappings"][0]["mapping_status"] = "candidate"
+        bridge["mappings"][0]["reviewer_ids"] = None
+        bridge["mappings"][0]["reviewed_at_utc"] = None
         result = self.assess(bridge)
         self.assertEqual(result["status"], "blocked")
         self.assertIn("home_app_team_mapping_missing", result["blockers"])
@@ -128,6 +130,26 @@ class OpenFootyAppIdentityBridgeTests(unittest.TestCase):
         ).validate(bridge)
         result = validate_openfooty_identity_bridge(bridge)
         self.assertEqual(result["approved_mapping_count"], 0)
+
+
+    def test_approved_mapping_requires_two_distinct_reviewers(self):
+        bridge = registry()
+        bridge["mappings"][0]["reviewer_ids"] = ["reviewer-one"]
+        with self.assertRaises(OpenFootyIdentityBridgeError):
+            validate_openfooty_identity_bridge(bridge)
+
+    def test_duplicate_approved_mapping_reviewer_is_rejected(self):
+        bridge = registry()
+        bridge["mappings"][0]["reviewer_ids"] = ["reviewer-one", " reviewer-one "]
+        with self.assertRaisesRegex(OpenFootyIdentityBridgeError, "two distinct reviewers"):
+            validate_openfooty_identity_bridge(bridge)
+
+    def test_candidate_mapping_cannot_carry_review_metadata(self):
+        bridge = registry()
+        bridge["mappings"][0]["mapping_status"] = "candidate"
+        bridge["mappings"][0]["reviewer_ids"] = ["reviewer-one", "reviewer-two"]
+        with self.assertRaisesRegex(OpenFootyIdentityBridgeError, "cannot carry approval review metadata"):
+            validate_openfooty_identity_bridge(bridge)
 
 
 if __name__ == "__main__":

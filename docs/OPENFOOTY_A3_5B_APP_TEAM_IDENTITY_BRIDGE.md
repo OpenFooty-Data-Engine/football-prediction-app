@@ -9,7 +9,7 @@
 - App team identity: exact `football_teams.team_id` values.
 - Source-native provider team IDs are neither engine canonical IDs nor app team IDs. They are not accepted as mapping keys.
 
-The new `openfooty-app-team-identity-bridge.v1` registry maps an engine canonical team UUID to an app team ID for an exact competition and season. Each mapping carries status, evidence references, creator, reviewer and UTC review time. Duplicate canonical mappings and duplicate app targets within a competition/season scope are rejected.
+The new `openfooty-app-team-identity-bridge.v1` registry maps an engine canonical team UUID to an app team ID for an exact competition and season. Each mapping carries status, evidence references and creator. An approved, disputed or retired mapping also requires two distinct reviewer identities and a UTC review time; candidate rows carry no approval review metadata. Duplicate canonical mappings and duplicate app targets within a competition/season scope are rejected.
 
 ## Resolver behavior
 
@@ -35,3 +35,8 @@ Offline tests cover exact approved mappings, empty registry, candidate mappings,
 - No provider requests or natural collection.
 
 A3.5c can use this resolver as a hard gate when integrating the canonical fixture picker. Until reviewed mappings exist, the UI must show the blocked state rather than silently switching to a provider-specific team ID.
+
+
+## Two-person approval control
+
+The registry validator and JSON Schema require two distinct reviewer identities for every approved app-team mapping. A single reviewer or duplicate reviewer identities are rejected. Candidate mappings remain unreviewed and cannot carry reviewer or review-time metadata. This matches the app-to-engine competition/season crosswalk approval gate.

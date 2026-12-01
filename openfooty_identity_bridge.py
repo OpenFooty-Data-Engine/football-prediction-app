@@ -85,8 +85,24 @@ def validate_openfooty_identity_bridge(registry: Mapping[str, Any]) -> dict[str,
             raise OpenFootyIdentityBridgeError(f"{context}.evidence_refs must not contain duplicates")
         _utc(row.get("created_at_utc"), context, "created_at_utc")
         _required_text(row.get("created_by"), context, "created_by")
-        _required_text(row.get("reviewer_id"), context, "reviewer_id")
-        _utc(row.get("reviewed_at_utc"), context, "reviewed_at_utc")
+        reviewer_ids = row.get("reviewer_ids")
+        reviewed_at = row.get("reviewed_at_utc")
+        if status == "candidate":
+            if reviewer_ids is not None or reviewed_at is not None:
+                raise OpenFootyIdentityBridgeError(
+                    f"{context} candidate mappings cannot carry approval review metadata"
+                )
+        else:
+            if (
+                not isinstance(reviewer_ids, list)
+                or len(reviewer_ids) < 2
+                or any(not isinstance(reviewer, str) or not reviewer.strip() for reviewer in reviewer_ids)
+                or len({reviewer.strip() for reviewer in reviewer_ids}) != len(reviewer_ids)
+            ):
+                raise OpenFootyIdentityBridgeError(
+                    f"{context} approved/disputed/retired mappings require two distinct reviewers"
+                )
+            _utc(reviewed_at, context, "reviewed_at_utc")
         canonical_key = (canonical_id, competition_id, season_id)
         app_key = (app_id, competition_id, season_id)
         if canonical_key in canonical_keys:
