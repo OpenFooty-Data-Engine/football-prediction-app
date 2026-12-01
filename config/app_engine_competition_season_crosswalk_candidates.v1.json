@@ -180,7 +180,8 @@
     "No season link has an approval audit.",
     "Sportmonks self-links and OpenScores links are not treated as approvals.",
     "Competition/season labels and names are candidate discovery evidence only, not final identity join keys.",
-    "The current app config/app_engine_competition_season_crosswalk.v1.json remains unchanged with zero approved mappings."
+    "The current app config/app_engine_competition_season_crosswalk.v1.json remains unchanged with zero approved mappings.",
+    "The retained engine scope catalogue explicitly labels all rows NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK and 0/8 rows prediction-ready; the 3 mappings in this queue are only candidates."
   ],
   "side_effects": {
     "database_writes": 0,
@@ -190,5 +191,49 @@
     "canonical_ids_created": 0,
     "predictions": 0,
     "training_runs": 0
+  },
+  "engine_scope_catalogue_reference": {
+    "path": "config/engine_competition_season_scope_catalogue_2026-12-01.json",
+    "git_blob_sha1": "8d4911aee7ca6b3e7351c9d23a0e9dd65c45f2e4",
+    "generated_at_utc": "2026-12-01T14:41:48.813Z",
+    "catalogue_version": "openfooty-official-competition-season-scope-v1",
+    "competition_season_rows": 8,
+    "prediction_ready_rows": 0,
+    "feature_evidence_scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
+    "relevant_rows": [
+      {
+        "competition_id": "eng-pl",
+        "season_id": "eng-pl:2026-27",
+        "app_join_status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
+        "prediction_ready": false,
+        "membership_status": "CONFIRMED",
+        "confirmed_memberships": 20,
+        "reviewed_team_count": 20,
+        "unreviewed_team_count": 0,
+        "provider_api_links_approved": 0
+      },
+      {
+        "competition_id": "es-laliga",
+        "season_id": "es-laliga:2026-27",
+        "app_join_status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
+        "prediction_ready": false,
+        "membership_status": "CONFIRMED",
+        "confirmed_memberships": 20,
+        "reviewed_team_count": 20,
+        "unreviewed_team_count": 0,
+        "provider_api_links_approved": 0
+      },
+      {
+        "competition_id": "it-serie-a",
+        "season_id": "it-serie-a:2026-27",
+        "app_join_status": "NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK",
+        "prediction_ready": false,
+        "membership_status": "CONFIRMED",
+        "confirmed_memberships": 20,
+        "reviewed_team_count": 20,
+        "unreviewed_team_count": 0,
+        "provider_api_links_approved": 0
+      }
+    ]
   }
 }
