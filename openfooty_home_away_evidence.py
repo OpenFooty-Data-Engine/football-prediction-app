@@ -195,6 +195,10 @@ def validate_openfooty_home_away_evidence(
                         expected_pair = (regulation_score[0], regulation_score[1]) if match["venue"] == "home" else (regulation_score[1], regulation_score[0])
                         if expected_pair != (match["goals_for"], match["goals_against"]):
                             raise OpenFootyHomeAwayEvidenceError("Corrected regulation score orientation contradicts team-side goals.")
+            if active_seasons is not None:
+                for source in match["source_provenance"]:
+                    if source["evidence_role"] == "model_feature_score" and source["validation_status"] not in {"MATCHED", "NOT_APPLICABLE"}:
+                        raise OpenFootyHomeAwayEvidenceError("Model-feature score fixture identity is not verified.")
             for row in match["source_provenance"]:
                 if _instant(row["retrieved_at_utc"], "Evidence retrieval") >= target_kickoff:
                     raise OpenFootyHomeAwayEvidenceError(
