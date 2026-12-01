@@ -131,7 +131,7 @@ def validate_openfooty_fixture_selection_catalogue_v2(
                 and bool(provenance["retrieved_at_utc"])
                 and bool(provenance["parser_version"])
                 and freshness["status"] == "fresh"
-                and freshness["limit_hours"] > 0
+                and freshness["limit_hours"] == 24
                 and isinstance(schedule_evidence, Mapping)
                 and schedule_evidence["freshness_status"] == "fresh"
                 and bool(schedule_evidence["source_publisher"])
@@ -139,7 +139,7 @@ def validate_openfooty_fixture_selection_catalogue_v2(
                 and bool(schedule_evidence["retrieved_at_utc"])
                 and bool(schedule_evidence["payload_sha256"])
                 and bool(schedule_evidence["retained_artifact_ref"])
-                and schedule_evidence["limit_hours"] > 0
+                and schedule_evidence["limit_hours"] == 24
                 and isinstance(schedule_evidence["age_hours"], (int, float))
                 and not isinstance(schedule_evidence["age_hours"], bool)
                 and 0 <= schedule_evidence["age_hours"] <= schedule_evidence["limit_hours"]
