@@ -256,7 +256,7 @@ def normalize_upcoming_fixtures(
         ).date().isoformat()
         if kickoff_date in daily_fixture_counts:
             daily_fixture_counts[kickoff_date] += 1
-    partial_boundary_dates = window_dates[window_days:]
+    partial_boundary_dates = [window_dates[0], *window_dates[window_days:]]
     return {
         "fixtures": rows,
         "highlighted_fixtures": highlighted,
