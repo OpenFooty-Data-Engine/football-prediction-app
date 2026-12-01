@@ -1,0 +1,53 @@
+name: P12 app canonical scope export
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install app dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify read-only export prerequisites
+        shell: bash
+        run: |
+          if [ -z "${PROVIDER_DATABASE_URL}" ]; then
+            echo "::error::PROVIDER_DATABASE_URL repository secret is not configured."
+            exit 1
+          fi
+          test -s root.crt || {
+            echo "::error::CockroachDB root.crt is missing."
+            exit 1
+          }
+
+      - name: Export canonical competition, season and link evidence
+        run: |
+          python app_canonical_scope_export.py \
+            --output reports/openfooty_crosswalk/app_canonical_scope_evidence_export.json
+
+      - name: Upload read-only evidence export
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-canonical-scope-evidence-export-${{ github.run_id }}
+          path: reports/openfooty_crosswalk/app_canonical_scope_evidence_export.json
+          if-no-files-found: error
+          retention-days: 30
