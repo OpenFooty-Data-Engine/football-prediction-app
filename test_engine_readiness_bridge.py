@@ -100,7 +100,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         pinned = json.loads(snapshot_path.read_text(encoding="utf-8"))
         self.assertEqual(
             pinned["source_commit_sha"],
-            "8bd96c5828519e68b13447f7791e4f3424e9e589",
+            "e0157575793d02677618cefdeaf8416ff3fda9fe",
         )
         expected_sources = {
             "readiness_report",
@@ -126,6 +126,36 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             with self.subTest(source=key):
                 self.assertEqual(len(source["git_blob_sha"]), 40)
                 self.assertTrue(source["path"])
+
+
+    def test_pinned_snapshot_reflects_current_engine_identity_review_without_approvals(self):
+        root = Path(__file__).resolve().parent
+        snapshot = json.loads(
+            (root / "config" / "engine_readiness_snapshot_2026-11-30.json").read_text(encoding="utf-8")
+        )
+        catalogue = json.loads(
+            (root / "config" / "engine_competition_season_scope_catalogue_2026-11-30.json").read_text(encoding="utf-8")
+        )
+        crosswalk = json.loads(
+            (root / "config" / "app_engine_competition_season_crosswalk.v1.json").read_text(encoding="utf-8")
+        )
+        identity = snapshot["readiness"]["team_identity_evidence"]
+        self.assertEqual(identity["canonical_teams"], 156)
+        self.assertEqual(identity["evidence_reviewed_teams"], 63)
+        self.assertEqual(identity["source_seeded_unreviewed_teams"], 93)
+        self.assertEqual(identity["provider_api_links_approved"], 0)
+        self.assertEqual(catalogue["summary"]["identity_reviewed_teams"], 63)
+        self.assertEqual(catalogue["summary"]["identity_unreviewed_teams"], 93)
+        self.assertEqual(catalogue["summary"]["competition_seasons_prediction_ready"], 0)
+        self.assertEqual(crosswalk["mappings"], [])
+        self.assertTrue(all(
+            row["decision_status"] != "approved"
+            for row in crosswalk["review_queue"]
+        ))
+        self.assertEqual(
+            snapshot["readiness"]["decision"],
+            "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
+        )
 
     def test_vendored_engine_catalogue_matches_pinned_git_blob(self):
         root = Path(__file__).resolve().parent
