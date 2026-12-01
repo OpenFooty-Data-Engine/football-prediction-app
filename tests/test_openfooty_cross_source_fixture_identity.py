@@ -49,7 +49,7 @@ def selected():
     return {
         "canonical_identity": {"fixture_id": FIXTURE, "home_team_id": HOME, "away_team_id": AWAY},
         "competition_id": "eng-pl", "season_id": "eng-pl:2026-27",
-        "source_identity": {"source_id": "openfootball_football_json", "source_fixture_id": "of-456"},
+        "source_identity": {"source_id": "openfootball_football_json", "source_fixture_id": "of-456", "source_record_hash": HASH_B},
         "kickoff": {"kickoff_at_utc": "2026-12-05T15:00:00Z"},
         "provenance": {"retrieved_at_utc": "2026-12-02T11:00:00Z"},
         "schedule_evidence": {"retrieved_at_utc": "2026-12-02T11:00:00Z"},
@@ -105,6 +105,15 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
         feature["target_fixture"]["record_hash"] = "c" * 64
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
             assess(feature=feature)
+
+    def test_selected_source_record_hash_must_match(self):
+        fixture = selected()
+        fixture["source_identity"]["source_record_hash"] = "c" * 64
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
+            assess_approved_cross_source_sos_binding(
+                registry=registry(), sos_feature=sos(), selected_fixture=fixture,
+                assessment_time_utc=ASSESSMENT_TIME,
+            )
 
     def test_selected_source_namespace_must_match(self):
         fixture = selected()
