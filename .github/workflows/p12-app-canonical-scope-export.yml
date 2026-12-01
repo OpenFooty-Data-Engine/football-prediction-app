@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - ".github/workflows/p12-app-canonical-scope-export.yml"
+      - "docs/verification/P12_1_EXPORT_TRIGGER.txt"
 
 permissions:
   contents: read
