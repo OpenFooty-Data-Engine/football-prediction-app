@@ -227,6 +227,12 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         with self.assertRaises(OpenFootyV2ContractError):
             validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
 
+    def test_fixture_kickoff_must_match_reviewed_schedule_evidence(self):
+        source = payload()
+        source["fixture"]["schedule_evidence"]["kickoff_at_utc"] = "2026-11-30T20:00:00Z"
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
     def test_canonical_and_source_ids_remain_separate(self):
         source = payload()
         mapped = adapt_openfooty_v2_response_to_model_profiles(
