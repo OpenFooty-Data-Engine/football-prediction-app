@@ -1,0 +1,1 @@
+One-time marker to trigger the manual read-only P12.1 canonical scope export workflow on main. No data or credentials are stored here.
