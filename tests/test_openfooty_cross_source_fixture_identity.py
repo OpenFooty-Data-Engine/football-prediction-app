@@ -50,6 +50,9 @@ def selected():
         "competition_id": "eng-pl", "season_id": "eng-pl:2026-27",
         "source_identity": {"source_id": "openfootball_football_json", "source_fixture_id": "of-456"},
         "kickoff": {"kickoff_at_utc": "2026-12-05T15:00:00Z"},
+        "provenance": {"retrieved_at_utc": "2026-12-02T11:00:00Z"},
+        "schedule_evidence": {"retrieved_at_utc": "2026-12-02T11:00:00Z"},
+        "freshness": {"status": "fresh", "age_hours": 1, "limit_hours": 24},
     }
 
 
@@ -58,13 +61,16 @@ def sos():
         "source_id": "11footy", "source_record_id": "11f-123", "record_hash": HASH_A,
         "competition_id": "premier-league-source", "season_id": "2026-source",
         "kickoff_utc": "2026-12-05T15:00:00Z",
-    }}
+        "retrieved_at_utc": "2026-12-02T11:00:00Z",
+    }, "home_team": {"provenance": [{"retrieved_at_utc": "2026-12-02T11:00:00Z"}], "opponents": []},
+       "away_team": {"provenance": [{"retrieved_at_utc": "2026-12-02T11:00:00Z"}], "opponents": []}}
 
 
 class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
     def test_approved_exact_link_binds_two_source_records_to_canonical_fixture(self):
         result = assess_approved_cross_source_sos_binding(
-            registry=registry(), sos_feature=sos(), selected_fixture=selected()
+            registry=registry(), sos_feature=sos(), selected_fixture=selected(),
+            assessment_time_utc="2026-12-02T12:00:00Z"
         )
         self.assertEqual(result["status"], "APPROVED_EXACT_MATCH")
         self.assertFalse(result["feature_eligible"])
@@ -78,7 +84,8 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
                 assess_approved_cross_source_sos_binding(
                     registry=registry(status=status, decision=decision),
-                    sos_feature=sos(), selected_fixture=selected()
+                    sos_feature=sos(), selected_fixture=selected(),
+                    assessment_time_utc="2026-12-02T12:00:00Z"
                 )
 
     def test_source_record_hash_must_match(self):
@@ -86,7 +93,8 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
         feature["target_fixture"]["record_hash"] = "c" * 64
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
             assess_approved_cross_source_sos_binding(
-                registry=registry(), sos_feature=feature, selected_fixture=selected()
+                registry=registry(), sos_feature=feature, selected_fixture=selected(),
+                assessment_time_utc="2026-12-02T12:00:00Z"
             )
 
     def test_selected_source_namespace_must_match(self):
@@ -94,7 +102,8 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
         fixture["source_identity"]["source_id"] = "11footy"
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
             assess_approved_cross_source_sos_binding(
-                registry=registry(), sos_feature=sos(), selected_fixture=fixture
+                registry=registry(), sos_feature=sos(), selected_fixture=fixture,
+                assessment_time_utc="2026-12-02T12:00:00Z"
             )
 
     def test_canonical_tuple_mismatch_is_rejected(self):
@@ -133,3 +142,14 @@ if __name__ == "__main__":
         value["links"][0]["reviewer_ids"] = ["reviewer-one", "reviewer-one"]
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "two distinct reviewers"):
             validate_cross_source_fixture_identity_registry(value)
+
+
+    def test_stale_sos_source_retrieval_does_not_become_feature_eligible(self):
+        feature = sos()
+        feature["target_fixture"]["retrieved_at_utc"] = "2026-12-01T11:59:00Z"
+        result = assess_approved_cross_source_sos_binding(
+            registry=registry(), sos_feature=feature, selected_fixture=selected(),
+            assessment_time_utc="2026-12-02T12:00:00Z"
+        )
+        self.assertEqual(result["freshness"]["status"], "stale")
+        self.assertFalse(result["feature_eligible"])
