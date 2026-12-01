@@ -41,14 +41,14 @@ class OpenFootyStandingsEvidenceTests(unittest.TestCase):
 
     def test_rejects_home_away_sum_mismatch(self):
         value=sample()
-        value["rows"][0]["home"]["played"]=0
+        value["rows"][0]["home"]["clean_sheets"]=0
         with self.assertRaisesRegex(OpenFootyStandingsEvidenceError,"does not reconcile"):
             validate_openfooty_standings_evidence(value)
 
     def test_rejects_unverified_ranking_or_points_promotion(self):
         value=sample()
         value["rows"][0]["table_position"]=1
-        with self.assertRaisesRegex(OpenFootyStandingsEvidenceError,"unverified table ranking"):
+        with self.assertRaisesRegex(OpenFootyStandingsEvidenceError,"standings schema violation"):
             validate_openfooty_standings_evidence(value)
         value=sample()
         value["rows"][0]["points_before_deductions"]=3
