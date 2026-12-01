@@ -15,6 +15,7 @@
     "excluded_fixtures",
     "rows",
     "points_system_status",
+    "points_system",
     "points_system_evidence_ref",
     "result_coverage_status",
     "result_coverage_evidence_ref",
@@ -163,6 +164,41 @@
       "enum": [
         "RESULTS_AND_POINTS_RECONCILED",
         "INCOMPLETE_EVIDENCE_OR_EXCLUSIONS"
+      ]
+    },
+    "points_system": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "win",
+            "draw",
+            "loss",
+            "evidence_ref"
+          ],
+          "properties": {
+            "win": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "draw": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "loss": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
       ]
     }
   },
