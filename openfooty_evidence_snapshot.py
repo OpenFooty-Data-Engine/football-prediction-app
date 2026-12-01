@@ -180,6 +180,10 @@ def build_openfooty_evidence_snapshot(
                 isinstance(match.get("statistics"), Mapping) and not match.get("statistics")
                 for match in matches if isinstance(match, Mapping)
             ),
+            "missing_or_invalid_statistics_count": sum(
+                not isinstance(match.get("statistics"), Mapping)
+                for match in matches if isinstance(match, Mapping)
+            ),
             "statistics_values_preserved": True,
         }
         availability = (
@@ -202,7 +206,7 @@ def build_openfooty_evidence_snapshot(
         "model_readiness": adapted.get("model_readiness"),
         "home_away_evidence": adapted.get("home_away_evidence"),
         "embedded_history_statistics": {
-            "status": "SCHEMA_VALIDATED_WITH_RESPONSE",
+            "status": "SCHEMA_VALIDATED_WITH_RESPONSE" if response_available else "NOT_AVAILABLE",
             "coverage": statistics_coverage,
         },
         "embedded_player_availability": availability_evidence,
