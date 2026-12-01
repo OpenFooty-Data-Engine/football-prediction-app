@@ -182,7 +182,7 @@ class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
             "source_url": "https://example.test/model-features.csv",
             "retrieved_at_utc": "2026-11-29T12:00:00Z",
             "parser_version": "test-v1", "payload_sha256": None,
-            "validation_status": "accepted", "raw_evidence_ref": "openfootball-wm26-2026-001",
+            "validation_status": "NOT_APPLICABLE", "raw_evidence_ref": "openfootball-wm26-2026-001",
         })
         self.assertIsNotNone(validate_openfooty_home_away_evidence(corrected)["home_team"]["matches"][0]["score_correction"])
 
@@ -205,7 +205,7 @@ class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
             "source_url": "https://example.test/model-features.csv",
             "retrieved_at_utc": "2026-11-29T12:00:00Z",
             "parser_version": "test-v1", "payload_sha256": None,
-            "validation_status": "accepted", "raw_evidence_ref": "openfootball-wm26-2026-001",
+            "validation_status": "NOT_APPLICABLE", "raw_evidence_ref": "openfootball-wm26-2026-001",
         })
         with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "orientation"):
             validate_openfooty_home_away_evidence(bad)
