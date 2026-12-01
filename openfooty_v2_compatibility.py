@@ -21,11 +21,22 @@ def _profile(profile: Mapping[str, Any] | None, side: str) -> dict[str, Any] | N
     if not isinstance(profile, Mapping):
         return None
     source_matches = [dict(item) for item in profile.get("recent_matches", [])]
+    # Preserve the engine's source-native fields, while adding the exact aliases
+    # expected by the existing app feature-snapshot schema. The source view above
+    # remains unchanged and oldest-to-newest.
+    model_source_matches = [
+        {
+            **item,
+            "fixture_id": item.get("source_fixture_id"),
+            "kickoff_at": item.get("kickoff_at_utc"),
+        }
+        for item in source_matches
+    ]
     # Contract v2 carries history oldest-to-newest; the existing app analyzers
     # consume newest-first. Keep the source sequence and create a separate,
     # timestamp-ordered model view so the 60/40 recency policy is not reversed.
     model_matches = sorted(
-        source_matches,
+        model_source_matches,
         key=lambda match: datetime.fromisoformat(
             match["kickoff_at_utc"].replace("Z", "+00:00")
         ),
