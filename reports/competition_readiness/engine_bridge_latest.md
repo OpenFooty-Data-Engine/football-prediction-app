@@ -1,6 +1,6 @@
 # Engine-to-app competition-season readiness bridge
 
-- Generated: 2026-12-01T12:45:02.584144Z
+- Generated: 2026-12-01T15:03:25.203780Z
 - Decision: NOT_PREDICTION_READY
 - App rows: 7
 - Approved crosswalk mappings: 0
