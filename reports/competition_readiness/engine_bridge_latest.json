@@ -25,8 +25,8 @@
     ]
   },
   "app_source": {
-    "report_generated_at_utc": "2026-12-01T09:13:57.367030+00:00",
-    "report_sha256": "422b87e11570df72740cb94a2afffe5ca59bc8e0d7f2e837337486a058d85e56"
+    "report_generated_at_utc": "2026-12-01T12:45:01.358760+00:00",
+    "report_sha256": "7d7543af05fbac2b5000c91066896fa7d7a1ba13bc62d0b6840b2d751d2031d8"
   },
   "competitions": [
     {
@@ -64,8 +64,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-01T09:13:57.367030+00:00",
-      "evidence_generated_at": "2026-12-01T09:13:57.367030+00:00",
+      "evaluated_at": "2026-12-01T12:45:01.358760+00:00",
+      "evidence_generated_at": "2026-12-01T12:45:01.358760+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -2014,8 +2014,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-01T09:13:57.367030+00:00",
-      "evidence_generated_at": "2026-12-01T09:13:57.367030+00:00",
+      "evaluated_at": "2026-12-01T12:45:01.358760+00:00",
+      "evidence_generated_at": "2026-12-01T12:45:01.358760+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -3944,8 +3944,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-01T09:13:57.367030+00:00",
-      "evidence_generated_at": "2026-12-01T09:13:57.367030+00:00",
+      "evaluated_at": "2026-12-01T12:45:01.358760+00:00",
+      "evidence_generated_at": "2026-12-01T12:45:01.358760+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5894,8 +5894,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-01T09:13:57.367030+00:00",
-      "evidence_generated_at": "2026-12-01T09:13:57.367030+00:00",
+      "evaluated_at": "2026-12-01T12:45:01.358760+00:00",
+      "evidence_generated_at": "2026-12-01T12:45:01.358760+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5962,8 +5962,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-01T09:13:57.367030+00:00",
-      "evidence_generated_at": "2026-12-01T09:13:57.367030+00:00",
+      "evaluated_at": "2026-12-01T12:45:01.358760+00:00",
+      "evidence_generated_at": "2026-12-01T12:45:01.358760+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -7912,8 +7912,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-01T09:13:57.367030+00:00",
-      "evidence_generated_at": "2026-12-01T09:13:57.367030+00:00",
+      "evaluated_at": "2026-12-01T12:45:01.358760+00:00",
+      "evidence_generated_at": "2026-12-01T12:45:01.358760+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -9863,8 +9863,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-01T09:13:57.367030+00:00",
-      "evidence_generated_at": "2026-12-01T09:13:57.367030+00:00",
+      "evaluated_at": "2026-12-01T12:45:01.358760+00:00",
+      "evidence_generated_at": "2026-12-01T12:45:01.358760+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "insufficient_history:sportmonks:10008",
@@ -12789,10 +12789,10 @@
     }
   },
   "engine_source": {
-    "commit_sha": "e0157575793d02677618cefdeaf8416ff3fda9fe",
+    "commit_sha": "a2759ad43a4604adacfd71fb85d2ef45aea7b490",
     "repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
     "snapshot_date": "2026-12-01",
-    "snapshot_sha256": "b7f93094a7c07fd9ab84f38d5351357c9085470e11c3af7eb118a6f571a0e6ba",
+    "snapshot_sha256": "b1b45245b6b01af8e874515e901f9823698ad33b18a91e2f27c901dfe9d358ad",
     "source_files": {
       "competition_season_scope_catalogue": {
         "git_blob_sha": "2d2ca34f7afff35c34f3f7b35f8311925f92d58e",
@@ -12864,7 +12864,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-12-01T09:13:58.748778Z",
+  "generated_at_utc": "2026-12-01T12:45:02.584144Z",
   "global_engine_readiness": {
     "decision": "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
     "feature_components": {

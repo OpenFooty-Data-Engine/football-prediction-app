@@ -1,14 +1,14 @@
 # Competition candidate / engine catalogue reconciliation
 
-Generated: 2026-12-01T09:13:51.445641+00:00
-Crosswalk source: 2026-12-01T09:13:51.131465+00:00
+Generated: 2026-12-01T12:44:55.591557+00:00
+Crosswalk source: 2026-12-01T12:44:55.300440+00:00
 Engine catalogue: openfooty-official-competition-season-scope-v1
 
 | Measure | Count |
 |---|---:|
-| candidate_count | 39 |
+| candidate_count | 40 |
 | candidates_with_exact_title_label_overlap | 6 |
-| candidates_without_exact_title_label_overlap | 33 |
+| candidates_without_exact_title_label_overlap | 34 |
 | provider_independence_assessed | 0 |
 | approved_canonical_joins | 0 |
 | automatic_approvals | 0 |
@@ -29,6 +29,12 @@ Engine catalogue: openfooty-official-competition-season-scope-v1
 - Canonical join approved: false
 
 ### Allsvenskan — Sweden
+- Engine title overlap: NO_EXACT_TITLE_LABEL_OVERLAP
+- Season evidence: START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY
+- Provider independence: NOT_ASSESSED
+- Canonical join approved: false
+
+### Austrian Bundesliga — Austria
 - Engine title overlap: NO_EXACT_TITLE_LABEL_OVERLAP
 - Season evidence: START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY
 - Provider independence: NOT_ASSESSED

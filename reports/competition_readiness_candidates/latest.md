@@ -1,11 +1,11 @@
 # Competition readiness audit
 
-Generated: 2026-12-01T09:13:51.372112+00:00
-Source crosswalk audit: 2026-12-01T09:13:51.131465+00:00
+Generated: 2026-12-01T12:44:55.525381+00:00
+Source crosswalk audit: 2026-12-01T12:44:55.300440+00:00
 
 | Status | Competition-seasons |
 |---|---:|
-| not_ready | 39 |
+| not_ready | 40 |
 | partially_ready | 0 |
 | prediction_ready | 0 |
 
@@ -22,6 +22,16 @@ Source crosswalk audit: 2026-12-01T09:13:51.131465+00:00
 - fixture_source_not_confirmed_fresh
 
 ### Copa Argentina — Argentina
+- competition_identity_not_explicitly_verified
+- competition_name_country_or_type_missing
+- no_verified_upcoming_fixture
+- participating_team_count_invalid
+- season_identity_missing
+- season_identity_not_explicitly_verified
+- season_not_confirmed_active
+- fixture_source_not_confirmed_fresh
+
+### Austrian Bundesliga — Austria
 - competition_identity_not_explicitly_verified
 - competition_name_country_or_type_missing
 - no_verified_upcoming_fixture
