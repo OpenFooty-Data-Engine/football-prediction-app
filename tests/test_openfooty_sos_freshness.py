@@ -60,7 +60,7 @@ class OpenFootySoSFreshnessTests(unittest.TestCase):
         feature["home_team"]["provenance"] = []
         result = self.assess(feature=feature)
         self.assertEqual(result["status"], "unknown")
-        self.assertIn("home_history_provenance", result["missing_observations"])
+        self.assertIn("home_team_history_provenance", result["missing_observations"])
 
 
 if __name__ == "__main__":
