@@ -108,6 +108,7 @@ try:
     from openfooty_client import OpenFootyTriggerClient, catalogue_status_message
     from openfooty_readiness import assess_openfooty_readiness
     from openfooty_prediction_gate import assess_openfooty_prediction_action
+    from openfooty_evidence_snapshot import build_openfooty_evidence_snapshot
     from openfooty_freshness_policy import load_openfooty_freshness_limits
     from temporary_fixture_store import search_temporary_upcoming_fixtures
     from provider_config import provider_readiness
@@ -4395,6 +4396,62 @@ try:
                 "OpenFooty freshness settings are invalid; its prediction gate will fail closed: "
                 f"{type(openfooty_freshness_error).__name__}."
             )
+        openfooty_fixture_provider = (
+            selected_fixture_provider
+            or (prediction_fixture or {}).get("source_provider")
+        )
+        openfooty_data_result = st.session_state.get("openfooty_fixture_data_result")
+        if (
+            str(openfooty_fixture_provider or "").strip().casefold() == "openfooty"
+            and isinstance(openfooty_data_result, dict)
+        ):
+            preflight_response = openfooty_data_result.get("preflight_response")
+            openfooty_payload = openfooty_data_result.get("data_response")
+            openfooty_request_id = (
+                preflight_response.get("request_id")
+                if isinstance(preflight_response, dict) else None
+            )
+            openfooty_selected_id = (
+                str((prediction_fixture or {}).get("id") or selected_discovered_fixture_id or "")
+                or None
+            )
+            try:
+                openfooty_evidence_snapshot = build_openfooty_evidence_snapshot(
+                    openfooty_payload,
+                    expected_request_id=openfooty_request_id,
+                    selected_fixture_id=openfooty_selected_id,
+                    captured_at_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    feature_contracts=openfooty_data_result.get("feature_contracts"),
+                )
+                st.session_state["last_openfooty_evidence_snapshot"] = openfooty_evidence_snapshot
+                component_readiness["openfooty_evidence_snapshot"] = {
+                    "status": openfooty_evidence_snapshot["status"],
+                    "snapshot_sha256": openfooty_evidence_snapshot["snapshot_sha256"],
+                    "blockers": openfooty_evidence_snapshot["blockers"],
+                    "prediction_execution_enabled": False,
+                    "ledger_write_performed": False,
+                }
+                try:
+                    snapshot_archive = _upload_report_once(
+                        "openfooty_feature_evidence", openfooty_evidence_snapshot
+                    )
+                    if snapshot_archive:
+                        st.caption(
+                            "OpenFooty feature-evidence snapshot archived in GitHub: "
+                            + str(snapshot_archive.get("latest_url", ""))
+                        )
+                except Exception as snapshot_archive_error:
+                    st.warning(
+                        "OpenFooty feature-evidence snapshot could not be archived: "
+                        f"{type(snapshot_archive_error).__name__}."
+                    )
+            except (TypeError, ValueError, KeyError) as snapshot_error:
+                component_readiness["openfooty_evidence_snapshot"] = {
+                    "status": "blocked",
+                    "blockers": [f"openfooty_evidence_snapshot_failed:{type(snapshot_error).__name__}"],
+                    "prediction_execution_enabled": False,
+                    "ledger_write_performed": False,
+                }
         openfooty_prediction_gate = assess_openfooty_prediction_action(            fixture_provider=(
                 selected_fixture_provider
                 or (prediction_fixture or {}).get("source_provider")
