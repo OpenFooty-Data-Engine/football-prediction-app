@@ -61,6 +61,15 @@ class OpenFootyStandingsEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyStandingsEvidenceError,"not eligible"):
             validate_openfooty_standings_evidence(value)
 
+    def test_rejects_points_not_reconciled_to_verified_rules(self):
+        value=sample()
+        value["points_system_status"]="OFFICIAL_RULE_VERIFIED"
+        value["points_system_evidence_ref"]="official:rules:1"
+        value["points_system"]={"win":3,"draw":1,"loss":0,"evidence_ref":"official:rules:1"}
+        value["rows"][0]["points_before_deductions"]=4
+        with self.assertRaisesRegex(OpenFootyStandingsEvidenceError,"do not reconcile"):
+            validate_openfooty_standings_evidence(value)
+
     def test_rejects_knowledge_cutoff_mode_mismatch(self):
         value=sample()
         value["knowledge_cutoff_utc"]="2026-11-26T00:00:00Z"
