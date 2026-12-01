@@ -60,6 +60,7 @@ def _optional_contracts(
     *,
     cross_source_identity_registry: Mapping[str, Any] | None = None,
     selected_fixture_source_record: Mapping[str, Any] | None = None,
+    assessment_time_utc: str,
 ) -> tuple[dict[str, Any], list[str]]:
     supplied = artifacts or {}
     if not isinstance(supplied, Mapping):
@@ -98,6 +99,7 @@ def _optional_contracts(
                         registry=cross_source_identity_registry,
                         sos_feature=payload,
                         selected_fixture=selected_fixture_source_record,
+                        assessment_time_utc=assessment_time_utc,
                     )
                     target = payload.get("target_fixture", {})
                     home = payload.get("home_team", {})
@@ -132,7 +134,11 @@ def _optional_contracts(
             if cross_source_binding is not None:
                 output[name]["cross_source_identity"] = cross_source_binding
                 output[name]["feature_eligible"] = False
-                blockers.append("strength_of_schedule_cross_source_freshness_not_assessed")
+                freshness_status = cross_source_binding["freshness"]["status"]
+                if freshness_status != "fresh":
+                    blockers.append(
+                        f"strength_of_schedule_source_freshness_{freshness_status}"
+                    )
         except (TypeError, ValueError, KeyError) as error:
             output[name] = {
                 "status": "INVALID",
@@ -232,6 +238,7 @@ def build_openfooty_evidence_snapshot(
         fixture if response_available else None,
         cross_source_identity_registry=cross_source_identity_registry,
         selected_fixture_source_record=(payload.get("fixture") if response_available else None),
+        assessment_time_utc=captured,
     )
     if validated_feature_bundle is not None:
         for name, entry in validated_feature_bundle["contracts"].items():

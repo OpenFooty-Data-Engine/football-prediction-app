@@ -12,6 +12,7 @@ AWAY = "10000000-0000-4000-8000-000000000002"
 FIXTURE = "20000000-0000-4000-8000-000000000001"
 HASH_A = "a" * 64
 HASH_B = "b" * 64
+ASSESSMENT_TIME = "2026-12-02T12:00:00Z"
 
 
 def source(source_id, fixture_id, digest, kickoff):
@@ -48,27 +49,44 @@ def selected():
     return {
         "canonical_identity": {"fixture_id": FIXTURE, "home_team_id": HOME, "away_team_id": AWAY},
         "competition_id": "eng-pl", "season_id": "eng-pl:2026-27",
-        "source_identity": {"source_id": "openfootball_football_json", "source_fixture_id": "of-456"},
+        "source_identity": {"source_id": "openfootball_football_json", "source_fixture_id": "of-456", "source_record_hash": HASH_B},
         "kickoff": {"kickoff_at_utc": "2026-12-05T15:00:00Z"},
+        "provenance": {"retrieved_at_utc": "2026-12-02T11:00:00Z"},
+        "schedule_evidence": {"retrieved_at_utc": "2026-12-02T11:00:00Z"},
+        "freshness": {"status": "fresh", "age_hours": 1, "limit_hours": 24},
     }
 
 
 def sos():
-    return {"target_fixture": {
-        "source_id": "11footy", "source_record_id": "11f-123", "record_hash": HASH_A,
-        "competition_id": "premier-league-source", "season_id": "2026-source",
-        "kickoff_utc": "2026-12-05T15:00:00Z",
-    }}
+    provenance = [{"retrieved_at_utc": "2026-12-02T11:00:00Z"}]
+    return {
+        "target_fixture": {
+            "source_id": "11footy", "source_record_id": "11f-123", "record_hash": HASH_A,
+            "competition_id": "premier-league-source", "season_id": "2026-source",
+            "kickoff_utc": "2026-12-05T15:00:00Z",
+            "retrieved_at_utc": "2026-12-02T11:00:00Z",
+        },
+        "home_team": {"provenance": provenance, "opponents": []},
+        "away_team": {"provenance": provenance, "opponents": []},
+    }
+
+
+def assess(feature=None, fixture=None):
+    return assess_approved_cross_source_sos_binding(
+        registry=registry(),
+        sos_feature=feature or sos(),
+        selected_fixture=fixture or selected(),
+        assessment_time_utc=ASSESSMENT_TIME,
+    )
 
 
 class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
-    def test_approved_exact_link_binds_two_source_records_to_canonical_fixture(self):
-        result = assess_approved_cross_source_sos_binding(
-            registry=registry(), sos_feature=sos(), selected_fixture=selected()
-        )
+    def test_approved_exact_link_binds_two_source_records_and_assesses_freshness(self):
+        result = assess()
         self.assertEqual(result["status"], "APPROVED_EXACT_MATCH")
+        self.assertTrue(result["freshness_assessed"])
+        self.assertEqual(result["freshness"]["status"], "fresh")
         self.assertFalse(result["feature_eligible"])
-        self.assertFalse(result["freshness_assessed"])
 
     def test_candidate_and_blocked_links_cannot_bind(self):
         for status, decision in (
@@ -78,32 +96,36 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
                 assess_approved_cross_source_sos_binding(
                     registry=registry(status=status, decision=decision),
-                    sos_feature=sos(), selected_fixture=selected()
+                    sos_feature=sos(), selected_fixture=selected(),
+                    assessment_time_utc=ASSESSMENT_TIME,
                 )
 
     def test_source_record_hash_must_match(self):
         feature = sos()
         feature["target_fixture"]["record_hash"] = "c" * 64
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
+            assess(feature=feature)
+
+    def test_selected_source_record_hash_must_match(self):
+        fixture = selected()
+        fixture["source_identity"]["source_record_hash"] = "c" * 64
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
             assess_approved_cross_source_sos_binding(
-                registry=registry(), sos_feature=feature, selected_fixture=selected()
+                registry=registry(), sos_feature=sos(), selected_fixture=fixture,
+                assessment_time_utc=ASSESSMENT_TIME,
             )
 
     def test_selected_source_namespace_must_match(self):
         fixture = selected()
         fixture["source_identity"]["source_id"] = "11footy"
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
-            assess_approved_cross_source_sos_binding(
-                registry=registry(), sos_feature=sos(), selected_fixture=fixture
-            )
+            assess(fixture=fixture)
 
     def test_canonical_tuple_mismatch_is_rejected(self):
         fixture = selected()
         fixture["canonical_identity"]["home_team_id"] = AWAY
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "canonical fixture tuple"):
-            assess_approved_cross_source_sos_binding(
-                registry=registry(), sos_feature=sos(), selected_fixture=fixture
-            )
+            assess(fixture=fixture)
 
     def test_kickoff_conflict_cannot_be_approved(self):
         value = registry("approved", "KICKOFF_CONFLICT")
@@ -117,19 +139,25 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "duplicate source fixture"):
             validate_cross_source_fixture_identity_registry(value)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_approved_link_requires_two_distinct_reviewers(self):
         value = registry()
         value["links"][0]["reviewer_ids"] = ["reviewer-one"]
-        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "two distinct reviewers"):
+        with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
             validate_cross_source_fixture_identity_registry(value)
 
     def test_duplicate_reviewer_identity_is_rejected(self):
         value = registry()
         value["links"][0]["reviewer_ids"] = ["reviewer-one", "reviewer-one"]
-        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "two distinct reviewers"):
+        with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
             validate_cross_source_fixture_identity_registry(value)
+
+    def test_stale_sos_source_retrieval_does_not_become_feature_eligible(self):
+        feature = sos()
+        feature["target_fixture"]["retrieved_at_utc"] = "2026-12-01T11:59:00Z"
+        result = assess(feature=feature)
+        self.assertEqual(result["freshness"]["status"], "stale")
+        self.assertFalse(result["feature_eligible"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from openfooty_sos_freshness import assess_openfooty_sos_freshness
 from jsonschema import Draft202012Validator, FormatChecker
 
 REGISTRY_VERSION = "openfooty-cross-source-fixture-identity-v1"
@@ -161,9 +162,15 @@ def assess_approved_cross_source_sos_binding(
     registry: Mapping[str, Any],
     sos_feature: Mapping[str, Any],
     selected_fixture: Mapping[str, Any],
+    assessment_time_utc: str,
 ) -> dict[str, Any]:
     """Require an approved exact link joining SoS source record to selected response."""
     summary = validate_cross_source_fixture_identity_registry(registry)
+    freshness = assess_openfooty_sos_freshness(
+        sos_feature=sos_feature,
+        selected_fixture=selected_fixture,
+        assessment_time_utc=assessment_time_utc,
+    )
     target = sos_feature.get("target_fixture") if isinstance(sos_feature, Mapping) else None
     canonical = selected_fixture.get("canonical_identity") if isinstance(selected_fixture, Mapping) else None
     source_identity = selected_fixture.get("source_identity") if isinstance(selected_fixture, Mapping) else None
@@ -182,6 +189,9 @@ def assess_approved_cross_source_sos_binding(
         raise OpenFootyCrossSourceFixtureIdentityError("SoS target record hash must be lowercase SHA-256")
     selected_source_id = _text(source_identity.get("source_id"), "selected.source_identity.source_id")
     selected_source_fixture_id = _text(source_identity.get("source_fixture_id"), "selected.source_identity.source_fixture_id")
+    selected_source_hash = _text(source_identity.get("source_record_hash"), "selected.source_identity.source_record_hash")
+    if len(selected_source_hash) != 64 or any(c not in "0123456789abcdef" for c in selected_source_hash):
+        raise OpenFootyCrossSourceFixtureIdentityError("selected source record hash must be lowercase SHA-256")
     selected_kickoff = _utc(kickoff.get("kickoff_at_utc"), "selected.kickoff.kickoff_at_utc")
     canonical_fixture_id = _uuid(canonical.get("fixture_id"), "selected.canonical_identity.fixture_id")
     home_id = _uuid(canonical.get("home_team_id"), "selected.canonical_identity.home_team_id")
@@ -206,6 +216,7 @@ def assess_approved_cross_source_sos_binding(
         has_selected = any(
             row.get("source_id") == selected_source_id
             and row.get("source_fixture_id") == selected_source_fixture_id
+            and row.get("source_record_sha256") == selected_source_hash
             and _utc(row.get("source_kickoff_at_utc"), "registry.selected_kickoff", nullable=True) == selected_kickoff
             for row in sources
         )
@@ -232,6 +243,7 @@ def assess_approved_cross_source_sos_binding(
         "source_b": {"source_id": selected_source_id, "source_fixture_id": selected_source_fixture_id},
         "registry_summary": summary,
         "feature_eligible": False,
-        "freshness_assessed": False,
+        "freshness_assessed": True,
+        "freshness": freshness,
         "writes_performed": 0,
     }
