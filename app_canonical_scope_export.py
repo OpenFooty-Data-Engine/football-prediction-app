@@ -11,6 +11,7 @@ from provider_data_storage import _connect
 EXPORT_VERSION = "app-canonical-scope-evidence-export-v1"
 LEAGUES_SQL = """SELECT league_id, name, country, competition_type, source_provider, provider_updated_at, collected_at FROM football_leagues ORDER BY league_id"""
 SEASONS_SQL = """SELECT season_id, league_id, name, start_date, end_date, is_current, source_provider, provider_updated_at, collected_at FROM football_seasons ORDER BY league_id, season_id"""
+APPROVAL_AUDIT_SQL = """SELECT audit_id, link_id, provider, entity_type, provider_entity_id, canonical_entity_id, approval_reason, recorded_at FROM provider_entity_link_approval_audit ORDER BY provider, entity_type, recorded_at, audit_id"""
 ENTITY_LINKS_SQL = """
 SELECT link.link_id, link.provider, link.entity_type, link.provider_entity_id,
        link.canonical_entity_id, link.first_seen_at, link.last_seen_at,
@@ -62,6 +63,8 @@ def build_app_canonical_scope_export(connection, *, generated_at_utc: str) -> di
         seasons = _rows(cursor)
         cursor.execute(ENTITY_LINKS_SQL)
         links = _rows(cursor)
+        cursor.execute(APPROVAL_AUDIT_SQL)
+        approval_audit = _rows(cursor)
     for row in links:
         count = int(row.get("approval_audit_count") or 0)
         row["review_evidence_status"] = (
@@ -75,7 +78,7 @@ def build_app_canonical_scope_export(connection, *, generated_at_utc: str) -> di
         "database_access": "READ_ONLY_TRANSACTION",
         "repository_namespace": "football_repository",
         "counts": {"league_rows": len(leagues), "season_rows": len(seasons), "provider_entity_link_rows": len(links)},
-        "leagues": leagues, "seasons": seasons, "provider_entity_links": links,
+        "leagues": leagues, "seasons": seasons, "provider_entity_links": links, "approval_audit": approval_audit,
         "limitations": [
             "IDs are preserved exactly as stored; provider-shaped IDs are not renamed as app-owned canonical IDs.",
             "Legacy approval audit rows do not record reviewer identities and cannot prove two-person review.",
