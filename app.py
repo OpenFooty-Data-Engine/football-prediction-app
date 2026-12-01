@@ -4422,6 +4422,7 @@ try:
                     selected_fixture_id=openfooty_selected_id,
                     captured_at_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                     feature_contracts=openfooty_data_result.get("feature_contracts"),
+                    feature_bundle=openfooty_data_result.get("feature_bundle"),
                 )
                 st.session_state["last_openfooty_evidence_snapshot"] = openfooty_evidence_snapshot
                 component_readiness["openfooty_evidence_snapshot"] = {

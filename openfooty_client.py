@@ -23,6 +23,11 @@ from openfooty_contract import (
     validate_openfooty_response,
 )
 from openfooty_v2_contract import validate_openfooty_v2_response, OpenFootyV2ContractError
+from openfooty_feature_bundle import (
+    OpenFootyFeatureBundleError,
+    feature_contract_payloads,
+    validate_openfooty_feature_bundle,
+)
 from openfooty_v2_catalogue import (
     OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2,
 )
@@ -236,6 +241,9 @@ class OpenFootyTriggerClient:
                 preflight = read_json_file("prediction_request_response.json")
                 data_payload = read_json_file("prediction_data_response.json")
                 data_payload_v2 = read_json_file("prediction_data_response_v2.json")
+                feature_bundle_payload = read_json_file(
+                    "prediction_feature_contract_bundle_v1.json"
+                )
         except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise OpenFootyTriggerError(
                 "OpenFooty response artifact is not valid JSON ZIP data."
@@ -264,7 +272,29 @@ class OpenFootyTriggerClient:
             data_response = validate_openfooty_v2_response(
                 data_payload_v2, expected_request_id=request_id
             )
-        except (OpenFootyContractError, OpenFootyV2ContractError) as error:
+            v2_fixture = data_response.get("fixture")
+            expected_fixture_identity = None
+            if data_response.get("response_status") == "DATA_AVAILABLE" and isinstance(v2_fixture, dict):
+                canonical_identity = v2_fixture.get("canonical_identity") or {}
+                kickoff = v2_fixture.get("kickoff") or {}
+                expected_fixture_identity = {
+                    "fixture_id": canonical_identity.get("fixture_id"),
+                    "competition_id": v2_fixture.get("competition_id"),
+                    "season_id": v2_fixture.get("season_id"),
+                    "home_team_id": canonical_identity.get("home_team_id"),
+                    "away_team_id": canonical_identity.get("away_team_id"),
+                    "kickoff_at_utc": kickoff.get("kickoff_at_utc"),
+                }
+            feature_bundle = validate_openfooty_feature_bundle(
+                feature_bundle_payload,
+                expected_request_id=request_id,
+                expected_fixture_identity=expected_fixture_identity,
+            )
+        except (
+            OpenFootyContractError,
+            OpenFootyV2ContractError,
+            OpenFootyFeatureBundleError,
+        ) as error:
             raise OpenFootyTriggerError(
                 f"OpenFooty data response failed contract validation: {error}"
             ) from error
@@ -272,6 +302,8 @@ class OpenFootyTriggerClient:
             "preflight_response": preflight,
             "data_response": data_response,
             "data_response_v1": data_response_v1,
+            "feature_bundle": feature_bundle,
+            "feature_contracts": feature_contract_payloads(feature_bundle),
             "workflow_run": {
                 "id": run_id,
                 "url": run.get("html_url"),

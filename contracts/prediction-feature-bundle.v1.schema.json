@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/schemas/prediction-feature-bundle.v1.schema.json",
+  "title": "OpenFooty Prediction Feature Bundle v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_correlation_id",
+    "generated_at_utc",
+    "response_status",
+    "bundle_status",
+    "fixture_identity",
+    "contracts",
+    "bundle_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "openfooty-prediction-feature-bundle-v1"
+    },
+    "request_correlation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "response_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bundle_status": {
+      "enum": [
+        "BUNDLE_AVAILABLE",
+        "BLOCKED_RESPONSE"
+      ]
+    },
+    "fixture_identity": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/fixtureIdentity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "contracts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strength_of_schedule",
+        "standings_reconstruction",
+        "official_standings_comparison",
+        "table_ranking"
+      ],
+      "properties": {
+        "strength_of_schedule": {
+          "$ref": "#/$defs/contractEntry"
+        },
+        "standings_reconstruction": {
+          "$ref": "#/$defs/contractEntry"
+        },
+        "official_standings_comparison": {
+          "$ref": "#/$defs/contractEntry"
+        },
+        "table_ranking": {
+          "$ref": "#/$defs/contractEntry"
+        }
+      }
+    },
+    "bundle_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "fixtureIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture_id",
+        "competition_id",
+        "season_id",
+        "home_team_id",
+        "away_team_id",
+        "kickoff_at_utc"
+      ],
+      "properties": {
+        "fixture_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "competition_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "season_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "home_team_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "away_team_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kickoff_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "contractEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "binding_status",
+        "contract_version",
+        "feature_eligible",
+        "binding",
+        "payload",
+        "payload_sha256",
+        "validation_errors"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "VALIDATED",
+            "NOT_SUPPLIED",
+            "INVALID",
+            "MISMATCHED",
+            "NOT_PRE_KICKOFF",
+            "SCOPE_UNVERIFIED"
+          ]
+        },
+        "binding_status": {
+          "enum": [
+            "MATCHED",
+            "NOT_CHECKED",
+            "MISMATCHED",
+            "SCOPE_UNVERIFIED"
+          ]
+        },
+        "contract_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "feature_eligible": {
+          "type": "boolean"
+        },
+        "binding": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "validation_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
