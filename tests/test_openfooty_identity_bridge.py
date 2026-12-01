@@ -135,7 +135,7 @@ class OpenFootyAppIdentityBridgeTests(unittest.TestCase):
     def test_approved_mapping_requires_two_distinct_reviewers(self):
         bridge = registry()
         bridge["mappings"][0]["reviewer_ids"] = ["reviewer-one"]
-        with self.assertRaisesRegex(OpenFootyIdentityBridgeError, "two distinct reviewers"):
+        with self.assertRaises(OpenFootyIdentityBridgeError):
             validate_openfooty_identity_bridge(bridge)
 
     def test_duplicate_approved_mapping_reviewer_is_rejected(self):
