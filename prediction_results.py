@@ -69,6 +69,8 @@ def _score_pairs(fixture: Mapping[str, Any], descriptions: set[str]) -> dict[str
         goals = score.get("goals")
         if side not in {"home", "away"} or goals is None:
             continue
+        if isinstance(goals, bool):
+            continue
         try:
             numeric = float(goals)
         except (TypeError, ValueError):
@@ -112,8 +114,8 @@ def group_completed_fixture_candidates(
             )
         except (TypeError, ValueError):
             continue
-        if kickoff.tzinfo is None:
-            kickoff = kickoff.replace(tzinfo=timezone.utc)
+        if kickoff.tzinfo is None or kickoff.utcoffset() is None:
+            continue
         if kickoff.astimezone(timezone.utc) > current:
             continue
         key = ("sportmonks", fixture_id)

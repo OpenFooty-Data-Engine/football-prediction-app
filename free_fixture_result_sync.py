@@ -44,6 +44,8 @@ def _timestamp(value: Any) -> datetime | None:
 
 
 def _integer_score(home: Any, away: Any) -> tuple[int, int] | None:
+    if isinstance(home, bool) or isinstance(away, bool):
+        return None
     try:
         h, a = float(home), float(away)
     except (TypeError, ValueError):

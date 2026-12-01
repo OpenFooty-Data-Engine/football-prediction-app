@@ -612,3 +612,22 @@ class AdditionalProviderResultVerificationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_boolean_final_score_values_are_rejected(self):
+        match = {
+            "matchID": 42,
+            "matchIsFinished": True,
+            "matchDateTimeUTC": "2026-11-10T18:00:00Z",
+            "leagueName": "Premier League",
+            "leagueSeason": 2026,
+            "team1": {"teamName": "Home FC"},
+            "team2": {"teamName": "Away FC"},
+            "matchResults": [
+                {"resultTypeID": 2, "pointsTeam1": True, "pointsTeam2": 1},
+            ],
+        }
+        self.assertIsNone(
+            verify_openligadb_final_score(
+                RECORD, match, provider_fixture_id="42", now=NOW,
+            )
+        )
