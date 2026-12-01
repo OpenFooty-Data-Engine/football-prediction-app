@@ -1,14 +1,14 @@
 # OpenFooty engine-to-app adapter policy
 
-**Status:** design specification only. No adapter is implemented or authorized by this document.
+**Status:** read-only v2 consumer implemented; offline CI verified. Live credential smoke testing remains pending.
 
 ## Purpose and current boundary
 
-The engine currently emits `openfooty-fixture-candidate-review-packet-v1`, a human-review evidence packet. The app accepts `openfooty-fixture-selection-catalogue-v2`, an evidence-gated picker catalogue. They are not wire-compatible.
+The engine retains `openfooty-fixture-candidate-review-packet-v1` as a separate human-review artifact and emits `openfooty-fixture-selection-catalogue-v2` from canonical snapshots plus versioned identity and schedule evidence. The app's read-only GitHub Actions client dispatches the catalogue workflow, validates the v1/v2 responses and exposes only `selection_ready=true` rows. The review packet is not used as a wire-format substitute.
 
 The review packet's official fixture corroboration is historical audit evidence. It does not establish canonical fixture/team UUIDs, current schedule lifecycle, a current kickoff, or freshness. The review-decision validator also validates proposals only; it does not apply them to canonical registries.
 
-This specification defines the only acceptable direction for a future adapter. It does not authorize promotion of any existing candidate.
+This specification documents the implemented read-only boundary and the evidence conditions that still block individual candidates.
 
 ## Contract mapping
 
@@ -25,8 +25,9 @@ This specification defines the only acceptable direction for a future adapter. I
 | `source_calendar_date`, `source_clock_time`, `source_timezone` | Exact source fixture date, local clock and timezone, preserving null when unavailable. | Do not derive timezone from competition, venue, browser locale or current location. |
 | `kickoff` | UTC instant only when a current, reviewed schedule evidence record supplies a valid local clock/timezone conversion or exact UTC timestamp. | Historical audit, broadcaster-only time, missing timezone, ambiguous/nonexistent local time or unresolved clock yields null UTC and a non-ready status. |
 | `lifecycle` | Source-reported status from the source row; confirmed status and confirmation state only from a separately reviewed, current schedule evidence record. | Historical review packet status is not current lifecycle confirmation. Conflicts/unconfirmed status block selection. |
+| `schedule_evidence` | Exact publisher, HTTPS source URL, actual UTC retrieval timestamp, payload SHA-256 and retained artifact reference for the reviewed schedule observation; includes its computed age and 24-hour limit. | Missing provenance, stale/future evidence or age greater than the limit blocks selection. A fresh fixture snapshot cannot make stale schedule evidence fresh. |
 | `provenance` | Exact source URL, retrieval timestamp, parser version and retained snapshot run/artifact/commit metadata. | Missing optional provenance stays null; do not synthesize identifiers or timestamps. Snapshot must be independently validated. |
-| `freshness` | For source schedule evidence, compute age from the actual evidence retrieval timestamp to adapter generation/evaluation time using the approved `limit_hours: 24`. Age <= 24 hours is fresh; age > 24 hours is stale. | Missing or future retrieval timestamps are invalid and block readiness. No source-specific exceptions are approved. |
+| `freshness` | Compute freshness separately for the source fixture observation and the reviewed schedule-evidence observation, each from its own actual retrieval timestamp to adapter evaluation time using `limit_hours: 24`. Both must be fresh. The 36-hour canonical artifact lookup is a snapshot-availability check, not a substitute for either evidence-age check. | Missing or future timestamps, stale evidence or an age greater than its limit blocks readiness. No source-specific exceptions are approved. |
 | `selection_ready` | Derived, never copied from the review packet. True only when every app validator identity, lifecycle, kickoff, provenance and freshness condition is met and blockers are empty. | Otherwise false with explicit blockers. |
 | `diagnostics`, `response_status` | Counts derived from the actual converted rows and request outcome. | Counts must reconcile exactly. A catalogue with candidates but zero ready rows uses `NO_SELECTION_READY_FIXTURES`. |
 
@@ -41,22 +42,21 @@ This specification defines the only acceptable direction for a future adapter. I
 7. **Fail closed:** unknown, missing, stale, conflicted or structurally invalid evidence never produces a selectable fixture.
 8. **No side effects:** adapter is read-only. It must not collect, call providers, create mappings, approve lifecycle, write production data, predict, write the ledger or change model configuration.
 
-## Required policy decisions before implementation
+## Approved policies and remaining operational prerequisites
 
-These are deliberately unresolved; neither repository currently supplies an approved value or rule for them.
+- **ADP-01 — freshness:** approved 24-hour maximum age for every source fixture and schedule-evidence observation relied on for readiness. The engine v2 producer and app validators now enforce separate retrieval timestamps and fail closed on missing, future, stale or internally inconsistent ages.
+- **ADP-02 — schedule evidence:** approved technical evidence requirements include publisher/source role, exact source reference, retrieval timestamp, payload hash, retained artifact reference, explicit lifecycle, confirmation and conflict handling. These requirements do not create a source-permission gate.
+- **ADP-07 — public-access authorization:** the project owner has authorized private internal use of publicly accessible material for discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation and prediction. Do not require source-specific activity/permission flags as a separate veto. Continue to respect technical access controls; do not bypass authentication, paywalls, CAPTCHAs, anti-bot controls, IP blocks, rate limits or other restrictions. Public redistribution, resale, sublicensing or external commercial deployment are outside this private-use rule unless separately instructed.
+- **ADP-03 — kickoff authority:** approved organiser precedence, club corroboration rules and strict timezone/DST/conflict handling remain mandatory.
+- **ADP-04 — canonical identity:** approved exact-identifier, two-person, append-only registry promotion remains mandatory.
+- **ADP-05 — competition/season scope:** approved exact-ID crosswalk and exact season-membership evidence remain mandatory.
+- **ADP-06 — unmatched candidates:** the engine-side quarantine remains authoritative; the request-correlated sidecar is diagnostic only and cannot create selectable rows.
 
-- **Freshness threshold (ADP-01):** resolved. Source schedule evidence maximum age is 24 hours, measured from retrieval timestamp to adapter evaluation time; >24 hours is stale; missing/future timestamps are invalid; no source-specific exceptions are approved.
-- **Current schedule evidence policy (ADP-02):** resolved on 2026-11-30. Apply the approved source activity-status gates, per-scope primary/corroborating role classification, mandatory evidence fields, tiered confirmation and fail-closed conflict rules in this specification and the engine decision register. This does not approve any individual source; source-specific activity status and downstream-use scope must already be approved.
-- **Kickoff authority (ADP-03):** approved on 2026-11-30. Apply the organiser precedence and fail-closed timezone/conflict policy below.
-- **Canonical promotion process:** exact approved registry records and version identifiers the adapter may trust, including how a reviewed worksheet becomes an applied registry record.
-- **Competition/season scope:** authoritative canonical IDs and exact membership evidence required for each source candidate.
-- **Unmatched-candidate reporting:** whether unresolved competition/season candidates remain solely in an engine-side quarantine report or are represented through a separately versioned app diagnostic extension. They must not be forced into v2 required fields.
-
-No default values should be selected by implementation convenience. The approved source schedule-evidence value is `freshness.limit_hours = 24`; this does not resolve other evidence, identity, schedule-authority or lifecycle policies. Until all remaining decisions above are approved and the required registry/evidence records exist, the correct outcome is no adapter release and zero newly selectable fixtures.
+Remaining operational prerequisites are not permission decisions: populate reviewed canonical fixture/team/scope registries; create a schedule-evidence v2 snapshot with its own source provenance and fresh retrieval timestamps; run the live credential smoke test; and complete end-to-end artifact/selection verification. Until the relevant evidence exists, the correct result is zero newly selectable fixtures, with candidates still reported as blocked rather than discarded.
 
 ## Implementation acceptance gates
 
-A future adapter PR must include:
+A contract or adapter-change PR must include:
 
 - a versioned mapping implementation and schema validation against the app's published v2 JSON Schema;
 - request-correlation and calendar-window tests;
@@ -71,20 +71,20 @@ A future adapter PR must include:
 
 ## Current decision
 
-**Adapter status: blocked by policy and evidence prerequisites.** The current engine review packet remains a human-review artifact, not an app picker feed. This document changes no data, identity, schedule, prediction, ledger or model state.
+**Adapter status: implemented and CI-verified; live credential smoke test pending.** Individual fixture selection remains fail-closed until reviewed canonical identity, competition/season scope, current schedule evidence v2, exact kickoff, provenance and freshness all pass. The human-review packet remains separate from the app picker feed.
 
 
 ## Approved ADP-02 — current schedule evidence
 
 ADP-02 is approved as recorded in the engine decision register. The following requirements are mandatory for any future adapter:
 
-### Source activity-status gate
+### Project public-access authorization
 
-- Public visibility permits discovery and assessment; it does not by itself authorize collection, retention, redistribution, training, prediction or app use.
-- Technical tests may use only permitted public routes/methods. No bypass of paywalls, authentication, CAPTCHA, anti-bot controls, rate limits or other technical restrictions.
-- Collection/retention requires the source's recorded activity-specific status. Any schedule evidence used to affect app fixture selection additionally requires explicit `DOWNSTREAM_USE_APPROVED` status scoped to current schedule confirmation / fixture-catalogue use.
-- `TECHNICAL_TEST_ONLY` evidence cannot feed production. `QUARANTINE_ONLY` may be retained as raw evidence but cannot establish canonical schedule state or selection readiness. `COLLECTION_APPROVED` alone does not authorize downstream app use.
-- The adapter must consume, not infer or create, source activity permissions and status.
+- Public accessibility is blanket project-owner permission for private internal use, including discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation and prediction. Do not require source-specific `COLLECTION_APPROVED` or `DOWNSTREAM_USE_APPROVED` flags as a separate permission gate.
+- Preserve publisher statements and source activity/permission labels as provenance/context, not as technical vetoes.
+- Use publicly accessible routes and respect actual technical access controls. Do not bypass authentication, paywalls, CAPTCHAs, anti-bot controls, IP blocks, rate limits or other restrictions.
+- Public redistribution, resale, sublicensing and external commercial deployment are outside this private-use rule unless separately instructed.
+- The adapter must not create or infer identities, schedule confirmations or canonical approvals.
 
 ### Mandatory evidence fields
 
