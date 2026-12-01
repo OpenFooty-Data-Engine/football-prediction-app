@@ -4,7 +4,7 @@ This version retains the Layer 1 weighted prediction model and `tvd.py` Tactical
 
 ## Project data-use authorization
 
-The project owner has authorized private internal use of publicly accessible source data for discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation and prediction. Do not require a separate source-specific permission flag as a private-use veto. Public redistribution, resale, sublicensing and external commercial deployment are outside this private-use instruction unless separately directed. This project instruction does not bypass authentication, API keys, account plans, quotas, rate limits or other technical access controls. Fixture identity, provenance, timestamps, lifecycle, completeness and model-readiness checks remain mandatory.
+The project owner has authorized all intended project uses of publicly accessible source data, including discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation, prediction, public-facing app use, redistribution, public release, resale, sublicensing and commercial use. Public accessibility is blanket permission under the project-owner instruction. Do not add source-specific legal permission vetoes; the project owner makes legal/rights decisions and development agents handle technical work only. This project instruction does not bypass authentication, API keys, account plans, quotas, rate limits or other technical access controls. Fixture identity, provenance, timestamps, lifecycle, completeness and model-readiness checks remain mandatory.
 
 ## Files
 - `app.py` — Streamlit interface and data workflow

@@ -3,7 +3,7 @@
 ## Scope
 This workplan covers application implementation and validation that can proceed using the current engine contract, retained app/engine artifacts, fixtures in tests and offline CI. It does not require, dispatch or wait for a new natural collection run.
 
-The project-owner operating rule is public accessibility = blanket permission for private internal use. This is an operating assumption, not an invitation to bypass technical access controls. This workplan addresses technical implementation only.
+The project-owner operating rule is public accessibility = blanket authorization for intended project uses, including public-facing app use, redistribution and commercial use. The project owner makes legal/rights decisions; this workplan and its agents address technical implementation only. Do not bypass authentication, paywalls, CAPTCHAs, anti-bot controls, IP blocks, rate limits or other technical access controls.
 
 ## Execution order
 
