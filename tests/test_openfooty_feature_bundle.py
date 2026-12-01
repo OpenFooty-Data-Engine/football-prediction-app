@@ -120,6 +120,46 @@ class OpenFootyFeatureBundleTests(unittest.TestCase):
                 expected_fixture_identity=expected_identity(response),
             )
 
+
+    def test_bundle_validator_rejects_payload_hash_mismatch(self):
+        response = v2_payload()
+        bundle = bundle_for_response(response)
+        entry = bundle["contracts"]["table_ranking"]
+        entry["payload"] = {"contract_version": "openfooty-table-ranking-v1"}
+        # Deliberately retain the null payload digest while recomputing the envelope hash.
+        unsigned = {key: value for key, value in bundle.items() if key != "bundle_sha256"}
+        bundle["bundle_sha256"] = hashlib.sha256(json.dumps(
+            unsigned, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        with self.assertRaisesRegex(OpenFootyFeatureBundleError, "payload SHA-256"):
+            validate_openfooty_feature_bundle(
+                bundle,
+                expected_request_id=REQUEST_ID,
+                expected_fixture_identity=expected_identity(response),
+            )
+
+    def test_bundle_validator_rejects_validated_entry_without_payload(self):
+        response = v2_payload()
+        bundle = bundle_for_response(response)
+        entry = bundle["contracts"]["table_ranking"]
+        entry.update(
+            status="VALIDATED",
+            binding_status="MATCHED",
+            contract_version="openfooty-table-ranking-v1",
+        )
+        unsigned = {key: value for key, value in bundle.items() if key != "bundle_sha256"}
+        bundle["bundle_sha256"] = hashlib.sha256(json.dumps(
+            unsigned, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        with self.assertRaisesRegex(OpenFootyFeatureBundleError, "VALIDATED without a bound payload"):
+            validate_openfooty_feature_bundle(
+                bundle,
+                expected_request_id=REQUEST_ID,
+                expected_fixture_identity=expected_identity(response),
+            )
+
     def test_blocked_response_requires_bundle_without_fixture_identity(self):
         response = v2_payload()
         response["response_status"] = "DATA_INCOMPLETE"
