@@ -14,8 +14,8 @@ the agreed chronological 60/40 form calculation.
 - Each history match must belong to the same competition and either the current
   or immediately preceding season declared in the evidence policy.
 - History order, score-derived outcomes, venue aggregates, source hashes,
-  fixture/result provenance and retrieval-before-kickoff timestamps are
-  independently revalidated.
+  fixture/result provenance, retrieval-before-kickoff timestamps and any
+  source-updated timestamps are independently revalidated.
 - The latest five matches carry 60%; the preceding five carry 40%. The app
   recomputes the aggregates and rejects tampered values.
 - Incomplete ten-match windows retain null weighted features; incomplete venue
