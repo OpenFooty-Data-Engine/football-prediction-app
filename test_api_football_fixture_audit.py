@@ -81,7 +81,7 @@ class APIFootballFixtureAuditTests(unittest.TestCase):
         client.fixtures_by_date.assert_not_called()
 
 
-    def test_partial_boundary_date_is_reported_but_not_targeted(self):
+    def test_partial_boundary_date_is_reported_without_count_threshold(self):
         client = MagicMock()
         client.__enter__.return_value = client
         client.status.return_value = {"requests": {"current": 1, "limit_day": 100}}
