@@ -78,6 +78,27 @@ class FreeFixtureWindowCoverageTests(unittest.TestCase):
         self.assertEqual(report["temporary_fixture_staging_writes"], 0)
         self.assertEqual(report["prediction_ledger_writes"], 0)
 
+    def test_reports_all_fixture_records_and_competitions_without_a_count_cap(self):
+        rows = [
+            observation(
+                "openligadb", f"fixture:{index}",
+                competition=f"Competition {index}",
+                kickoff="2026-11-12T15:00:00Z",
+            )
+            for index in range(150)
+        ]
+        report = build_window_coverage_report(
+            {"openligadb": [snapshot("openligadb", rows)]}, now=NOW,
+        )
+        self.assertEqual(report["fresh_provider_fixture_records_in_window"], 150)
+        self.assertEqual(report["unique_fixtures_in_window"], 150)
+        self.assertEqual(report["daily_unique_fixture_counts_utc"]["2026-11-12"], 150)
+        self.assertEqual(len(report["competition_summary"]), 150)
+        self.assertEqual(
+            sum(row["fixtures_in_window"] for row in report["competition_summary"]),
+            150,
+        )
+
     def test_stale_snapshots_and_timezone_naive_kickoffs_are_excluded(self):
         snapshots = {
             "livescore_football": [snapshot(
