@@ -4,7 +4,7 @@ This version retains the Layer 1 weighted prediction model and `tvd.py` Tactical
 
 ## Project data-use authorization
 
-The project owner has authorized discovery, collection, retention, canonical ingestion, analytics, research, training, evaluation, prediction, redistribution and commercial use of publicly accessible source data. No separate source-use acknowledgement is required by the app. This project instruction does not bypass authentication, API keys, account plans, quotas, rate limits or other technical access controls. Fixture identity, provenance, timestamps, lifecycle, completeness and model-readiness checks remain mandatory.
+The project owner has authorized private internal use of publicly accessible source data for discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation and prediction. Do not require a separate source-specific permission flag as a private-use veto. Public redistribution, resale, sublicensing and external commercial deployment are outside this private-use instruction unless separately directed. This project instruction does not bypass authentication, API keys, account plans, quotas, rate limits or other technical access controls. Fixture identity, provenance, timestamps, lifecycle, completeness and model-readiness checks remain mandatory.
 
 ## Files
 - `app.py` — Streamlit interface and data workflow
@@ -27,7 +27,7 @@ The project owner has authorized discovery, collection, retention, canonical ing
 SPORTMONKS_API_TOKEN = "YOUR_SPORTMONKS_TOKEN"  # current seasons 2025+
 APISPORTS_API_KEY = "YOUR_API_SPORTS_KEY"        # historical seasons 2022–2024
 API_NINJAS_API_KEY = "YOUR_API_NINJAS_KEY"       # optional corroboration
-HIGHLIGHTLY_API_KEY = "YOUR_HIGHLIGHTLY_KEY"     # optional; requires terms + non-betting-use acknowledgement
+HIGHLIGHTLY_API_KEY = "YOUR_HIGHLIGHTLY_KEY"     # optional; requires a technically valid API key and available quota
 ```
 
 Never commit or paste provider keys into public code or chat.
