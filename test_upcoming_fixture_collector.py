@@ -121,6 +121,9 @@ class UpcomingFixtureCollectorTests(unittest.TestCase):
         self.assertEqual(len(result["highlighted_fixtures"]), 175)
         self.assertEqual(result["competitions_found"], 3)
         self.assertEqual(sum(result["daily_fixture_counts_utc"].values()), 175)
+        self.assertEqual(result["partial_boundary_days_utc"], {
+            "2026-11-10": 175, "2026-11-17": 0,
+        })
         self.assertNotIn("daily_target", result)
         self.assertNotIn("target_met", result)
         self.assertNotIn("target_shortfall", result)
