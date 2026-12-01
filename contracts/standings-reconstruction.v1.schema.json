@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/standings-reconstruction.v1.schema.json",
+  "title": "OpenFooty as-of standings reconstruction v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "competition",
+    "season",
+    "as_of_utc",
+    "knowledge_cutoff_utc",
+    "evidence_knowledge_mode",
+    "included_fixture_ids",
+    "excluded_fixtures",
+    "rows",
+    "points_system_status",
+    "points_system",
+    "points_system_evidence_ref",
+    "result_coverage_status",
+    "result_coverage_evidence_ref",
+    "reconciliation_status",
+    "event_coverage_status",
+    "applied_events",
+    "excluded_events",
+    "table_ranking_status",
+    "opponent_strength_status",
+    "standings_status",
+    "canonical_standings_eligible",
+    "model_feature_eligible",
+    "policy"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "openfooty-standings-reconstruction-v1"
+    },
+    "competition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "season": {
+      "type": "string",
+      "minLength": 1
+    },
+    "as_of_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "knowledge_cutoff_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "evidence_knowledge_mode": {
+      "enum": [
+        "AS_OF_KNOWN_EVIDENCE",
+        "RETROSPECTIVE_OFFICIAL_RECONSTRUCTION"
+      ]
+    },
+    "included_fixture_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "excluded_fixtures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fixture_id",
+          "reason"
+        ],
+        "properties": {
+          "fixture_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/row"
+      }
+    },
+    "points_system_status": {
+      "enum": [
+        "OFFICIAL_RULE_VERIFIED",
+        "UNVERIFIED"
+      ]
+    },
+    "points_system_evidence_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "event_coverage_status": {
+      "enum": [
+        "OFFICIAL_REGISTER_COMPLETE",
+        "PARTIAL",
+        "UNKNOWN"
+      ]
+    },
+    "applied_events": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "excluded_events": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "table_ranking_status": {
+      "type": "string"
+    },
+    "opponent_strength_status": {
+      "type": "string"
+    },
+    "standings_status": {
+      "enum": [
+        "RECONSTRUCTED_AS_OF",
+        "RECONSTRUCTED_WITH_UNRESOLVED_EVIDENCE"
+      ]
+    },
+    "canonical_standings_eligible": {
+      "const": false
+    },
+    "model_feature_eligible": {
+      "type": "boolean"
+    },
+    "policy": {
+      "const": "VALIDATED_FINAL_RESULTS_ONLY_EXPLICIT_ASOF_NO_IMPUTATION_NO_UNVERIFIED_RANKING"
+    },
+    "result_coverage_status": {
+      "enum": [
+        "OFFICIAL_RESULT_REGISTER_COMPLETE",
+        "PARTIAL",
+        "UNKNOWN"
+      ]
+    },
+    "result_coverage_evidence_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reconciliation_status": {
+      "enum": [
+        "RESULTS_AND_POINTS_RECONCILED",
+        "INCOMPLETE_EVIDENCE_OR_EXCLUSIONS"
+      ]
+    },
+    "points_system": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "win",
+            "draw",
+            "loss",
+            "evidence_ref"
+          ],
+          "properties": {
+            "win": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "draw": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "loss": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "played",
+        "wins",
+        "draws",
+        "losses",
+        "goals_for",
+        "goals_against",
+        "clean_sheets",
+        "goal_difference"
+      ],
+      "properties": {
+        "played": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wins": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "draws": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "losses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_for": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goals_against": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clean_sheets": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goal_difference": {
+          "type": "integer"
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "team_id",
+        "team_name",
+        "overall",
+        "home",
+        "away",
+        "points_before_deductions",
+        "points_after_explicit_deductions",
+        "points",
+        "deduction_status",
+        "table_position",
+        "ranking_status",
+        "opponent_strength",
+        "opponent_strength_status"
+      ],
+      "properties": {
+        "team_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "team_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "overall": {
+          "$ref": "#/$defs/stats"
+        },
+        "home": {
+          "$ref": "#/$defs/stats"
+        },
+        "away": {
+          "$ref": "#/$defs/stats"
+        },
+        "points_before_deductions": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points_after_explicit_deductions": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "deduction_status": {
+          "type": "string"
+        },
+        "table_position": {
+          "type": "null"
+        },
+        "ranking_status": {
+          "type": "string"
+        },
+        "opponent_strength": {
+          "type": "null"
+        },
+        "opponent_strength_status": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
