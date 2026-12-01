@@ -74,6 +74,7 @@ def adapt_openfooty_v2_response_to_model_profiles(
             "status": fixture.get("lifecycle", {}).get("confirmed_status"),
             "source_identity": dict(fixture.get("source_identity", {})),
             "source_provenance": dict(fixture.get("provenance", {})),
+            "schedule_evidence": dict(fixture["schedule_evidence"]) if isinstance(fixture.get("schedule_evidence"), Mapping) else None,
             "freshness": dict(fixture.get("freshness", {})),
             "canonical_identity_status": identity.get("status"),
         }
