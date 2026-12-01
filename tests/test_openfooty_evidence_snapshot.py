@@ -274,5 +274,19 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
             )
 
 
+    def test_external_feature_contracts_cannot_override_validated_bundle_payloads(self):
+        source = v2_payload()
+        bundle = bundle_for_response(source)
+        with self.assertRaisesRegex(OpenFootyEvidenceSnapshotError, "do not match the validated bundle"):
+            build_openfooty_evidence_snapshot(
+                source,
+                expected_request_id=REQUEST_ID,
+                selected_fixture_id=FIXTURE_ID,
+                captured_at_utc=CAPTURED_AT,
+                feature_bundle=bundle,
+                feature_contracts={"table_ranking": {}},
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
