@@ -277,6 +277,7 @@ class OpenFootyTriggerClient:
             if data_response.get("response_status") == "DATA_AVAILABLE" and isinstance(v2_fixture, dict):
                 canonical_identity = v2_fixture.get("canonical_identity") or {}
                 kickoff = v2_fixture.get("kickoff") or {}
+                source_identity = v2_fixture.get("source_identity") or {}
                 expected_fixture_identity = {
                     "fixture_id": canonical_identity.get("fixture_id"),
                     "competition_id": v2_fixture.get("competition_id"),
@@ -284,6 +285,8 @@ class OpenFootyTriggerClient:
                     "home_team_id": canonical_identity.get("home_team_id"),
                     "away_team_id": canonical_identity.get("away_team_id"),
                     "kickoff_at_utc": kickoff.get("kickoff_at_utc"),
+                    "source_id": source_identity.get("source_id"),
+                    "source_fixture_id": source_identity.get("source_fixture_id"),
                 }
             feature_bundle = validate_openfooty_feature_bundle(
                 feature_bundle_payload,
