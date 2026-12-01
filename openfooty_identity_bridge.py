@@ -97,7 +97,7 @@ def validate_openfooty_identity_bridge(registry: Mapping[str, Any]) -> dict[str,
                 not isinstance(reviewer_ids, list)
                 or len(reviewer_ids) < 2
                 or any(not isinstance(reviewer, str) or not reviewer.strip() for reviewer in reviewer_ids)
-                or len(set(reviewer_ids)) != len(reviewer_ids)
+                or len({reviewer.strip() for reviewer in reviewer_ids}) != len(reviewer_ids)
             ):
                 raise OpenFootyIdentityBridgeError(
                     f"{context} approved/disputed/retired mappings require two distinct reviewers"
