@@ -140,6 +140,9 @@ def validate_openfooty_fixture_selection_catalogue_v2(
                 and bool(schedule_evidence["payload_sha256"])
                 and bool(schedule_evidence["retained_artifact_ref"])
                 and schedule_evidence["limit_hours"] > 0
+                and isinstance(schedule_evidence["age_hours"], (int, float))
+                and not isinstance(schedule_evidence["age_hours"], bool)
+                and 0 <= schedule_evidence["age_hours"] <= schedule_evidence["limit_hours"]
                 and not blockers
             )
             if not valid:
