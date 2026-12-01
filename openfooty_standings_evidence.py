@@ -57,6 +57,7 @@ def validate_openfooty_standings_evidence(value: dict[str, Any]) -> dict[str, An
         raise OpenFootyStandingsEvidenceError("included fixture IDs must be unique")
     rows = value["rows"]
     team_ids = [row["team_id"] for row in rows]
+    row_by_team = {row["team_id"]: row for row in rows}
     if len(team_ids) != len(set(team_ids)):
         raise OpenFootyStandingsEvidenceError("standings rows contain duplicate team IDs")
     if team_ids != sorted(team_ids):
@@ -101,8 +102,28 @@ def validate_openfooty_standings_evidence(value: dict[str, Any]) -> dict[str, An
         for field in ("played", "wins", "draws", "losses", "goals_for", "goals_against", "goal_difference", "clean_sheets"):
             if row["home"][field] + row["away"][field] != row["overall"][field]:
                 raise OpenFootyStandingsEvidenceError(f"{row['team_id']} home/away {field} does not reconcile to overall")
-        if row["table_position"] is not None or row["opponent_strength"] is not None:
-            raise OpenFootyStandingsEvidenceError("unverified table ranking/opponent strength cannot be exposed")
+        if row["table_position"] is not None:
+            raise OpenFootyStandingsEvidenceError("unverified table ranking cannot be exposed")
+        strength = row["opponent_strength"]
+        if strength is not None:
+            if row["opponent_strength_status"] != "MEAN_OPPONENT_POINTS_PER_MATCH":
+                raise OpenFootyStandingsEvidenceError("opponent strength status contradicts its summary")
+            opponent_ids = strength["opponent_team_ids"]
+            if strength["opponent_match_count"] != len(opponent_ids) or strength["unique_opponent_count"] != len(set(opponent_ids)):
+                raise OpenFootyStandingsEvidenceError("opponent strength sample counts do not reconcile")
+            if strength["opponent_match_count"] != row["overall"]["played"]:
+                raise OpenFootyStandingsEvidenceError("opponent strength sample must cover every accepted team match")
+            rates = []
+            for opponent_id in opponent_ids:
+                opponent = row_by_team.get(opponent_id)
+                if opponent is None or opponent["points"] is None or opponent["overall"]["played"] <= 0:
+                    raise OpenFootyStandingsEvidenceError("opponent strength references unavailable opponent points")
+                rates.append(opponent["points"] / opponent["overall"]["played"])
+            expected_strength = round(sum(rates) / len(rates), 6)
+            if strength["mean_opponent_points_per_match"] != expected_strength:
+                raise OpenFootyStandingsEvidenceError("opponent strength does not reconcile to as-of opponent points")
+        elif row["opponent_strength_status"] == "MEAN_OPPONENT_POINTS_PER_MATCH":
+            raise OpenFootyStandingsEvidenceError("opponent strength status claims a missing summary")
         if value["points_system_status"] == "UNVERIFIED" and row["points_before_deductions"] is not None:
             raise OpenFootyStandingsEvidenceError("points cannot be calculated without verified competition points rules")
         if value["result_coverage_status"] != "OFFICIAL_RESULT_REGISTER_COMPLETE" and row["points"] is not None:
@@ -116,8 +137,15 @@ def validate_openfooty_standings_evidence(value: dict[str, Any]) -> dict[str, An
         raise OpenFootyStandingsEvidenceError("v1 reconstruction must retain unresolved ranking/evidence status")
     if value["table_ranking_status"] != "NOT_APPLIED_OFFICIAL_COMPETITION_RULE_REQUIRED":
         raise OpenFootyStandingsEvidenceError("official competition tie-break rules have not been applied")
-    if value["opponent_strength_status"] != "NOT_COMPUTED_REQUIRES_COMPLETE_VALIDATED_TABLE":
-        raise OpenFootyStandingsEvidenceError("opponent strength must remain uncomputed in v1")
+    strength_status = value["opponent_strength_status"]
+    if strength_status not in {"NOT_COMPUTED_REQUIRES_COMPLETE_VALIDATED_TABLE","COMPUTED_FOR_ALL_TEAMS","PARTIAL_INSUFFICIENT_OPPONENT_HISTORY"}:
+        raise OpenFootyStandingsEvidenceError("unknown opponent strength status")
+    if strength_status == "NOT_COMPUTED_REQUIRES_COMPLETE_VALIDATED_TABLE" and any(row["opponent_strength"] is not None for row in rows):
+        raise OpenFootyStandingsEvidenceError("unreconciled standings cannot expose opponent strength")
+    if strength_status == "COMPUTED_FOR_ALL_TEAMS" and any(row["opponent_strength"] is None for row in rows):
+        raise OpenFootyStandingsEvidenceError("complete opponent strength status requires every team summary")
+    if strength_status == "PARTIAL_INSUFFICIENT_OPPONENT_HISTORY" and all(row["opponent_strength"] is not None for row in rows):
+        raise OpenFootyStandingsEvidenceError("partial opponent strength status requires at least one incomplete team summary")
 
     reconciled = value["reconciliation_status"] == "RESULTS_AND_POINTS_RECONCILED"
     if reconciled:

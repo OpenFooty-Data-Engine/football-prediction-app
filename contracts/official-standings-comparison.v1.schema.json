@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/official-standings-comparison.v1.schema.json",
+  "title": "OpenFooty official standings comparison v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "competition",
+    "season",
+    "as_of_utc",
+    "comparison_status",
+    "blocked_reasons",
+    "field_comparisons",
+    "unresolved_conflicts",
+    "official_positions",
+    "official_row_count",
+    "reconstructed_row_count",
+    "canonical_standings_eligible",
+    "model_feature_eligible",
+    "position_status"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "openfooty-official-standings-comparison-v1"
+    },
+    "competition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "season": {
+      "type": "string",
+      "minLength": 1
+    },
+    "as_of_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "comparison_status": {
+      "enum": [
+        "BLOCKED_OFFICIAL_SNAPSHOT_EVIDENCE",
+        "EXACT_MATCH",
+        "CONFLICTS_FOUND"
+      ]
+    },
+    "blocked_reasons": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "field_comparisons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "field",
+          "official_value",
+          "reconstructed_value",
+          "status"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string"
+          },
+          "field": {
+            "enum": [
+              "played",
+              "wins",
+              "draws",
+              "losses",
+              "goals_for",
+              "goals_against",
+              "goal_difference",
+              "points",
+              "team_id"
+            ]
+          },
+          "official_value": {},
+          "reconstructed_value": {},
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unresolved_conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "field",
+          "reason"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "official_value": {},
+          "reconstructed_value": {}
+        }
+      }
+    },
+    "official_positions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "official_position",
+          "status"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string"
+          },
+          "official_position": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "official_row_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reconstructed_row_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "canonical_standings_eligible": {
+      "const": false
+    },
+    "model_feature_eligible": {
+      "const": false
+    },
+    "position_status": {
+      "const": "NOT_COMPARED_OFFICIAL_TIE_BREAK_RULE_NOT_ADJUDICATED"
+    }
+  }
+}

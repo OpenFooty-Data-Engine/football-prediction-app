@@ -55,6 +55,19 @@ class OpenFootyStandingsEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyStandingsEvidenceError,"without verified"):
             validate_openfooty_standings_evidence(value)
 
+    def test_rejects_opponent_strength_when_opponent_points_are_unavailable(self):
+        value=sample()
+        value["opponent_strength_status"]="PARTIAL_INSUFFICIENT_OPPONENT_HISTORY"
+        value["rows"][0]["opponent_strength"]={
+            "method":"MEAN_OPPONENT_POINTS_PER_MATCH","opponent_match_count":1,
+            "unique_opponent_count":1,"opponent_team_ids":["B"],
+            "mean_opponent_points_per_match":0.0
+        }
+        value["rows"][0]["opponent_strength_status"]="MEAN_OPPONENT_POINTS_PER_MATCH"
+        value["rows"][1]["opponent_strength_status"]="INSUFFICIENT_OPPONENT_HISTORY"
+        with self.assertRaisesRegex(OpenFootyStandingsEvidenceError,"unavailable opponent points"):
+            validate_openfooty_standings_evidence(value)
+
     def test_rejects_model_or_canonical_eligibility(self):
         value=sample()
         value["model_feature_eligible"]=True
