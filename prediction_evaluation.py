@@ -18,6 +18,8 @@ BINARY_MARKET_FIELDS = ("over_1_5", "over_2_5", "btts_yes")
 
 
 def _valid_binary_probability(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
     try:
         probability = float(value)
     except (TypeError, ValueError):
@@ -60,14 +62,16 @@ def _parse_datetime(value: Any) -> datetime | None:
         return None
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
         return parsed.astimezone(timezone.utc)
     except (TypeError, ValueError):
         return None
 
 
 def _valid_probabilities(values: Mapping[str, Any]) -> dict[str, float] | None:
+    if any(isinstance(values.get(key), bool) for key in PROBABILITY_FIELDS):
+        return None
     try:
         result = {key: float(values[key]) for key in PROBABILITY_FIELDS}
     except (KeyError, TypeError, ValueError):
@@ -80,6 +84,8 @@ def _valid_probabilities(values: Mapping[str, Any]) -> dict[str, float] | None:
 
 
 def outcome_from_score(home_goals: Any, away_goals: Any) -> str | None:
+    if isinstance(home_goals, bool) or isinstance(away_goals, bool):
+        return None
     try:
         home_float, away_float = float(home_goals), float(away_goals)
         if not isfinite(home_float) or not isfinite(away_float):
