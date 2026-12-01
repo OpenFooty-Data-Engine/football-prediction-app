@@ -28,7 +28,8 @@
           "enum": [
             "fixture",
             "result",
-            "team_statistics"
+            "team_statistics",
+            "model_feature_score"
           ]
         },
         "source_id": {
@@ -224,6 +225,8 @@
         "canonical_opponent_id",
         "goals_for",
         "goals_against",
+        "score_semantics",
+        "score_correction",
         "outcome",
         "points",
         "source_provenance"
@@ -283,6 +286,22 @@
           "items": {
             "$ref": "#/$defs/provenance"
           }
+        },
+        "score_semantics": {
+          "enum": [
+            "provider_final",
+            "After90Minutes"
+          ]
+        },
+        "score_correction": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/scoreCorrection"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -377,6 +396,133 @@
         "quality_flags": {
           "type": "array",
           "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "scoreCorrection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "correction_id",
+        "basis",
+        "source_urls",
+        "verified_at_utc"
+      ],
+      "properties": {
+        "correction_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_urls": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "source_blob_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_match_number": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "verified_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "openfootball_kickoff_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "openfootball_utc_offset": {
+          "type": "string"
+        },
+        "regulation_score": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "half_time_score": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "extra_time_score": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "penalty_shootout_score": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "openligadb_result_kind_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "openligadb_unknown_result_semantics": {
+          "type": "string"
+        },
+        "openligadb_unknown_result_scores": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "resolved_quality_flags": {
+          "type": "array",
           "items": {
             "type": "string"
           }
