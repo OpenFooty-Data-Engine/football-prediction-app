@@ -76,7 +76,7 @@ A contract or adapter-change PR must include:
 
 ## Approved ADP-02 — current schedule evidence
 
-ADP-02 is approved as recorded in the engine decision register. The following requirements are mandatory for any future adapter:
+ADP-02 is approved as recorded in the engine decision register. The following requirements govern the implemented read-only adapter:
 
 ### Project public-access authorization
 
