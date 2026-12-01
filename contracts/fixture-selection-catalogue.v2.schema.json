@@ -384,6 +384,8 @@
                 "kickoff_timezone_or_clock_invalid",
                 "kickoff_local_time_nonexistent",
                 "kickoff_local_time_ambiguous",
+                "kickoff_schedule_utc_conflicts_with_local",
+                "kickoff_source_schedule_conflict",
                 "unknown"
               ]
             }
@@ -542,7 +544,12 @@
             "limit_hours",
             "evidence_refs",
             "reviewer_id",
-            "reviewed_at_utc"
+            "reviewed_at_utc",
+            "kickoff_date",
+            "kickoff_time_local",
+            "kickoff_timezone",
+            "kickoff_at_utc",
+            "kickoff_evidence_status"
           ],
           "properties": {
             "source_publisher": {
@@ -598,6 +605,50 @@
               "type": "string",
               "format": "date-time",
               "pattern": "Z$"
+            },
+            "kickoff_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            },
+            "kickoff_time_local": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?$"
+            },
+            "kickoff_timezone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "kickoff_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "kickoff_evidence_status": {
+              "enum": [
+                "exact",
+                "kickoff_date_missing",
+                "kickoff_time_missing",
+                "kickoff_timezone_missing",
+                "kickoff_time_must_be_local_clock_without_offset",
+                "kickoff_timezone_or_clock_invalid",
+                "kickoff_local_time_nonexistent",
+                "kickoff_local_time_ambiguous",
+                "kickoff_schedule_utc_conflicts_with_local",
+                "kickoff_source_schedule_conflict",
+                "unknown"
+              ]
             }
           }
         }
