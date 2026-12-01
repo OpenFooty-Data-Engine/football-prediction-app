@@ -1,0 +1,194 @@
+{
+  "schema_version": "app-engine-competition-season-crosswalk-candidates-v1",
+  "generated_at_utc": "2026-12-01T23:41:40.842Z",
+  "app_export": {
+    "workflow_run_id": "46771807843",
+    "workflow_url": "https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46771807843",
+    "artifact_id": "15553431176",
+    "artifact_name": "app-canonical-scope-evidence-export-46771807843",
+    "generated_at_utc": "2026-12-01T23:39:38.337247Z",
+    "report_sha256": "77cb8a86bb7b2fda949463cc17951e12b29f7243bc60a9d5ed131b4a55fa7375",
+    "counts": {
+      "league_rows": 4,
+      "season_rows": 7,
+      "provider_entity_link_rows": 168,
+      "approval_audit_rows": 3
+    }
+  },
+  "engine_official_catalog": {
+    "path": "data/identity/official_competition_source_catalog_2026-11-29.v1.json",
+    "git_blob_sha1": "3883730e6eeaf0d98656665358bf16c60ed644d1",
+    "decision": "official_membership_evidence_candidates_only",
+    "captured_at_utc": "2026-11-29T12:55:00Z"
+  },
+  "summary": {
+    "app_leagues": 4,
+    "app_seasons": 7,
+    "app_provider_entity_links": 168,
+    "legacy_approval_audit_rows": 3,
+    "competition_candidates": 3,
+    "season_candidates": 3,
+    "unmapped_competitions": 1,
+    "unmapped_seasons": 3,
+    "approved_competition_mappings": 0,
+    "approved_season_mappings": 0,
+    "two_person_reviews_completed": 0
+  },
+  "competition_candidates": [
+    {
+      "app_repository_competition_id": "sportmonks:8",
+      "app_display_name": "Premier League",
+      "country": "England",
+      "engine_canonical_competition_id": "eng-pl",
+      "engine_current_season_id": "eng-pl:2026-27",
+      "app_provider_link_ids": {
+        "sportmonks_self_link": "778d925c-48ba-5570-8ab1-abae5f32661d",
+        "openscores_link": "fe034cc4-3b0d-5d66-a407-a90105953b1e",
+        "api_football_link": "0d188618-e557-55b2-9f0b-6a40042ac3cc",
+        "api_football_audit_id": "eb9a614e-60be-4ae8-ba19-ab796399479e"
+      },
+      "legacy_audit_scope": "API-Football competition-only link to the Sportmonks app repository ID; does not approve app-to-engine mapping, season, team or fixture",
+      "legacy_audit_reviewer_identity_status": "NOT_RECORDED",
+      "candidate_status": "candidate",
+      "approval_status": "NOT_APPROVED",
+      "reviewer_ids": [],
+      "reviewed_at_utc": null
+    },
+    {
+      "app_repository_competition_id": "sportmonks:564",
+      "app_display_name": "La Liga",
+      "country": "Spain",
+      "engine_canonical_competition_id": "es-laliga",
+      "engine_current_season_id": "es-laliga:2026-27",
+      "app_provider_link_ids": {
+        "sportmonks_self_link": "21b6664e-1026-5d1d-b257-25f9cda1e9ec",
+        "openscores_link": "c4361f39-710a-536f-94d2-d42bc811b7de",
+        "api_football_link": "f448065c-1f7d-5a42-a34e-a6daa88490c7",
+        "api_football_audit_id": "3285a6f1-3887-4e3c-96b0-0c5e73734906"
+      },
+      "legacy_audit_scope": "API-Football competition-only link to the Sportmonks app repository ID; does not approve app-to-engine mapping, season, team or fixture",
+      "legacy_audit_reviewer_identity_status": "NOT_RECORDED",
+      "candidate_status": "candidate",
+      "approval_status": "NOT_APPROVED",
+      "reviewer_ids": [],
+      "reviewed_at_utc": null
+    },
+    {
+      "app_repository_competition_id": "sportmonks:384",
+      "app_display_name": "Serie A",
+      "country": "Italy",
+      "engine_canonical_competition_id": "it-serie-a",
+      "engine_current_season_id": "it-serie-a:2026-27",
+      "app_provider_link_ids": {
+        "sportmonks_self_link": "e02f31d1-31fb-56b6-b170-5f236bcd6e87",
+        "openscores_link": "2437afba-5843-56a0-a5d2-7ffaaeabc7a8",
+        "api_football_link": "4c1eec88-dfa0-56e7-981d-07464cbe9656",
+        "api_football_audit_id": "363b390d-e94d-45a8-981e-c5671f8d9cf3"
+      },
+      "legacy_audit_scope": "API-Football competition-only link to the Sportmonks app repository ID; does not approve app-to-engine mapping, season, team or fixture",
+      "legacy_audit_reviewer_identity_status": "NOT_RECORDED",
+      "candidate_status": "candidate",
+      "approval_status": "NOT_APPROVED",
+      "reviewer_ids": [],
+      "reviewed_at_utc": null
+    }
+  ],
+  "season_candidates": [
+    {
+      "app_repository_season_id": "sportmonks:28083",
+      "app_repository_competition_id": "sportmonks:8",
+      "competition_name": "Premier League",
+      "app_season_label": "2026/2027",
+      "engine_canonical_competition_id": "eng-pl",
+      "engine_canonical_season_id": "eng-pl:2026-27",
+      "app_provider_link_id": "38027a8f-cf66-556b-9c36-cce46c314bf5",
+      "approval_audit_count": 0,
+      "candidate_status": "candidate",
+      "approval_status": "NOT_APPROVED",
+      "reviewer_ids": [],
+      "reviewed_at_utc": null,
+      "candidate_basis": "App season row and engine official source catalogue identify the same named competition and 2026/27 season. The app provider link has no approval audit; the source catalogue is candidates-only. This is a review candidate, not an approved identity join."
+    },
+    {
+      "app_repository_season_id": "sportmonks:27965",
+      "app_repository_competition_id": "sportmonks:564",
+      "competition_name": "La Liga",
+      "app_season_label": "2026/2027",
+      "engine_canonical_competition_id": "es-laliga",
+      "engine_canonical_season_id": "es-laliga:2026-27",
+      "app_provider_link_id": "14fa38f4-c480-538f-b00e-f4eb88337312",
+      "approval_audit_count": 0,
+      "candidate_status": "candidate",
+      "approval_status": "NOT_APPROVED",
+      "reviewer_ids": [],
+      "reviewed_at_utc": null,
+      "candidate_basis": "App season row and engine official source catalogue identify the same named competition and 2026/27 season. The app provider link has no approval audit; the source catalogue is candidates-only. This is a review candidate, not an approved identity join."
+    },
+    {
+      "app_repository_season_id": "sportmonks:27895",
+      "app_repository_competition_id": "sportmonks:384",
+      "competition_name": "Serie A",
+      "app_season_label": "2026/2027",
+      "engine_canonical_competition_id": "it-serie-a",
+      "engine_canonical_season_id": "it-serie-a:2026-27",
+      "app_provider_link_id": "ea069290-cf43-507c-b57a-e50ff57cee1a",
+      "approval_audit_count": 0,
+      "candidate_status": "candidate",
+      "approval_status": "NOT_APPROVED",
+      "reviewer_ids": [],
+      "reviewed_at_utc": null,
+      "candidate_basis": "App season row and engine official source catalogue identify the same named competition and 2026/27 season. The app provider link has no approval audit; the source catalogue is candidates-only. This is a review candidate, not an approved identity join."
+    }
+  ],
+  "unmapped_scopes": [
+    {
+      "app_repository_competition_id": "sportmonks:567",
+      "app_display_name": "La Liga 2",
+      "app_season_id": "sportmonks:28479",
+      "app_season_label": "2026/2027",
+      "status": "NO_ENGINE_COMPETITION_SCOPE",
+      "reason": "No matching canonical competition exists in the engine's eight-competition official source catalogue. No substitute competition ID is inferred."
+    },
+    {
+      "app_repository_competition_id": "sportmonks:8",
+      "app_display_name": "Premier League",
+      "app_season_id": "sportmonks:25583",
+      "app_season_label": "2025/2026",
+      "status": "NO_ENGINE_SEASON_SCOPE",
+      "reason": "Engine scope catalogue evidence inspected for P12 contains 2026/27 rows only; no 2025/26 season mapping is inferred."
+    },
+    {
+      "app_repository_competition_id": "sportmonks:564",
+      "app_display_name": "La Liga",
+      "app_season_id": "sportmonks:25659",
+      "app_season_label": "2025/2026",
+      "status": "NO_ENGINE_SEASON_SCOPE",
+      "reason": "No engine 2025/26 season scope is available in retained reviewed material."
+    },
+    {
+      "app_repository_competition_id": "sportmonks:384",
+      "app_display_name": "Serie A",
+      "app_season_id": "sportmonks:25533",
+      "app_season_label": "2025/2026",
+      "status": "NO_ENGINE_SEASON_SCOPE",
+      "reason": "No engine 2025/26 season scope is available in retained reviewed material."
+    }
+  ],
+  "review_requirements": [
+    "No candidate is approved. Two distinct reviewer identities and retained evidence are required for approval.",
+    "The three legacy API-Football league audit rows have no reviewer identity fields and only cover competition-level API-Football-to-Sportmonks links.",
+    "No season link has an approval audit.",
+    "Sportmonks self-links and OpenScores links are not treated as approvals.",
+    "Competition/season labels and names are candidate discovery evidence only, not final identity join keys.",
+    "The current app config/app_engine_competition_season_crosswalk.v1.json remains unchanged with zero approved mappings."
+  ],
+  "side_effects": {
+    "database_writes": 0,
+    "provider_requests": 0,
+    "natural_collection": false,
+    "crosswalk_approvals": 0,
+    "canonical_ids_created": 0,
+    "predictions": 0,
+    "training_runs": 0
+  }
+}
