@@ -1,6 +1,6 @@
 # Engine-to-app competition-season readiness bridge
 
-- Generated: 2026-12-01T15:03:25.203780Z
+- Generated: 2026-12-01T15:07:10.095902Z
 - Decision: NOT_PREDICTION_READY
 - App rows: 7
 - Approved crosswalk mappings: 0
@@ -8,13 +8,13 @@
 
 | App competition | App season | Join status | Effective status |
 |---|---|---|---|
-|  |  | MISSING_APP_CANONICAL_IDENTITY | not_ready |
-|  |  | MISSING_APP_CANONICAL_IDENTITY | not_ready |
-|  |  | MISSING_APP_CANONICAL_IDENTITY | not_ready |
-|  |  | MISSING_APP_CANONICAL_IDENTITY | not_ready |
-|  |  | MISSING_APP_CANONICAL_IDENTITY | not_ready |
-|  |  | MISSING_APP_CANONICAL_IDENTITY | not_ready |
-|  |  | MISSING_APP_CANONICAL_IDENTITY | not_ready |
+| Premier League | 2025/2026 | MISSING_APP_CANONICAL_IDENTITY | not_ready |
+| Premier League | 2026/2027 | MISSING_APP_CANONICAL_IDENTITY | not_ready |
+| Serie A | 2025/2026 | MISSING_APP_CANONICAL_IDENTITY | not_ready |
+| Serie A | 2026/2027 | MISSING_APP_CANONICAL_IDENTITY | not_ready |
+| La Liga | 2025/2026 | MISSING_APP_CANONICAL_IDENTITY | not_ready |
+| La Liga | 2026/2027 | MISSING_APP_CANONICAL_IDENTITY | not_ready |
+| La Liga 2 | 2026/2027 | MISSING_APP_CANONICAL_IDENTITY | not_ready |
 
 ## Safeguards
 
