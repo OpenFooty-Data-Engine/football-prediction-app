@@ -125,7 +125,13 @@ def test_blocked_response_requires_bundle_without_fixture_identity():
     response = v2_payload()
     response["response_status"] = "DATA_INCOMPLETE"
     bundle = bundle_for_response(response)
-    with pytest.raises(OpenFootyFeatureBundleError, match="Blocked v2 response"):
+    validated = validate_openfooty_feature_bundle(
+        bundle,
+        expected_request_id=REQUEST_ID,
+        expected_fixture_identity=None,
+    )
+    assert validated["bundle_status"] == "BLOCKED_RESPONSE"
+    with pytest.raises(OpenFootyFeatureBundleError, match="Available v2 response"):
         validate_openfooty_feature_bundle(
             bundle,
             expected_request_id=REQUEST_ID,
