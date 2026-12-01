@@ -141,3 +141,19 @@ def test_automatic_result_check_rejects_invalid_interval():
         pass
     else:
         raise AssertionError("Expected invalid interval to be rejected")
+
+
+def test_boolean_provider_scores_are_rejected():
+    fixture = _fixture()
+    fixture["scores"][0]["score"]["goals"] = True
+    assert verified_final_score(_record(), fixture) is None
+
+
+def test_naive_kickoff_is_not_assumed_utc_for_result_sync():
+    now = datetime(2026, 11, 8, 18, 0, tzinfo=timezone.utc)
+    record = {
+        **_record(),
+        "fixture_provider": "sportmonks",
+        "kickoff_at": "2026-11-08T16:00:00",
+    }
+    assert group_completed_fixture_candidates([record], now) == []
