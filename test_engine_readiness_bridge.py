@@ -245,8 +245,8 @@ class EngineReadinessBridgeTests(unittest.TestCase):
                 "engine_season_id": engine_season,
                 "decision_status": status,
                 "evidence_refs": ["review:fixture-scope-001"],
-                "reviewer_ids": ["reviewer-one", "reviewer-two"],
-                "reviewed_at_utc": NOW,
+                "reviewer_ids": ["reviewer-one", "reviewer-two"] if status == "approved" else [],
+                "reviewed_at_utc": NOW if status == "approved" else None,
             }],
         }
 
