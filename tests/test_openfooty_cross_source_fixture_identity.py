@@ -1,0 +1,121 @@
+from copy import deepcopy
+
+import pytest
+
+from openfooty_cross_source_fixture_identity import (
+    OpenFootyCrossSourceFixtureIdentityError,
+    assess_approved_cross_source_sos_binding,
+    validate_cross_source_fixture_identity_registry,
+)
+
+HOME = "10000000-0000-4000-8000-000000000001"
+AWAY = "10000000-0000-4000-8000-000000000002"
+FIXTURE = "20000000-0000-4000-8000-000000000001"
+HASH_A = "a" * 64
+HASH_B = "b" * 64
+
+
+def source(source_id, fixture_id, digest, kickoff):
+    return {
+        "source_id": source_id, "source_fixture_id": fixture_id,
+        "source_competition_id": "premier-league-source",
+        "source_season_id": "2026-source",
+        "source_record_sha256": digest, "source_kickoff_at_utc": kickoff,
+    }
+
+
+def registry(status="approved", decision="EXACT_UTC_MATCH"):
+    return {
+        "registry_version": "openfooty-cross-source-fixture-identity-v1",
+        "generated_at_utc": "2026-12-02T10:00:00Z",
+        "links": [{
+            "source_a": source("11footy", "11f-123", HASH_A, "2026-12-05T15:00:00Z"),
+            "source_b": source("openfootball_football_json", "of-456", HASH_B, "2026-12-05T15:00:00Z"),
+            "canonical_competition_id": "eng-pl",
+            "canonical_season_id": "eng-pl:2026-27",
+            "canonical_home_team_id": HOME,
+            "canonical_away_team_id": AWAY,
+            "kickoff_decision": decision,
+            "identity_status": status,
+            "canonical_fixture_id": FIXTURE if status == "approved" else None,
+            "evidence_refs": ["artifact:11footy", "artifact:openfootball"] if status == "approved" else [],
+            "reviewer_id": "reviewer" if status == "approved" else None,
+            "reviewed_at_utc": "2026-12-02T11:00:00Z" if status == "approved" else None,
+        }],
+    }
+
+
+def selected():
+    return {
+        "canonical_identity": {"fixture_id": FIXTURE, "home_team_id": HOME, "away_team_id": AWAY},
+        "competition_id": "eng-pl", "season_id": "eng-pl:2026-27",
+        "source_identity": {"source_id": "openfootball_football_json", "source_fixture_id": "of-456"},
+        "kickoff": {"kickoff_at_utc": "2026-12-05T15:00:00Z"},
+    }
+
+
+def sos():
+    return {"target_fixture": {
+        "source_id": "11footy", "source_record_id": "11f-123", "record_hash": HASH_A,
+        "competition_id": "premier-league-source", "season_id": "2026-source",
+        "kickoff_utc": "2026-12-05T15:00:00Z",
+    }}
+
+
+def test_approved_exact_link_binds_two_source_records_to_canonical_fixture():
+    result = assess_approved_cross_source_sos_binding(
+        registry=registry(), sos_feature=sos(), selected_fixture=selected()
+    )
+    assert result["status"] == "APPROVED_EXACT_MATCH"
+    assert result["feature_eligible"] is False
+    assert result["freshness_assessed"] is False
+
+
+@pytest.mark.parametrize("status", ["candidate", "blocked"])
+def test_candidate_and_blocked_links_cannot_bind(status):
+    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError):
+        assess_approved_cross_source_sos_binding(
+            registry=registry(status=status, decision="EXACT_UTC_MATCH" if status == "candidate" else "KICKOFF_CONFLICT"),
+            sos_feature=sos(), selected_fixture=selected()
+        )
+
+
+def test_source_record_hash_must_match():
+    feature = sos()
+    feature["target_fixture"]["record_hash"] = "c" * 64
+    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="No unique approved"):
+        assess_approved_cross_source_sos_binding(
+            registry=registry(), sos_feature=feature, selected_fixture=selected()
+        )
+
+
+def test_selected_source_namespace_must_match():
+    fixture = selected()
+    fixture["source_identity"]["source_id"] = "11footy"
+    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="No unique approved"):
+        assess_approved_cross_source_sos_binding(
+            registry=registry(), sos_feature=sos(), selected_fixture=fixture
+        )
+
+
+def test_canonical_tuple_mismatch_is_rejected():
+    fixture = selected()
+    fixture["canonical_identity"]["home_team_id"] = AWAY
+    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="canonical fixture tuple"):
+        assess_approved_cross_source_sos_binding(
+            registry=registry(), sos_feature=sos(), selected_fixture=fixture
+        )
+
+
+def test_kickoff_conflict_cannot_be_approved():
+    value = registry("approved", "KICKOFF_CONFLICT")
+    value["links"][0]["source_b"]["source_kickoff_at_utc"] = "2026-12-05T16:00:00Z"
+    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError):
+        validate_cross_source_fixture_identity_registry(value)
+
+
+def test_duplicate_source_fixture_identity_is_rejected():
+    value = registry()
+    value["links"].append(deepcopy(value["links"][0]))
+    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="duplicate source fixture"):
+        validate_cross_source_fixture_identity_registry(value)
