@@ -25,6 +25,7 @@ class TestOfflineEngineReadinessBridgeWorkflow(unittest.TestCase):
         )
         self.assertIn('config/engine_readiness_snapshot_2026-12-01.json', workflow)
         self.assertIn('config/engine_competition_season_scope_catalogue_2026-12-01.json', workflow)
+        self.assertIn('docs/verification/ENGINE_READINESS_BRIDGE_REFRESH_2026-12-01.md', workflow)
         self.assertNotIn('".github/workflows/engine-readiness-bridge.yml"', workflow)
 
 
