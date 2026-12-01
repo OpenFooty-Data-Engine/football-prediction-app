@@ -63,6 +63,8 @@ jobs:
           stamp="$(date -u +%Y%m%dT%H%M%SZ)"
           python free_fixture_crosswalk_audit.py
           python -m json.tool reports/free_fixture_crosswalk_audit/latest.json >/dev/null
+          python competition_readiness_audit.py
+          python -m json.tool reports/competition_readiness_candidates/latest.json >/dev/null
           python competition_readiness_live_audit.py
           python -m json.tool reports/competition_readiness/latest.json >/dev/null
           python engine_readiness_bridge.py
@@ -78,6 +80,7 @@ jobs:
           path: |
             reports/free_fixture_crosswalk_audit/
             reports/competition_readiness/
+            reports/competition_readiness_candidates/
           if-no-files-found: warn
           retention-days: 90
 
@@ -95,7 +98,7 @@ jobs:
           set -euo pipefail
           archive_dir="$GITHUB_WORKSPACE/diagnostics-reports"
           mkdir -p "$archive_dir/reports"
-          for report_dir in free_fixture_crosswalk_audit competition_readiness; do
+          for report_dir in free_fixture_crosswalk_audit competition_readiness competition_readiness_candidates; do
             source_dir="$GITHUB_WORKSPACE/reports/$report_dir"
             if [ -d "$source_dir" ]; then
               mkdir -p "$archive_dir/reports/$report_dir"
