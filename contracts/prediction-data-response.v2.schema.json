@@ -260,6 +260,7 @@
         "home_team_name",
         "away_team_name",
         "lifecycle",
+        "schedule_evidence",
         "kickoff",
         "provenance",
         "freshness"
@@ -519,6 +520,61 @@
                 "null"
               ],
               "minimum": 0
+            },
+            "limit_hours": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "schedule_evidence": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "source_publisher",
+            "source_url",
+            "retrieved_at_utc",
+            "payload_sha256",
+            "retained_artifact_ref",
+            "freshness_status",
+            "age_hours",
+            "limit_hours"
+          ],
+          "properties": {
+            "source_publisher": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source_url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            "retrieved_at_utc": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "payload_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "retained_artifact_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "freshness_status": {
+              "enum": [
+                "fresh",
+                "stale",
+                "future_timestamp"
+              ]
+            },
+            "age_hours": {
+              "type": "number"
             },
             "limit_hours": {
               "type": "number",
