@@ -4,22 +4,15 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Keep snapshot/test-only bridge refreshes out of the live provider audit.
+    # The audit remains manually dispatchable and runs automatically for crosswalk or live-audit changes.
     paths:
-      - ".github/workflows/read-only-live-crosswalk-audit.yml"
       - "competition_readiness.py"
       - "competition_readiness_audit.py"
-      - "competition_candidate_engine_reconciliation.py"
-      - "test_competition_candidate_engine_reconciliation.py"
-      - "test_competition_readiness.py"
-      - "test_competition_readiness_audit.py"
       - "competition_readiness_live_audit.py"
-      - "engine_readiness_bridge.py"
-      - "config/engine_readiness_snapshot_2026-12-01.json"
-      - "config/engine_competition_season_scope_catalogue_2026-12-01.json"
+      - "free_fixture_crosswalk_audit.py"
       - "config/app_engine_competition_season_crosswalk.v1.json"
       - "config/app_engine_crosswalk_pin.v1.json"
-      - "test_engine_readiness_bridge.py"
-      - "test_competition_readiness_live_audit.py"
 
 permissions:
   contents: write
