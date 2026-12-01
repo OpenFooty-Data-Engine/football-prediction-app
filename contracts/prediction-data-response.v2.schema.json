@@ -520,8 +520,7 @@
               "type": [
                 "number",
                 "null"
-              ],
-              "minimum": 0
+              ]
             },
             "limit_hours": {
               "const": 24
