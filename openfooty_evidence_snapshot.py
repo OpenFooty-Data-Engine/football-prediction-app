@@ -20,6 +20,9 @@ from openfooty_official_standings_comparison import validate_official_standings_
 from openfooty_standings_evidence import validate_openfooty_standings_evidence
 from openfooty_strength_of_schedule import adapt_openfooty_strength_of_schedule_feature
 from openfooty_table_ranking import validate_openfooty_table_ranking
+from openfooty_cross_source_fixture_identity import (
+    assess_approved_cross_source_sos_binding,
+)
 from openfooty_feature_bundle import (
     OpenFootyFeatureBundleError,
     feature_contract_payloads,
@@ -54,6 +57,9 @@ def _utc(value: str) -> str:
 def _optional_contracts(
     artifacts: Mapping[str, Any] | None,
     fixture: Mapping[str, Any] | None,
+    *,
+    cross_source_identity_registry: Mapping[str, Any] | None = None,
+    selected_fixture_source_record: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     supplied = artifacts or {}
     if not isinstance(supplied, Mapping):
@@ -77,20 +83,45 @@ def _optional_contracts(
             blockers.append(f"{name}_contract_not_supplied")
             continue
         try:
+            cross_source_binding = None
             if name == "strength_of_schedule":
                 if not isinstance(fixture, Mapping):
                     raise OpenFootyEvidenceSnapshotError(
                         "Strength-of-schedule evidence requires a validated fixture."
                     )
-                validation = adapt_openfooty_strength_of_schedule_feature(
-                    payload,
-                    expected_fixture_id=str(fixture.get("fixture_id") or ""),
-                    expected_competition_id=str(fixture.get("competition_id") or ""),
-                    expected_season_id=str(fixture.get("season_id") or ""),
-                    expected_kickoff_utc=str(fixture.get("starting_at") or ""),
-                    expected_home_team_id=str(fixture.get("home_team_id") or ""),
-                    expected_away_team_id=str(fixture.get("away_team_id") or ""),
-                )
+                if cross_source_identity_registry is not None:
+                    if not isinstance(selected_fixture_source_record, Mapping):
+                        raise OpenFootyEvidenceSnapshotError(
+                            "Cross-source SoS validation requires the original selected fixture record."
+                        )
+                    cross_source_binding = assess_approved_cross_source_sos_binding(
+                        registry=cross_source_identity_registry,
+                        sos_feature=payload,
+                        selected_fixture=selected_fixture_source_record,
+                    )
+                    target = payload.get("target_fixture", {})
+                    home = payload.get("home_team", {})
+                    away = payload.get("away_team", {})
+                    validation = adapt_openfooty_strength_of_schedule_feature(
+                        payload,
+                        expected_fixture_id=str(target.get("fixture_id") or ""),
+                        expected_competition_id=str(target.get("competition_id") or ""),
+                        expected_season_id=str(target.get("season_id") or ""),
+                        expected_kickoff_utc=str(target.get("kickoff_utc") or ""),
+                        expected_home_team_id=str(home.get("team_id") or ""),
+                        expected_away_team_id=str(away.get("team_id") or ""),
+                    )
+                    validation["cross_source_identity"] = cross_source_binding
+                else:
+                    validation = adapt_openfooty_strength_of_schedule_feature(
+                        payload,
+                        expected_fixture_id=str(fixture.get("fixture_id") or ""),
+                        expected_competition_id=str(fixture.get("competition_id") or ""),
+                        expected_season_id=str(fixture.get("season_id") or ""),
+                        expected_kickoff_utc=str(fixture.get("starting_at") or ""),
+                        expected_home_team_id=str(fixture.get("home_team_id") or ""),
+                        expected_away_team_id=str(fixture.get("away_team_id") or ""),
+                    )
             else:
                 validation = validators[name](payload)
             output[name] = {
@@ -98,6 +129,10 @@ def _optional_contracts(
                 "payload": dict(payload),
                 "validation": validation,
             }
+            if cross_source_binding is not None:
+                output[name]["cross_source_identity"] = cross_source_binding
+                output[name]["feature_eligible"] = False
+                blockers.append("strength_of_schedule_cross_source_freshness_not_assessed")
         except (TypeError, ValueError, KeyError) as error:
             output[name] = {
                 "status": "INVALID",
@@ -117,6 +152,7 @@ def build_openfooty_evidence_snapshot(
     captured_at_utc: str,
     feature_contracts: Mapping[str, Any] | None = None,
     feature_bundle: Mapping[str, Any] | None = None,
+    cross_source_identity_registry: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a deterministic evidence snapshot without producing a prediction."""
     if not isinstance(payload, Mapping):
@@ -192,7 +228,10 @@ def build_openfooty_evidence_snapshot(
     if feature_contracts is None and validated_feature_bundle is not None:
         feature_contracts = feature_contract_payloads(validated_feature_bundle)
     optional_contracts, optional_blockers = _optional_contracts(
-        feature_contracts, fixture if response_available else None
+        feature_contracts,
+        fixture if response_available else None,
+        cross_source_identity_registry=cross_source_identity_registry,
+        selected_fixture_source_record=(payload.get("fixture") if response_available else None),
     )
     if validated_feature_bundle is not None:
         for name, entry in validated_feature_bundle["contracts"].items():
