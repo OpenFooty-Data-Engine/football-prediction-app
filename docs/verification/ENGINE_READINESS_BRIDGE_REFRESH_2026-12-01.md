@@ -57,3 +57,7 @@ The app-to-engine competition-season crosswalk remains empty, and every review-q
 The full feature-readiness review remains the 30 November 2026 report. This 1 December refresh synchronizes current identity progress, the current competition-season catalogue, and supplemental Layer 6/7 evidence; it does not claim a new full model evaluation.
 
 No provider API, fixture or statistics collection was performed. No fixture, prediction, ledger, training or model-weight records were changed. The bridge remains read-only. Snapshot-only bridge refreshes do not trigger the live provider audit; that workflow remains manually dispatchable and auto-runs only for crosswalk or live-audit changes.
+
+## Offline report automation
+
+The separate `.github/workflows/engine-readiness-bridge.yml` workflow runs the local bridge only and archives its JSON/Markdown output to the `diagnostics-reports` branch. It has no provider/database credentials and does not invoke fixture collection or the live provider audit. It can be run manually or when the pinned snapshot, catalogue, app crosswalk/pin, app readiness report or bridge code changes. The live provider audit remains a separate workflow.
