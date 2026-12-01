@@ -88,7 +88,7 @@ def validate_openfooty_identity_bridge(registry: Mapping[str, Any]) -> dict[str,
         reviewer_ids = row.get("reviewer_ids")
         reviewed_at = row.get("reviewed_at_utc")
         if status == "candidate":
-            if reviewer_ids not in (None, []) or reviewed_at is not None:
+            if reviewer_ids is not None or reviewed_at is not None:
                 raise OpenFootyIdentityBridgeError(
                     f"{context} candidate mappings cannot carry approval review metadata"
                 )
