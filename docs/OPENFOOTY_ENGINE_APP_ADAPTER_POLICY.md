@@ -46,7 +46,7 @@ This specification documents the implemented read-only boundary and the evidence
 
 - **ADP-01 — freshness:** approved 24-hour maximum age for every source fixture and schedule-evidence observation relied on for readiness. The engine v2 producer and app validators now enforce separate retrieval timestamps and fail closed on missing, future, stale or internally inconsistent ages.
 - **ADP-02 — schedule evidence:** approved technical evidence requirements include publisher/source role, exact source reference, retrieval timestamp, payload hash, retained artifact reference, explicit lifecycle, confirmation and conflict handling. These requirements do not create a source-permission gate.
-- **ADP-07 — public-access authorization:** the project owner has authorized private internal use of publicly accessible material for discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation and prediction. Do not require source-specific activity/permission flags as a separate veto. Continue to respect technical access controls; do not bypass authentication, paywalls, CAPTCHAs, anti-bot controls, IP blocks, rate limits or other restrictions. Public redistribution, resale, sublicensing or external commercial deployment are outside this private-use rule unless separately instructed.
+- **ADP-08 — project-wide public-access authorization:** public accessibility is blanket project-owner authorization for intended project uses, including discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation, prediction, public-facing app use, redistribution, public release, resale, sublicensing and commercial use. The project owner makes legal/rights decisions; the assistant handles technical work only and must not add source-specific legal permission vetoes. Continue to respect technical access controls; do not bypass authentication, paywalls, CAPTCHAs, anti-bot controls, IP blocks, rate limits or other restrictions.
 - **ADP-03 — kickoff authority:** approved organiser precedence, club corroboration rules and strict timezone/DST/conflict handling remain mandatory.
 - **ADP-04 — canonical identity:** approved exact-identifier, two-person, append-only registry promotion remains mandatory.
 - **ADP-05 — competition/season scope:** approved exact-ID crosswalk and exact season-membership evidence remain mandatory.
@@ -78,12 +78,12 @@ A contract or adapter-change PR must include:
 
 ADP-02 is approved as recorded in the engine decision register. The following requirements govern the implemented read-only adapter:
 
-### Project public-access authorization
+### Project public-access authorization (ADP-08)
 
-- Public accessibility is blanket project-owner permission for private internal use, including discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation and prediction. Do not require source-specific `COLLECTION_APPROVED` or `DOWNSTREAM_USE_APPROVED` flags as a separate permission gate.
+- Public accessibility is blanket project-owner authorization for intended project uses, including discovery, technical evaluation, collection, retention, canonical ingestion, analytics, research, training, evaluation, prediction, public-facing app use, redistribution and commercial use. Do not require source-specific `COLLECTION_APPROVED` or `DOWNSTREAM_USE_APPROVED` flags as a separate legal permission gate.
 - Preserve publisher statements and source activity/permission labels as provenance/context, not as technical vetoes.
 - Use publicly accessible routes and respect actual technical access controls. Do not bypass authentication, paywalls, CAPTCHAs, anti-bot controls, IP blocks, rate limits or other restrictions.
-- Public redistribution, resale, sublicensing and external commercial deployment are outside this private-use rule unless separately instructed.
+- The project owner makes legal/rights decisions; development agents handle technical work only. Source terms and activity labels remain provenance/context, not separate legal permission vetoes.
 - The adapter must not create or infer identities, schedule confirmations or canonical approvals.
 
 ### Mandatory evidence fields
