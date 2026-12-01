@@ -17,6 +17,7 @@ from tests.test_openfooty_v2_compatibility import (
     REQUEST_ID,
     payload as v2_payload,
 )
+from tests.test_openfooty_feature_bundle import bundle_for_response
 
 V1_GOLDEN = (
     Path(__file__).parents[1]
@@ -193,6 +194,24 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
             captured_at_utc=CAPTURED_AT,
         )
         self.assertEqual(source, before)
+
+
+    def test_validated_feature_bundle_is_bound_and_preserved_in_snapshot(self):
+        source = v2_payload()
+        bundle = bundle_for_response(source)
+        snapshot = build_openfooty_evidence_snapshot(
+            source,
+            expected_request_id=REQUEST_ID,
+            selected_fixture_id=FIXTURE_ID,
+            captured_at_utc=CAPTURED_AT,
+            feature_bundle=bundle,
+        )
+        self.assertEqual(
+            snapshot["source_evidence"]["feature_bundle"]["bundle_sha256"],
+            bundle["bundle_sha256"],
+        )
+        self.assertNotIn("feature_bundle_not_supplied", snapshot["blockers"])
+        self.assertIn("strength_of_schedule_contract_not_supplied", snapshot["blockers"])
 
     def test_non_available_response_produces_blocked_snapshot_without_profiles(self):
         source = v2_payload()
