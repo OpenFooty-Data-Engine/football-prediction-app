@@ -153,6 +153,13 @@ class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "season scope"):
             validate_openfooty_home_away_evidence(bad_season)
 
+
+    def test_app_rejects_cross_provider_fixture_and_result_join(self):
+        bad_source = payload()
+        bad_source["home_team"]["matches"][0]["source_provenance"][1]["source_id"] = "other-provider"
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "across providers"):
+            validate_openfooty_home_away_evidence(bad_source)
+
     def test_app_rejects_wrong_fixture_identity(self):
         with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "does not match"):
             adapt_openfooty_home_away_evidence(
