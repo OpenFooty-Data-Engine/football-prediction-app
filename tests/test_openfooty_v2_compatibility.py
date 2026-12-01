@@ -216,6 +216,12 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         with self.assertRaises(OpenFootyV2ContractError):
             validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
 
+    def test_schedule_freshness_limit_cannot_override_adp01(self):
+        source = payload()
+        source["fixture"]["freshness"]["limit_hours"] = 36
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
     def test_canonical_and_source_ids_remain_separate(self):
         source = payload()
         mapped = adapt_openfooty_v2_response_to_model_profiles(
