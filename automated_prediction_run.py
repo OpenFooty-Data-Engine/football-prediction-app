@@ -36,17 +36,18 @@ def resolve_option(options: Iterable[object], requested: str, label: str) -> str
 
 
 def resolve_fixture_option(options: Iterable[object], home_team: str, away_team: str) -> str:
-    """Resolve an exact fixture pair, or the earliest option when both sides are AUTO."""
+    """Resolve only an explicitly selected home/away fixture pair."""
     values = [str(value) for value in options]
     if not values:
         raise ValueError("The upcoming-fixture picker returned no selectable fixtures.")
     home = str(home_team or "").strip()
     away = str(away_team or "").strip()
-    if home.casefold() == "auto" and away.casefold() == "auto":
-        # The app's fixture query orders rows by kickoff ASC, then fixture ID.
-        return values[0]
+    if not home or not away:
+        raise ValueError("Both home and away teams must be explicitly selected.")
     if home.casefold() == "auto" or away.casefold() == "auto":
-        raise ValueError("Use AUTO for both home and away teams, or specify both teams.")
+        raise ValueError(
+            "Automatic fixture selection is disabled; specify both home and away teams explicitly."
+        )
     prefix = f"{home} vs {away} ·"
     matches = [value for value in values if value.startswith(prefix)]
     if len(matches) == 1:
