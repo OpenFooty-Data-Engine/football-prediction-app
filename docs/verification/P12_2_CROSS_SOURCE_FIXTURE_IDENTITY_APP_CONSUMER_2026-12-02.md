@@ -1,0 +1,17 @@
+# P12.2 — app-side cross-source fixture identity consumer
+
+## Status
+The app consumer validates the engine's v1 cross-source registry and can prove an approved exact relation between the SoS source-native target record and the selected v2 fixture. It deliberately does not make a feature eligible: freshness, competition/season crosswalk and full evidence-scope gates remain separate requirements.
+
+## P11 remains unchanged
+The selected v2 response still binds to its own `source_identity.source_id` and `source_identity.source_fixture_id`. This consumer does not compare those values to the SoS source-native ID. It requires a single approved registry link that independently contains both source records.
+
+## Exact binding requirements
+- SoS target `source_id`, `source_record_id`, `record_hash`, source competition/season IDs and explicit UTC kickoff match one registry source record exactly.
+- Selected v2 `source_identity` source ID and fixture ID and selected UTC kickoff match the other registry source record exactly.
+- Registry approval requires two different source namespaces, exact UTC kickoff equality, evidence references, reviewer, review timestamp and canonical fixture UUID.
+- Canonical fixture UUID, competition, season and ordered home/away canonical team UUIDs must exactly match the selected fixture.
+- Candidate, blocked, stale/missing registry, duplicate, hash mismatch, source mismatch or tuple mismatch remains ineligible.
+
+## Safety
+This consumer only validates. It performs no provider collection, writes, canonical ID creation, approvals, prediction or training. It does not assess freshness, nor does it claim the existing stale 11footy snapshot is usable. The return value explicitly reports `feature_eligible: false` and `freshness_assessed: false`; a later integrated gate must combine this result with freshness and competition/season approval.
