@@ -507,3 +507,44 @@ class PredictionEvaluationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_naive_source_timestamps_are_not_assumed_to_be_utc(self):
+        naive_prediction = self._record(predicted_at="2026-11-07T10:00:00")
+        self.assertFalse(naive_prediction["prediction_before_kickoff"])
+
+        naive_kickoff = self._record(kickoff_at="2026-11-07T12:00:00")
+        self.assertFalse(naive_kickoff["prediction_before_kickoff"])
+
+        features = {
+            "schema_version": "prediction-features-v1",
+            "captured_at": "2026-11-07T10:00:00",
+            "calculated": {},
+        }
+        feature_row = self._record(feature_snapshot=features)
+        self.assertFalse(feature_row["feature_snapshot_before_kickoff"])
+
+        availability = build_availability_snapshot(
+            home_profile=self._availability_profile(10, "Arsenal"),
+            away_profile=self._availability_profile(20, "Chelsea"),
+            fixture_id="fixture-1", season_id=2026,
+            home_team_id=10, away_team_id=20,
+            captured_at="2026-11-07T09:30:00",
+        )
+        availability_row = self._record(availability_snapshot=availability)
+        self.assertFalse(availability_row["availability_snapshot_before_kickoff"])
+
+    def test_boolean_probabilities_and_actual_scores_are_rejected(self):
+        invalid_probability = self._record(
+            probabilities={"home_win": True, "draw": 25, "away_win": 54}
+        )
+        self.assertIsNone(invalid_probability["model_home_win"])
+        self._verify_score(invalid_probability, "2", "0")
+        report = evaluate_prediction_ledger([invalid_probability])
+        self.assertEqual(report["model"]["matches"], 0)
+
+        invalid_score = self._record()
+        self._verify_score(invalid_score, True, 0)
+        score_report = evaluate_prediction_ledger([invalid_score])
+        self.assertEqual(score_report["completed_pre_match_predictions"], 0)
+
+        self.assertIsNone(outcome_from_score(False, 0))
