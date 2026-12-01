@@ -58,6 +58,12 @@ def build_candidate_readiness_records(crosswalk_report: Mapping[str, Any]) -> li
         type_evidence = candidate.get("competition_type_evidence")
         if not isinstance(type_evidence, Mapping):
             type_evidence = {}
+        candidate_providers = candidate.get("providers")
+        if not isinstance(candidate_providers, list):
+            candidate_providers = []
+        provider_count = candidate.get("provider_count")
+        if not isinstance(provider_count, int) or isinstance(provider_count, bool):
+            provider_count = len(candidate_providers)
         records.append({
             "competition": {
                 "name": candidate.get("competition_name"),
@@ -82,7 +88,7 @@ def build_candidate_readiness_records(crosswalk_report: Mapping[str, Any]) -> li
             },
             "fixture": {"upcoming_valid": False, "source_freshness": "unknown"},
             "evidence_generated_at": crosswalk_report.get("generated_at_utc"),
-            "candidate_providers": candidate.get("providers", []),
+            "candidate_providers": list(candidate_providers),
             "season_evidence_status": (
                 season_evidence.get("status") if isinstance(season_evidence, Mapping) else None
             ),
@@ -92,7 +98,7 @@ def build_candidate_readiness_records(crosswalk_report: Mapping[str, Any]) -> li
                 "identity_candidate_key": candidate.get("identity_candidate_key"),
                 "identity_candidate_key_status": candidate.get("identity_candidate_key_status"),
                 "review_requirement": candidate.get("review_requirement"),
-                "provider_count": candidate.get("provider_count", len(candidate.get("providers", []))),
+                "provider_count": provider_count,
                 "provider_evidence": provider_evidence,
                 "competition_type_evidence": dict(type_evidence),
                 "season_evidence": dict(season_evidence) if isinstance(season_evidence, Mapping) else {},
