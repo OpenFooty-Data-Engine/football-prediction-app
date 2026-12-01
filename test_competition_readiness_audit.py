@@ -1,7 +1,11 @@
 import unittest
 from datetime import datetime, timezone
 
-from competition_readiness_audit import (\n    DEFAULT_OUTPUT_DIR,\n    build_candidate_readiness_records,\n    build_readiness_audit,\n)
+from competition_readiness_audit import (
+    DEFAULT_OUTPUT_DIR,
+    build_candidate_readiness_records,
+    build_readiness_audit,
+)
 
 NOW = datetime(2026, 11, 17, 12, tzinfo=timezone.utc)
 
