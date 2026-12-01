@@ -88,7 +88,11 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
         )
         self.assertIsNone(snapshot["model_profiles"]["home"]["availability_evidence"])
         self.assertEqual(
-            snapshot["source_evidence"]["embedded_history_statistics"],
+            snapshot["source_evidence"]["embedded_player_availability"]["home"]["status"],
+            "NOT_SUPPLIED",
+        )
+        self.assertEqual(
+            snapshot["source_evidence"]["embedded_history_statistics"]["status"],
             "SCHEMA_VALIDATED_WITH_RESPONSE",
         )
 
