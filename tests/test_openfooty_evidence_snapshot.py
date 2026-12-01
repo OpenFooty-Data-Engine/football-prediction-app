@@ -81,7 +81,7 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
             captured_at_utc=CAPTURED_AT,
         )
         match = snapshot["model_profiles"]["home"]["matches"][0]
-        self.assertEqual(match["statistics"], {"shots": {"value": 12, "unit": "count"}})
+        self.assertEqual(match["statistics"], {"shots": 12})
         self.assertEqual(
             match["source_provenance"],
             source["team_profiles"]["home"]["recent_matches"][0]["source_provenance"],
@@ -181,6 +181,7 @@ class OpenFootyEvidenceSnapshotTests(unittest.TestCase):
         source = v2_payload()
         source["response_status"] = "DATA_INCOMPLETE"
         source["fixture"] = None
+        source["team_profiles"] = {"home": None, "away": None}
         source["fixture_readiness"] = {"selection_ready": False, "blockers": []}
         source["prediction_action_ready"] = False
         snapshot = build_openfooty_evidence_snapshot(
