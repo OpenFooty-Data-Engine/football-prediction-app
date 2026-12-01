@@ -126,6 +126,8 @@ def validate_openfooty_home_away_evidence(
         raise OpenFootyHomeAwayEvidenceError(
             "Target fixture retrieval must predate kickoff."
         )
+    if active_seasons is not None and target.get("source_updated_at_utc") and _instant(target["source_updated_at_utc"], "Target source update") >= target_kickoff:
+        raise OpenFootyHomeAwayEvidenceError("Target fixture source was updated at or after kickoff.")
     for side, role, team_id in (
         ("home_team", "home", target["canonical_home_team_id"]),
         ("away_team", "away", target["canonical_away_team_id"]),
@@ -203,6 +205,10 @@ def validate_openfooty_home_away_evidence(
                 if _instant(row["retrieved_at_utc"], "Evidence retrieval") >= target_kickoff:
                     raise OpenFootyHomeAwayEvidenceError(
                         f"{side} evidence was retrieved at or after target kickoff."
+                    )
+                if active_seasons is not None and row.get("source_updated_at_utc") and _instant(row["source_updated_at_utc"], "Source update") >= target_kickoff:
+                    raise OpenFootyHomeAwayEvidenceError(
+                        f"{side} source evidence was updated at or after target kickoff."
                     )
         if team["history_match_count"] != len(team["matches"]):
             raise OpenFootyHomeAwayEvidenceError(
