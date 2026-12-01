@@ -88,6 +88,8 @@ def validate_openfooty_v2_response(
             and bool(schedule_evidence["evidence_refs"])
             and bool(schedule_evidence["reviewer_id"])
             and bool(schedule_evidence["reviewed_at_utc"])
+            and schedule_evidence["kickoff_evidence_status"] == "exact"
+            and schedule_evidence["kickoff_at_utc"] == kickoff["kickoff_at_utc"]
             and schedule_evidence["limit_hours"] == 24
             and isinstance(schedule_evidence["age_hours"], (int, float))
             and not isinstance(schedule_evidence["age_hours"], bool)
