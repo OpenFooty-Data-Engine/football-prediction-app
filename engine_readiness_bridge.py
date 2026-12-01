@@ -304,8 +304,8 @@ def build_engine_readiness_bridge(
 
 def write_engine_readiness_bridge(
     *,
-    engine_snapshot_path: str = "config/engine_readiness_snapshot_2026-11-30.json",
-    engine_catalogue_path: str = "config/engine_competition_season_scope_catalogue_2026-11-30.json",
+    engine_snapshot_path: str = "config/engine_readiness_snapshot_2026-12-01.json",
+    engine_catalogue_path: str = "config/engine_competition_season_scope_catalogue_2026-12-01.json",
     app_report_path: str = "reports/competition_readiness/latest.json",
     output_dir: str = "reports/competition_readiness",
     crosswalk_path: str = "config/app_engine_competition_season_crosswalk.v1.json",
