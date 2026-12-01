@@ -11,6 +11,7 @@ on:
       - "config/app_engine_competition_season_crosswalk.v1.json"
       - "config/app_engine_crosswalk_pin.v1.json"
       - "reports/competition_readiness/latest.json"
+      - "docs/verification/ENGINE_READINESS_BRIDGE_REFRESH_2026-12-01.md"
 
 permissions:
   contents: write
