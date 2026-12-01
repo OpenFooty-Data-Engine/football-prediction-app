@@ -163,7 +163,7 @@ def build_candidate_engine_reconciliation(
 
 def write_candidate_engine_reconciliation(
     crosswalk_path: str = "reports/free_fixture_crosswalk_audit/latest.json",
-    engine_catalogue_path: str = "config/engine_competition_season_scope_catalogue_2026-11-30.json",
+    engine_catalogue_path: str = "config/engine_competition_season_scope_catalogue_2026-12-01.json",
     output_dir: str = DEFAULT_OUTPUT_DIR,
 ) -> dict[str, Any]:
     crosswalk_report = json.loads(Path(crosswalk_path).read_text(encoding="utf-8"))
