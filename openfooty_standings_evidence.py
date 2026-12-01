@@ -62,7 +62,38 @@ def validate_openfooty_standings_evidence(value: dict[str, Any]) -> dict[str, An
     if team_ids != sorted(team_ids):
         raise OpenFootyStandingsEvidenceError("standings rows must use deterministic team-ID ordering")
 
+    points_system = value["points_system"]
+    if value["points_system_status"] == "OFFICIAL_RULE_VERIFIED":
+        if not isinstance(points_system, Mapping) or points_system.get("evidence_ref") != value["points_system_evidence_ref"]:
+            raise OpenFootyStandingsEvidenceError("verified points system and evidence reference must agree")
+    elif points_system is not None or value["points_system_evidence_ref"] is not None:
+        raise OpenFootyStandingsEvidenceError("unverified points system cannot carry calculated rule values")
+
+    applied_deltas: dict[str, int] = {}
+    for event in value["applied_events"]:
+        if not isinstance(event, Mapping) or not isinstance(event.get("team_id"), str) or not isinstance(event.get("points_delta"), int):
+            raise OpenFootyStandingsEvidenceError("applied deduction event is malformed")
+        applied_deltas[event["team_id"]] = applied_deltas.get(event["team_id"], 0) + event["points_delta"]
+
     for row in rows:
+        if points_system is not None:
+            expected_before = (
+                row["overall"]["wins"] * points_system["win"]
+                + row["overall"]["draws"] * points_system["draw"]
+                + row["overall"]["losses"] * points_system["loss"]
+            )
+            if row["points_before_deductions"] != expected_before:
+                raise OpenFootyStandingsEvidenceError("points before deductions do not reconcile to verified rules")
+        if value["event_coverage_status"] != "OFFICIAL_REGISTER_COMPLETE" and row["points_after_explicit_deductions"] is not None:
+            raise OpenFootyStandingsEvidenceError("deducted points require complete official event-register evidence")
+        if value["event_coverage_status"] == "OFFICIAL_REGISTER_COMPLETE" and points_system is None and row["points_after_explicit_deductions"] is not None:
+            raise OpenFootyStandingsEvidenceError("deducted points require verified points-system evidence")
+        if row["points_after_explicit_deductions"] is not None:
+            expected_after = row["points_before_deductions"] + applied_deltas.get(row["team_id"], 0)
+            if row["points_after_explicit_deductions"] != expected_after:
+                raise OpenFootyStandingsEvidenceError("points after deductions do not reconcile to applied events")
+        if row["points"] is not None and row["points"] != row["points_after_explicit_deductions"]:
+            raise OpenFootyStandingsEvidenceError("final points do not match as-of deducted points")
         for scope in ("overall", "home", "away"):
             _validate_stats(row[scope], f"{row['team_id']}:{scope}")
         for field in ("played", "wins", "draws", "losses", "goals_for", "goals_against", "goal_difference", "clean_sheets"):
