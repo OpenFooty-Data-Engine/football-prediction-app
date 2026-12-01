@@ -96,7 +96,34 @@ class APIFootballFixtureAuditTests(unittest.TestCase):
         )
         self.assertIn("2026-11-18", report["partial_boundary_days_utc"])
         self.assertEqual(report["daily_fixture_counts_utc"]["2026-11-18"], 1)
-        self.assertNotIn("2026-11-18", report["daily_target_shortfalls_utc"])
+        self.assertNotIn("target_met", report)
+        self.assertNotIn("daily_target", report)
+        self.assertNotIn("daily_target_shortfalls_utc", report)
+
+    def test_audit_accepts_all_valid_fixture_rows_without_a_daily_target(self):
+        client = MagicMock()
+        client.__enter__.return_value = client
+        client.status.return_value = {
+            "requests": {"current": 1, "limit_day": 100},
+            "subscription": {"plan": "Free"},
+        }
+        rows = [
+            fixture(index + 1, "2026-11-12T15:00:00Z", home_id=index + 100, away_id=index + 200)
+            for index in range(175)
+        ]
+        def query_date(day, timezone="UTC"):
+            client.last_fixture_request_count = 1
+            return rows if day == "2026-11-12" else []
+        client.fixtures_by_date.side_effect = query_date
+        report = build_api_football_fixture_audit(
+            client_factory=lambda: client, now=NOW,
+        )
+        self.assertEqual(report["future_fixture_count"], 175)
+        self.assertEqual(report["prediction_ready_fixture_count"], 175)
+        self.assertEqual(report["daily_fixture_counts_utc"]["2026-11-12"], 175)
+        self.assertEqual(len(report["sample_fixtures"]), 20)
+        self.assertNotIn("daily_target", report)
+        self.assertNotIn("target_met", report)
 
     def test_audit_does_not_require_a_separate_use_acknowledgement(self):
         client = MagicMock()
