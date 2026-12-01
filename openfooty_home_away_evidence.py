@@ -179,6 +179,7 @@ def validate_openfooty_home_away_evidence(
                 raise OpenFootyHomeAwayEvidenceError(
                     f"{side} history cannot join fixture, result or model-feature evidence across providers."
                 )
+            roles = [row["evidence_role"] for row in match["source_provenance"]]
             if match["score_semantics"] == "After90Minutes" and "model_feature_score" not in roles:
                 raise OpenFootyHomeAwayEvidenceError("After90Minutes score semantics require model-feature score provenance.")
             if match["score_correction"] is not None:
