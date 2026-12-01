@@ -3,7 +3,6 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from upcoming_fixture_collector import (
-    DAILY_FIXTURE_TARGET,
     FIXTURE_INCLUDE,
     collect_upcoming_fixtures,
     build_safe_collection_report,
@@ -110,46 +109,24 @@ class UpcomingFixtureCollectorTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in result["fixtures"]], ["1", "2"])
         self.assertEqual(result["excluded"]["duplicate_fixture_id"], 1)
 
-    def test_reports_90_fixture_target_per_calendar_day_without_fabricating_rows(self):
-        rows = []
-        fixture_id = 1
-        for day_offset in range(8):
-            kickoff_day = (NOW + timedelta(days=day_offset)).replace(
-                hour=12, minute=0, second=0, microsecond=0
-            )
-            for index in range(DAILY_FIXTURE_TARGET):
-                # The final UTC date is only partially inside the rolling
-                # window, so keep its rows at the exact inclusive end instant.
-                kickoff = (
-                    kickoff_day
-                    if day_offset == 7
-                    else kickoff_day + timedelta(minutes=index + 1)
-                )
-                rows.append(fixture(
-                    fixture_id, kickoff, league_id=8 + index % 3,
-                ))
-                fixture_id += 1
+    def test_reports_every_valid_fixture_without_daily_targets(self):
+        rows = [
+            fixture(index + 1, NOW + timedelta(minutes=index + 1), league_id=8 + index % 3)
+            for index in range(175)
+        ]
         result = normalize_upcoming_fixtures(rows, now=NOW)
-        self.assertEqual(result["fixtures_found"], DAILY_FIXTURE_TARGET * 8)
-        self.assertTrue(result["target_met"])
-        self.assertEqual(result["target_shortfall"], 0)
-        self.assertEqual(result["days_meeting_target"], 7)
+        self.assertEqual(result["fixtures_found"], 175)
+        self.assertEqual(result["highlighted_count"], 175)
+        self.assertEqual(len(result["fixtures"]), 175)
+        self.assertEqual(len(result["highlighted_fixtures"]), 175)
         self.assertEqual(result["competitions_found"], 3)
-        self.assertTrue(all(
-            count == DAILY_FIXTURE_TARGET
-            for count in result["daily_fixture_counts_utc"].values()
-        ))
-        self.assertEqual(result["days_in_window"], 7)
-        self.assertEqual(result["calendar_dates_in_window"], 8)
+        self.assertEqual(sum(result["daily_fixture_counts_utc"].values()), 175)
         self.assertEqual(result["partial_boundary_days_utc"], {
-            "2026-11-17": DAILY_FIXTURE_TARGET
+            "2026-11-10": 175, "2026-11-17": 0,
         })
-        self.assertNotIn("2026-11-18", result["daily_target_shortfalls_utc"])
-
-        short = normalize_upcoming_fixtures(rows[:12], now=NOW)
-        self.assertFalse(short["target_met"])
-        self.assertEqual(short["target_shortfall"], 618)
-        self.assertEqual(short["fixtures_found"], 12)
+        self.assertNotIn("daily_target", result)
+        self.assertNotIn("target_met", result)
+        self.assertNotIn("target_shortfall", result)
 
     def test_highlights_major_leagues_before_earlier_lower_tier_fixtures(self):
         major_earlier = fixture(1, NOW + timedelta(hours=2), league_id=8)
@@ -164,29 +141,23 @@ class UpcomingFixtureCollectorTests(unittest.TestCase):
         self.assertEqual(result["fixtures_found"], 2)
         self.assertEqual(result["highlighted_count"], 2)
 
-    def test_highlight_selection_is_capped_at_50_and_keeps_major_tier_order(self):
+    def test_highlight_selection_includes_all_fixtures_and_keeps_major_tier_order(self):
         rows = []
-        for index in range(60):
+        for index in range(175):
             row = fixture(index + 1, NOW + timedelta(minutes=index + 1))
             row["league"]["name"] = (
                 "UEFA Champions League" if index < 8 else "Unknown Competition"
             )
             rows.append(row)
         result = normalize_upcoming_fixtures(rows, now=NOW)
-        self.assertEqual(result["fixtures_found"], 60)
-        self.assertEqual(result["highlighted_count"], 50)
-        self.assertEqual(len(result["highlighted_fixtures"]), 50)
+        self.assertEqual(result["fixtures_found"], 175)
+        self.assertEqual(result["highlighted_count"], 175)
+        self.assertEqual(len(result["highlighted_fixtures"]), 175)
         self.assertTrue(all(
             row["highlight_priority"] == 1
             for row in result["highlighted_fixtures"][:8]
         ))
-        self.assertEqual(
-            sum(1 for row in result["fixtures"] if row["is_highlighted"]), 50
-        )
-
-    def test_select_highlighted_fixtures_rejects_invalid_limit(self):
-        with self.assertRaises(ValueError):
-            select_highlighted_fixtures([], limit=0)
+        self.assertTrue(all(row["is_highlighted"] for row in result["fixtures"]))
 
     def test_postponed_fixture_with_new_kickoff_is_retained_in_window(self):
         postponed = fixture(77, NOW + timedelta(days=2), state="Postponed")
