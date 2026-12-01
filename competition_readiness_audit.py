@@ -6,9 +6,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-DEFAULT_OUTPUT_DIR = "reports/competition_readiness_candidates"
-
 from competition_readiness import build_competition_readiness_report
+
+DEFAULT_OUTPUT_DIR = "reports/competition_readiness_candidates"
 
 
 def build_candidate_readiness_records(crosswalk_report: Mapping[str, Any]) -> list[dict[str, Any]]:
