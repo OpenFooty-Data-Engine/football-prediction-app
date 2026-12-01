@@ -560,3 +560,50 @@ if __name__ == "__main__":
         self.assertEqual(score_report["completed_pre_match_predictions"], 0)
 
         self.assertIsNone(outcome_from_score(False, 0))
+
+    def test_readiness_decision_and_component_readiness_are_persisted_immutably(self):
+        decision = {
+            "prediction_action_enabled": True,
+            "blockers": [],
+            "fixture_id": "fixture-1",
+        }
+        components = {
+            "eligible": True,
+            "status": "ready",
+            "blockers": [],
+            "tactical_subcomponents": {"playing_style": "pass"},
+        }
+        original = self._record(
+            readiness_decision=decision,
+            component_readiness=components,
+        )
+        self.assertTrue(original["prediction_action_enabled"])
+        self.assertEqual(
+            json.loads(original["prediction_readiness_decision_json"]),
+            decision,
+        )
+        self.assertEqual(
+            json.loads(original["prediction_component_readiness_json"]),
+            components,
+        )
+
+        incoming = dict(original)
+        incoming["prediction_action_enabled"] = False
+        incoming["prediction_readiness_decision_json"] = '{"tampered":true}'
+        incoming["prediction_component_readiness_json"] = '{"eligible":false}'
+        merged = merge_prediction_records([original], [incoming])[0]
+        self.assertTrue(merged["prediction_action_enabled"])
+        self.assertEqual(
+            merged["prediction_readiness_decision_json"],
+            original["prediction_readiness_decision_json"],
+        )
+        self.assertEqual(
+            merged["prediction_component_readiness_json"],
+            original["prediction_component_readiness_json"],
+        )
+
+    def test_missing_readiness_decision_is_explicitly_disabled(self):
+        row = self._record()
+        self.assertFalse(row["prediction_action_enabled"])
+        self.assertEqual(row["prediction_readiness_decision_json"], "")
+        self.assertEqual(row["prediction_component_readiness_json"], "")
