@@ -77,7 +77,7 @@ def build_app_canonical_scope_export(connection, *, generated_at_utc: str) -> di
         "generated_at_utc": generated_at_utc,
         "database_access": "READ_ONLY_TRANSACTION",
         "repository_namespace": "football_repository",
-        "counts": {"league_rows": len(leagues), "season_rows": len(seasons), "provider_entity_link_rows": len(links)},
+        "counts": {"league_rows": len(leagues), "season_rows": len(seasons), "provider_entity_link_rows": len(links), "approval_audit_rows": len(approval_audit)},
         "leagues": leagues, "seasons": seasons, "provider_entity_links": links, "approval_audit": approval_audit,
         "limitations": [
             "IDs are preserved exactly as stored; provider-shaped IDs are not renamed as app-owned canonical IDs.",
