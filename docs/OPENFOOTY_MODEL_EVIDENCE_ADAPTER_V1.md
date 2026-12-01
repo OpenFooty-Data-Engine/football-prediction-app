@@ -32,10 +32,15 @@ responses. The client validates its schema, request correlation, fixture
 identity and SHA-256 before exposing any contract payloads.
 
 The bundle carries fixture-scoped entries for strength-of-schedule,
-standings-reconstruction, official-standings-comparison and table-ranking.
+standings-reconstruction, official-standings-comparison and table-ranking. It
+also embeds the exact versioned cross-source fixture identity registry snapshot
+used by the engine builder; the registry is covered by the bundle SHA-256.
 Each entry records its schema validation status, fixture binding, payload hash
-and eligibility. The app revalidates the bundle and each payload before
-including them in the evidence snapshot.
+and eligibility. The app revalidates the bundle, the embedded cross-source registry and each
+payload before including them in the evidence snapshot. The snapshot consumer
+uses the registry from the validated bundle rather than accepting a different
+external mapping. The currently committed registry is empty, so no cross-source
+SoS link is approved and the SoS path remains blocked.
 
 - `NOT_SUPPLIED`, `INVALID`, `MISMATCHED` and `NOT_PRE_KICKOFF` remain blockers.
 - Competition/season-scoped standings, official-comparison and table-ranking
