@@ -33,6 +33,18 @@ The implementation reuses, rather than duplicates:
 6. The OpenFooty selected-fixture path now builds and archives the snapshot before the prediction gate. A missing, invalid or incomplete snapshot forces readiness false.
 7. All model component scores, including all four tactical subcomponents for both teams, remain null in the evidence snapshot. The snapshot explicitly records that prediction execution, prediction writes, ledger writes, missing-data imputation and weight redistribution are false.
 
+## P11 source-native SoS fixture identity correction — merged PR #696
+
+The P10 bundle consumer originally had no separate source-native fixture identity fields. The SoS producer uses a source-native `target_fixture.fixture_id`, while the selected-fixture v2 response uses a canonical fixture UUID. These are not interchangeable.
+
+The app bundle now carries both `source_id` and `source_fixture_id` alongside the canonical fixture identity. It validates the source fields against the v2 response's `source_identity` and the adapted selected-fixture context. The engine independently checks source namespace/source fixture ID, canonical home/away team IDs, source competition/season IDs and exact UTC kickoff.
+
+- Engine PR #1106: 1,663 tests + 87 subtests passed; Ruff passed.
+- App PR #696: 1,399 tests passed.
+- No source fallback, natural collection, canonical ID promotion, prediction or ledger write.
+
+This corrects the transport identity bridge only. It does not make SoS feature-eligible: the existing retained SoS build reports zero approved exact-scoped source links and zero emitted features. The competition-season scope catalogue also has no approved app-to-engine crosswalk.
+
 ## P10 companion feature-contract bundle — merged PR #694
 
 The engine now publishes a separate `openfooty-prediction-feature-bundle-v1` artifact alongside the unchanged v1/v2 response files (engine PR #1104). The app consumes it through the selected-fixture workflow (app PR #694).
