@@ -1,6 +1,5 @@
 from copy import deepcopy
-
-import pytest
+import unittest
 
 from openfooty_cross_source_fixture_identity import (
     OpenFootyCrossSourceFixtureIdentityError,
@@ -62,60 +61,62 @@ def sos():
     }}
 
 
-def test_approved_exact_link_binds_two_source_records_to_canonical_fixture():
-    result = assess_approved_cross_source_sos_binding(
-        registry=registry(), sos_feature=sos(), selected_fixture=selected()
-    )
-    assert result["status"] == "APPROVED_EXACT_MATCH"
-    assert result["feature_eligible"] is False
-    assert result["freshness_assessed"] is False
-
-
-@pytest.mark.parametrize("status", ["candidate", "blocked"])
-def test_candidate_and_blocked_links_cannot_bind(status):
-    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError):
-        assess_approved_cross_source_sos_binding(
-            registry=registry(status=status, decision="EXACT_UTC_MATCH" if status == "candidate" else "KICKOFF_CONFLICT"),
-            sos_feature=sos(), selected_fixture=selected()
+class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
+    def test_approved_exact_link_binds_two_source_records_to_canonical_fixture(self):
+        result = assess_approved_cross_source_sos_binding(
+            registry=registry(), sos_feature=sos(), selected_fixture=selected()
         )
+        self.assertEqual(result["status"], "APPROVED_EXACT_MATCH")
+        self.assertFalse(result["feature_eligible"])
+        self.assertFalse(result["freshness_assessed"])
+
+    def test_candidate_and_blocked_links_cannot_bind(self):
+        for status, decision in (
+            ("candidate", "EXACT_UTC_MATCH"),
+            ("blocked", "KICKOFF_CONFLICT"),
+        ):
+            with self.subTest(status=status), self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
+                assess_approved_cross_source_sos_binding(
+                    registry=registry(status=status, decision=decision),
+                    sos_feature=sos(), selected_fixture=selected()
+                )
+
+    def test_source_record_hash_must_match(self):
+        feature = sos()
+        feature["target_fixture"]["record_hash"] = "c" * 64
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
+            assess_approved_cross_source_sos_binding(
+                registry=registry(), sos_feature=feature, selected_fixture=selected()
+            )
+
+    def test_selected_source_namespace_must_match(self):
+        fixture = selected()
+        fixture["source_identity"]["source_id"] = "11footy"
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "No unique approved"):
+            assess_approved_cross_source_sos_binding(
+                registry=registry(), sos_feature=sos(), selected_fixture=fixture
+            )
+
+    def test_canonical_tuple_mismatch_is_rejected(self):
+        fixture = selected()
+        fixture["canonical_identity"]["home_team_id"] = AWAY
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "canonical fixture tuple"):
+            assess_approved_cross_source_sos_binding(
+                registry=registry(), sos_feature=sos(), selected_fixture=fixture
+            )
+
+    def test_kickoff_conflict_cannot_be_approved(self):
+        value = registry("approved", "KICKOFF_CONFLICT")
+        value["links"][0]["source_b"]["source_kickoff_at_utc"] = "2026-12-05T16:00:00Z"
+        with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
+            validate_cross_source_fixture_identity_registry(value)
+
+    def test_duplicate_source_fixture_identity_is_rejected(self):
+        value = registry()
+        value["links"].append(deepcopy(value["links"][0]))
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "duplicate source fixture"):
+            validate_cross_source_fixture_identity_registry(value)
 
 
-def test_source_record_hash_must_match():
-    feature = sos()
-    feature["target_fixture"]["record_hash"] = "c" * 64
-    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="No unique approved"):
-        assess_approved_cross_source_sos_binding(
-            registry=registry(), sos_feature=feature, selected_fixture=selected()
-        )
-
-
-def test_selected_source_namespace_must_match():
-    fixture = selected()
-    fixture["source_identity"]["source_id"] = "11footy"
-    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="No unique approved"):
-        assess_approved_cross_source_sos_binding(
-            registry=registry(), sos_feature=sos(), selected_fixture=fixture
-        )
-
-
-def test_canonical_tuple_mismatch_is_rejected():
-    fixture = selected()
-    fixture["canonical_identity"]["home_team_id"] = AWAY
-    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="canonical fixture tuple"):
-        assess_approved_cross_source_sos_binding(
-            registry=registry(), sos_feature=sos(), selected_fixture=fixture
-        )
-
-
-def test_kickoff_conflict_cannot_be_approved():
-    value = registry("approved", "KICKOFF_CONFLICT")
-    value["links"][0]["source_b"]["source_kickoff_at_utc"] = "2026-12-05T16:00:00Z"
-    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError):
-        validate_cross_source_fixture_identity_registry(value)
-
-
-def test_duplicate_source_fixture_identity_is_rejected():
-    value = registry()
-    value["links"].append(deepcopy(value["links"][0]))
-    with pytest.raises(OpenFootyCrossSourceFixtureIdentityError, match="duplicate source fixture"):
-        validate_cross_source_fixture_identity_registry(value)
+if __name__ == "__main__":
+    unittest.main()
