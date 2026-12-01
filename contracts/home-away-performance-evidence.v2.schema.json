@@ -76,6 +76,13 @@
             "string",
             "null"
           ]
+        },
+        "source_updated_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
         }
       }
     },
@@ -594,6 +601,13 @@
         "canonical_away_team_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "source_updated_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
         }
       }
     },
