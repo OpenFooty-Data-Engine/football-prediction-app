@@ -96,11 +96,11 @@ class EngineReadinessBridgeTests(unittest.TestCase):
 
 
     def test_pinned_engine_snapshot_tracks_latest_readiness_contracts(self):
-        snapshot_path = Path(__file__).resolve().parent / "config" / "engine_readiness_snapshot_2026-11-30.json"
+        snapshot_path = Path(__file__).resolve().parent / "config" / "engine_readiness_snapshot_2026-12-01.json"
         pinned = json.loads(snapshot_path.read_text(encoding="utf-8"))
         self.assertEqual(
             pinned["source_commit_sha"],
-            "a2759ad43a4604adacfd71fb85d2ef45aea7b490",
+            "0397bedeea87e8aceb25d7237c9069cc5b14d769",
         )
         expected_sources = {
             "readiness_report",
@@ -119,6 +119,15 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             "layer6_competition_rules_evaluator",
             "layer8_timeline",
             "layer8_player_impact_contract",
+            "identity_progress_report",
+            "layer6_rfef_primera_rule_extract",
+            "layer6_datasportsapi_position_semantics",
+            "layer6_premier_league_rule_audit",
+            "layer7_metric_comparison_gate",
+            "layer7_metric_comparison_gate_docs",
+            "laliga_identity_review",
+            "serie_a_identity_review",
+            "serie_a_profile_evidence",
             "competition_season_scope_catalogue",
         }
         self.assertEqual(set(pinned["source_files"]), expected_sources)
@@ -131,21 +140,25 @@ class EngineReadinessBridgeTests(unittest.TestCase):
     def test_pinned_snapshot_reflects_current_engine_identity_review_without_approvals(self):
         root = Path(__file__).resolve().parent
         snapshot = json.loads(
-            (root / "config" / "engine_readiness_snapshot_2026-11-30.json").read_text(encoding="utf-8")
+            (root / "config" / "engine_readiness_snapshot_2026-12-01.json").read_text(encoding="utf-8")
         )
         catalogue = json.loads(
-            (root / "config" / "engine_competition_season_scope_catalogue_2026-11-30.json").read_text(encoding="utf-8")
+            (root / "config" / "engine_competition_season_scope_catalogue_2026-12-01.json").read_text(encoding="utf-8")
         )
         crosswalk = json.loads(
             (root / "config" / "app_engine_competition_season_crosswalk.v1.json").read_text(encoding="utf-8")
         )
         identity = snapshot["readiness"]["team_identity_evidence"]
         self.assertEqual(identity["canonical_teams"], 156)
-        self.assertEqual(identity["evidence_reviewed_teams"], 63)
-        self.assertEqual(identity["source_seeded_unreviewed_teams"], 93)
+        self.assertEqual(identity["evidence_reviewed_teams"], 97)
+        self.assertEqual(identity["source_seeded_unreviewed_teams"], 59)
+        self.assertEqual(identity["source_links"], 253)
+        self.assertEqual(identity["approved_source_links"], 194)
+        self.assertEqual(identity["accepted_aliases"], 97)
+        self.assertEqual(identity["missing_official_profile_references"], 59)
         self.assertEqual(identity["provider_api_links_approved"], 0)
-        self.assertEqual(catalogue["summary"]["identity_reviewed_teams"], 63)
-        self.assertEqual(catalogue["summary"]["identity_unreviewed_teams"], 93)
+        self.assertEqual(catalogue["summary"]["identity_reviewed_teams"], 97)
+        self.assertEqual(catalogue["summary"]["identity_unreviewed_teams"], 59)
         self.assertEqual(catalogue["summary"]["competition_seasons_prediction_ready"], 0)
         self.assertEqual(crosswalk["mappings"], [])
         self.assertTrue(all(
@@ -159,8 +172,8 @@ class EngineReadinessBridgeTests(unittest.TestCase):
 
     def test_vendored_engine_catalogue_matches_pinned_git_blob(self):
         root = Path(__file__).resolve().parent
-        snapshot = json.loads((root / "config" / "engine_readiness_snapshot_2026-11-30.json").read_text(encoding="utf-8"))
-        catalogue_bytes = (root / "config" / "engine_competition_season_scope_catalogue_2026-11-30.json").read_bytes()
+        snapshot = json.loads((root / "config" / "engine_readiness_snapshot_2026-12-01.json").read_text(encoding="utf-8"))
+        catalogue_bytes = (root / "config" / "engine_competition_season_scope_catalogue_2026-12-01.json").read_bytes()
         expected_blob = snapshot["source_files"]["competition_season_scope_catalogue"]["git_blob_sha"]
         self.assertEqual(git_blob_sha(catalogue_bytes), expected_blob)
 
