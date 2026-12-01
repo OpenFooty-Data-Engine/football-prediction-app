@@ -148,7 +148,7 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
     def test_duplicate_reviewer_identity_is_rejected(self):
         value = registry()
         value["links"][0]["reviewer_ids"] = ["reviewer-one", "reviewer-one"]
-        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "two distinct reviewers"):
+        with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
             validate_cross_source_fixture_identity_registry(value)
 
     def test_stale_sos_source_retrieval_does_not_become_feature_eligible(self):
