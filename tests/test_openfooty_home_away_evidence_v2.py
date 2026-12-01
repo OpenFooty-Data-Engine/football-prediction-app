@@ -64,6 +64,7 @@ def team(team_id, role):
             "venue": "home" if index % 2 == 0 else "away",
             "canonical_opponent_id": OPPONENT,
             "goals_for": gf, "goals_against": ga,
+            "score_semantics": "After90Minutes", "score_correction": None,
             "outcome": outcome, "points": points,
             "source_provenance": [
                 {
