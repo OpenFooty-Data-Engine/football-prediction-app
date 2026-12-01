@@ -212,7 +212,7 @@ class OpenFootyTriggerClient:
         if parsed_url.scheme != "https" or parsed_url.hostname != "api.github.com":
             raise OpenFootyTriggerError("OpenFooty returned an unexpected artifact download host.")
         archive = self._request("GET", archive_url, expected=(200,))
-        if len(archive.content) > 2_000_000:
+        if len(archive.content) > 25_000_000:
             raise OpenFootyTriggerError("OpenFooty response ZIP exceeds the allowed download size.")
         try:
             with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle:
@@ -222,7 +222,7 @@ class OpenFootyTriggerClient:
                         raise OpenFootyTriggerError(
                             f"Response artifact must contain exactly one {filename}."
                         )
-                    if bundle.getinfo(matches[0]).file_size > 1_000_000:
+                    if bundle.getinfo(matches[0]).file_size > 20_000_000:
                         raise OpenFootyTriggerError(
                             f"Response artifact file {filename} exceeds the allowed size."
                         )
@@ -364,7 +364,7 @@ class OpenFootyTriggerClient:
         if parsed_url.scheme != "https" or parsed_url.hostname != "api.github.com":
             raise OpenFootyTriggerError("OpenFooty returned an unexpected catalogue download host.")
         archive = self._request("GET", archive_url, expected=(200,))
-        if len(archive.content) > 2_000_000:
+        if len(archive.content) > 25_000_000:
             raise OpenFootyTriggerError("OpenFooty catalogue ZIP exceeds the allowed download size.")
         try:
             with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle:
@@ -374,7 +374,7 @@ class OpenFootyTriggerClient:
                         raise OpenFootyTriggerError(
                             f"Catalogue artifact must contain exactly one {filename}."
                         )
-                    if bundle.getinfo(matches[0]).file_size > 1_000_000:
+                    if bundle.getinfo(matches[0]).file_size > 20_000_000:
                         raise OpenFootyTriggerError(
                             f"Catalogue response file {filename} exceeds the allowed size."
                         )
@@ -559,7 +559,7 @@ class OpenFootyTriggerClient:
         if parsed_url.scheme != "https" or parsed_url.hostname != "api.github.com":
             raise OpenFootyTriggerError("OpenFooty returned an unexpected diagnostic artifact host.")
         archive = self._request("GET", archive_url, expected=(200,))
-        if len(archive.content) > 2_000_000:
+        if len(archive.content) > 25_000_000:
             raise OpenFootyTriggerError("OpenFooty diagnostic ZIP exceeds the allowed download size.")
         artifact_digest = str(artifact.get("digest") or "")
         if artifact_digest.startswith("sha256:"):
@@ -575,7 +575,7 @@ class OpenFootyTriggerClient:
                     raise OpenFootyTriggerError(
                         "Diagnostic artifact must contain exactly one unmatched_candidate_report.json."
                     )
-                if bundle.getinfo(matches[0]).file_size > 1_000_000:
+                if bundle.getinfo(matches[0]).file_size > 20_000_000:
                     raise OpenFootyTriggerError("Unmatched-candidate report exceeds the allowed file size.")
                 report = json.loads(bundle.read(matches[0]).decode("utf-8"))
         except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -650,7 +650,7 @@ class OpenFootyTriggerClient:
         if parsed_url.scheme != "https" or parsed_url.hostname != "api.github.com":
             raise OpenFootyTriggerError("OpenFooty returned an unexpected artifact download host.")
         archive = self._request("GET", archive_url, expected=(200,))
-        if len(archive.content) > 2_000_000:
+        if len(archive.content) > 25_000_000:
             raise OpenFootyTriggerError("OpenFooty response ZIP exceeds the allowed download size.")
         try:
             with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle:
@@ -660,7 +660,7 @@ class OpenFootyTriggerClient:
                 ]
                 if len(matches) != 1:
                     raise OpenFootyTriggerError("Response artifact has an unexpected file layout.")
-                if bundle.getinfo(matches[0]).file_size > 1_000_000:
+                if bundle.getinfo(matches[0]).file_size > 20_000_000:
                     raise OpenFootyTriggerError("Response artifact exceeds the allowed size.")
                 result = json.loads(bundle.read(matches[0]).decode("utf-8"))
         except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:

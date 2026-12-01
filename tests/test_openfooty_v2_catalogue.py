@@ -119,6 +119,28 @@ class OpenFootyV2CatalogueTests(unittest.TestCase):
                 source, expected_request_id=REQUEST_ID
             )
 
+    def test_catalogue_accepts_more_than_250_fixture_candidates(self):
+        source = payload()
+        template = copy.deepcopy(source["fixtures"][0])
+        source["fixtures"] = []
+        for index in range(300):
+            row = copy.deepcopy(template)
+            row["source_identity"]["source_id"] = f"source-{index}"
+            row["source_identity"]["source_fixture_id"] = f"native-{index}"
+            row["source_identity"]["source_record_hash"] = f"{index + 1:064x}"
+            source["fixtures"].append(row)
+        source["diagnostics"].update({
+            "matched_count": 300,
+            "returned_count": 300,
+            "selection_ready_count": 0,
+            "blocked_count": 300,
+        })
+        result = validate_openfooty_fixture_selection_catalogue_v2(
+            source, expected_request_id=REQUEST_ID
+        )
+        self.assertEqual(len(result["fixtures"]), 300)
+        self.assertEqual(result["diagnostics"]["returned_count"], 300)
+
     def test_validator_does_not_mutate_payload(self):
         source = payload()
         before = copy.deepcopy(source)
