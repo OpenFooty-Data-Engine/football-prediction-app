@@ -64,6 +64,8 @@ def payload():
                 "retrieved_at_utc": "2026-11-29T17:30:00Z",
                 "payload_sha256": "c" * 64,
                 "retained_artifact_ref": "artifact:official-schedule:123",
+                "evidence_refs": ["official:fixture-page"],
+                "reviewer_id": "reviewer-1", "reviewed_at_utc": "2026-11-29T18:00:00Z",
                 "freshness_status": "fresh", "age_hours": 0.5, "limit_hours": 24,
             },
             "kickoff": {
