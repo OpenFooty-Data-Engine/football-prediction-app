@@ -233,6 +233,13 @@ class OpenFootyV2CompatibilityTests(unittest.TestCase):
         with self.assertRaises(OpenFootyV2ContractError):
             validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
 
+    def test_future_source_age_cannot_claim_fresh_selection(self):
+        source = payload()
+        source["fixture"]["freshness"]["status"] = "future_timestamp"
+        source["fixture"]["freshness"]["age_hours"] = -0.5
+        with self.assertRaises(OpenFootyV2ContractError):
+            validate_openfooty_v2_response(source, expected_request_id=REQUEST_ID)
+
     def test_canonical_and_source_ids_remain_separate(self):
         source = payload()
         mapped = adapt_openfooty_v2_response_to_model_profiles(
