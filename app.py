@@ -4431,6 +4431,17 @@ try:
                     "prediction_execution_enabled": False,
                     "ledger_write_performed": False,
                 }
+                if (
+                    openfooty_evidence_snapshot["status"] != "EVIDENCE_SNAPSHOT_CREATED"
+                    or openfooty_evidence_snapshot["blockers"]
+                ):
+                    component_readiness["eligible"] = False
+                    component_readiness["status"] = "blocked"
+                    component_readiness["blockers"] = sorted(set(
+                        component_readiness.get("blockers", [])
+                        + openfooty_evidence_snapshot["blockers"]
+                        + ["openfooty_evidence_snapshot_incomplete"]
+                    ))
                 try:
                     snapshot_archive = _upload_report_once(
                         "openfooty_feature_evidence", openfooty_evidence_snapshot
@@ -4446,12 +4457,20 @@ try:
                         f"{type(snapshot_archive_error).__name__}."
                     )
             except (TypeError, ValueError, KeyError) as snapshot_error:
+                snapshot_blocker = (
+                    f"openfooty_evidence_snapshot_failed:{type(snapshot_error).__name__}"
+                )
                 component_readiness["openfooty_evidence_snapshot"] = {
                     "status": "blocked",
-                    "blockers": [f"openfooty_evidence_snapshot_failed:{type(snapshot_error).__name__}"],
+                    "blockers": [snapshot_blocker],
                     "prediction_execution_enabled": False,
                     "ledger_write_performed": False,
                 }
+                component_readiness["eligible"] = False
+                component_readiness["status"] = "blocked"
+                component_readiness["blockers"] = sorted(set(
+                    component_readiness.get("blockers", []) + [snapshot_blocker]
+                ))
         openfooty_prediction_gate = assess_openfooty_prediction_action(
             fixture_provider=(
                 selected_fixture_provider
