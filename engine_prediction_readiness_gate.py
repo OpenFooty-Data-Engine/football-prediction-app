@@ -218,8 +218,8 @@ def load_engine_competition_readiness(
     """Load and verify the pinned local engine snapshot, catalogue and crosswalk."""
     root = Path(config_dir) if config_dir is not None else Path(__file__).resolve().parent / "config"
     try:
-        snapshot_bytes = (root / "engine_readiness_snapshot_2026-11-30.json").read_bytes()
-        catalogue_bytes = (root / "engine_competition_season_scope_catalogue_2026-11-30.json").read_bytes()
+        snapshot_bytes = (root / "engine_readiness_snapshot_2026-12-01.json").read_bytes()
+        catalogue_bytes = (root / "engine_competition_season_scope_catalogue_2026-12-01.json").read_bytes()
         crosswalk_bytes = (root / "app_engine_competition_season_crosswalk.v1.json").read_bytes()
         pin_bytes = (root / "app_engine_crosswalk_pin.v1.json").read_bytes()
         snapshot = json.loads(snapshot_bytes)
