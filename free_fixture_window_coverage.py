@@ -85,10 +85,6 @@ def build_window_coverage_report(
     *,
     now: datetime | None = None,
     window_days: int = 7,
-    daily_target: int = 20,
-    minimum_daily_target: int = 10,
-    stretch_daily_target: int = 30,
-    max_highlights: int | None = None,
     max_age_hours: int = 24,
     highlightly_use_allowed: bool = False,
     api_ninjas_noncommercial_confirmed: bool = False,
@@ -99,11 +95,6 @@ def build_window_coverage_report(
         raise ValueError("now must be timezone-aware.")
     if isinstance(window_days, bool) or not isinstance(window_days, int) or not 1 <= window_days <= 14:
         raise ValueError("window_days must be an integer from 1 through 14.")
-    if isinstance(daily_target, bool) or not isinstance(daily_target, int) or daily_target < 1:
-        raise ValueError("daily_target must be a positive integer.")
-    for label, value in (("minimum_daily_target", minimum_daily_target), ("stretch_daily_target", stretch_daily_target)):
-        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-            raise ValueError(f"{label} must be a positive integer.")
     # Measure the next N complete UTC calendar days. The current UTC date is
     # a partial day at report time and must not be held to a full-day target.
     window_end = current + timedelta(days=window_days + 1)
@@ -221,23 +212,10 @@ def build_window_coverage_report(
     for row in unique_rows:
         daily_counts[row["date_utc"]] += 1
 
-    # The reporting window includes the current partial UTC date, the next N
-    # complete UTC dates, and a final partial boundary date. Keep both partial
-    # dates visible, but apply daily targets only to the N complete dates.
-    target_days = calendar_days[1:window_days + 1]
+    # Report every complete UTC date in the requested window. Fixture counts
+    # are observations, not quotas or eligibility thresholds.
+    complete_days = calendar_days[1:window_days + 1]
     partial_boundary_days = [calendar_days[0], *calendar_days[window_days + 1:]]
-    shortfalls = {
-        day: max(0, daily_target - daily_counts[day])
-        for day in target_days
-    }
-    minimum_shortfalls = {
-        day: max(0, minimum_daily_target - daily_counts[day])
-        for day in target_days
-    }
-    stretch_shortfalls = {
-        day: max(0, stretch_daily_target - daily_counts[day])
-        for day in target_days
-    }
     competition_summary = [
         {
             "provider": provider,
@@ -246,7 +224,7 @@ def build_window_coverage_report(
             "season": season,
             "fixtures_in_window": count,
         }
-        for (provider, country, competition, season), count in competition_counts.most_common(100)
+        for (provider, country, competition, season), count in competition_counts.most_common()
     ]
     total_target = daily_target * len(target_days)
     total_unique = len(unique_rows)
@@ -259,18 +237,11 @@ def build_window_coverage_report(
         "window_end_utc": window_end.isoformat(),
         "window_days": window_days,
         "calendar_days_in_window": len(calendar_days),
-        "target_days_in_window": len(target_days),
-        "target_dates_utc": target_days,
+        "complete_days_in_window": len(complete_days),
+        "complete_dates_utc": complete_days,
         "partial_boundary_days_utc": {
             day: daily_counts[day] for day in partial_boundary_days
         },
-        "daily_target": daily_target,
-        "minimum_daily_target": minimum_daily_target,
-        "stretch_daily_target": stretch_daily_target,
-        "minimum_target_fixtures_in_window": minimum_daily_target * len(target_days),
-        "stretch_target_fixtures_in_window": stretch_daily_target * len(target_days),
-        "target_fixtures_in_window": total_target,
-        "max_highlights": max_highlights,
         "provider_snapshot_counts": provider_snapshot_counts,
         "excluded_provider_snapshot_counts_by_terms": excluded_provider_snapshot_counts,
         "providers_excluded_by_terms": [
@@ -291,24 +262,6 @@ def build_window_coverage_report(
         },
         "daily_unique_fixture_counts_utc": daily_counts,
         "daily_counts_by_provider_utc": daily_by_provider,
-        "daily_target_shortfalls_utc": shortfalls,
-        "minimum_target_shortfalls_utc": minimum_shortfalls,
-        "stretch_target_shortfalls_utc": stretch_shortfalls,
-        "target_met_by_day": {
-            day: daily_counts[day] >= daily_target for day in target_days
-        },
-        "minimum_target_met_by_day": {
-            day: daily_counts[day] >= minimum_daily_target for day in target_days
-        },
-        "stretch_target_met_by_day": {
-            day: daily_counts[day] >= stretch_daily_target for day in target_days
-        },
-        "target_shortfall_total": sum(shortfalls.values()),
-        "minimum_target_shortfall_total": sum(minimum_shortfalls.values()),
-        "stretch_target_shortfall_total": sum(stretch_shortfalls.values()),
-        "minimum_target_met": all(daily_counts[day] >= minimum_daily_target for day in target_days),
-        "stretch_target_met": all(daily_counts[day] >= stretch_daily_target for day in target_days),
-        "target_met": all(daily_counts[day] >= daily_target for day in target_days),
         "competition_summary": competition_summary,
         "identity_policy": (
             "Cross-provider deduplication requires exact normalized country, competition, "
@@ -326,18 +279,16 @@ def build_free_fixture_window_coverage(
     *,
     now: datetime | None = None,
     window_days: int = 7,
-    daily_target: int = 20,
-    minimum_daily_target: int = 10,
-    stretch_daily_target: int = 30,
-    max_highlights: int | None = None,
     max_age_hours: int = 24,
-    snapshot_limit: int = 5,
+    snapshot_limit: int = 1000,
     highlightly_use_allowed: bool = False,
     api_ninjas_noncommercial_confirmed: bool = False,
     open_matchday_noncommercial_confirmed: bool = False,
 ) -> dict[str, Any]:
     if not database_url:
         raise ValueError("PROVIDER_DATABASE_URL is required.")
+    if isinstance(snapshot_limit, bool) or not isinstance(snapshot_limit, int) or not 1 <= snapshot_limit <= 1000:
+        raise ValueError("snapshot_limit must be an integer from 1 through 1000.")
     snapshots_by_provider = {}
     for provider in PROVIDERS:
         if provider == "highlightly" and not highlightly_use_allowed:
@@ -350,8 +301,6 @@ def build_free_fixture_window_coverage(
             )
     return build_window_coverage_report(
         snapshots_by_provider, now=now, window_days=window_days,
-        daily_target=daily_target, minimum_daily_target=minimum_daily_target,
-        stretch_daily_target=stretch_daily_target, max_highlights=max_highlights,
         max_age_hours=max_age_hours,
         highlightly_use_allowed=highlightly_use_allowed,
         api_ninjas_noncommercial_confirmed=api_ninjas_noncommercial_confirmed,
@@ -364,10 +313,6 @@ def main() -> int:
     report = build_free_fixture_window_coverage(
         database_url or "",
         window_days=int(os.getenv("FREE_FIXTURE_WINDOW_DAYS", "7")),
-        daily_target=int(os.getenv("FREE_FIXTURE_DAILY_TARGET", "20")),
-        minimum_daily_target=int(os.getenv("FREE_FIXTURE_MIN_DAILY_TARGET", "10")),
-        stretch_daily_target=int(os.getenv("FREE_FIXTURE_STRETCH_DAILY_TARGET", "30")),
-        max_highlights=(int(os.getenv("FREE_FIXTURE_MAX_HIGHLIGHTS")) if os.getenv("FREE_FIXTURE_MAX_HIGHLIGHTS") else None),
         max_age_hours=int(os.getenv("FREE_FIXTURE_WINDOW_MAX_AGE_HOURS", "24")),
         snapshot_limit=int(os.getenv("FREE_FIXTURE_WINDOW_SNAPSHOT_LIMIT", "5")),
         highlightly_use_allowed=(
