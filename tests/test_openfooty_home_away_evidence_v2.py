@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-
-import pytest
+import unittest
 
 from openfooty_home_away_evidence import (
     OpenFootyHomeAwayEvidenceError,
@@ -130,36 +129,39 @@ def payload():
     }
 
 
-def test_app_accepts_two_season_history_and_adapts_exact_fixture():
-    evidence = validate_openfooty_home_away_evidence(payload())
-    mapped = adapt_openfooty_home_away_evidence(
-        evidence, expected_fixture_id=FIXTURE, expected_competition_id="eng-pl",
-        expected_season_id=CURRENT, expected_kickoff_utc="2026-11-30T18:00:00Z",
-        expected_home_team_id=HOME, expected_away_team_id=AWAY,
-    )
-    assert mapped["complete"] is True
-    assert mapped["feature_version"] == "home-away-performance-evidence-v2"
-    assert mapped["home"]["weighted_features"]["latest_five_weight"] == 0.6
-    assert mapped["prediction_execution_enabled"] is False
-
-
-def test_app_rejects_tampered_weighting_and_out_of_scope_season():
-    bad_weight = payload()
-    bad_weight["home_team"]["weighted_features"]["latest_five_weight"] = 0.5
-    with pytest.raises(OpenFootyHomeAwayEvidenceError, match="Schema validation"):
-        validate_openfooty_home_away_evidence(bad_weight)
-
-    bad_season = payload()
-    bad_season["home_team"]["matches"][0]["season_id"] = "eng-pl:2024-25"
-    with pytest.raises(OpenFootyHomeAwayEvidenceError, match="season scope"):
-        validate_openfooty_home_away_evidence(bad_season)
-
-
-def test_app_rejects_wrong_fixture_identity():
-    with pytest.raises(OpenFootyHomeAwayEvidenceError, match="does not match"):
-        adapt_openfooty_home_away_evidence(
-            payload(), expected_fixture_id="55555555-5555-4555-8555-555555555555",
-            expected_competition_id="eng-pl", expected_season_id=CURRENT,
-            expected_kickoff_utc="2026-11-30T18:00:00Z",
+class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
+    def test_app_accepts_two_season_history_and_adapts_exact_fixture(self):
+        evidence = validate_openfooty_home_away_evidence(payload())
+        mapped = adapt_openfooty_home_away_evidence(
+            evidence, expected_fixture_id=FIXTURE, expected_competition_id="eng-pl",
+            expected_season_id=CURRENT, expected_kickoff_utc="2026-11-30T18:00:00Z",
             expected_home_team_id=HOME, expected_away_team_id=AWAY,
         )
+        self.assertTrue(mapped["complete"])
+        self.assertEqual(mapped["feature_version"], "home-away-performance-evidence-v2")
+        self.assertEqual(mapped["home"]["weighted_features"]["latest_five_weight"], 0.6)
+        self.assertFalse(mapped["prediction_execution_enabled"])
+
+    def test_app_rejects_tampered_weighting_and_out_of_scope_season(self):
+        bad_weight = payload()
+        bad_weight["home_team"]["weighted_features"]["latest_five_weight"] = 0.5
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "Schema validation"):
+            validate_openfooty_home_away_evidence(bad_weight)
+
+        bad_season = payload()
+        bad_season["home_team"]["matches"][0]["season_id"] = "eng-pl:2024-25"
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "season scope"):
+            validate_openfooty_home_away_evidence(bad_season)
+
+    def test_app_rejects_wrong_fixture_identity(self):
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "does not match"):
+            adapt_openfooty_home_away_evidence(
+                payload(), expected_fixture_id="55555555-5555-4555-8555-555555555555",
+                expected_competition_id="eng-pl", expected_season_id=CURRENT,
+                expected_kickoff_utc="2026-11-30T18:00:00Z",
+                expected_home_team_id=HOME, expected_away_team_id=AWAY,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
