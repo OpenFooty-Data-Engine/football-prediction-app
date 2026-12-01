@@ -46,5 +46,5 @@ class OpenFootyOfficialStandingsComparisonTests(unittest.TestCase):
     def test_rejects_canonical_promotion(self):
         value=base()
         value["canonical_standings_eligible"]=True
-        with self.assertRaisesRegex(OpenFootyOfficialStandingsComparisonError,"cannot promote"):
+        with self.assertRaisesRegex(OpenFootyOfficialStandingsComparisonError,"comparison schema violation"):
             validate_official_standings_comparison(value)
