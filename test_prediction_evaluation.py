@@ -533,6 +533,18 @@ if __name__ == "__main__":
         availability_row = self._record(availability_snapshot=availability)
         self.assertFalse(availability_row["availability_snapshot_before_kickoff"])
 
+        naive_record = self._record(predicted_at="2026-11-07T10:00:00")
+        naive_record["prediction_before_kickoff"] = True
+        self._verify_score(naive_record, "2", "0")
+        naive_report = evaluate_prediction_ledger([naive_record])
+        self.assertEqual(naive_report["completed_pre_match_predictions"], 0)
+
+        verified_at_naive = self._record()
+        self._verify_score(verified_at_naive, "2", "0")
+        verified_at_naive["actual_result_verified_at"] = "2026-11-07T14:00:00"
+        verified_report = evaluate_prediction_ledger([verified_at_naive])
+        self.assertEqual(verified_report["completed_pre_match_predictions"], 0)
+
     def test_boolean_probabilities_and_actual_scores_are_rejected(self):
         invalid_probability = self._record(
             probabilities={"home_win": True, "draw": 25, "away_win": 54}
