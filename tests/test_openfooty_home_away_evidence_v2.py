@@ -161,6 +161,53 @@ class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "across providers"):
             validate_openfooty_home_away_evidence(bad_source)
 
+
+    def test_app_preserves_correction_lineage_and_checks_regulation_score_orientation(self):
+        corrected = payload()
+        match = corrected["home_team"]["matches"][0]
+        match["score_correction"] = {
+            "correction_id": "openfootball-wm26-2026-001",
+            "basis": "CC0 reference with explicit regulation score",
+            "source_id": "openfootball",
+            "source_license": "CC0-1.0",
+            "source_urls": ["https://github.com/openfootball/worldcup.json/blob/master/2026/worldcup.json"],
+            "source_blob_sha": "b" * 64,
+            "verified_at_utc": "2026-11-29T12:00:00Z",
+            "regulation_score": [0, 1],
+        }
+        match["source_provenance"].append({
+            "evidence_role": "model_feature_score", "source_id": "test-source",
+            "source_record_id": "model-feature-0", "record_hash": "c" * 64,
+            "source_url": "https://example.test/model-features.csv",
+            "retrieved_at_utc": "2026-11-29T12:00:00Z",
+            "parser_version": "test-v1", "payload_sha256": None,
+            "validation_status": "accepted", "raw_evidence_ref": "openfootball-wm26-2026-001",
+        })
+        self.assertIsNotNone(validate_openfooty_home_away_evidence(corrected)["home_team"]["matches"][0]["score_correction"])
+
+        bad = payload()
+        bad_match = bad["home_team"]["matches"][0]
+        bad_match["score_correction"] = {
+            "correction_id": "openfootball-wm26-2026-001",
+            "basis": "CC0 reference with explicit regulation score",
+            "source_id": "openfootball",
+            "source_license": "CC0-1.0",
+            "source_urls": ["https://github.com/openfootball/worldcup.json/blob/master/2026/worldcup.json"],
+            "source_blob_sha": "b" * 64,
+            "verified_at_utc": "2026-11-29T12:00:00Z",
+            "regulation_score": [1, 0],
+        }
+        bad_match["source_provenance"].append({
+            "evidence_role": "model_feature_score", "source_id": "test-source",
+            "source_record_id": "model-feature-0", "record_hash": "c" * 64,
+            "source_url": "https://example.test/model-features.csv",
+            "retrieved_at_utc": "2026-11-29T12:00:00Z",
+            "parser_version": "test-v1", "payload_sha256": None,
+            "validation_status": "accepted", "raw_evidence_ref": "openfootball-wm26-2026-001",
+        })
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "orientation"):
+            validate_openfooty_home_away_evidence(bad)
+
     def test_app_rejects_wrong_fixture_identity(self):
         with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "does not match"):
             adapt_openfooty_home_away_evidence(
