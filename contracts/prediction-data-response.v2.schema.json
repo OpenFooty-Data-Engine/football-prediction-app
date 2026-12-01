@@ -212,7 +212,7 @@
           ],
           "properties": {
             "feature_version": {
-              "const": "home-away-performance-evidence-v1"
+              "enum": ["home-away-performance-evidence-v1", "home-away-performance-evidence-v2"]
             },
             "target_fixture": {
               "type": "object"
