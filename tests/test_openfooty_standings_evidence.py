@@ -1,0 +1,71 @@
+import copy
+
+import pytest
+
+from openfooty_standings_evidence import (
+    OpenFootyStandingsEvidenceError,
+    validate_openfooty_standings_evidence,
+)
+
+
+def stats(played=0, wins=0, draws=0, losses=0, gf=0, ga=0, cs=0):
+    return {"played":played,"wins":wins,"draws":draws,"losses":losses,"goals_for":gf,"goals_against":ga,"goal_difference":gf-ga,"clean_sheets":cs}
+
+
+def sample():
+    return {
+        "contract_version":"openfooty-standings-reconstruction-v1",
+        "competition":"Test League","season":"2026/27",
+        "as_of_utc":"2026-11-25T00:00:00Z","knowledge_cutoff_utc":"2026-11-25T00:00:00Z",
+        "evidence_knowledge_mode":"AS_OF_KNOWN_EVIDENCE",
+        "included_fixture_ids":["f1"],"excluded_fixtures":[],
+        "rows":[
+            {"team_id":"A","team_name":"Alpha","overall":stats(1,1,0,0,2,0,1),"home":stats(1,1,0,0,2,0,1),"away":stats(),"points_before_deductions":None,"points_after_explicit_deductions":None,"points":None,"deduction_status":"NOT_EVALUATED_RULES_UNVERIFIED","table_position":None,"ranking_status":"NOT_RANKED_OFFICIAL_TIE_BREAK_EVIDENCE_REQUIRED","opponent_strength":None,"opponent_strength_status":"NOT_COMPUTED"},
+            {"team_id":"B","team_name":"Beta","overall":stats(1,0,0,1,0,2,0),"home":stats(),"away":stats(1,0,0,1,0,2,0),"points_before_deductions":None,"points_after_explicit_deductions":None,"points":None,"deduction_status":"NOT_EVALUATED_RULES_UNVERIFIED","table_position":None,"ranking_status":"NOT_RANKED_OFFICIAL_TIE_BREAK_EVIDENCE_REQUIRED","opponent_strength":None,"opponent_strength_status":"NOT_COMPUTED"}
+        ],
+        "points_system_status":"UNVERIFIED","points_system_evidence_ref":None,
+        "event_coverage_status":"UNKNOWN","result_coverage_status":"UNKNOWN","result_coverage_evidence_ref":None,
+        "applied_events":[],"excluded_events":[],"table_ranking_status":"NOT_APPLIED_OFFICIAL_COMPETITION_RULE_REQUIRED",
+        "opponent_strength_status":"NOT_COMPUTED_REQUIRES_COMPLETE_VALIDATED_TABLE",
+        "standings_status":"RECONSTRUCTED_WITH_UNRESOLVED_EVIDENCE",
+        "reconciliation_status":"INCOMPLETE_EVIDENCE_OR_EXCLUSIONS",
+        "canonical_standings_eligible":False,"model_feature_eligible":False,
+        "policy":"VALIDATED_FINAL_RESULTS_ONLY_EXPLICIT_ASOF_NO_IMPUTATION_NO_UNVERIFIED_RANKING"
+    }
+
+
+def test_accepts_valid_read_only_engine_contract():
+    result=validate_openfooty_standings_evidence(sample())
+    assert result["valid"] is True and result["team_count"]==2 and result["fixture_count"]==1
+
+
+def test_rejects_home_away_sum_mismatch():
+    value=sample()
+    value["rows"][0]["home"]["played"]=0
+    with pytest.raises(OpenFootyStandingsEvidenceError,match="does not reconcile"):
+        validate_openfooty_standings_evidence(value)
+
+
+def test_rejects_unverified_ranking_or_points_promotion():
+    value=sample()
+    value["rows"][0]["table_position"]=1
+    with pytest.raises(OpenFootyStandingsEvidenceError,match="unverified table ranking"):
+        validate_openfooty_standings_evidence(value)
+    value=sample()
+    value["rows"][0]["points_before_deductions"]=3
+    with pytest.raises(OpenFootyStandingsEvidenceError,match="without verified"):
+        validate_openfooty_standings_evidence(value)
+
+
+def test_rejects_model_or_canonical_eligibility():
+    value=sample()
+    value["model_feature_eligible"]=True
+    with pytest.raises(OpenFootyStandingsEvidenceError,match="not eligible"):
+        validate_openfooty_standings_evidence(value)
+
+
+def test_rejects_knowledge_cutoff_mode_mismatch():
+    value=sample()
+    value["knowledge_cutoff_utc"]="2026-11-26T00:00:00Z"
+    with pytest.raises(OpenFootyStandingsEvidenceError,match="mode contradicts"):
+        validate_openfooty_standings_evidence(value)
