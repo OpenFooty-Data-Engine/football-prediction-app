@@ -1,3 +1,5 @@
 {
-  "operation": "full_check"
+  "operation": "test_suite",
+  "requested_for": "PR #670 pinned engine snapshot exact-head verification",
+  "source_commit": "c9fcfda0580fa5efca356de93bfac524f0597116"
 }
