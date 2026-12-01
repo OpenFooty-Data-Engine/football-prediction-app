@@ -40,8 +40,8 @@ def payload():
             "team_identity_registry_version": "team-registry-v1",
             "fixture_identity_registry_version": "fixture-registry-v1",
             "fixture_projection_version": "fixture-projection-v1",
-            "schedule_evidence_registry_version": "schedule-evidence-v1",
-            "readiness_assessment_version": "readiness-v1",
+            "schedule_evidence_registry_version": "openfooty-fixture-schedule-evidence-v2",
+            "readiness_assessment_version": "openfooty-fixture-readiness-assessment-v2",
         },
         "fixture": {
             "canonical_identity": {
@@ -57,6 +57,14 @@ def payload():
             "lifecycle": {
                 "source_reported_status": "scheduled",
                 "confirmed_status": "scheduled", "confirmation_status": "confirmed",
+            },
+            "schedule_evidence": {
+                "source_publisher": "Competition organiser",
+                "source_url": "https://official.example/fixture",
+                "retrieved_at_utc": "2026-11-29T17:30:00Z",
+                "payload_sha256": "c" * 64,
+                "retained_artifact_ref": "artifact:official-schedule:123",
+                "freshness_status": "fresh", "age_hours": 0.5, "limit_hours": 24,
             },
             "kickoff": {
                 "kickoff_at_utc": "2026-11-30T19:00:00Z", "evidence_status": "exact",
