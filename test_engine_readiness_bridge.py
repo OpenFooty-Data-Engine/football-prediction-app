@@ -345,7 +345,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
 
     def test_duplicate_crosswalk_reviewer_identity_is_rejected(self):
         value = self.crosswalk()
-        value["mappings"][0]["reviewer_ids"] = ["reviewer-one", "reviewer-one"]
+        value["mappings"][0]["reviewer_ids"] = ["reviewer-one", " reviewer-one "]
         with self.assertRaisesRegex(ValueError, "two distinct reviewer identities"):
             validate_app_engine_crosswalk(value, catalogue())
 
