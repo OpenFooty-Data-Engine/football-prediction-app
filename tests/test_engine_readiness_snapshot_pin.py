@@ -9,7 +9,7 @@ def git_blob_sha(payload: bytes) -> str:
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "config/engine_readiness_snapshot_2026-11-30.json"
 CATALOGUE = ROOT / "config/engine_competition_season_scope_catalogue_2026-11-30.json"
-EXPECTED_ENGINE_COMMIT = "8bd96c5828519e68b13447f7791e4f3424e9e589"
+EXPECTED_ENGINE_COMMIT = "a2759ad43a4604adacfd71fb85d2ef45aea7b490"
 
 
 def test_engine_snapshot_pins_current_engine_commit_and_sources():

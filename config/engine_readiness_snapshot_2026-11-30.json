@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "snapshot_date": "2026-12-01",
-  "generated_at_utc": "2026-12-01T09:02:05Z",
+  "generated_at_utc": "2026-12-01T12:34:00Z",
   "source_repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
-  "source_commit_sha": "e0157575793d02677618cefdeaf8416ff3fda9fe",
+  "source_commit_sha": "a2759ad43a4604adacfd71fb85d2ef45aea7b490",
   "source_files": {
     "readiness_report": {
       "path": "diagnostics/model_feature_readiness_review_2026-11-30.json",
