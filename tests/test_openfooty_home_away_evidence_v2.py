@@ -210,6 +210,18 @@ class OpenFootyHomeAwayEvidenceV2Tests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "orientation"):
             validate_openfooty_home_away_evidence(bad)
 
+
+    def test_app_rejects_source_updates_at_or_after_target_kickoff(self):
+        bad_target = payload()
+        bad_target["target_fixture"]["source_updated_at_utc"] = "2026-12-01T00:00:00Z"
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "source was updated"):
+            validate_openfooty_home_away_evidence(bad_target)
+
+        bad_history = payload()
+        bad_history["home_team"]["matches"][0]["source_provenance"][0]["source_updated_at_utc"] = "2026-12-01T00:00:00Z"
+        with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "source evidence was updated"):
+            validate_openfooty_home_away_evidence(bad_history)
+
     def test_app_rejects_wrong_fixture_identity(self):
         with self.assertRaisesRegex(OpenFootyHomeAwayEvidenceError, "does not match"):
             adapt_openfooty_home_away_evidence(
