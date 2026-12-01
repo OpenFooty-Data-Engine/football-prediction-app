@@ -1,0 +1,4215 @@
+{
+  "candidates": [
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "2. Bundesliga",
+      "candidate_country": "Germany",
+      "candidate_provider_count": 3,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly",
+        "openligadb"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "2. Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_competition_id": "94",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "bzzoiro",
+              "provider_season_id": "94::1967",
+              "season_name": "2. Bundesliga 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "2. Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_competition_id": "68013",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "highlightly",
+              "provider_season_id": "68013::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "2. Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 918,
+          "provider": "openligadb",
+          "provider_competition_id": "4938",
+          "seasons": [
+            {
+              "observation_count": 918,
+              "provider": "openligadb",
+              "provider_season_id": "4938::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_season_id": "94::1967",
+          "season_name": "2. Bundesliga 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_season_id": "68013::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 918,
+          "provider": "openligadb",
+          "provider_season_id": "4938::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "3. Liga",
+      "candidate_country": "Germany",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "highlightly",
+        "openligadb"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "3. Liga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 32,
+          "provider": "highlightly",
+          "provider_competition_id": "68864",
+          "seasons": [
+            {
+              "observation_count": 32,
+              "provider": "highlightly",
+              "provider_season_id": "68864::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "3. Liga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 1140,
+          "provider": "openligadb",
+          "provider_competition_id": "4939",
+          "seasons": [
+            {
+              "observation_count": 1140,
+              "provider": "openligadb",
+              "provider_season_id": "4939::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 32,
+          "provider": "highlightly",
+          "provider_season_id": "68864::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 1140,
+          "provider": "openligadb",
+          "provider_season_id": "4939::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Allsvenskan",
+      "candidate_country": "Sweden",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Allsvenskan",
+          "competition_type": null,
+          "country": "Sweden",
+          "observation_count": 3,
+          "provider": "bzzoiro",
+          "provider_competition_id": "26",
+          "seasons": [
+            {
+              "observation_count": 3,
+              "provider": "bzzoiro",
+              "provider_season_id": "26::9",
+              "season_name": "Allsvenskan 2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Allsvenskan",
+          "competition_type": null,
+          "country": "Sweden",
+          "observation_count": 17,
+          "provider": "highlightly",
+          "provider_competition_id": "96947",
+          "seasons": [
+            {
+              "observation_count": 17,
+              "provider": "highlightly",
+              "provider_season_id": "96947::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 3,
+          "provider": "bzzoiro",
+          "provider_season_id": "26::9",
+          "season_name": "Allsvenskan 2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 17,
+          "provider": "highlightly",
+          "provider_season_id": "96947::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Botola Pro",
+      "candidate_country": "Morocco",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Botola Pro",
+          "competition_type": null,
+          "country": "Morocco",
+          "observation_count": 14,
+          "provider": "bzzoiro",
+          "provider_competition_id": "53",
+          "seasons": [
+            {
+              "observation_count": 14,
+              "provider": "bzzoiro",
+              "provider_season_id": "53::1962",
+              "season_name": "Botola Pro D1 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Botola Pro",
+          "competition_type": null,
+          "country": "Morocco",
+          "observation_count": 11,
+          "provider": "highlightly",
+          "provider_competition_id": "170984",
+          "seasons": [
+            {
+              "observation_count": 11,
+              "provider": "highlightly",
+              "provider_season_id": "170984::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 14,
+          "provider": "bzzoiro",
+          "provider_season_id": "53::1962",
+          "season_name": "Botola Pro D1 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 11,
+          "provider": "highlightly",
+          "provider_season_id": "170984::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Bundesliga",
+      "candidate_country": "Germany",
+      "candidate_provider_count": 6,
+      "candidate_providers": [
+        "api_ninjas",
+        "bzzoiro",
+        "football_data_org",
+        "highlightly",
+        "openfootball",
+        "openligadb"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "league",
+            "provider": "football_data_org",
+            "value": "LEAGUE"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "ONE_EXACT_TITLE_LABEL_OVERLAP_MANUAL_REVIEW_ONLY",
+      "engine_title_overlaps": [
+        {
+          "engine_competition_id": "de-bundesliga",
+          "engine_season_id": "de-bundesliga:2026-27",
+          "engine_season_label": "2026/27",
+          "official_authority": "DFL / Bundesliga",
+          "official_title": "Bundesliga clubs 2026/27"
+        }
+      ],
+      "provider_evidence": [
+        {
+          "competition_name": "Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 621,
+          "provider": "api_ninjas",
+          "provider_competition_id": "bundesliga",
+          "seasons": [
+            {
+              "observation_count": 621,
+              "provider": "api_ninjas",
+              "provider_season_id": "bundesliga::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_competition_id": "5",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "bzzoiro",
+              "provider_season_id": "5::1091",
+              "season_name": "Bundesliga 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Bundesliga",
+          "competition_type": "LEAGUE",
+          "country": "Germany",
+          "observation_count": 45,
+          "provider": "football_data_org",
+          "provider_competition_id": "2002",
+          "seasons": [
+            {
+              "observation_count": 45,
+              "provider": "football_data_org",
+              "provider_season_id": "2002::2522",
+              "season_name": "2026-08-28",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 28,
+          "provider": "highlightly",
+          "provider_competition_id": "67162",
+          "seasons": [
+            {
+              "observation_count": 28,
+              "provider": "highlightly",
+              "provider_season_id": "67162::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_competition_id": "de.1",
+          "seasons": [
+            {
+              "observation_count": 918,
+              "provider": "openfootball",
+              "provider_season_id": "de.1::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Bundesliga",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 918,
+          "provider": "openligadb",
+          "provider_competition_id": "4937",
+          "seasons": [
+            {
+              "observation_count": 918,
+              "provider": "openligadb",
+              "provider_season_id": "4937::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 621,
+          "provider": "api_ninjas",
+          "provider_season_id": "bundesliga::2026",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_season_id": "5::1091",
+          "season_name": "Bundesliga 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 45,
+          "provider": "football_data_org",
+          "provider_season_id": "2002::2522",
+          "season_name": "2026-08-28",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 28,
+          "provider": "highlightly",
+          "provider_season_id": "67162::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_season_id": "de.1::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 918,
+          "provider": "openligadb",
+          "provider_season_id": "4937::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Challenger Pro League",
+      "candidate_country": "Belgium",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Challenger Pro League",
+          "competition_type": null,
+          "country": "Belgium",
+          "observation_count": 21,
+          "provider": "bzzoiro",
+          "provider_competition_id": "97",
+          "seasons": [
+            {
+              "observation_count": 21,
+              "provider": "bzzoiro",
+              "provider_season_id": "97::2018",
+              "season_name": "Challenger Pro League 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Challenger Pro League",
+          "competition_type": null,
+          "country": "Belgium",
+          "observation_count": 21,
+          "provider": "highlightly",
+          "provider_competition_id": "124179",
+          "seasons": [
+            {
+              "observation_count": 21,
+              "provider": "highlightly",
+              "provider_season_id": "124179::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 21,
+          "provider": "bzzoiro",
+          "provider_season_id": "97::2018",
+          "season_name": "Challenger Pro League 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 21,
+          "provider": "highlightly",
+          "provider_season_id": "124179::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Champions League",
+      "candidate_country": "Europe",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "api_ninjas",
+        "bzzoiro"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Champions League",
+          "competition_type": null,
+          "country": "Europe",
+          "observation_count": 162,
+          "provider": "api_ninjas",
+          "provider_competition_id": "ucl",
+          "seasons": [
+            {
+              "observation_count": 162,
+              "provider": "api_ninjas",
+              "provider_season_id": "ucl::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Champions League",
+          "competition_type": null,
+          "country": "Europe",
+          "observation_count": 9,
+          "provider": "bzzoiro",
+          "provider_competition_id": "7",
+          "seasons": [
+            {
+              "observation_count": 9,
+              "provider": "bzzoiro",
+              "provider_season_id": "7::1112",
+              "season_name": "UEFA Champions League 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 162,
+          "provider": "api_ninjas",
+          "provider_season_id": "ucl::2026",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 9,
+          "provider": "bzzoiro",
+          "provider_season_id": "7::1112",
+          "season_name": "UEFA Champions League 26/27",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Championship",
+      "candidate_country": "England",
+      "candidate_provider_count": 4,
+      "candidate_providers": [
+        "bzzoiro",
+        "football_data_org",
+        "highlightly",
+        "openfootball"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "league",
+            "provider": "football_data_org",
+            "value": "LEAGUE"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "ONE_EXACT_TITLE_LABEL_OVERLAP_MANUAL_REVIEW_ONLY",
+      "engine_title_overlaps": [
+        {
+          "engine_competition_id": "eng-championship",
+          "engine_season_id": "eng-championship:2026-27",
+          "engine_season_label": "2026/27",
+          "official_authority": "English Football League",
+          "official_title": "EFL Championship 2026/27 league table"
+        }
+      ],
+      "provider_evidence": [
+        {
+          "competition_name": "Championship",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 44,
+          "provider": "bzzoiro",
+          "provider_competition_id": "12",
+          "seasons": [
+            {
+              "observation_count": 44,
+              "provider": "bzzoiro",
+              "provider_season_id": "12::1111",
+              "season_name": "Championship 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Championship",
+          "competition_type": "LEAGUE",
+          "country": "England",
+          "observation_count": 60,
+          "provider": "football_data_org",
+          "provider_competition_id": "2016",
+          "seasons": [
+            {
+              "observation_count": 60,
+              "provider": "football_data_org",
+              "provider_season_id": "2016::2509",
+              "season_name": "2026-08-14",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Championship",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 36,
+          "provider": "highlightly",
+          "provider_competition_id": "34824",
+          "seasons": [
+            {
+              "observation_count": 36,
+              "provider": "highlightly",
+              "provider_season_id": "34824::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Championship",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 1656,
+          "provider": "openfootball",
+          "provider_competition_id": "en.2",
+          "seasons": [
+            {
+              "observation_count": 1656,
+              "provider": "openfootball",
+              "provider_season_id": "en.2::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 44,
+          "provider": "bzzoiro",
+          "provider_season_id": "12::1111",
+          "season_name": "Championship 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 60,
+          "provider": "football_data_org",
+          "provider_season_id": "2016::2509",
+          "season_name": "2026-08-14",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 36,
+          "provider": "highlightly",
+          "provider_season_id": "34824::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 1656,
+          "provider": "openfootball",
+          "provider_season_id": "en.2::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Copa Argentina",
+      "candidate_country": "Argentina",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Copa Argentina",
+          "competition_type": null,
+          "country": "Argentina",
+          "observation_count": 3,
+          "provider": "bzzoiro",
+          "provider_competition_id": "114",
+          "seasons": [
+            {
+              "observation_count": 3,
+              "provider": "bzzoiro",
+              "provider_season_id": "114::2338",
+              "season_name": "Copa Argentina 2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Copa Argentina",
+          "competition_type": null,
+          "country": "Argentina",
+          "observation_count": 3,
+          "provider": "highlightly",
+          "provider_competition_id": "111414",
+          "seasons": [
+            {
+              "observation_count": 3,
+              "provider": "highlightly",
+              "provider_season_id": "111414::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 3,
+          "provider": "bzzoiro",
+          "provider_season_id": "114::2338",
+          "season_name": "Copa Argentina 2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 3,
+          "provider": "highlightly",
+          "provider_season_id": "111414::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Copa del Rey",
+      "candidate_country": "Spain",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Copa del Rey",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 84,
+          "provider": "bzzoiro",
+          "provider_competition_id": "41",
+          "seasons": [
+            {
+              "observation_count": 84,
+              "provider": "bzzoiro",
+              "provider_season_id": "41::2052",
+              "season_name": "Copa del Rey 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Copa del Rey",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 84,
+          "provider": "highlightly",
+          "provider_competition_id": "122477",
+          "seasons": [
+            {
+              "observation_count": 84,
+              "provider": "highlightly",
+              "provider_season_id": "122477::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 84,
+          "provider": "bzzoiro",
+          "provider_season_id": "41::2052",
+          "season_name": "Copa del Rey 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 84,
+          "provider": "highlightly",
+          "provider_season_id": "122477::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Copa do Brasil",
+      "candidate_country": "Brazil",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Copa do Brasil",
+          "competition_type": null,
+          "country": "Brazil",
+          "observation_count": 3,
+          "provider": "bzzoiro",
+          "provider_competition_id": "35",
+          "seasons": [
+            {
+              "observation_count": 3,
+              "provider": "bzzoiro",
+              "provider_season_id": "35::78",
+              "season_name": "Copa do Brasil 2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Copa do Brasil",
+          "competition_type": null,
+          "country": "Brazil",
+          "observation_count": 1,
+          "provider": "highlightly",
+          "provider_competition_id": "62907",
+          "seasons": [
+            {
+              "observation_count": 1,
+              "provider": "highlightly",
+              "provider_season_id": "62907::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 3,
+          "provider": "bzzoiro",
+          "provider_season_id": "35::78",
+          "season_name": "Copa do Brasil 2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 1,
+          "provider": "highlightly",
+          "provider_season_id": "62907::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Coppa Italia",
+      "candidate_country": "Italy",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Coppa Italia",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 9,
+          "provider": "bzzoiro",
+          "provider_competition_id": "42",
+          "seasons": [
+            {
+              "observation_count": 9,
+              "provider": "bzzoiro",
+              "provider_season_id": "42::1155",
+              "season_name": "Coppa Italia 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Coppa Italia",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 9,
+          "provider": "highlightly",
+          "provider_competition_id": "117371",
+          "seasons": [
+            {
+              "observation_count": 9,
+              "provider": "highlightly",
+              "provider_season_id": "117371::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 9,
+          "provider": "bzzoiro",
+          "provider_season_id": "42::1155",
+          "season_name": "Coppa Italia 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 9,
+          "provider": "highlightly",
+          "provider_season_id": "117371::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "DFB Pokal",
+      "candidate_country": "Germany",
+      "candidate_provider_count": 3,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly",
+        "openligadb"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "DFB Pokal",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 24,
+          "provider": "bzzoiro",
+          "provider_competition_id": "43",
+          "seasons": [
+            {
+              "observation_count": 24,
+              "provider": "bzzoiro",
+              "provider_season_id": "43::1210",
+              "season_name": "DFB Pokal 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "DFB Pokal",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 24,
+          "provider": "highlightly",
+          "provider_competition_id": "69715",
+          "seasons": [
+            {
+              "observation_count": 24,
+              "provider": "highlightly",
+              "provider_season_id": "69715::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "DFB Pokal",
+          "competition_type": null,
+          "country": "Germany",
+          "observation_count": 168,
+          "provider": "openligadb",
+          "provider_competition_id": "4945",
+          "seasons": [
+            {
+              "observation_count": 168,
+              "provider": "openligadb",
+              "provider_season_id": "4945::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 24,
+          "provider": "bzzoiro",
+          "provider_season_id": "43::1210",
+          "season_name": "DFB Pokal 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 24,
+          "provider": "highlightly",
+          "provider_season_id": "69715::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 168,
+          "provider": "openligadb",
+          "provider_season_id": "4945::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Eerste Divisie",
+      "candidate_country": "Netherlands",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Eerste Divisie",
+          "competition_type": null,
+          "country": "Netherlands",
+          "observation_count": 30,
+          "provider": "bzzoiro",
+          "provider_competition_id": "108",
+          "seasons": [
+            {
+              "observation_count": 30,
+              "provider": "bzzoiro",
+              "provider_season_id": "108::2220",
+              "season_name": "Eerste Divisie 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Eerste Divisie",
+          "competition_type": null,
+          "country": "Netherlands",
+          "observation_count": 28,
+          "provider": "highlightly",
+          "provider_competition_id": "76523",
+          "seasons": [
+            {
+              "observation_count": 28,
+              "provider": "highlightly",
+              "provider_season_id": "76523::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 30,
+          "provider": "bzzoiro",
+          "provider_season_id": "108::2220",
+          "season_name": "Eerste Divisie 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 28,
+          "provider": "highlightly",
+          "provider_season_id": "76523::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Ekstraklasa",
+      "candidate_country": "Poland",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Ekstraklasa",
+          "competition_type": null,
+          "country": "Poland",
+          "observation_count": 29,
+          "provider": "bzzoiro",
+          "provider_competition_id": "25",
+          "seasons": [
+            {
+              "observation_count": 29,
+              "provider": "bzzoiro",
+              "provider_season_id": "25::1229",
+              "season_name": "Ekstraklasa 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Ekstraklasa",
+          "competition_type": null,
+          "country": "Poland",
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_competition_id": "90990",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "highlightly",
+              "provider_season_id": "90990::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 29,
+          "provider": "bzzoiro",
+          "provider_season_id": "25::1229",
+          "season_name": "Ekstraklasa 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_season_id": "90990::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Eliteserien",
+      "candidate_country": "Norway",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Eliteserien",
+          "competition_type": null,
+          "country": "Norway",
+          "observation_count": 29,
+          "provider": "bzzoiro",
+          "provider_competition_id": "54",
+          "seasons": [
+            {
+              "observation_count": 29,
+              "provider": "bzzoiro",
+              "provider_season_id": "54::1230",
+              "season_name": "Eliteserien 2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Eliteserien",
+          "competition_type": null,
+          "country": "Norway",
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_competition_id": "88437",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "highlightly",
+              "provider_season_id": "88437::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 29,
+          "provider": "bzzoiro",
+          "provider_season_id": "54::1230",
+          "season_name": "Eliteserien 2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_season_id": "88437::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Eredivisie",
+      "candidate_country": "Netherlands",
+      "candidate_provider_count": 4,
+      "candidate_providers": [
+        "bzzoiro",
+        "football_data_org",
+        "highlightly",
+        "openfootball"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "league",
+            "provider": "football_data_org",
+            "value": "LEAGUE"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "ONE_EXACT_TITLE_LABEL_OVERLAP_MANUAL_REVIEW_ONLY",
+      "engine_title_overlaps": [
+        {
+          "engine_competition_id": "nl-eredivisie",
+          "engine_season_id": "nl-eredivisie:2026-27",
+          "engine_season_label": "2026/27",
+          "official_authority": "Eredivisie",
+          "official_title": "Eredivisie clubs"
+        }
+      ],
+      "provider_evidence": [
+        {
+          "competition_name": "Eredivisie",
+          "competition_type": null,
+          "country": "Netherlands",
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_competition_id": "10",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "bzzoiro",
+              "provider_season_id": "10::1268",
+              "season_name": "Eredivisie 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Eredivisie",
+          "competition_type": "LEAGUE",
+          "country": "Netherlands",
+          "observation_count": 45,
+          "provider": "football_data_org",
+          "provider_competition_id": "2003",
+          "seasons": [
+            {
+              "observation_count": 45,
+              "provider": "football_data_org",
+              "provider_season_id": "2003::2493",
+              "season_name": "2026-08-07",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Eredivisie",
+          "competition_type": null,
+          "country": "Netherlands",
+          "observation_count": 28,
+          "provider": "highlightly",
+          "provider_competition_id": "75672",
+          "seasons": [
+            {
+              "observation_count": 28,
+              "provider": "highlightly",
+              "provider_season_id": "75672::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Eredivisie",
+          "competition_type": null,
+          "country": "Netherlands",
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_competition_id": "nl.1",
+          "seasons": [
+            {
+              "observation_count": 918,
+              "provider": "openfootball",
+              "provider_season_id": "nl.1::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_season_id": "10::1268",
+          "season_name": "Eredivisie 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 45,
+          "provider": "football_data_org",
+          "provider_season_id": "2003::2493",
+          "season_name": "2026-08-07",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 28,
+          "provider": "highlightly",
+          "provider_season_id": "75672::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_season_id": "nl.1::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Europa League",
+      "candidate_country": "Europe",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "api_ninjas",
+        "openligadb"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Europa League",
+          "competition_type": null,
+          "country": "Europe",
+          "observation_count": 162,
+          "provider": "api_ninjas",
+          "provider_competition_id": "uel",
+          "seasons": [
+            {
+              "observation_count": 162,
+              "provider": "api_ninjas",
+              "provider_season_id": "uel::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Europa League",
+          "competition_type": null,
+          "country": "Europe",
+          "observation_count": 432,
+          "provider": "openligadb",
+          "provider_competition_id": "6000",
+          "seasons": [
+            {
+              "observation_count": 432,
+              "provider": "openligadb",
+              "provider_season_id": "6000::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 162,
+          "provider": "api_ninjas",
+          "provider_season_id": "uel::2026",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 432,
+          "provider": "openligadb",
+          "provider_season_id": "6000::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "FA Cup",
+      "candidate_country": "England",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "FA Cup",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 60,
+          "provider": "bzzoiro",
+          "provider_competition_id": "39",
+          "seasons": [
+            {
+              "observation_count": 60,
+              "provider": "bzzoiro",
+              "provider_season_id": "39::1961",
+              "season_name": "FA Cup 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "FA Cup",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 40,
+          "provider": "highlightly",
+          "provider_competition_id": "39079",
+          "seasons": [
+            {
+              "observation_count": 40,
+              "provider": "highlightly",
+              "provider_season_id": "39079::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 60,
+          "provider": "bzzoiro",
+          "provider_season_id": "39::1961",
+          "season_name": "FA Cup 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 40,
+          "provider": "highlightly",
+          "provider_season_id": "39079::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Girabola",
+      "candidate_country": "Angola",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Girabola",
+          "competition_type": null,
+          "country": "Angola",
+          "observation_count": 21,
+          "provider": "bzzoiro",
+          "provider_competition_id": "98",
+          "seasons": [
+            {
+              "observation_count": 21,
+              "provider": "bzzoiro",
+              "provider_season_id": "98::2037",
+              "season_name": "Girabola 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Girabola",
+          "competition_type": null,
+          "country": "Angola",
+          "observation_count": 18,
+          "provider": "highlightly",
+          "provider_competition_id": "338631",
+          "seasons": [
+            {
+              "observation_count": 18,
+              "provider": "highlightly",
+              "provider_season_id": "338631::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 21,
+          "provider": "bzzoiro",
+          "provider_season_id": "98::2037",
+          "season_name": "Girabola 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 18,
+          "provider": "highlightly",
+          "provider_season_id": "338631::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "J1 League",
+      "candidate_country": "Japan",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "J1 League",
+          "competition_type": null,
+          "country": "Japan",
+          "observation_count": 30,
+          "provider": "bzzoiro",
+          "provider_competition_id": "49",
+          "seasons": [
+            {
+              "observation_count": 30,
+              "provider": "bzzoiro",
+              "provider_season_id": "49::1518",
+              "season_name": "J1 League 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "J1 League",
+          "competition_type": null,
+          "country": "Japan",
+          "observation_count": 32,
+          "provider": "highlightly",
+          "provider_competition_id": "84182",
+          "seasons": [
+            {
+              "observation_count": 32,
+              "provider": "highlightly",
+              "provider_season_id": "84182::2027",
+              "season_name": "2027",
+              "start_years": [
+                2027
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 30,
+          "provider": "bzzoiro",
+          "provider_season_id": "49::1518",
+          "season_name": "J1 League 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 32,
+          "provider": "highlightly",
+          "provider_season_id": "84182::2027",
+          "season_name": "2027",
+          "start_years": [
+            2027
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "NO_SHARED_START_YEAR_EVIDENCE",
+      "season_evidence_status": "season_year_conflict",
+      "shared_start_years": []
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "K League 1",
+      "candidate_country": "South Korea",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "K League 1",
+          "competition_type": null,
+          "country": "South Korea",
+          "observation_count": 24,
+          "provider": "bzzoiro",
+          "provider_competition_id": "50",
+          "seasons": [
+            {
+              "observation_count": 24,
+              "provider": "bzzoiro",
+              "provider_season_id": "50::1288",
+              "season_name": "K-League 1 2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "K League 1",
+          "competition_type": null,
+          "country": "South Korea",
+          "observation_count": 17,
+          "provider": "highlightly",
+          "provider_competition_id": "249276",
+          "seasons": [
+            {
+              "observation_count": 17,
+              "provider": "highlightly",
+              "provider_season_id": "249276::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 24,
+          "provider": "bzzoiro",
+          "provider_season_id": "50::1288",
+          "season_name": "K-League 1 2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 17,
+          "provider": "highlightly",
+          "provider_season_id": "249276::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "La Liga",
+      "candidate_country": "Spain",
+      "candidate_provider_count": 4,
+      "candidate_providers": [
+        "api_ninjas",
+        "bzzoiro",
+        "highlightly",
+        "openfootball"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "La Liga",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 725,
+          "provider": "api_ninjas",
+          "provider_competition_id": "laliga",
+          "seasons": [
+            {
+              "observation_count": 725,
+              "provider": "api_ninjas",
+              "provider_season_id": "laliga::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "La Liga",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 38,
+          "provider": "bzzoiro",
+          "provider_competition_id": "3",
+          "seasons": [
+            {
+              "observation_count": 38,
+              "provider": "bzzoiro",
+              "provider_season_id": "3::1307",
+              "season_name": "LaLiga 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "La Liga",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 36,
+          "provider": "highlightly",
+          "provider_competition_id": "119924",
+          "seasons": [
+            {
+              "observation_count": 36,
+              "provider": "highlightly",
+              "provider_season_id": "119924::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "La Liga",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 1140,
+          "provider": "openfootball",
+          "provider_competition_id": "es.1",
+          "seasons": [
+            {
+              "observation_count": 1140,
+              "provider": "openfootball",
+              "provider_season_id": "es.1::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 725,
+          "provider": "api_ninjas",
+          "provider_season_id": "laliga::2026",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 38,
+          "provider": "bzzoiro",
+          "provider_season_id": "3::1307",
+          "season_name": "LaLiga 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 36,
+          "provider": "highlightly",
+          "provider_season_id": "119924::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 1140,
+          "provider": "openfootball",
+          "provider_season_id": "es.1::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "League One",
+      "candidate_country": "England",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "League One",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 39,
+          "provider": "bzzoiro",
+          "provider_competition_id": "86",
+          "seasons": [
+            {
+              "observation_count": 39,
+              "provider": "bzzoiro",
+              "provider_season_id": "86::1655",
+              "season_name": "League One 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "League One",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 49,
+          "provider": "highlightly",
+          "provider_competition_id": "35675",
+          "seasons": [
+            {
+              "observation_count": 49,
+              "provider": "highlightly",
+              "provider_season_id": "35675::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 39,
+          "provider": "bzzoiro",
+          "provider_season_id": "86::1655",
+          "season_name": "League One 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 49,
+          "provider": "highlightly",
+          "provider_season_id": "35675::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "League Two",
+      "candidate_country": "England",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "League Two",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 42,
+          "provider": "bzzoiro",
+          "provider_competition_id": "87",
+          "seasons": [
+            {
+              "observation_count": 42,
+              "provider": "bzzoiro",
+              "provider_season_id": "87::1674",
+              "season_name": "League Two 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "League Two",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 48,
+          "provider": "highlightly",
+          "provider_competition_id": "36526",
+          "seasons": [
+            {
+              "observation_count": 48,
+              "provider": "highlightly",
+              "provider_season_id": "36526::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 42,
+          "provider": "bzzoiro",
+          "provider_season_id": "87::1674",
+          "season_name": "League Two 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 48,
+          "provider": "highlightly",
+          "provider_season_id": "36526::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Liga 3",
+      "candidate_country": "Portugal",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Liga 3",
+          "competition_type": null,
+          "country": "Portugal",
+          "observation_count": 30,
+          "provider": "bzzoiro",
+          "provider_competition_id": "82",
+          "seasons": [
+            {
+              "observation_count": 30,
+              "provider": "bzzoiro",
+              "provider_season_id": "82::1600",
+              "season_name": "Liga Portugal 3 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Liga 3",
+          "competition_type": null,
+          "country": "Portugal",
+          "observation_count": 34,
+          "provider": "highlightly",
+          "provider_competition_id": "736899",
+          "seasons": [
+            {
+              "observation_count": 34,
+              "provider": "highlightly",
+              "provider_season_id": "736899::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 30,
+          "provider": "bzzoiro",
+          "provider_season_id": "82::1600",
+          "season_name": "Liga Portugal 3 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 34,
+          "provider": "highlightly",
+          "provider_season_id": "736899::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Liga Portugal 2",
+      "candidate_country": "Portugal",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Liga Portugal 2",
+          "competition_type": null,
+          "country": "Portugal",
+          "observation_count": 33,
+          "provider": "bzzoiro",
+          "provider_competition_id": "88",
+          "seasons": [
+            {
+              "observation_count": 33,
+              "provider": "bzzoiro",
+              "provider_season_id": "88::1693",
+              "season_name": "Liga Portugal 2 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Liga Portugal 2",
+          "competition_type": null,
+          "country": "Portugal",
+          "observation_count": 29,
+          "provider": "highlightly",
+          "provider_competition_id": "81629",
+          "seasons": [
+            {
+              "observation_count": 29,
+              "provider": "highlightly",
+              "provider_season_id": "81629::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 33,
+          "provider": "bzzoiro",
+          "provider_season_id": "88::1693",
+          "season_name": "Liga Portugal 2 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 29,
+          "provider": "highlightly",
+          "provider_season_id": "81629::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Ligue 1",
+      "candidate_country": "France",
+      "candidate_provider_count": 5,
+      "candidate_providers": [
+        "api_ninjas",
+        "bzzoiro",
+        "football_data_org",
+        "highlightly",
+        "openfootball"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "league",
+            "provider": "football_data_org",
+            "value": "LEAGUE"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "ONE_EXACT_TITLE_LABEL_OVERLAP_MANUAL_REVIEW_ONLY",
+      "engine_title_overlaps": [
+        {
+          "engine_competition_id": "fr-ligue-1",
+          "engine_season_id": "fr-ligue-1:2026-27",
+          "engine_season_label": "2026/27",
+          "official_authority": "Ligue de Football Professionnel / Ligue 1",
+          "official_title": "Ligue 1 McDonald's 2026/27 standings"
+        }
+      ],
+      "provider_evidence": [
+        {
+          "competition_name": "Ligue 1",
+          "competition_type": null,
+          "country": "France",
+          "observation_count": 594,
+          "provider": "api_ninjas",
+          "provider_competition_id": "ligue1",
+          "seasons": [
+            {
+              "observation_count": 594,
+              "provider": "api_ninjas",
+              "provider_season_id": "ligue1::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Ligue 1",
+          "competition_type": null,
+          "country": "France",
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_competition_id": "6",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "bzzoiro",
+              "provider_season_id": "6::1311",
+              "season_name": "Ligue 1 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Ligue 1",
+          "competition_type": "LEAGUE",
+          "country": "France",
+          "observation_count": 45,
+          "provider": "football_data_org",
+          "provider_competition_id": "2015",
+          "seasons": [
+            {
+              "observation_count": 45,
+              "provider": "football_data_org",
+              "provider_season_id": "2015::2497",
+              "season_name": "2026-08-22",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Ligue 1",
+          "competition_type": null,
+          "country": "France",
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_competition_id": "52695",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "highlightly",
+              "provider_season_id": "52695::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Ligue 1",
+          "competition_type": null,
+          "country": "France",
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_competition_id": "fr.1",
+          "seasons": [
+            {
+              "observation_count": 918,
+              "provider": "openfootball",
+              "provider_season_id": "fr.1::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 594,
+          "provider": "api_ninjas",
+          "provider_season_id": "ligue1::2026",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_season_id": "6::1311",
+          "season_name": "Ligue 1 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 45,
+          "provider": "football_data_org",
+          "provider_season_id": "2015::2497",
+          "season_name": "2026-08-22",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_season_id": "52695::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_season_id": "fr.1::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Ligue 2",
+      "candidate_country": "France",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Ligue 2",
+          "competition_type": null,
+          "country": "France",
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_competition_id": "89",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "bzzoiro",
+              "provider_season_id": "89::1848",
+              "season_name": "Ligue 2 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Ligue 2",
+          "competition_type": null,
+          "country": "France",
+          "observation_count": 21,
+          "provider": "highlightly",
+          "provider_competition_id": "53546",
+          "seasons": [
+            {
+              "observation_count": 21,
+              "provider": "highlightly",
+              "provider_season_id": "53546::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 27,
+          "provider": "bzzoiro",
+          "provider_season_id": "89::1848",
+          "season_name": "Ligue 2 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 21,
+          "provider": "highlightly",
+          "provider_season_id": "53546::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "MLS",
+      "candidate_country": "United States",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "livescore_football"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "MLS",
+          "competition_type": null,
+          "country": "USA",
+          "observation_count": 9,
+          "provider": "bzzoiro",
+          "provider_competition_id": "18",
+          "seasons": [
+            {
+              "observation_count": 9,
+              "provider": "bzzoiro",
+              "provider_season_id": "18::158",
+              "season_name": "MLS 2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "MLS",
+          "competition_type": null,
+          "country": "United States",
+          "observation_count": 11,
+          "provider": "livescore_football",
+          "provider_competition_id": "770",
+          "seasons": [
+            {
+              "observation_count": 11,
+              "provider": "livescore_football",
+              "provider_season_id": "770::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 9,
+          "provider": "bzzoiro",
+          "provider_season_id": "18::158",
+          "season_name": "MLS 2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 11,
+          "provider": "livescore_football",
+          "provider_season_id": "770::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "National League",
+      "candidate_country": "England",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "National League",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 47,
+          "provider": "bzzoiro",
+          "provider_competition_id": "91",
+          "seasons": [
+            {
+              "observation_count": 47,
+              "provider": "bzzoiro",
+              "provider_season_id": "91::1903",
+              "season_name": "National League 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "National League",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 30,
+          "provider": "highlightly",
+          "provider_competition_id": "37377",
+          "seasons": [
+            {
+              "observation_count": 30,
+              "provider": "highlightly",
+              "provider_season_id": "37377::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 47,
+          "provider": "bzzoiro",
+          "provider_season_id": "91::1903",
+          "season_name": "National League 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 30,
+          "provider": "highlightly",
+          "provider_season_id": "37377::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Premier League",
+      "candidate_country": "England",
+      "candidate_provider_count": 6,
+      "candidate_providers": [
+        "api_ninjas",
+        "bzzoiro",
+        "football_data_org",
+        "highlightly",
+        "openfootball",
+        "openligadb"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "league",
+            "provider": "football_data_org",
+            "value": "LEAGUE"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "ONE_EXACT_TITLE_LABEL_OVERLAP_MANUAL_REVIEW_ONLY",
+      "engine_title_overlaps": [
+        {
+          "engine_competition_id": "eng-pl",
+          "engine_season_id": "eng-pl:2026-27",
+          "engine_season_label": "2026/27",
+          "official_authority": "Premier League",
+          "official_title": "Premier League 2026/27 clubs"
+        }
+      ],
+      "provider_evidence": [
+        {
+          "competition_name": "Premier League",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 780,
+          "provider": "api_ninjas",
+          "provider_competition_id": "epl",
+          "seasons": [
+            {
+              "observation_count": 780,
+              "provider": "api_ninjas",
+              "provider_season_id": "epl::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Premier League",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 60,
+          "provider": "bzzoiro",
+          "provider_competition_id": "1",
+          "seasons": [
+            {
+              "observation_count": 60,
+              "provider": "bzzoiro",
+              "provider_season_id": "1::1058",
+              "season_name": "Premier League 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Premier League",
+          "competition_type": "LEAGUE",
+          "country": "England",
+          "observation_count": 100,
+          "provider": "football_data_org",
+          "provider_competition_id": "2021",
+          "seasons": [
+            {
+              "observation_count": 100,
+              "provider": "football_data_org",
+              "provider_season_id": "2021::2502",
+              "season_name": "2026-08-21",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Premier League",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 62,
+          "provider": "highlightly",
+          "provider_competition_id": "33973",
+          "seasons": [
+            {
+              "observation_count": 62,
+              "provider": "highlightly",
+              "provider_season_id": "33973::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Premier League",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 1140,
+          "provider": "openfootball",
+          "provider_competition_id": "en.1",
+          "seasons": [
+            {
+              "observation_count": 1140,
+              "provider": "openfootball",
+              "provider_season_id": "en.1::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Premier League",
+          "competition_type": null,
+          "country": "England",
+          "observation_count": 1140,
+          "provider": "openligadb",
+          "provider_competition_id": "5996",
+          "seasons": [
+            {
+              "observation_count": 1140,
+              "provider": "openligadb",
+              "provider_season_id": "5996::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 780,
+          "provider": "api_ninjas",
+          "provider_season_id": "epl::2026",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 60,
+          "provider": "bzzoiro",
+          "provider_season_id": "1::1058",
+          "season_name": "Premier League 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 100,
+          "provider": "football_data_org",
+          "provider_season_id": "2021::2502",
+          "season_name": "2026-08-21",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 62,
+          "provider": "highlightly",
+          "provider_season_id": "33973::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 1140,
+          "provider": "openfootball",
+          "provider_season_id": "en.1::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 1140,
+          "provider": "openligadb",
+          "provider_season_id": "5996::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Primeira Liga",
+      "candidate_country": "Portugal",
+      "candidate_provider_count": 3,
+      "candidate_providers": [
+        "football_data_org",
+        "highlightly",
+        "openfootball"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "league",
+            "provider": "football_data_org",
+            "value": "LEAGUE"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Primeira Liga",
+          "competition_type": "LEAGUE",
+          "country": "Portugal",
+          "observation_count": 49,
+          "provider": "football_data_org",
+          "provider_competition_id": "2017",
+          "seasons": [
+            {
+              "observation_count": 49,
+              "provider": "football_data_org",
+              "provider_season_id": "2017::2526",
+              "season_name": "2026-08-08",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Primeira Liga",
+          "competition_type": null,
+          "country": "Portugal",
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_competition_id": "80778",
+          "seasons": [
+            {
+              "observation_count": 27,
+              "provider": "highlightly",
+              "provider_season_id": "80778::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Primeira Liga",
+          "competition_type": null,
+          "country": "Portugal",
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_competition_id": "pt.1",
+          "seasons": [
+            {
+              "observation_count": 918,
+              "provider": "openfootball",
+              "provider_season_id": "pt.1::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 49,
+          "provider": "football_data_org",
+          "provider_season_id": "2017::2526",
+          "season_name": "2026-08-08",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 27,
+          "provider": "highlightly",
+          "provider_season_id": "80778::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 918,
+          "provider": "openfootball",
+          "provider_season_id": "pt.1::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Saudi Pro League",
+      "candidate_country": "Saudi Arabia",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "livescore_football"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Saudi Pro League",
+          "competition_type": null,
+          "country": "Saudi Arabia",
+          "observation_count": 57,
+          "provider": "bzzoiro",
+          "provider_competition_id": "17",
+          "seasons": [
+            {
+              "observation_count": 57,
+              "provider": "bzzoiro",
+              "provider_season_id": "17::1631",
+              "season_name": "Saudi Pro League 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Saudi Pro League",
+          "competition_type": null,
+          "country": "Saudi Arabia",
+          "observation_count": 9,
+          "provider": "livescore_football",
+          "provider_competition_id": "21231",
+          "seasons": [
+            {
+              "observation_count": 9,
+              "provider": "livescore_football",
+              "provider_season_id": "21231::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 57,
+          "provider": "bzzoiro",
+          "provider_season_id": "17::1631",
+          "season_name": "Saudi Pro League 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 9,
+          "provider": "livescore_football",
+          "provider_season_id": "21231::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Scottish Premiership",
+      "candidate_country": "Scotland",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "livescore_football"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Scottish Premiership",
+          "competition_type": null,
+          "country": "Scotland",
+          "observation_count": 39,
+          "provider": "bzzoiro",
+          "provider_competition_id": "13",
+          "seasons": [
+            {
+              "observation_count": 39,
+              "provider": "bzzoiro",
+              "provider_season_id": "13::1355",
+              "season_name": "Premiership 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Scottish Premiership",
+          "competition_type": null,
+          "country": "Scotland",
+          "observation_count": 18,
+          "provider": "livescore_football",
+          "provider_competition_id": "735",
+          "seasons": [
+            {
+              "observation_count": 18,
+              "provider": "livescore_football",
+              "provider_season_id": "735::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 39,
+          "provider": "bzzoiro",
+          "provider_season_id": "13::1355",
+          "season_name": "Premiership 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 18,
+          "provider": "livescore_football",
+          "provider_season_id": "735::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Segunda Divisi\u00f3n",
+      "candidate_country": "Spain",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Segunda Divisi\u00f3n",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 35,
+          "provider": "bzzoiro",
+          "provider_competition_id": "38",
+          "seasons": [
+            {
+              "observation_count": 35,
+              "provider": "bzzoiro",
+              "provider_season_id": "38::1356",
+              "season_name": "LaLiga 2 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Segunda Divisi\u00f3n",
+          "competition_type": null,
+          "country": "Spain",
+          "observation_count": 29,
+          "provider": "highlightly",
+          "provider_competition_id": "120775",
+          "seasons": [
+            {
+              "observation_count": 29,
+              "provider": "highlightly",
+              "provider_season_id": "120775::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 35,
+          "provider": "bzzoiro",
+          "provider_season_id": "38::1356",
+          "season_name": "LaLiga 2 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 29,
+          "provider": "highlightly",
+          "provider_season_id": "120775::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Serie A",
+      "candidate_country": "Italy",
+      "candidate_provider_count": 5,
+      "candidate_providers": [
+        "api_ninjas",
+        "bzzoiro",
+        "football_data_org",
+        "highlightly",
+        "openfootball"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "league",
+            "provider": "football_data_org",
+            "value": "LEAGUE"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "ONE_EXACT_TITLE_LABEL_OVERLAP_MANUAL_REVIEW_ONLY",
+      "engine_title_overlaps": [
+        {
+          "engine_competition_id": "it-serie-a",
+          "engine_season_id": "it-serie-a:2026-27",
+          "engine_season_label": "2026/27",
+          "official_authority": "Lega Serie A",
+          "official_title": "Serie A Enilive 2026/27 club statistics"
+        }
+      ],
+      "provider_evidence": [
+        {
+          "competition_name": "Serie A",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 754,
+          "provider": "api_ninjas",
+          "provider_competition_id": "seriea",
+          "seasons": [
+            {
+              "observation_count": 754,
+              "provider": "api_ninjas",
+              "provider_season_id": "seriea::2026",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Serie A",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 34,
+          "provider": "bzzoiro",
+          "provider_competition_id": "4",
+          "seasons": [
+            {
+              "observation_count": 34,
+              "provider": "bzzoiro",
+              "provider_season_id": "4::1375",
+              "season_name": "Serie A 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Serie A",
+          "competition_type": "LEAGUE",
+          "country": "Italy",
+          "observation_count": 50,
+          "provider": "football_data_org",
+          "provider_competition_id": "2019",
+          "seasons": [
+            {
+              "observation_count": 50,
+              "provider": "football_data_org",
+              "provider_season_id": "2019::2494",
+              "season_name": "2026-08-23",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Serie A",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 30,
+          "provider": "highlightly",
+          "provider_competition_id": "115669",
+          "seasons": [
+            {
+              "observation_count": 30,
+              "provider": "highlightly",
+              "provider_season_id": "115669::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Serie A",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 1140,
+          "provider": "openfootball",
+          "provider_competition_id": "it.1",
+          "seasons": [
+            {
+              "observation_count": 1140,
+              "provider": "openfootball",
+              "provider_season_id": "it.1::2026-27",
+              "season_name": "2026-27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 754,
+          "provider": "api_ninjas",
+          "provider_season_id": "seriea::2026",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 34,
+          "provider": "bzzoiro",
+          "provider_season_id": "4::1375",
+          "season_name": "Serie A 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 50,
+          "provider": "football_data_org",
+          "provider_season_id": "2019::2494",
+          "season_name": "2026-08-23",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 30,
+          "provider": "highlightly",
+          "provider_season_id": "115669::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 1140,
+          "provider": "openfootball",
+          "provider_season_id": "it.1::2026-27",
+          "season_name": "2026-27",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Serie B",
+      "candidate_country": "Italy",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Serie B",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 37,
+          "provider": "bzzoiro",
+          "provider_competition_id": "100",
+          "seasons": [
+            {
+              "observation_count": 37,
+              "provider": "bzzoiro",
+              "provider_season_id": "100::2084",
+              "season_name": "Serie B 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Serie B",
+          "competition_type": null,
+          "country": "Italy",
+          "observation_count": 36,
+          "provider": "highlightly",
+          "provider_competition_id": "116520",
+          "seasons": [
+            {
+              "observation_count": 36,
+              "provider": "highlightly",
+              "provider_season_id": "116520::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 37,
+          "provider": "bzzoiro",
+          "provider_season_id": "100::2084",
+          "season_name": "Serie B 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 36,
+          "provider": "highlightly",
+          "provider_season_id": "116520::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "Super League",
+      "candidate_country": "Switzerland",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "bzzoiro",
+        "highlightly"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "unknown_not_supplied",
+        "values": []
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "Super League",
+          "competition_type": null,
+          "country": "Switzerland",
+          "observation_count": 18,
+          "provider": "bzzoiro",
+          "provider_competition_id": "15",
+          "seasons": [
+            {
+              "observation_count": 18,
+              "provider": "bzzoiro",
+              "provider_season_id": "15::1395",
+              "season_name": "Super League 26/27",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "Super League",
+          "competition_type": null,
+          "country": "Switzerland",
+          "observation_count": 18,
+          "provider": "highlightly",
+          "provider_competition_id": "176941",
+          "seasons": [
+            {
+              "observation_count": 18,
+              "provider": "highlightly",
+              "provider_season_id": "176941::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 18,
+          "provider": "bzzoiro",
+          "provider_season_id": "15::1395",
+          "season_name": "Super League 26/27",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 18,
+          "provider": "highlightly",
+          "provider_season_id": "176941::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
+    }
+  ],
+  "engine_catalogue_generated_at": "2026-11-30T19:55:57.794Z",
+  "engine_catalogue_version": "openfooty-official-competition-season-scope-v1",
+  "generated_at_utc": "2026-12-01T09:13:51.445641+00:00",
+  "policy": {
+    "canonical_or_provider_writes": false,
+    "country_must_be_explicitly_comparable": true,
+    "exact_title_overlap_is_not_identity_proof": true,
+    "no_imputation": true,
+    "provider_independence_requires_upstream_lineage": true,
+    "provider_native_ids_are_evidence_only": true,
+    "shared_start_year_is_not_exact_season_identity": true
+  },
+  "report_type": "competition_candidate_engine_reconciliation",
+  "schema_version": 1,
+  "source_crosswalk_audit_generated_at": "2026-12-01T09:13:51.131465+00:00",
+  "summary": {
+    "approved_canonical_joins": 0,
+    "automatic_approvals": 0,
+    "candidate_count": 39,
+    "candidates_with_exact_title_label_overlap": 6,
+    "candidates_without_exact_title_label_overlap": 33,
+    "provider_independence_assessed": 0,
+    "provider_links_created": 0
+  }
+}

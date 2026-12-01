@@ -1,6 +1,6 @@
 # Live competition readiness audit
 
-Generated: 2026-12-01T09:10:45.705591+00:00
+Generated: 2026-12-01T09:13:57.367030+00:00
 
 | Status | Competition-seasons |
 |---|---:|
