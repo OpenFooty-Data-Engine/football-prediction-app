@@ -31,6 +31,8 @@ class OpenFootyEvidenceSnapshotAppIntegrationTests(unittest.TestCase):
         block = APP_SOURCE[start:end]
         self.assertIn('"prediction_execution_enabled": False', block)
         self.assertIn('"ledger_write_performed": False', block)
+        self.assertIn('component_readiness["eligible"] = False', block)
+        self.assertIn("openfooty_evidence_snapshot_incomplete", block)
         self.assertIn("last_openfooty_evidence_snapshot", block)
 
     def test_openfooty_gate_still_stops_when_prediction_is_not_enabled(self):
