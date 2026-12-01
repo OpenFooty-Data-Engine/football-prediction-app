@@ -4614,6 +4614,8 @@ try:
             player_snapshot=player_snapshot,
             availability_snapshot=availability_snapshot,
             feature_snapshot=feature_snapshot,
+            readiness_decision=standard_prediction_gate,
+            component_readiness=component_readiness,
         )
         st.session_state["prediction_ledger"] = merge_prediction_records(
             st.session_state["prediction_ledger"], [prediction_row]

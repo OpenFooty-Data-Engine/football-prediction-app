@@ -247,6 +247,8 @@ def build_prediction_record(
     player_snapshot: Mapping[str, Any] | None = None,
     availability_snapshot: Mapping[str, Any] | None = None,
     feature_snapshot: Mapping[str, Any] | None = None,
+    readiness_decision: Mapping[str, Any] | None = None,
+    component_readiness: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create a portable, auditable prediction row."""
     model = _valid_probabilities(probabilities)
@@ -261,6 +263,16 @@ def build_prediction_record(
     availability = dict(availability_snapshot or {})
     features = dict(feature_snapshot or {})
     feature_snapshot_json = json.dumps(features, ensure_ascii=False, separators=(",", ":"), allow_nan=False) if features else ""
+    readiness = dict(readiness_decision) if isinstance(readiness_decision, Mapping) else {}
+    readiness_components = dict(component_readiness) if isinstance(component_readiness, Mapping) else {}
+    readiness_decision_json = (
+        json.dumps(readiness, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        if readiness else ""
+    )
+    component_readiness_json = (
+        json.dumps(readiness_components, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        if readiness_components else ""
+    )
     availability_at = _parse_datetime(availability.get("captured_at"))
     availability_teams = availability.get("teams")
     availability_teams = availability_teams if isinstance(availability_teams, Mapping) else {}
@@ -291,6 +303,9 @@ def build_prediction_record(
         "away_team_id": str(away_team_id or ""),
         "model_version": "weighted-football-model-v1",
         "model_recency_policy": "latest_5_60pct_previous_5_40pct",
+        "prediction_action_enabled": readiness.get("prediction_action_enabled") is True,
+        "prediction_readiness_decision_json": readiness_decision_json,
+        "prediction_component_readiness_json": component_readiness_json,
         "feature_snapshot_schema_version": str(features.get("schema_version") or "") if features else "",
         "feature_snapshot_at": str(features.get("captured_at") or created) if features else "",
         "feature_snapshot_before_kickoff": bool(
@@ -781,6 +796,8 @@ def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str
 IMMUTABLE_PREDICTION_FIELDS = frozenset({
     "feature_snapshot_schema_version", "feature_snapshot_at",
     "feature_snapshot_before_kickoff", "feature_snapshot_json",
+    "prediction_action_enabled", "prediction_readiness_decision_json",
+    "prediction_component_readiness_json",
 })
 
 
