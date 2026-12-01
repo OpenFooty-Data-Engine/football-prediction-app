@@ -12,6 +12,7 @@ from openfooty_evidence_snapshot import (
     OpenFootyEvidenceSnapshotError,
     build_openfooty_evidence_snapshot,
 )
+from tests.test_openfooty_feature_bundle import bundle_for_response
 from tests.test_openfooty_v2_compatibility import (
     FIXTURE_ID,
     REQUEST_ID,
