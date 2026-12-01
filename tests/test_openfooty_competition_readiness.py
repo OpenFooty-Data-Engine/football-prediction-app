@@ -63,7 +63,7 @@ class OpenFootyCompetitionReadinessTests(unittest.TestCase):
             "confirmed_status": "scheduled",
             "confirmation_status": "confirmed",
         }
-        ready["freshness"] = {"status": "fresh", "age_hours": 1.0, "limit_hours": 36}
+        ready["freshness"] = {"status": "fresh", "age_hours": 1.0, "limit_hours": 24}
         ready["blockers"] = []
         ready["selection_ready"] = True
         ready["source_identity"]["source_fixture_id"] = "future-2"
