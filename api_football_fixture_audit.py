@@ -10,7 +10,6 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
-import sys
 from typing import Any, Callable
 
 from api_football import APIFootballClient, APIFootballError
