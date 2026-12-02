@@ -95,5 +95,47 @@ class Layer2NormalizationTests(unittest.TestCase):
         self.assertEqual(profile["matches"][0]["fixture_id"], 1)
 
 
+    def test_fetches_wider_candidate_window_then_selects_ten_latest_valid_matches(self):
+        client = Mock()
+        fixtures = []
+        for fixture_id in range(1, 13):
+            date = (
+                f"2026-11-{fixture_id:02d}T15:00:00"
+                if fixture_id >= 11
+                else f"2026-11-{fixture_id:02d}T15:00:00Z"
+            )
+            fixtures.append({
+                "fixture": {
+                    "id": fixture_id, "date": date,
+                    "status": {"short": "FT"},
+                },
+                "teams": {
+                    "home": {"id": 1, "name": "A"},
+                    "away": {"id": fixture_id + 1, "name": f"Opponent {fixture_id}"},
+                },
+                "goals": {"home": 2, "away": 1},
+            })
+        client.last_fixtures.return_value = fixtures
+        client.fixture_statistics.return_value = []
+        client.injuries.return_value = []
+        client.next_fixture.return_value = None
+
+        profile = collect_team_profile(
+            client, {"id": 1, "name": "A"}, 39, 2026, [],
+            include_match_statistics=True,
+        )
+
+        client.last_fixtures.assert_called_once_with(1, 2026, last=20, league_id=39)
+        self.assertEqual(
+            [row["fixture_id"] for row in profile["matches"]],
+            list(range(10, 0, -1)),
+        )
+        self.assertEqual(client.fixture_statistics.call_count, 10)
+        self.assertEqual(profile["data_quality"]["matches_returned"], 10)
+        self.assertEqual(profile["data_quality"]["history_candidate_window"], 20)
+        self.assertFalse(profile["data_quality"]["history_candidate_window_exhausted"])
+        self.assertEqual(profile["data_quality"]["history_shortfall"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
