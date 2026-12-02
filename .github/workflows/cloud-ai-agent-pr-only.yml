@@ -17,7 +17,7 @@ on:
           - engine
         default: app
       target_files:
-        description: "Exact test or documentation paths to edit (comma or newline separated; maximum five)"
+        description: "Exact Python test-file paths to edit (comma or newline separated; maximum five)"
         required: true
         type: string
         default: "test_competition_candidate_engine_reconciliation.py"
