@@ -44,7 +44,7 @@ The export contains only three legacy approval-audit rows:
 - API-Football league `140` → app repository league `sportmonks:564`
 - API-Football league `135` → app repository league `sportmonks:384`
 
-Each audit reason explicitly says competition-only. The audit table contains no reviewer identity, so none proves two-person review. There are **zero season approval-audit rows**. Sportmonks self-links and OpenScores links also have no approval audit.
+Each audit reason explicitly says competition-only. The audit table contains no reviewer identity, so none proves a project-owner review. There are **zero season approval-audit rows**. Sportmonks self-links and OpenScores links also have no approval audit.
 
 Consequently:
 - 3 competition mappings and 3 season mappings remain candidates only.
