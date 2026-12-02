@@ -38,6 +38,12 @@ def _validate_optional_score(team: Dict, key: str, name: str) -> None:
     if value is not None:
         _validated_number(value, f"{name}.{key}", minimum=0, maximum=100)
 
+def _validated_goal_score(value, field: str) -> float:
+    number = _validated_number(value, field, minimum=0)
+    if not number.is_integer():
+        raise ValueError(f"{field} is malformed: goals must be whole-number scores.")
+    return number
+
 
 def _validate_team(team: Dict, name: str) -> None:
     if not isinstance(team, dict):
@@ -55,7 +61,7 @@ def _validate_team(team: Dict, name: str) -> None:
         for key in ("goals_for", "goals_against"):
             if key not in match or match[key] is None:
                 raise ValueError(f"{prefix}.{key} is missing.")
-            _validated_number(match[key], f"{prefix}.{key}", minimum=0)
+            _validated_goal_score(match[key], f"{prefix}.{key}")
         if match.get("opponent_strength") is not None:
             _validated_number(match["opponent_strength"],
                               f"{prefix}.opponent_strength", minimum=0, maximum=100)
@@ -180,7 +186,7 @@ def most_likely_outcome(probabilities: Dict[str, float], home_name: str = "Home"
 
 def _snapshot_number(value):
     """Return finite numeric feature values; preserve unknowns as None."""
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
     try:
         number = float(value)
