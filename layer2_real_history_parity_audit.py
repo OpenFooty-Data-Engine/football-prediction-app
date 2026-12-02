@@ -247,7 +247,54 @@ def main() -> int:
     database_url = os.getenv("PROVIDER_DATABASE_URL", "")
     if not database_url:
         raise SystemExit("PROVIDER_DATABASE_URL secret is missing.")
-    seasons = get_repository_seasons(database_url)
+    try:
+        seasons = get_repository_seasons(database_url)
+    except Exception as exc:
+        report = {
+            "report_version": 2,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "audit_mode": "read_only",
+            "database_writes": False,
+            "prediction_engine_modified": False,
+            "live_prediction_route_modified": False,
+            "audit_status": "incomplete",
+            "catalogue_seasons": None,
+            "completed_seasons": 0,
+            "failed_seasons": 1,
+            "season_errors": [],
+            "catalogue_error_type": type(exc).__name__,
+            "seasons": [],
+            "totals": _empty_totals(),
+            "coverage": {
+                "all_catalogue_seasons_processed": False,
+                "fixture_scope": "unbounded_per_season",
+                "failed_season_ids": [],
+            },
+            "consumer_scope": {
+                "profile_builders_compared": [
+                    "sportmonks_layer2.collect_repository_team_profiles",
+                    "provider_neutral_profiles.build_repository_team_profiles",
+                ],
+                "application_wide_consumer_inventory": "not_completed",
+            },
+            "interpretation": (
+                "The catalogue could not be read, so no season coverage is asserted. "
+                "The audit is incomplete and must not be treated as a successful parity result."
+            ),
+        }
+        output = Path("reports/layer2_real_history_parity")
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "latest.json").write_text(
+            json.dumps(report, indent=2, sort_keys=True, default=str) + "\\n",
+            encoding="utf-8",
+        )
+        print(json.dumps({
+            "audit_status": "incomplete",
+            "catalogue_error_type": report["catalogue_error_type"],
+            "report_path": str(output / "latest.json"),
+        }, indent=2))
+        return 2
+
     seasons.sort(
         key=lambda row: (
             bool(row.get("is_current")),
