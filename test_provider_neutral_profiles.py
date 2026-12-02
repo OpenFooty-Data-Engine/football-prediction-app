@@ -395,3 +395,26 @@ class ProviderNeutralProfileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_repository_profile_loader_requests_unbounded_season_snapshot(self):
+        from unittest.mock import patch
+        from provider_neutral_profiles import load_repository_team_profiles
+
+        snapshot = {
+            "teams": [{"team_id": "canonical:home", "name": "Home FC"}],
+            "fixtures": [_fixture("fixture:1")],
+            "statistics": [],
+        }
+        with patch(
+            "football_repository.get_repository_season_snapshot",
+            return_value=snapshot,
+        ) as get_snapshot:
+            profiles = load_repository_team_profiles(
+                "postgresql://example", ["canonical:home"], "canonical:season"
+            )
+
+        self.assertIn("canonical:home", profiles)
+        get_snapshot.assert_called_once_with(
+            "postgresql://example", "canonical:season", fixture_limit=None
+        )
