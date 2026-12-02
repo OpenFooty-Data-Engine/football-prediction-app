@@ -66,6 +66,7 @@ The downstream review found three additional integrity risks and added fail-clos
 - `engine._snapshot_number` no longer coerces booleans to numeric feature observations. The feature snapshot records them as invalid and retains the raw value.
 - `prediction_readiness._team_readiness` derives history depth from the actual supplied `matches` rows. A stale `data_quality.matches_returned` count cannot overstate the available history; the report exposes whether the reported and actual counts agree.
 - `standard_prediction_gate` now preserves provider namespaces when comparing selected and prediction fixture IDs. A provider-a ID cannot match a provider-b ID merely because the suffix is the same. The Sportmonks-native prefixed/unprefixed alias is accepted only when the prefix explicitly matches the declared provider.
+- The parity comparator no longer treats boolean flags as numeric statistics (for example, `True` is not equivalent to the numeric value `1`); invalid boolean observations are not counted as matched numeric evidence.
 
 Regression tests cover fractional/boolean goals, boolean feature observations, stale history-count metadata, and cross-provider fixture-ID namespace collisions. Existing OpenFooty v1/v2 contract tests continue to require validated response identity, timestamp format, provenance and freshness; v1/v2 evidence snapshots remain non-executable and do not supply approved model component scores.
 
