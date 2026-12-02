@@ -54,6 +54,12 @@ merge is attributed to the account that owns the fine-grained token.
   ordinary configuration, or ordinary workflow files. Workflow changes require
   the separate owner sign-off above.
 
+## Command delivery and retry behavior
+
+Owner commands posted as PR conversation comments are validated by the same request parser as manual dispatch. The scheduled fallback polls only open PR conversation comments in this control repository; it does not inspect PR descriptions, review comments, or other repositories. Both paths produce the same normalized request outputs and feed the same patch allowlist, fixed offline test profile, PR publisher, and merge gate.
+
+A valid comment is claimed by a durable marker comment before the agent execution job starts. This provides at-most-once processing across the comment fast path and scheduled poller. If execution fails after the marker is written (including runner startup or quota failures), the command is not automatically replayed: inspect the failed run, correct the cause, then deliberately post a new owner command. The poller ignores already-claimed commands, commands older than two hours, and future-dated commands; it fails closed on API or pagination errors.
+
 ## Zero-cost constraints
 
 - Use Cloudflare Workers Free; do not enable paid overage, prepaid credits or upgrades.
