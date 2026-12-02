@@ -18,7 +18,7 @@ REPOSITORY = "OpenFooty-Data-Engine/football-prediction-app"
 CLAIM_REACTION = "rocket"
 CLAIM_AUTHOR = "github-actions[bot]"
 
-def post(token, url, payload, urlopen=urllib.request.urlopen):
+def post(token, url, payload, urlopen=None):
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -32,14 +32,14 @@ def post(token, url, payload, urlopen=urllib.request.urlopen):
         },
     )
     try:
-        with urlopen(request, timeout=30) as response:
+        with (urlopen or urllib.request.urlopen)(request, timeout=30) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"GitHub rejected the command claim (HTTP {exc.code})") from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"Could not reach GitHub to claim the command ({type(exc).__name__})") from None
 
-def claim(token, comment_id, urlopen=urllib.request.urlopen):
+def claim(token, comment_id, urlopen=None):
     """Return True if this run won the claim, False if the command was already claimed."""
     status, result = post(token, f"{API}/repos/{REPOSITORY}/issues/comments/{comment_id}/reactions",
                           {"content": CLAIM_REACTION}, urlopen)
@@ -58,9 +58,19 @@ def main():
     pr_number = os.environ.get("CLAIM_PR_NUMBER", "")
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     runner = os.environ.get("CLAIM_RUNNER", "")
-    if not token or not comment_id.isdigit() or not pr_number.isdigit() or not run_id.isdigit() or runner not in {"github", "blacksmith"}:
+    rejected = os.environ.get("CLAIM_OUTCOME", "accepted") == "rejected"
+    if not token or not comment_id.isdigit() or not pr_number.isdigit() or not run_id.isdigit() \
+            or (not rejected and runner not in {"github", "blacksmith"}):
         raise ValueError("Missing claim credentials or identifiers")
     won = claim(token, comment_id)
+    if rejected:
+        # Retire a command the shared parser refused so the poller does not re-select it every tick.
+        if won:
+            post(token, f"{API}/repos/{REPOSITORY}/issues/{pr_number}/comments",
+                 {"body": f"Cloud-agent command {comment_id} was rejected by run {run_id} and will not be retried. "
+                          "See the run log, then post a corrected command."})
+        print(f"Retired rejected owner command {comment_id}.")
+        return
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
         stream.write(f"claimed={'true' if won else 'false'}\n")
     if not won:

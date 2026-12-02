@@ -97,6 +97,15 @@ jobs:
           CLAIM_PR_NUMBER: ${{ steps.request.outputs.pr_number }}
           CLAIM_RUNNER: ${{ steps.request.outputs.runner }}
         run: python scripts/cloud_agent/mark_owner_command.py
+      - name: Retire owner comment command rejected by the parser
+        if: ${{ failure() && steps.request.outcome == 'failure' && github.event_name != 'workflow_dispatch' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          CLAIM_COMMENT_ID: ${{ steps.poll.outputs.comment_id || github.event.comment.id }}
+          CLAIM_PR_NUMBER: ${{ steps.poll.outputs.pr_number || github.event.issue.number }}
+          CLAIM_OUTCOME: rejected
+        run: python scripts/cloud_agent/mark_owner_command.py
 
   propose-and-test:
     permissions:

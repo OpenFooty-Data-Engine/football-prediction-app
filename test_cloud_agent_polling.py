@@ -169,6 +169,22 @@ class ClaimTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             claimer.claim("t", "42", lambda req, timeout: FakeResponse(202, self.reaction))
 
+class RetireRejectedCommandTests(unittest.TestCase):
+    def test_rejected_command_is_claimed_without_a_runner(self):
+        calls = []
+        def urlopen(req, timeout):
+            calls.append(req.full_url)
+            if req.full_url.endswith("/reactions"):
+                return FakeResponse(201, ClaimTests.reaction)
+            return FakeResponse(201, {"id": 1})
+        env = {"GITHUB_TOKEN": "t", "CLAIM_COMMENT_ID": "42", "CLAIM_PR_NUMBER": "731",
+               "GITHUB_RUN_ID": "9", "CLAIM_OUTCOME": "rejected"}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, dict(env, GITHUB_OUTPUT=str(Path(tmp) / "o")), clear=True), \
+                mock.patch.object(claimer.urllib.request, "urlopen", urlopen):
+            claimer.main()
+        self.assertTrue(calls[0].endswith("/issues/comments/42/reactions"))
+        self.assertTrue(calls[1].endswith("/issues/731/comments"))
+
 class ParserRunnerSelectionTests(unittest.TestCase):
     def run_parser(self, event, **env):
         with tempfile.TemporaryDirectory() as tmp:
@@ -276,6 +292,13 @@ class RunnerWorkflowTests(unittest.TestCase):
         self.assertIn("mark_owner_command.py", resolve)
         self.assertNotIn("mark_owner_command.py", execute)
         self.assertIn("steps.claim.outputs.claimed == 'true'", resolve)
+
+    def test_parser_rejections_are_retired_instead_of_re_polled(self):
+        resolve = self.workflow.split("  propose-and-test:")[0]
+        retire = resolve.split("- name: Retire owner comment command rejected by the parser")[1]
+        self.assertIn("steps.request.outcome == 'failure'", retire)
+        self.assertIn("github.event_name != 'workflow_dispatch'", retire)
+        self.assertIn("CLAIM_OUTCOME: rejected", retire)
 
     def test_poll_ticks_cannot_replace_pending_dispatch_or_comment_runs(self):
         self.assertIn("group: cloud-ai-agent-pr-only${{ github.event_name == 'schedule' && '-poll' || '' }}", self.workflow)
