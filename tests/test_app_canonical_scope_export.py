@@ -45,7 +45,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(report["leagues"][0]["league_id"],"sportmonks:8")
         self.assertEqual(report["seasons"][0]["season_id"],"sportmonks:28083")
         self.assertEqual(report["provider_entity_links"][0]["review_evidence_status"],"AUDIT_PRESENT_REVIEWER_IDENTITY_NOT_RECORDED")
-        self.assertFalse(report["provider_entity_links"][0]["two_person_review_verified"])
+        self.assertFalse(report["provider_entity_links"][0]["owner_review_verified"])
         self.assertEqual(report["approval_audit"][0]["audit_id"], "a1")
         self.assertEqual(report["counts"]["approval_audit_rows"], 1)
         self.assertEqual(report["writes_performed"],0)
