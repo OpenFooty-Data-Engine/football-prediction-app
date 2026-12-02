@@ -203,7 +203,7 @@ class SportmonksLayer2Tests(unittest.TestCase):
         self.assertEqual(snapshot["fixtures"], fixtures)
         self.assertEqual(snapshot["statistics"], statistics)
         get_snapshot.assert_called_once_with(
-            "postgresql://example", "sportmonks:2026", fixture_limit=2000
+            "postgresql://example", "sportmonks:2026", fixture_limit=None
         )
 
     def test_shared_team_profiles_build_league_reference_only_once(self):
