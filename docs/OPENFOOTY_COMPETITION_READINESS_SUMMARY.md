@@ -1,11 +1,9 @@
 # OpenFooty competition readiness summary — app-side v1
 
 ## Purpose
-
 The app derives a read-only competition/season summary from the validated OpenFooty fixture-selection catalogue v2. It groups exact `competition_id` + `season_id` pairs and reports candidate, selectable and blocked fixture counts, identity review, schedule confirmation, exact kickoff, provenance/freshness and blocker counts.
 
 ## Status semantics
-
 - `not_ready`: the competition-season has candidates, but none is selection-ready.
 - `partially_ready`: at least one fixture is selectable, but the v2 catalogue does not supply the app's approved seven-component score vector.
 - `prediction_ready`: never emitted by this summary. The v2 fixture catalogue is not a model-feature response and cannot establish prediction readiness.
@@ -13,12 +11,10 @@ The app derives a read-only competition/season summary from the validated OpenFo
 The report deliberately displays canonical competition IDs rather than guessing competition names from provider labels or ordering. A future mapping must come from an explicit, season-scoped canonical competition registry.
 
 ## Safety
-
 - The input is validated against the pinned v2 catalogue schema and request correlation.
 - This summary is read-only and does not call providers, modify engine/app databases, create canonical identities, approve fixture schedules, invoke the model or write the prediction ledger.
 - A selectable fixture remains blocked from standard prediction until the approved model-component evidence is supplied and the existing strict readiness gate passes.
 - No fallback to app-side providers is introduced by this summary.
-
 
 ## P12 live readiness snapshot — 2 December 2026
 
@@ -66,23 +62,19 @@ Archived reports:
 - [Competition readiness latest](https://github.com/OpenFooty-Data-Engine/football-prediction-app/blob/diagnostics-reports/reports/competition_readiness/latest.md)
 - [Engine bridge latest](https://github.com/OpenFooty-Data-Engine/football-prediction-app/blob/diagnostics-reports/reports/competition_readiness/engine_bridge_latest.md)
 
-
 ## P12 team-link review control update — 2 December 2026
 
 Engine PR [#1118](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1118) historically introduced a two-person gate for future approved `11footy` team source links. That reviewer-count requirement was superseded on 2 December 2026 by the single authenticated project-owner policy, implemented in engine PR [#1123](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1123). The current validator requires exactly `github:jacksonader003-ship-it`; candidate rows cannot carry approval reviewer metadata and whitespace-normalized duplicate reviewer IDs remain rejected. Existing non-11footy legacy source links are not retroactively converted into owner approvals; re-review is required before relying on a legacy link for a Phase A/Phase C identity decision.
 
 The app consumes only the engine's bundle-bound, approved identity evidence. This engine change does not promote any of the 20 11footy candidate links and does not alter the app team bridge. The 11footy archive retrieved on 24 November remains stale for current fixture selection, so these candidates remain ineligible for current predictions. No prediction or training readiness is implied.
 
-
 ## P12.2 retained fixture and P12.3 team-link technical controls — 2 December 2026
 
 - Engine PR [#1120](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1120) is merged. Its offline regression test validates the retained 380-row cross-source candidate registry: 329 exact-kickoff candidates, 51 blocked kickoff conflicts, zero approved links and 380 unreviewed timezone assumptions.
-- Engine PR [#1118](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1118) is merged. Future approved 11footy source links require two distinct reviewer identities and evidence; candidate rows cannot carry approval metadata. The 20 retained 11footy team-link candidates remain unapproved.
+- Engine PR [#1118](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1118) historically introduced the two-person 11footy reviewer requirement; it was superseded by engine PR [#1123](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1123). Future approved 11footy source links require exactly one authenticated project-owner reviewer, plus evidence; candidate rows cannot carry approval metadata. The 20 retained 11footy team-link candidates remain unapproved.
 - The latest offline SoS build [run #46812832011](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/actions/runs/46812832011) reports 760 history input rows, zero projected rows, 270 blocked target fixtures and zero emitted SoS features. The engine identity registry validates, but it has zero approved exact-scope 11footy source links.
 - The OpenFootball date/time source fields have no timezone specified in the upstream README/schema. The Europe/London interpretation remains a cross-source assumption with review status `UNREVIEWED`; the app must not treat those 329 candidates as approved fixture identities.
 - These technical controls do not change the app's current live readiness result: 7/7 competition-season rows not ready, zero approved app-to-engine crosswalk mappings and zero verified upcoming fixtures. No predictions or training are authorized by these candidate registries.
-
-
 
 ## Engine offline fixture review queue — 2 December 2026
 
@@ -92,7 +84,8 @@ This packet does not change app readiness. Every row remains `selection_ready=fa
 
 The engine artifact is a review queue only, not an app fixture catalogue. The app still requires approved competition/season and team identity crosswalks, exact fixture identity and current schedule evidence before selection. No provider calls, collection, database writes, predictions or training were performed.
 
-
 ## Single project-owner approval policy — 2 December 2026
 
-The project owner has authorized one authenticated project-owner approval to replace the earlier two-distinct-human approval requirements for Phase A and Phase C. The app validators, schemas, tests and review documentation are being aligned to `github:jacksonader003-ship-it`. This changes who may approve; it does not approve any individual mapping or make a candidate selection-ready. Evidence, exact scope, kickoff/timezone, freshness and conflict gates remain mandatory.
+The project owner authorized one authenticated project-owner approval to replace the earlier two-distinct-human approval requirements for Phase A and Phase C. The app validators, schemas, tests and review documentation are aligned to `github:jacksonader003-ship-it`; the documentation alignment was merged in app PR [#716](https://github.com/OpenFooty-Data-Engine/football-prediction-app/pull/716), with the Python tests passing in [workflow run #46848477661](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46848477661). This changes who may approve; it does not approve any individual mapping or make a candidate selection-ready. Evidence, exact scope, kickoff/timezone, freshness and conflict gates remain mandatory.
+
+The three legacy competition-only approval-audit rows contain no reviewer identity and remain historical evidence only. They are not migrated into the approved crosswalk. Legacy non-11footy source links are not retroactively converted into owner approvals; re-review is required before Phase A/Phase C reliance. The approved app crosswalk and team bridge remain empty until the owner makes and records fresh decisions.
