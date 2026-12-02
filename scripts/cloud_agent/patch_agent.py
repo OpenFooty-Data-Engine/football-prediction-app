@@ -6,7 +6,6 @@ from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_tar
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
 MAX_TASK, MAX_RESPONSE = 1800, 120000
-REPO_NAMES = {"app": "football-prediction-app", "engine": "OpenFooty-Data-Engine"}
 
 def read_file(root: Path, relative: str) -> tuple[str, bool]:
     path = (root / relative).resolve()
@@ -17,7 +16,7 @@ def read_file(root: Path, relative: str) -> tuple[str, bool]:
     if not path.is_file():
         raise ValueError("Target is not a regular file")
     content = path.read_text(encoding="utf-8")
-    if len(content) > MAX_FILE:
+    if len(content) > MAX_FILE_CHARS:
         raise ValueError(f"Target too large: {relative}")
     return content, True
 
@@ -207,7 +206,7 @@ def main() -> int:
             if item["path"] in seen or not isinstance(item["content"], str):
                 raise ValueError("Duplicate path or invalid content")
             seen.add(item["path"])
-            if len(item["content"]) > MAX_FILE:
+            if len(item["content"]) > MAX_FILE_CHARS:
                 raise ValueError("A proposed file exceeds the per-file safety limit")
             total += len(item["content"])
             normalized.append(item)
