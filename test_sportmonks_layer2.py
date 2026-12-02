@@ -8,7 +8,7 @@ def fixture(fid, home_id, away_id, home_goals, away_goals, state="FT"):
     return {
         "id": fid,
         "season_id": 2026,
-        "starting_at": f"2026-10-{fid:02d} 15:00:00",
+        "starting_at": f"2026-10-{fid:02d}T15:00:00+00:00",
         "updated_at": "2026-10-20T10:00:00Z",
         "state": {"short_name": state, "name": "Finished"},
         "participants": [
@@ -509,6 +509,26 @@ class SportmonksLayer2Tests(unittest.TestCase):
         self.assertEqual(diagnostics["history_order"], "newest_first_by_parsed_utc_kickoff")
         self.assertEqual(diagnostics["history_collection_fetched_at"], "2026-11-07T12:00:00+00:00")
         self.assertEqual(diagnostics["history_latest_match_at"], "2026-10-02T10:00:00+00:00")
+
+
+    def test_naive_sportmonks_history_kickoff_is_rejected_but_explicit_epoch_is_accepted(self):
+        from sportmonks_layer2 import _kickoff_timestamp
+
+        self.assertIsNone(_kickoff_timestamp({
+            "starting_at": "2026-10-01T15:00:00"
+        }))
+        self.assertIsNotNone(_kickoff_timestamp({
+            "starting_at": "2026-10-01T15:00:00+02:00"
+        }))
+        self.assertEqual(_kickoff_timestamp({
+            "starting_at": "2026-10-01T15:00:00",
+            "starting_at_timestamp": 1790874000,
+        }), 1790874000)
+        self.assertIsNone(_kickoff_timestamp({
+            "starting_at_timestamp": True,
+            "starting_at": "2026-10-01T15:00:00+00:00",
+        }))
+
 
     def test_invalid_score_and_kickoff_are_excluded_and_reported(self):
         invalid_score = fixture(1, 10, 20, 1, 0)
