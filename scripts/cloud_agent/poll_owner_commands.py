@@ -15,14 +15,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from parse_trigger import parse_request_command
+from mark_owner_command import CLAIM_AUTHOR, CLAIM_REACTION
 
 API = "https://api.github.com"
 REPOSITORY = "OpenFooty-Data-Engine/football-prediction-app"
 OWNER = "jacksonader003-ship-it"
 MAX_PAGES = 2
-MARKER = re.compile(r"<!-- cloud-agent-processed:(\d+) -->")
-MARKER_AUTHOR = "github-actions[bot]"
-# Commands older than this are never replayed: they predate claim markers or
+# Commands older than this are never replayed: they predate claim reactions or
 # outlived an outage, and the owner must re-post them deliberately.
 MAX_COMMAND_AGE = timedelta(hours=2)
 
@@ -61,29 +60,29 @@ def created_at(comment):
     except (TypeError, ValueError):
         raise RuntimeError("GitHub returned a command comment without a valid timestamp") from None
 
-def choose_command(pr_comment_sets, now):
-    """Return the oldest recent, unclaimed owner command, or None."""
+def choose_command(pr_comment_sets, now, is_claimed):
+    """Return the oldest recent owner command that is_claimed(comment) reports unclaimed, or None."""
     candidates = []
     for pr, comments in pr_comment_sets:
-        processed = set()
-        for item in comments:
-            if not isinstance(item, dict) or (item.get("user") or {}).get("login") != MARKER_AUTHOR:
-                continue
-            body = item.get("body")
-            if isinstance(body, str):
-                processed.update(int(value) for value in MARKER.findall(body))
         for comment in comments:
-            if not is_owner_command(comment) or comment["id"] in processed:
+            if not is_owner_command(comment):
                 continue
             created = created_at(comment)
-            age = now - created
-            if timedelta(0) <= age <= MAX_COMMAND_AGE:
+            if timedelta(0) <= now - created <= MAX_COMMAND_AGE:
                 candidates.append((created, comment["id"], pr, comment))
-    if not candidates:
-        return None
-    candidates.sort(key=lambda row: (row[0], row[1]))
-    _, _, pr, comment = candidates[0]
-    return pr, comment
+    for _, _, pr, comment in sorted(candidates, key=lambda row: (row[0], row[1])):
+        if not is_claimed(comment):
+            return pr, comment
+    return None
+
+def claimed_by_reactions(comment, fetch_reactions):
+    """A command is claimed once github-actions[bot] has left the claim reaction on it."""
+    summary = comment.get("reactions")
+    if isinstance(summary, dict) and summary.get(CLAIM_REACTION) == 0:
+        return False
+    reactions = fetch_reactions(comment["id"])
+    return any(isinstance(r, dict) and (r.get("user") or {}).get("login") == CLAIM_AUTHOR
+               and r.get("content") == CLAIM_REACTION for r in reactions)
 
 def api_page(token, url):
     request = urllib.request.Request(url, headers={
@@ -129,7 +128,10 @@ def main():
             raise RuntimeError("GitHub returned an invalid pull-request record")
         comments = fetch_all(token, f"{API}/repos/{REPOSITORY}/issues/{number}/comments?per_page=100")
         pr_comment_sets.append((pr, comments))
-    selected = choose_command(pr_comment_sets, datetime.now(timezone.utc))
+    def fetch_reactions(comment_id):
+        return fetch_all(token, f"{API}/repos/{REPOSITORY}/issues/comments/{comment_id}/reactions?content={CLAIM_REACTION}&per_page=100")
+    selected = choose_command(pr_comment_sets, datetime.now(timezone.utc),
+                              lambda comment: claimed_by_reactions(comment, fetch_reactions))
     if selected is None:
         emit({"has_command": "false"})
         print("No unprocessed owner-authored cloud-agent command found.")

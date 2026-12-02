@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -20,6 +21,7 @@ def load_module(name, relative):
 
 poller = load_module("cloud_agent_poller", "scripts/cloud_agent/poll_owner_commands.py")
 parser = load_module("cloud_agent_parser_runner", "scripts/cloud_agent/parse_trigger.py")
+claimer = load_module("cloud_agent_claim", "scripts/cloud_agent/mark_owner_command.py")
 NOW = datetime(2026, 12, 2, 11, 30, tzinfo=timezone.utc)
 
 class PollerTests(unittest.TestCase):
@@ -35,45 +37,68 @@ class PollerTests(unittest.TestCase):
         self.assertFalse(poller.is_owner_command({"id": 5, "body": "/cloud-agent run app test_x.py"}))
         self.assertFalse(poller.is_owner_command({"id": "6", "body": "/cloud-agent run app test_x.py", "user": {"login": poller.OWNER}}))
 
-    def test_processed_comment_marker_prevents_replay(self):
-        pr = {"number": 10}
-        comments = [
-            self.comment(100, "/cloud-agent run app test_x.py"),
-            {"id": 101, "body": "<!-- cloud-agent-processed:100 -->", "user": {"login": "github-actions[bot]"}},
-        ]
-        self.assertIsNone(poller.choose_command([(pr, comments)], NOW))
+    def test_claimed_command_is_never_replayed(self):
+        comments = [self.comment(100, "/cloud-agent run app test_x.py")]
+        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW, lambda c: True))
 
-    def test_markers_from_other_authors_do_not_suppress_commands(self):
+    def test_only_github_actions_claim_reaction_counts_as_claimed(self):
+        command = dict(self.comment(100, "/cloud-agent run app test_x.py"), reactions={"rocket": 2})
+        others = [{"content": "rocket", "user": {"login": poller.OWNER}},
+                  {"content": "rocket", "user": {"login": "someone-else"}}]
+        self.assertFalse(poller.claimed_by_reactions(command, lambda ident: others))
+        bot = others + [{"content": "rocket", "user": {"login": "github-actions[bot]"}}]
+        self.assertTrue(poller.claimed_by_reactions(command, lambda ident: bot))
+
+    def test_zero_claim_reactions_skips_the_lookup(self):
+        command = dict(self.comment(100, "/cloud-agent run app test_x.py"), reactions={"rocket": 0})
+        def fail(ident):
+            raise AssertionError("reaction lookup should be skipped")
+        self.assertFalse(poller.claimed_by_reactions(command, fail))
+
+    def test_missing_reaction_summary_is_looked_up(self):
+        command = self.comment(100, "/cloud-agent run app test_x.py")
+        self.assertTrue(poller.claimed_by_reactions(
+            command, lambda ident: [{"content": "rocket", "user": {"login": "github-actions[bot]"}}]))
+
+    def test_reaction_lookup_errors_fail_closed(self):
+        command = dict(self.comment(100, "/cloud-agent run app test_x.py"), reactions={"rocket": 1})
+        def boom(ident):
+            raise RuntimeError("GitHub polling failed with HTTP 403")
+        with self.assertRaises(RuntimeError):
+            poller.choose_command([({"number": 10}, [command])], NOW,
+                                  lambda c: poller.claimed_by_reactions(c, boom))
+
+    def test_other_users_bots_and_non_commands_are_never_selected(self):
         comments = [
-            self.comment(100, "/cloud-agent run app test_x.py"),
-            self.comment(101, "<!-- cloud-agent-processed:100 -->", author="someone-else"),
-            self.comment(102, "<!-- cloud-agent-processed:100 -->"),
+            self.comment(100, "/cloud-agent run app test_x.py", author="someone-else"),
+            self.comment(101, "/cloud-agent run app test_x.py", author="github-actions[bot]"),
+            self.comment(102, "please /cloud-agent run app test_x.py"),
+            self.comment(103, "/cloud-agent signoff merge 731 " + "a" * 40),
         ]
-        self.assertEqual(poller.choose_command([({"number": 10}, comments)], NOW)[1]["id"], 100)
+        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW, lambda c: False))
+
+    def test_oldest_unclaimed_command_wins_across_prs(self):
+        older = self.comment(101, "/cloud-agent run app test_a.py", created="2026-12-02T10:00:00Z")
+        newer = self.comment(102, "/cloud-agent run app test_b.py", created="2026-12-02T11:00:00Z")
+        newest = self.comment(103, "/cloud-agent run app test_c.py", created="2026-12-02T11:10:00Z")
+        sets = [({"number": 10}, [newer, older]), ({"number": 11}, [newest])]
+        self.assertEqual(poller.choose_command(sets, NOW, lambda c: False)[1]["id"], 101)
+        self.assertEqual(poller.choose_command(sets, NOW, lambda c: c["id"] == 101)[1]["id"], 102)
 
     def test_commands_older_than_the_replay_window_are_never_replayed(self):
         stale = (NOW - poller.MAX_COMMAND_AGE - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         comments = [self.comment(100, "/cloud-agent run app test_x.py", created=stale)]
-        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW))
+        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW, lambda c: False))
 
     def test_command_without_valid_timestamp_fails_closed(self):
         comments = [self.comment(100, "/cloud-agent run app test_x.py", created="yesterday")]
         with self.assertRaises(RuntimeError):
-            poller.choose_command([({"number": 10}, comments)], NOW)
+            poller.choose_command([({"number": 10}, comments)], NOW, lambda c: False)
 
     def test_future_dated_command_is_not_selected(self):
         future = (NOW + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         comments = [self.comment(100, "/cloud-agent run app test_x.py", created=future)]
-        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW))
-
-    def test_oldest_unprocessed_owner_command_is_selected(self):
-        pr = {"number": 10}
-        comments = [
-            self.comment(102, "/cloud-agent run app test_b.py", created="2026-12-02T11:00:00Z"),
-            self.comment(101, "/cloud-agent run app test_a.py", created="2026-12-02T10:00:00Z"),
-        ]
-        selected = poller.choose_command([(pr, comments)], NOW)
-        self.assertEqual(selected[1]["id"], 101)
+        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW, lambda c: False))
 
     def test_pagination_follows_next_links_and_stops_at_bound(self):
         pages = {
@@ -107,6 +132,42 @@ class PollerTests(unittest.TestCase):
         self.assertEqual(parser.resolve_runner_label("blacksmith", "true"), "blacksmith-2vcpu-ubuntu-2604")
         with self.assertRaises(ValueError):
             parser.resolve_runner_label("unknown", "true")
+
+class FakeResponse:
+    def __init__(self, status, payload):
+        self.status, self.payload = status, payload
+    def __enter__(self):
+        return self
+    def __exit__(self, *exc):
+        return False
+    def read(self):
+        return json.dumps(self.payload).encode("utf-8")
+
+class ClaimTests(unittest.TestCase):
+    reaction = {"content": "rocket", "user": {"login": "github-actions[bot]"}}
+
+    def test_first_claim_wins_and_repeat_claim_is_refused(self):
+        self.assertTrue(claimer.claim("t", "42", lambda req, timeout: FakeResponse(201, self.reaction)))
+        self.assertFalse(claimer.claim("t", "42", lambda req, timeout: FakeResponse(200, self.reaction)))
+
+    def test_claim_targets_the_comment_reaction_endpoint(self):
+        seen = []
+        def urlopen(req, timeout):
+            seen.append((req.get_method(), req.full_url, json.loads(req.data)))
+            return FakeResponse(201, self.reaction)
+        claimer.claim("t", "42", urlopen)
+        self.assertEqual(seen, [("POST", f"{claimer.API}/repos/{claimer.REPOSITORY}/issues/comments/42/reactions",
+                                 {"content": "rocket"})])
+
+    def test_claim_fails_closed_on_errors_and_unexpected_responses(self):
+        def forbidden(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 403, "forbidden", {}, None)
+        with self.assertRaises(RuntimeError):
+            claimer.claim("t", "42", forbidden)
+        with self.assertRaises(RuntimeError):
+            claimer.claim("t", "42", lambda req, timeout: FakeResponse(201, {"content": "rocket", "user": {"login": "x"}}))
+        with self.assertRaises(RuntimeError):
+            claimer.claim("t", "42", lambda req, timeout: FakeResponse(202, self.reaction))
 
 class ParserRunnerSelectionTests(unittest.TestCase):
     def run_parser(self, event, **env):
@@ -195,11 +256,52 @@ class RunnerWorkflowTests(unittest.TestCase):
         resolve, execute = self.workflow.split("  propose-and-test:")
         self.assertIn("mark_owner_command.py", resolve)
         self.assertNotIn("mark_owner_command.py", execute)
+        self.assertIn("steps.claim.outputs.claimed == 'true'", resolve)
+
+    def test_poll_ticks_cannot_replace_pending_dispatch_or_comment_runs(self):
+        self.assertIn("group: cloud-ai-agent-pr-only${{ github.event_name == 'schedule' && '-poll' || '' }}", self.workflow)
+        self.assertIn("cancel-in-progress: false", self.workflow)
+        self.assertIn('cron: "*/5 * * * *"', self.workflow)
+
+    def test_scheduled_runs_reuse_the_comment_validation_pipeline(self):
+        self.assertIn("EVENT_NAME: ${{ github.event_name == 'schedule' && 'issue_comment' || github.event_name }}", self.workflow)
+        self.assertEqual(self.workflow.count("parse_trigger.py"), 1)
+        self.assertEqual(self.workflow.count("publish_pr.py"), 1)
+        self.assertEqual(self.workflow.count("auto_merge_pr.py"), 1)
+
+    def test_no_privileged_permissions_or_new_secrets(self):
+        for scope in ("actions: write", "administration", "secrets: write", "deployments"):
+            self.assertNotIn(scope, self.workflow)
+        self.assertEqual(sorted(set(re.findall(r"secrets\.(\w+)", self.workflow))),
+                         ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "GH_AGENT_TOKEN"])
+        model_step = self.workflow.split("- name: Generate bounded patch proposal")[1].split("- name:")[0]
+        self.assertNotIn("GITHUB_TOKEN", model_step)
+        self.assertNotIn("GH_AGENT_TOKEN", model_step)
 
     def test_probe_uses_the_agent_blacksmith_label_without_privileges(self):
         self.assertIn(f"runs-on: {parser.RUNNER_LABELS['blacksmith']}", self.probe)
         self.assertIn("permissions: {}", self.probe)
         self.assertNotIn("secrets.", self.probe)
+
+class DisabledOperationsTests(unittest.TestCase):
+    workflow = (ROOT / ".github/workflows/cloud-ai-agent-pr-only.yml").read_text(encoding="utf-8")
+    poller_source = (ROOT / "scripts/cloud_agent/poll_owner_commands.py").read_text(encoding="utf-8")
+    claim_source = (ROOT / "scripts/cloud_agent/mark_owner_command.py").read_text(encoding="utf-8")
+
+    def test_command_paths_cannot_dispatch_collection_prediction_or_training(self):
+        for source in (self.workflow, self.poller_source, self.claim_source):
+            for forbidden in ("/dispatches", "/actions/", "upcoming-fixture-collection", "scheduled-tipmaster-refresh",
+                              "autonomous-development", "gh workflow run"):
+                self.assertNotIn(forbidden, source)
+
+    def test_poller_and_claim_only_touch_pr_conversation_endpoints(self):
+        endpoints = re.findall(r'f"\{API\}/repos/\{REPOSITORY\}/([a-z]+)', self.poller_source + self.claim_source)
+        self.assertTrue(endpoints)
+        self.assertEqual(set(endpoints), {"pulls", "issues"})
+
+    def test_model_prompt_still_forbids_collection_prediction_and_training(self):
+        prompt = (ROOT / "scripts/cloud_agent/patch_agent.py").read_text(encoding="utf-8")
+        self.assertIn("Never execute or enable natural collection, fixture discovery, predictions or training.", prompt)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,27 +1,27 @@
-"""Claim an accepted owner comment command so the scheduled poller never replays it."""
+"""Atomically claim an accepted owner comment command before execution.
+
+GitHub creates a reaction once per (user, comment, content): the first create
+returns 201 and any repeat returns 200. A `github-actions[bot]` claim reaction
+is therefore a test-and-set lock shared by the comment fast path, the scheduled
+poller and re-runs, so each comment command executes at most once.
+"""
 from __future__ import annotations
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 API = "https://api.github.com"
 REPOSITORY = "OpenFooty-Data-Engine/football-prediction-app"
+CLAIM_REACTION = "rocket"
+CLAIM_AUTHOR = "github-actions[bot]"
 
-def main():
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    comment_id = os.environ.get("CLAIM_COMMENT_ID", "")
-    pr_number = os.environ.get("CLAIM_PR_NUMBER", "")
-    run_id = os.environ.get("GITHUB_RUN_ID", "")
-    runner = os.environ.get("CLAIM_RUNNER", "")
-    if not token or not comment_id.isdigit() or not pr_number.isdigit() or not run_id.isdigit() or runner not in {"github", "blacksmith"}:
-        raise ValueError("Missing claim credentials or identifiers")
-    body = (f"<!-- cloud-agent-processed:{comment_id} -->\n"
-            f"Cloud-agent command {comment_id} accepted by run {run_id} on the `{runner}` runner.")
+def post(token, url, payload, urlopen=urllib.request.urlopen):
     request = urllib.request.Request(
-        f"{API}/repos/{REPOSITORY}/issues/{pr_number}/comments",
-        data=json.dumps({"body": body}).encode("utf-8"),
+        url,
+        data=json.dumps(payload).encode("utf-8"),
         method="POST",
         headers={
             "Authorization": f"Bearer {token}",
@@ -32,19 +32,48 @@ def main():
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        with urlopen(request, timeout=30) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Could not persist processed-command marker (HTTP {exc.code})") from None
+        raise RuntimeError(f"GitHub rejected the command claim (HTTP {exc.code})") from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"Could not persist processed-command marker ({type(exc).__name__})") from None
-    if not isinstance(result.get("id"), int):
-        raise RuntimeError("GitHub did not confirm the processed-command marker")
+        raise RuntimeError(f"Could not reach GitHub to claim the command ({type(exc).__name__})") from None
+
+def claim(token, comment_id, urlopen=urllib.request.urlopen):
+    """Return True if this run won the claim, False if the command was already claimed."""
+    status, result = post(token, f"{API}/repos/{REPOSITORY}/issues/comments/{comment_id}/reactions",
+                          {"content": CLAIM_REACTION}, urlopen)
+    if not isinstance(result, dict) or (result.get("user") or {}).get("login") != CLAIM_AUTHOR \
+            or result.get("content") != CLAIM_REACTION:
+        raise RuntimeError("GitHub did not confirm the claim reaction")
+    if status == 201:
+        return True
+    if status == 200:
+        return False
+    raise RuntimeError(f"Unexpected claim response (HTTP {status})")
+
+def main():
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    comment_id = os.environ.get("CLAIM_COMMENT_ID", "")
+    pr_number = os.environ.get("CLAIM_PR_NUMBER", "")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    runner = os.environ.get("CLAIM_RUNNER", "")
+    if not token or not comment_id.isdigit() or not pr_number.isdigit() or not run_id.isdigit() or runner not in {"github", "blacksmith"}:
+        raise ValueError("Missing claim credentials or identifiers")
+    won = claim(token, comment_id)
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+        stream.write(f"claimed={'true' if won else 'false'}\n")
+    if not won:
+        print(f"::notice::Owner command {comment_id} was already claimed; this run will not execute it.")
+        return
+    # Audit trail only; the reaction above is the authoritative claim.
+    post(token, f"{API}/repos/{REPOSITORY}/issues/{pr_number}/comments",
+         {"body": f"Cloud-agent command {comment_id} claimed by run {run_id} on the `{runner}` runner."})
     print(f"Claimed owner command {comment_id} for run {run_id} on the {runner} runner.")
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, RuntimeError) as exc:
-        print(f"Could not persist command marker: {exc}", file=sys.stderr)
+    except (OSError, ValueError, RuntimeError, KeyError) as exc:
+        print(f"Command claim failed closed: {exc}", file=sys.stderr)
         raise SystemExit(2)

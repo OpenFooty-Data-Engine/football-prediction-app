@@ -38,7 +38,9 @@ permissions:
   contents: read
   pull-requests: read
 concurrency:
-  group: cloud-ai-agent-pr-only
+  # Poll ticks get their own group so they never replace a pending dispatch or
+  # comment run; the atomic claim reaction keeps the two groups from double-executing.
+  group: cloud-ai-agent-pr-only${{ github.event_name == 'schedule' && '-poll' || '' }}
   cancel-in-progress: false
 jobs:
   resolve-request:
@@ -51,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      has_command: ${{ steps.request.outputs.has_command || steps.poll.outputs.has_command || 'false' }}
+      has_command: ${{ steps.request.outputs.has_command == 'true' && (steps.request.outputs.comment_id == '' || steps.claim.outputs.claimed == 'true') && 'true' || 'false' }}
       task: ${{ steps.request.outputs.task }}
       target_repository: ${{ steps.request.outputs.target_repository }}
       target_files: ${{ steps.request.outputs.target_files }}
@@ -86,6 +88,7 @@ jobs:
           BLACKSMITH_RUNNER_ENABLED: 'false'
         run: python scripts/cloud_agent/parse_trigger.py
       - name: Claim owner comment command before execution
+        id: claim
         if: ${{ steps.request.outputs.comment_id != '' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}

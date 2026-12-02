@@ -58,13 +58,13 @@ merge is attributed to the account that owns the fine-grained token.
 
 Owner commands posted as PR conversation comments are validated by the same request parser as manual dispatch. The scheduled fallback polls only open PR conversation comments in this control repository; it does not inspect PR descriptions, review comments, or other repositories. Both paths produce the same normalized request outputs and feed the same patch allowlist, fixed offline test profile, PR publisher, and merge gate.
 
-A valid comment is claimed by a durable marker comment before the agent execution job starts. This provides at-most-once processing across the comment fast path and scheduled poller. If execution fails after the marker is written (including runner startup or quota failures), the command is not automatically replayed: inspect the failed run, correct the cause, then deliberately post a new owner command. The poller ignores already-claimed commands, commands older than two hours, and future-dated commands; it fails closed on API or pagination errors.
+A valid comment is claimed before the agent execution job starts by a `github-actions[bot]` `rocket` reaction on the command comment. GitHub creates that reaction at most once per comment, so the claim is an atomic test-and-set: the fast path, the poller and any re-run that loses it skip execution. An audit comment records the claiming run and runner. If execution fails after the claim (including runner startup or quota failures), the command is not automatically replayed: inspect the failed run, correct the cause, then deliberately post a new owner command. The poller ignores already-claimed commands, commands older than two hours, and future-dated commands; it fails closed on API or pagination errors.
 
 ## Zero-cost constraints
 
 - Use Cloudflare Workers Free; do not enable paid overage, prepaid credits or upgrades.
 - Use GitHub-hosted `ubuntu-latest` by default; Blacksmith is selected only by an explicit per-run owner choice.
-- Blacksmith 2604 selection remains fail-closed until its dedicated runner probe has passed on the default branch. A successful Blacksmith 2404 job does not prove the 2604 label. The probe workflow is not eligible to run until it exists on the default branch; after publication, dispatch it manually and record the actual runner identity before enabling 2604.
+- Blacksmith 2604 selection remains fail-closed until its dedicated runner probe has passed on the default branch. A successful Blacksmith 2404 job does not prove the 2604 label. The probe runs on pull requests that touch the agent workflow, probe or parser (including this one) and can be dispatched manually once on the default branch; record the actual runner identity before enabling 2604.
 - If free inference quota is exhausted, inference fails closed.
 - This is on-demand, not an always-on server.
 
@@ -111,10 +111,11 @@ Actions or post a command on a pull request as the repository owner. If GitHub
 does not deliver an owner-authored `issue_comment` event, a five-minute
 scheduled poller scans open PR issue conversations and submits one unprocessed
 owner command through the same parser and validation pipeline. Every accepted
-comment command (fast path or poller) is claimed with a hidden
-`github-actions[bot]` marker before execution, so it runs at most once; a failed
-run is not retried and must be re-posted. The poller ignores commands older than
-two hours and markers from any other author. Polling is restricted to
+comment command (fast path or poller) is claimed with a `github-actions[bot]`
+claim reaction before execution, so it runs at most once; a failed run is not
+retried and must be re-posted. The poller ignores commands older than two hours
+and reactions from any other account. Poll ticks use their own concurrency group,
+so they never replace a pending manual dispatch or comment run. Polling is restricted to
 owner-authored command comments in this repository.
 
 Test-only commands:
