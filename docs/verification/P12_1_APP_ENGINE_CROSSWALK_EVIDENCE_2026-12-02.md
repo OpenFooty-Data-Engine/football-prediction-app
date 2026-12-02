@@ -30,7 +30,7 @@ These are preserved as repository IDs exactly as stored. They are provider-shape
 
 ## Candidate crosswalk prepared
 
-The retained engine scope catalogue (`config/engine_competition_season_scope_catalogue_2026-12-01.json`) independently lists 8 competition-season rows, but **0/8 are prediction-ready** and every app join is explicitly `NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK`. It provides these exact current-season candidate IDs:
+The retained engine scope catalogue (`diagnostics/competition_season_scope_catalogue_2026-12-01.json`) independently lists 8 competition-season rows, but **0/8 are prediction-ready** and every app join is explicitly `NOT_JOINABLE_NO_APPROVED_APP_TO_ENGINE_COMPETITION_SEASON_CROSSWALK`. It provides these exact current-season candidate IDs:
 - Premier League: `eng-pl` / `eng-pl:2026-27`
 - La Liga: `es-laliga` / `es-laliga:2026-27`
 - Serie A: `it-serie-a` / `it-serie-a:2026-27`
