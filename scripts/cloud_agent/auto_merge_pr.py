@@ -1,19 +1,30 @@
 """Merge only a cloud-agent PR whose exact test-only patch passed PR checks."""
 from __future__ import annotations
-import json, os, re, sys, time, urllib.error, urllib.request
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
 
 API = "https://api.github.com"
-REPOS = {"app": "OpenFooty-Data-Engine/football-prediction-app",
-         "engine": "OpenFooty-Data-Engine/OpenFooty-Data-Engine"}
+REPOS = {
+    "app": "OpenFooty-Data-Engine/football-prediction-app",
+    "engine": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
+}
 MAX_WAIT_SECONDS = 1200
 POLL_SECONDS = 15
 
 def request(token: str, method: str, url: str, body=None):
     data = None if body is None else json.dumps(body).encode("utf-8")
     req = urllib.request.Request(url, data=data, method=method, headers={
-        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json",
-        "User-Agent": "OpenFooty-Bounded-Agent"})
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+        "User-Agent": "OpenFooty-Bounded-Agent",
+    })
     try:
         with urllib.request.urlopen(req, timeout=45) as response:
             raw = response.read()
@@ -29,13 +40,18 @@ def safe_path(path: str) -> bool:
     if any(part in {"", ".", ".."} for part in path.split("/")):
         return False
     low = path.lower()
-    denied = (".github/", "scripts/cloud_agent/", "tvd.py", "engine.py", "app.py",
+    denied = (
+        ".github/", "scripts/cloud_agent/", "tvd.py", "engine.py", "app.py",
         "requirements", "pyproject.toml", "setup.py", "lock", "secret", "credential",
         "migration", "database", "provider", "adapter", "collector", "collection",
         "prediction", "model", "scoring", "ledger", "workflow", "config/", "data/",
-        "diagnostics/", "reports/")
-    return (not any(token in low for token in denied) and path.endswith(".py")
-        and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\\.py", path)) is not None)
+        "diagnostics/", "reports/",
+    )
+    return (
+        not any(token in low for token in denied)
+        and path.endswith(".py")
+        and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path) is not None)
+    )
 
 def main():
     token = os.environ.get("GH_AGENT_TOKEN", "").strip()
@@ -43,23 +59,28 @@ def main():
     repo = REPOS.get(key)
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     pr_number = os.environ.get("PR_NUMBER", "")
-    targets = [x.strip() for x in re.split(r"[,\\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
+    targets = [x.strip() for x in re.split(r"[,\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
     if not token or not repo or not run_id.isdigit() or not pr_number.isdigit():
         raise SystemExit("Missing or invalid merge authorization metadata")
     if not targets or len(targets) > 5 or len(set(targets)) != len(targets) or not all(safe_path(x) for x in targets):
         raise SystemExit("Target list is outside the test-only allowlist")
+
     pr_url = f"{API}/repos/{repo}/pulls/{pr_number}"
     pr = request(token, "GET", pr_url)
     expected_branch = f"agent/cloud-{run_id}"
-    if (pr.get("state") != "open" or pr.get("draft") is True
+    if (
+        pr.get("state") != "open"
+        or pr.get("draft") is True
         or pr.get("base", {}).get("ref") != "main"
         or pr.get("head", {}).get("ref") != expected_branch
         or pr.get("body", "").find(f"Workflow run: {run_id}") < 0
-        or not pr.get("title", "").startswith("Cloud agent proposal:")):
+        or not pr.get("title", "").startswith("Cloud agent proposal:")
+    ):
         raise RuntimeError("PR identity or provenance did not match this successful agent run")
     sha = pr.get("head", {}).get("sha", "")
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise RuntimeError("PR head SHA is invalid")
+
     files = request(token, "GET", f"{API}/repos/{repo}/pulls/{pr_number}/files?per_page=100")
     changed = {item.get("filename") for item in files}
     if changed != set(targets) or len(files) != len(targets):
@@ -77,11 +98,15 @@ def main():
         status_rows = statuses if isinstance(statuses, list) else []
         if any(row.get("state") in {"failure", "error"} for row in status_rows):
             raise RuntimeError("A commit status failed; PR left open")
-        if checks and all(row.get("status") == "completed" and row.get("conclusion") == "success"
-                          for row in checks) and all(row.get("state") == "success" for row in status_rows):
+        if checks and all(
+            row.get("status") == "completed" and row.get("conclusion") == "success"
+            for row in checks
+        ) and all(row.get("state") == "success" for row in status_rows):
             break
-        if any(row.get("status") == "completed" and row.get("conclusion") not in {"success", None}
-               for row in checks):
+        if any(
+            row.get("status") == "completed" and row.get("conclusion") not in {"success", None}
+            for row in checks
+        ):
             raise RuntimeError("A PR check failed or was cancelled; PR left open")
         if time.monotonic() >= deadline:
             raise RuntimeError("PR checks did not all complete successfully within 20 minutes; PR left open")
@@ -94,8 +119,11 @@ def main():
     files_again = request(token, "GET", f"{API}/repos/{repo}/pulls/{pr_number}/files?per_page=100")
     if {item.get("filename") for item in files_again} != set(targets) or len(files_again) != len(targets):
         raise RuntimeError("PR changed-file list changed during validation")
-    result = request(token, "PUT", f"{API}/repos/{repo}/pulls/{pr_number}/merge",
-                     {"sha": sha, "merge_method": "squash"})
+
+    result = request(
+        token, "PUT", f"{API}/repos/{repo}/pulls/{pr_number}/merge",
+        {"sha": sha, "merge_method": "squash"},
+    )
     if result.get("merged") is not True:
         raise RuntimeError("GitHub did not confirm the automatic merge")
     print(f"Automatically merged validated test-only PR #{pr_number} at {result.get('sha')}.")

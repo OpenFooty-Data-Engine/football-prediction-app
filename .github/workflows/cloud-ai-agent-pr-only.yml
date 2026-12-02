@@ -33,33 +33,33 @@ concurrency:
 
 jobs:
   propose-and-test:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && startsWith(github.event.comment.body, '/cloud-agent run ')) }}
+    if: \${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && startsWith(github.event.comment.body, '/cloud-agent run ')) }}
     name: Propose, validate, check and conditionally merge a bounded PR
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Validate workflow dispatch or owner command
-        id: request
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_PATH: ${{ github.event_path }}
-          DISPATCH_TASK: ${{ inputs.task }}
-          DISPATCH_REPOSITORY: ${{ inputs.target_repository }}
-          DISPATCH_FILES: ${{ inputs.target_files }}
-        run: python -c "import runpy; runpy.run_path('football-prediction-app/scripts/cloud_agent/parse_trigger.py', run_name='__main__')"
-
       - name: Check out public prediction app
         uses: actions/checkout@v4
         with:
           path: football-prediction-app
           persist-credentials: false
 
+      - name: Validate workflow dispatch or owner command
+        id: request
+        env:
+          EVENT_NAME: \${{ github.event_name }}
+          EVENT_PATH: \${{ github.event_path }}
+          DISPATCH_TASK: \${{ inputs.task }}
+          DISPATCH_REPOSITORY: \${{ inputs.target_repository }}
+          DISPATCH_FILES: \${{ inputs.target_files }}
+        run: python football-prediction-app/scripts/cloud_agent/parse_trigger.py
+
       - name: Check out private data engine
         uses: actions/checkout@v4
         with:
           repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
           ref: main
-          token: ${{ secrets.GH_AGENT_TOKEN }}
+          token: \${{ secrets.GH_AGENT_TOKEN }}
           path: OpenFooty-Data-Engine
           persist-credentials: false
 
@@ -77,18 +77,18 @@ jobs:
 
       - name: Generate bounded patch proposal
         env:
-          AGENT_TASK: ${{ steps.request.outputs.task }}
-          TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
-          AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PATCH_PATH: ${{ github.workspace }}/agent-patch.json
+          AGENT_TASK: \${{ steps.request.outputs.task }}
+          TARGET_REPOSITORY: \${{ steps.request.outputs.target_repository }}
+          AGENT_TARGET_FILES: \${{ steps.request.outputs.target_files }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PATCH_PATH: \${{ github.workspace }}/agent-patch.json
         run: python football-prediction-app/scripts/cloud_agent/patch_agent.py
 
       - name: Apply only exact approved target paths
         env:
-          TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
-          AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
+          TARGET_REPOSITORY: \${{ steps.request.outputs.target_repository }}
+          AGENT_TARGET_FILES: \${{ steps.request.outputs.target_files }}
         run: python football-prediction-app/scripts/cloud_agent/apply_patch.py
 
       - name: Install fixed app test dependencies
@@ -105,13 +105,13 @@ jobs:
 
       - name: Run fixed offline test profile
         env:
-          TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
+          TARGET_REPOSITORY: \${{ steps.request.outputs.target_repository }}
         run: python football-prediction-app/scripts/cloud_agent/run_tests.py
 
       - name: Retain proposed patch and validation manifest
         uses: actions/upload-artifact@v4
         with:
-          name: cloud-agent-patch-${{ github.run_id }}
+          name: cloud-agent-patch-\${{ github.run_id }}
           path: agent-patch.json
           if-no-files-found: error
           retention-days: 30
@@ -119,17 +119,17 @@ jobs:
       - name: Create non-draft, bounded pull request
         id: publish
         env:
-          GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
-          TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
-          AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
+          GH_AGENT_TOKEN: \${{ secrets.GH_AGENT_TOKEN }}
+          TARGET_REPOSITORY: \${{ steps.request.outputs.target_repository }}
+          AGENT_TARGET_FILES: \${{ steps.request.outputs.target_files }}
+          GITHUB_RUN_ID: \${{ github.run_id }}
         run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
 
       - name: Wait for all PR checks and merge only the exact tested patch
         env:
-          GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
-          TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
-          AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          PR_NUMBER: ${{ steps.publish.outputs.pr_number }}
+          GH_AGENT_TOKEN: \${{ secrets.GH_AGENT_TOKEN }}
+          TARGET_REPOSITORY: \${{ steps.request.outputs.target_repository }}
+          AGENT_TARGET_FILES: \${{ steps.request.outputs.target_files }}
+          GITHUB_RUN_ID: \${{ github.run_id }}
+          PR_NUMBER: \${{ steps.publish.outputs.pr_number }}
         run: python football-prediction-app/scripts/cloud_agent/auto_merge_pr.py

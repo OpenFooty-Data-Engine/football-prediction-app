@@ -1,11 +1,16 @@
 """Validate manual inputs or a tightly allowlisted owner PR-comment command."""
 from __future__ import annotations
-import json, os, re, sys
+import json
+import os
+import re
+import sys
 from pathlib import Path
 
 OWNER = "jacksonader003-ship-it"
-TASK = ("Strengthen deterministic offline regression coverage for the selected "
-        "coordination invariant. Preserve all existing assertions and fail-closed behavior.")
+TASK = (
+    "Strengthen deterministic offline regression coverage for the selected "
+    "coordination invariant. Preserve all existing assertions and fail-closed behavior."
+)
 MAX_TARGETS = 5
 
 def safe_target(path: str) -> bool:
@@ -14,22 +19,26 @@ def safe_target(path: str) -> bool:
     if any(part in {"", ".", ".."} for part in path.split("/")):
         return False
     low = path.lower()
-    forbidden = (".github/", "scripts/cloud_agent/", "tvd.py", "engine.py", "app.py",
+    forbidden = (
+        ".github/", "scripts/cloud_agent/", "tvd.py", "engine.py", "app.py",
         "requirements", "pyproject.toml", "setup.py", "lock", "secret", "credential",
         "migration", "database", "provider", "adapter", "collector", "collection",
         "prediction", "model", "scoring", "ledger", "workflow", "config/", "data/",
-        "diagnostics/", "reports/")
-    return (not any(token in low for token in forbidden)
+        "diagnostics/", "reports/",
+    )
+    return (
+        not any(token in low for token in forbidden)
         and path.endswith(".py")
-        and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\\.py", path)) is not None)
+        and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path) is not None)
+    )
 
 def emit(values: dict[str, str]) -> None:
     output = Path(os.environ["GITHUB_OUTPUT"])
     with output.open("a", encoding="utf-8") as stream:
         for key, value in values.items():
-            if "\\n" in value or "\\r" in value:
+            if "\n" in value or "\r" in value:
                 raise ValueError("Multiline workflow outputs are not permitted")
-            stream.write(f"{key}={value}\\n")
+            stream.write(f"{key}={value}\n")
 
 def main() -> int:
     if os.environ.get("EVENT_NAME") == "workflow_dispatch":
@@ -52,7 +61,7 @@ def main() -> int:
         task = TASK
     if not task or len(task) > 1800 or repo not in {"app", "engine"}:
         raise ValueError("Task or target repository is invalid")
-    targets = [part.strip() for part in re.split(r"[,\\n]+", raw) if part.strip()]
+    targets = [part.strip() for part in re.split(r"[,\n]+", raw) if part.strip()]
     if not targets or len(targets) > MAX_TARGETS or len(set(targets)) != len(targets):
         raise ValueError("Supply one to five unique target files")
     if not all(safe_target(path) for path in targets):
