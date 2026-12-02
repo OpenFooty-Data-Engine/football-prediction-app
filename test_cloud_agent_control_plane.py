@@ -15,6 +15,19 @@ parser = load_script("cloud_agent_parse_trigger", "scripts/cloud_agent/parse_tri
 merge = load_script("cloud_agent_auto_merge", "scripts/cloud_agent/auto_merge_pr.py")
 
 class CloudAgentControlPlaneTests(unittest.TestCase):
+    def test_comment_author_identity_is_used_instead_of_app_sender(self):
+        event = {
+            "sender": {"login": "chatgpt-codex-connector[bot]"},
+            "comment": {"user": {"login": parser.OWNER}},
+        }
+        self.assertTrue(parser.is_owner_comment(event))
+        event["comment"]["user"]["login"] = "untrusted-user"
+        self.assertFalse(parser.is_owner_comment(event))
+
+    def test_manual_dispatch_still_uses_event_sender_identity(self):
+        self.assertTrue(parser.is_owner_dispatch({"sender": {"login": parser.OWNER}}))
+        self.assertFalse(parser.is_owner_dispatch({"sender": {"login": "untrusted-user"}}))
+
     def test_owner_command_accepts_only_fixed_command_shape(self):
         self.assertEqual(parser.parse_owner_command("/cloud-agent run app test_sample.py"),
                          ("app", "test_sample.py"))
