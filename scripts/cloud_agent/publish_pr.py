@@ -54,6 +54,15 @@ def main():
     pr=request(token,"POST",f"{API}/repos/{full}/pulls",{"title":title,"head":branch,"base":"main","body":body,"draft":False,"maintainer_can_modify":False})
     if not pr or not pr.get("html_url") or not pr.get("number"): raise SystemExit("GitHub did not confirm PR creation")
     with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as stream: stream.write(f"pr_number={pr['number']}\n")
+    if requires_owner_signoff(targets):
+        sha=pr.get("head",{}).get("sha","")
+        if not re.fullmatch(r"[0-9a-f]{40}",sha): raise SystemExit("PR head SHA unavailable for owner sign-off request")
+        command=("/cloud-agent signoff merge "+sha if key=="app" else "/cloud-agent signoff merge engine "+str(pr["number"])+" "+sha)
+        if key=="app": location="Post this exact command on this PR after reviewing its diff and confirming all checks."
+        else: location="Post this exact command on any PR conversation in the public football-prediction-app repository after reviewing this engine PR and confirming all checks."
+        comment="Owner sign-off required before merge. "+location+"\n\n    "+command+"\n\nThis approval is bound to head SHA "+sha+"; any new commit invalidates it."
+        url=API+"/repos/"+full+"/issues/"+str(pr["number"])+"/comments"
+        request(token,"POST",url,{"body":comment})
     print("Pull request created:",pr["html_url"])
 if __name__=="__main__":
     try: main()
