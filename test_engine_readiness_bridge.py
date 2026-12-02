@@ -245,7 +245,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
                 "engine_season_id": engine_season,
                 "decision_status": status,
                 "evidence_refs": ["review:fixture-scope-001"],
-                "reviewer_ids": ["reviewer-one", "reviewer-two"] if status == "approved" else [],
+                "reviewer_ids": ["github:jacksonader003-ship-it"] if status == "approved" else [],
                 "reviewed_at_utc": NOW if status == "approved" else None,
             }],
         }
@@ -337,16 +337,21 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             )
 
 
-    def test_approved_crosswalk_requires_two_distinct_reviewers(self):
+    def test_approved_crosswalk_accepts_single_authenticated_project_owner(self):
         value = self.crosswalk()
-        value["mappings"][0]["reviewer_ids"] = ["reviewer-one"]
-        with self.assertRaisesRegex(ValueError, "two distinct reviewer identities"):
+        value["mappings"][0]["reviewer_ids"] = ["github:jacksonader003-ship-it"]
+        self.assertEqual(len(validate_app_engine_crosswalk(value, catalogue())), 1)
+
+    def test_approved_crosswalk_rejects_non_owner_reviewer(self):
+        value = self.crosswalk()
+        value["mappings"][0]["reviewer_ids"] = ["github:someone-else"]
+        with self.assertRaisesRegex(ValueError, "authenticated project owner"):
             validate_app_engine_crosswalk(value, catalogue())
 
-    def test_duplicate_crosswalk_reviewer_identity_is_rejected(self):
+    def test_approved_crosswalk_rejects_multiple_reviewer_identities(self):
         value = self.crosswalk()
-        value["mappings"][0]["reviewer_ids"] = ["reviewer-one", " reviewer-one "]
-        with self.assertRaisesRegex(ValueError, "two distinct reviewer identities"):
+        value["mappings"][0]["reviewer_ids"] = ["github:jacksonader003-ship-it", "github:someone-else"]
+        with self.assertRaisesRegex(ValueError, "authenticated project owner"):
             validate_app_engine_crosswalk(value, catalogue())
 
     def test_pending_crosswalk_cannot_carry_approval_metadata(self):

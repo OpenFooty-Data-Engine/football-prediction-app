@@ -15,6 +15,7 @@ from openfooty_v2_contract import (
 )
 
 BRIDGE_VERSION = "openfooty-app-team-identity-bridge-v1"
+PROJECT_OWNER_REVIEWER_ID = "github:jacksonader003-ship-it"
 APP_TEAM_NAMESPACE = "football_teams.team_id"
 ENGINE_TEAM_NAMESPACE = "openfooty-canonical-uuid-v1"
 
@@ -95,12 +96,11 @@ def validate_openfooty_identity_bridge(registry: Mapping[str, Any]) -> dict[str,
         else:
             if (
                 not isinstance(reviewer_ids, list)
-                or len(reviewer_ids) < 2
-                or any(not isinstance(reviewer, str) or not reviewer.strip() for reviewer in reviewer_ids)
-                or len({reviewer.strip() for reviewer in reviewer_ids}) != len(reviewer_ids)
+                or len(reviewer_ids) != 1
+                or reviewer_ids[0] != PROJECT_OWNER_REVIEWER_ID
             ):
                 raise OpenFootyIdentityBridgeError(
-                    f"{context} approved/disputed/retired mappings require two distinct reviewers"
+                    f"{context} approved/disputed/retired mappings require the authenticated project owner"
                 )
             _utc(reviewed_at, context, "reviewed_at_utc")
         canonical_key = (canonical_id, competition_id, season_id)

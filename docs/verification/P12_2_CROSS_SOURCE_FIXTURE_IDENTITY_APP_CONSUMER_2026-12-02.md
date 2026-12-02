@@ -9,7 +9,7 @@ The selected v2 response still binds to its own `source_identity.source_id` and 
 ## Exact binding requirements
 - SoS target `source_id`, `source_record_id`, `record_hash`, source competition/season IDs and explicit UTC kickoff match one registry source record exactly.
 - Selected v2 `source_identity` source ID and fixture ID and selected UTC kickoff match the other registry source record exactly.
-- Registry approval requires two different source namespaces, exact UTC kickoff equality, evidence references, two distinct reviewers, review timestamp and canonical fixture UUID.
+- Registry approval requires two different source namespaces, exact UTC kickoff equality, evidence references, the authenticated project owner (`github:jacksonader003-ship-it`), review timestamp and canonical fixture UUID.
 - Canonical fixture UUID, competition, season and ordered home/away canonical team UUIDs must exactly match the selected fixture.
 - Candidate, blocked, stale/missing registry, duplicate, hash mismatch, source mismatch or tuple mismatch remains ineligible.
 
@@ -19,7 +19,7 @@ This consumer only validates. It performs no provider collection, writes, canoni
 
 ## Review-control alignment
 
-The app requires two distinct reviewer identities for any approved canonical fixture link, matching the engine contract and the project's two-person canonical identity review control. One reviewer or duplicate reviewer identities remain invalid. The app does not create approvals.
+The app requires the authenticated project owner (`github:jacksonader003-ship-it`) for any approved canonical fixture link, matching the engine contract and the project's single project-owner canonical identity review control. Missing, additional, or non-owner reviewer identities remain invalid. The app does not create approvals.
 
 
 ## Bundle transport integration

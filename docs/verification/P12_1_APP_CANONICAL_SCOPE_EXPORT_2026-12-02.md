@@ -4,7 +4,7 @@ The app now has a read-only export utility for the exact rows in `football_leagu
 
 The first SQL statement is `SET TRANSACTION READ ONLY`. The module performs no schema creation, DDL/DML, provider request, mapping mutation or approval. It preserves exact stored IDs, including provider-shaped values such as `sportmonks:<id>`.
 
-The current legacy approval audit stores approval reason and timestamp but no reviewer identity. An audit row therefore cannot prove the project's two-person review requirement. The export marks these rows `AUDIT_PRESENT_REVIEWER_IDENTITY_NOT_RECORDED` and always sets `two_person_review_verified=false`. Multiple audit rows are not assumed to represent different reviewers.
+The current legacy approval audit stores approval reason and timestamp but no reviewer identity. An audit row therefore cannot prove the project's single project-owner review requirement. The export marks these rows `AUDIT_PRESENT_REVIEWER_IDENTITY_NOT_RECORDED` and always sets `owner_review_verified=false`. Multiple audit rows are not assumed to represent different reviewers.
 
 Run with a CockroachDB connection:
 ```bash

@@ -30,7 +30,7 @@ def mapping(canonical_id, app_id, **changes):
         "evidence_refs": ["review:evidence-1"],
         "created_at_utc": NOW,
         "created_by": "test",
-        "reviewer_ids": ["reviewer-one", "reviewer-two"],
+        "reviewer_ids": ["github:jacksonader003-ship-it"],
         "reviewed_at_utc": NOW,
     }
     return {**row, **changes}
@@ -132,16 +132,21 @@ class OpenFootyAppIdentityBridgeTests(unittest.TestCase):
         self.assertEqual(result["approved_mapping_count"], 0)
 
 
-    def test_approved_mapping_requires_two_distinct_reviewers(self):
+    def test_single_authenticated_project_owner_approval_is_accepted(self):
         bridge = registry()
-        bridge["mappings"][0]["reviewer_ids"] = ["reviewer-one"]
-        with self.assertRaises(OpenFootyIdentityBridgeError):
+        bridge["mappings"][0]["reviewer_ids"] = ["github:jacksonader003-ship-it"]
+        self.assertTrue(validate_openfooty_identity_bridge(bridge)["valid"])
+
+    def test_non_owner_approval_is_rejected(self):
+        bridge = registry()
+        bridge["mappings"][0]["reviewer_ids"] = ["github:someone-else"]
+        with self.assertRaisesRegex(OpenFootyIdentityBridgeError, "authenticated project owner"):
             validate_openfooty_identity_bridge(bridge)
 
-    def test_duplicate_approved_mapping_reviewer_is_rejected(self):
+    def test_multiple_reviewer_ids_are_rejected(self):
         bridge = registry()
-        bridge["mappings"][0]["reviewer_ids"] = ["reviewer-one", " reviewer-one "]
-        with self.assertRaisesRegex(OpenFootyIdentityBridgeError, "two distinct reviewers"):
+        bridge["mappings"][0]["reviewer_ids"] = ["github:jacksonader003-ship-it", "github:someone-else"]
+        with self.assertRaisesRegex(OpenFootyIdentityBridgeError, "authenticated project owner"):
             validate_openfooty_identity_bridge(bridge)
 
     def test_candidate_mapping_cannot_carry_review_metadata(self):

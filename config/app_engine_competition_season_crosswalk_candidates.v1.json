@@ -175,7 +175,7 @@
     }
   ],
   "review_requirements": [
-    "No candidate is approved. Two distinct reviewer identities and retained evidence are required for approval.",
+    "No candidate is approved. One authenticated project-owner identity (`github:jacksonader003-ship-it`) and retained evidence are required for approval.",
     "The three legacy API-Football league audit rows have no reviewer identity fields and only cover competition-level API-Football-to-Sportmonks links.",
     "No season link has an approval audit.",
     "Sportmonks self-links and OpenScores links are not treated as approvals.",

@@ -44,7 +44,7 @@ The export contains only three legacy approval-audit rows:
 - API-Football league `140` → app repository league `sportmonks:564`
 - API-Football league `135` → app repository league `sportmonks:384`
 
-Each audit reason explicitly says competition-only. The audit table contains no reviewer identity, so none proves two-person review. There are **zero season approval-audit rows**. Sportmonks self-links and OpenScores links also have no approval audit.
+Each audit reason explicitly says competition-only. The audit table contains no reviewer identity, so none proves a project-owner review. There are **zero season approval-audit rows**. Sportmonks self-links and OpenScores links also have no approval audit.
 
 Consequently:
 - 3 competition mappings and 3 season mappings remain candidates only.
@@ -54,11 +54,11 @@ Consequently:
 
 ## Next gate
 
-Two distinct reviewers must review each candidate with retained evidence before an approved mapping is added to `config/app_engine_competition_season_crosswalk.v1.json`. Until then, standings and SoS feature scope remains unverified and ineligible.
+The authenticated project owner (`github:jacksonader003-ship-it`) must review each candidate with retained evidence before an approved mapping is added to `config/app_engine_competition_season_crosswalk.v1.json`. Until then, standings and SoS feature scope remains unverified and ineligible.
 
 
-## Two-person approval enforcement
+## Single project-owner approval enforcement
 
-The app-to-engine crosswalk validator now rejects an `approved` mapping unless it contains evidence references, two distinct non-empty `reviewer_ids`, and an explicit UTC review timestamp. Pending or blocked rows cannot carry approval metadata. The crosswalk Git-blob pin has been refreshed after adding this policy. The app team identity bridge applies the same two-person requirement to approved engine-to-app team mappings.
+The app-to-engine crosswalk validator now rejects an `approved` mapping unless it contains evidence references, exactly one authenticated project-owner `reviewer_ids` entry (`github:jacksonader003-ship-it`), and an explicit UTC review timestamp. Pending or blocked rows cannot carry approval metadata. The crosswalk Git-blob pin has been refreshed after adding this policy. The app team identity bridge applies the same single project-owner approval requirement to approved engine-to-app team mappings.
 
 The candidate queue and the approved crosswalk remain separate. No reviewer IDs have been supplied, so no mapping has been promoted.

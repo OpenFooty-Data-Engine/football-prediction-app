@@ -71,7 +71,7 @@ def build_app_canonical_scope_export(connection, *, generated_at_utc: str) -> di
             "NO_APPROVAL_AUDIT" if count == 0
             else "AUDIT_PRESENT_REVIEWER_IDENTITY_NOT_RECORDED"
         )
-        row["two_person_review_verified"] = False
+        row["owner_review_verified"] = False
     return {
         "schema_version": EXPORT_VERSION,
         "generated_at_utc": generated_at_utc,
@@ -81,7 +81,7 @@ def build_app_canonical_scope_export(connection, *, generated_at_utc: str) -> di
         "leagues": leagues, "seasons": seasons, "provider_entity_links": links, "approval_audit": approval_audit,
         "limitations": [
             "IDs are preserved exactly as stored; provider-shaped IDs are not renamed as app-owned canonical IDs.",
-            "Legacy approval audit rows do not record reviewer identities and cannot prove two-person review.",
+            "Legacy approval audit rows do not record reviewer identities and cannot prove single project-owner review.",
             "No app-to-engine competition or season crosswalk is inferred or approved.",
             "Names, season labels, date ranges and neighbouring seasons are not identity join keys.",
         ],

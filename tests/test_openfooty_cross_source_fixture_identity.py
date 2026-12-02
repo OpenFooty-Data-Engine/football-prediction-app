@@ -44,7 +44,7 @@ def registry(status="approved", decision="EXACT_UTC_MATCH"):
             "identity_status": status,
             "canonical_fixture_id": FIXTURE if status == "approved" else None,
             "evidence_refs": ["artifact:11footy", "artifact:openfootball"] if status == "approved" else [],
-            "reviewer_ids": ["reviewer-one", "reviewer-two"] if status == "approved" else None,
+            "reviewer_ids": ["github:jacksonader003-ship-it"] if status == "approved" else None,
             "reviewed_at_utc": "2026-12-02T11:00:00Z" if status == "approved" else None,
         }],
     }
@@ -144,15 +144,15 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "duplicate source fixture"):
             validate_cross_source_fixture_identity_registry(value)
 
-    def test_approved_link_requires_two_distinct_reviewers(self):
+    def test_approved_link_rejects_non_owner_reviewer(self):
         value = registry()
-        value["links"][0]["reviewer_ids"] = ["reviewer-one"]
-        with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
+        value["links"][0]["reviewer_ids"] = ["github:someone-else"]
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "authenticated project owner"):
             validate_cross_source_fixture_identity_registry(value)
 
-    def test_duplicate_reviewer_identity_is_rejected(self):
+    def test_multiple_reviewer_identities_are_rejected(self):
         value = registry()
-        value["links"][0]["reviewer_ids"] = ["reviewer-one", " reviewer-one "]
+        value["links"][0]["reviewer_ids"] = ["github:jacksonader003-ship-it", "github:someone-else"]
         with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
             validate_cross_source_fixture_identity_registry(value)
 
