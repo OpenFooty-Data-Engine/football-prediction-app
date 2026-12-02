@@ -24,7 +24,7 @@ def safe_path(repo: str, raw: str) -> str:
     if not (path.endswith(".py") or path.endswith(".md")):
         raise ValueError("Only Python and Markdown targets are allowed")
     if not (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path)
-            or path.startswith("docs/")):
+            ):
         raise ValueError("Target must be a test or documentation file")
     if repo not in REPO_NAMES:
         raise ValueError("Unknown repository")
@@ -106,7 +106,7 @@ def call_model(account: str, token: str, task: str, repo: str, targets: list[str
         "fences. Never change workflows, credentials, dependencies, configuration, "
         "collection/provider adapters, database code, prediction/scoring logic, TVD, "
         "model weights, ledgers, fixture data, reports, or generated datasets. Only "
-        "work on supplied test/documentation targets. Tests must be deterministic, "
+        "work on supplied test files. Tests must be deterministic, "
         "offline, and must not dispatch collection, predictions, training, network "
         "requests, or mutate real data. Never weaken/delete assertions to obtain a pass. "
         "Preserve separate repository responsibilities, two-season scope, no artificial "
