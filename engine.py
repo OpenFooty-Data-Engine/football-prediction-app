@@ -194,6 +194,8 @@ def _kickoff_timezone_status(value, *, explicit_epoch=False) -> str:
     if value in (None, ""):
         return "missing"
     if explicit_epoch:
+        if isinstance(value, bool):
+            return "invalid"
         try:
             number = float(value)
             return "verified_epoch" if isfinite(number) and number > 0 else "invalid"
