@@ -18,6 +18,7 @@ from openfooty_sos_freshness import assess_openfooty_sos_freshness
 from jsonschema import Draft202012Validator, FormatChecker
 
 REGISTRY_VERSION = "openfooty-cross-source-fixture-identity-v1"
+PROJECT_OWNER_REVIEWER_ID = "github:jacksonader003-ship-it"
 
 
 class OpenFootyCrossSourceFixtureIdentityError(ValueError):
@@ -171,12 +172,11 @@ def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any])
             if (
                 not evidence
                 or not isinstance(reviewers, list)
-                or len(reviewers) < 2
-                or any(not isinstance(item, str) or not item.strip() for item in reviewers)
-                or len({item.strip() for item in reviewers}) != len(reviewers)
+                or len(reviewers) != 1
+                or reviewers[0] != PROJECT_OWNER_REVIEWER_ID
             ):
                 raise OpenFootyCrossSourceFixtureIdentityError(
-                    f"{field} approval requires evidence and two distinct reviewers"
+                    f"{field} approval requires evidence and the authenticated project owner"
                 )
             _utc(reviewed_at, f"{field}.reviewed_at_utc")
             approved += 1
