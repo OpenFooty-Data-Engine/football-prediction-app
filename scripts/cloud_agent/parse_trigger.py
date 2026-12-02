@@ -7,28 +7,30 @@ from access_policy import parse_targets as parse_targets_for_mode, safe_target a
 OWNER="jacksonader003-ship-it"
 TASK=("Strengthen deterministic offline regression coverage for the selected coordination invariant. "
       "Preserve all existing assertions and fail-closed behavior.")
+RUNNER_LABELS={"github":"ubuntu-latest","blacksmith":"blacksmith-2vcpu-ubuntu-2604"}
+
 def parse_request_command(body):
     value=body.strip()
-    m=re.fullmatch(r"/cloud-agent run (app|engine) ([A-Za-z0-9_./,-]+)",value)
-    if m: return "test_only",m.group(1),m.group(2),TASK
-    m=re.fullmatch(r"/cloud-agent project (app|engine) ([A-Za-z0-9_./,-]+) :: (.{1,1800})",value,re.DOTALL)
-    if m: return "project",m.group(1),m.group(2),m.group(3)
+    m=re.fullmatch(r"/cloud-agent run (app|engine)(?: --runner (github|blacksmith))? ([A-Za-z0-9_./,-]+)",value)
+    if m: return "test_only",m.group(1),m.group(3),TASK,(m.group(2) or "github")
+    m=re.fullmatch(r"/cloud-agent project (app|engine)(?: --runner (github|blacksmith))? ([A-Za-z0-9_./,-]+) :: (.{1,1800})",value,re.DOTALL)
+    if m: return "project",m.group(1),m.group(3),m.group(4),(m.group(2) or "github")
     raise ValueError("Invalid cloud-agent command syntax")
+
 # Backward-compatible helpers used by the original control-plane tests.
 def parse_owner_command(body):
-    mode,repo,raw,task=parse_request_command(body)
+    mode,repo,raw,task,runner=parse_request_command(body)
     if mode!="test_only": raise ValueError("Project commands use parse_request_command")
     return repo,raw
+
 def parse_targets(raw,mode="test_only"):
     return parse_targets_for_mode(raw,mode)
+
 def safe_target(path):
     return safe_target_for_mode("test_only",path)
-def is_owner_comment(event):
-    """Authorize the GitHub account that authored the PR comment.
 
-    GitHub App attribution may differ from the event sender metadata; the
-    comment's user is the principal whose command is being authorized.
-    """
+def is_owner_comment(event):
+    """Authorize the GitHub account that authored the PR comment."""
     return event.get("comment", {}).get("user", {}).get("login") == OWNER
 
 def is_owner_dispatch(event):
@@ -38,8 +40,9 @@ def is_owner_dispatch(event):
 def emit(values):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:
         for k,v in values.items():
-            if "\n" in v or "\r" in v: raise ValueError("Multiline workflow outputs are not permitted")
+            if "\n" in str(v) or "\r" in str(v): raise ValueError("Multiline workflow outputs are not permitted")
             f.write(f"{k}={v}\n")
+
 def main():
     if os.environ.get("EVENT_NAME")=="workflow_dispatch":
         event=json.loads(Path(os.environ["EVENT_PATH"]).read_text(encoding="utf-8"))
@@ -49,16 +52,21 @@ def main():
         task=os.environ.get("DISPATCH_TASK","").strip()
         repo=os.environ.get("DISPATCH_REPOSITORY","").strip()
         raw=os.environ.get("DISPATCH_FILES","")
+        runner=os.environ.get("DISPATCH_RUNNER","github").strip()
     else:
         event=json.loads(Path(os.environ["EVENT_PATH"]).read_text(encoding="utf-8"))
         if event.get("repository",{}).get("full_name")!="OpenFooty-Data-Engine/football-prediction-app": raise ValueError("Unexpected repository")
         if not is_owner_comment(event): raise ValueError("Only repository owner may trigger agent")
         if not event.get("issue",{}).get("pull_request"): raise ValueError("Command must be posted on a PR")
-        mode,repo,raw,task=parse_request_command(event.get("comment",{}).get("body",""))
+        mode,repo,raw,task,runner=parse_request_command(event.get("comment",{}).get("body",""))
     if mode not in {"test_only","project"} or not task or len(task)>1800 or repo not in {"app","engine"}: raise ValueError("Invalid task/mode/repository")
+    if runner not in RUNNER_LABELS: raise ValueError("Runner must be github or blacksmith")
+    if runner=="blacksmith" and os.environ.get("BLACKSMITH_RUNNER_ENABLED","").strip().lower()!="true":
+        raise ValueError("Blacksmith runner is disabled. Verify the Blacksmith GitHub App is installed for this organization and repository, then set repository variable BLACKSMITH_RUNNER_ENABLED=true.")
     targets=parse_targets(raw,mode)
-    emit({"task":task,"target_repository":repo,"target_files":",".join(targets),"access_mode":mode})
-    print(f"Validated owner-authorized {mode} request for {repo}: {len(targets)} file(s).")
+    emit({"task":task,"target_repository":repo,"target_files":",".join(targets),
+          "access_mode":mode,"runner":runner,"runner_label":RUNNER_LABELS[runner],"has_command":"true"})
+    print(f"Validated owner-authorized {mode} request for {repo}: {len(targets)} file(s), runner={runner}.")
 if __name__=="__main__":
     try: main()
     except (OSError,ValueError,KeyError,json.JSONDecodeError) as exc:
