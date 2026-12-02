@@ -9,6 +9,13 @@ TASK=("Strengthen deterministic offline regression coverage for the selected coo
       "Preserve all existing assertions and fail-closed behavior.")
 RUNNER_LABELS={"github":"ubuntu-latest","blacksmith":"blacksmith-2vcpu-ubuntu-2604"}
 
+def resolve_runner_label(runner, blacksmith_enabled):
+    if runner not in RUNNER_LABELS:
+        raise ValueError("Runner must be github or blacksmith")
+    if runner=="blacksmith" and str(blacksmith_enabled).strip().lower()!="true":
+        raise ValueError("Blacksmith runner is disabled. Verify the Blacksmith GitHub App is installed for this organization and repository, then set repository variable BLACKSMITH_RUNNER_ENABLED=true.")
+    return RUNNER_LABELS[runner]
+
 def parse_request_command(body):
     value=body.strip()
     m=re.fullmatch(r"/cloud-agent run (app|engine)(?: --runner (github|blacksmith))? ([A-Za-z0-9_./,-]+)",value)
@@ -60,12 +67,10 @@ def main():
         if not event.get("issue",{}).get("pull_request"): raise ValueError("Command must be posted on a PR")
         mode,repo,raw,task,runner=parse_request_command(event.get("comment",{}).get("body",""))
     if mode not in {"test_only","project"} or not task or len(task)>1800 or repo not in {"app","engine"}: raise ValueError("Invalid task/mode/repository")
-    if runner not in RUNNER_LABELS: raise ValueError("Runner must be github or blacksmith")
-    if runner=="blacksmith" and os.environ.get("BLACKSMITH_RUNNER_ENABLED","").strip().lower()!="true":
-        raise ValueError("Blacksmith runner is disabled. Verify the Blacksmith GitHub App is installed for this organization and repository, then set repository variable BLACKSMITH_RUNNER_ENABLED=true.")
+    runner_label=resolve_runner_label(runner,os.environ.get("BLACKSMITH_RUNNER_ENABLED",""))
     targets=parse_targets(raw,mode)
     emit({"task":task,"target_repository":repo,"target_files":",".join(targets),
-          "access_mode":mode,"runner":runner,"runner_label":RUNNER_LABELS[runner],"has_command":"true"})
+          "access_mode":mode,"runner":runner,"runner_label":runner_label,"has_command":"true"})
     print(f"Validated owner-authorized {mode} request for {repo}: {len(targets)} file(s), runner={runner}.")
 if __name__=="__main__":
     try: main()
