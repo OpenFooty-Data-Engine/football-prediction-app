@@ -27,6 +27,18 @@ def _fixture_kickoff_utc(value: Any) -> datetime | None:
 
 
 
+
+def _api_football_fixture_id(value: Any) -> str | None:
+    """Normalize a positive provider-native numeric fixture ID without coercion."""
+    if isinstance(value, bool) or value is None:
+        return None
+    text = str(value).strip()
+    if not text.isdigit():
+        return None
+    normalized = str(int(text))
+    return normalized if int(normalized) > 0 else None
+
+
 def _non_negative_whole_score(value: Any) -> int | None:
     """Accept only finite, non-negative whole-number football scores."""
     if isinstance(value, bool) or value is None:
@@ -106,10 +118,27 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
     # window so invalid/non-final rows do not prematurely shorten the latest-ten
     # eligible history. Select the ten valid results before requesting statistics.
     fixtures = client.last_fixtures(team_id, season, last=20, league_id=league_id)
+    fixture_id_counts: dict[str, int] = {}
+    invalid_fixture_id_count = 0
+    for candidate in fixtures:
+        candidate_info = candidate.get("fixture") or {}
+        candidate_id = _api_football_fixture_id(candidate_info.get("id"))
+        if candidate_id is None:
+            invalid_fixture_id_count += 1
+        else:
+            fixture_id_counts[candidate_id] = fixture_id_counts.get(candidate_id, 0) + 1
+    duplicate_fixture_ids = sorted(
+        fixture_id for fixture_id, count in fixture_id_counts.items() if count > 1
+    )
+    duplicate_fixture_row_count = sum(fixture_id_counts[value] for value in duplicate_fixture_ids)
+
     matches = []
     invalid_score_fixture_ids: list[str] = []
     for fixture in fixtures:
         fixture_info = fixture.get("fixture") or {}
+        fixture_id = _api_football_fixture_id(fixture_info.get("id"))
+        if fixture_id is None or fixture_id in duplicate_fixture_ids:
+            continue
         # Provider-native history must have an explicit timezone. A naive or
         # malformed kickoff cannot be safely ordered into the latest-ten window.
         if _fixture_kickoff_utc(fixture_info.get("date")) is None:
@@ -139,7 +168,7 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
         opponent_goals = away_goals if is_home else home_goals
         opponent_id = opponent.get("id")
         match = {
-            "fixture_id": fixture_info.get("id"),
+            "fixture_id": int(fixture_id),
             "date": fixture_info.get("date"),
             "venue": "home" if is_home else "away",
             "opponent_id": opponent_id,
@@ -208,6 +237,9 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             "history_shortfall": max(0, 10 - len(recent)),
             "invalid_score_count": len(invalid_score_fixture_ids),
             "invalid_score_fixture_ids": invalid_score_fixture_ids,
+            "invalid_fixture_id_count": invalid_fixture_id_count,
+            "duplicate_fixture_ids": duplicate_fixture_ids,
+            "duplicate_fixture_row_count": duplicate_fixture_row_count,
             "goals_complete": len(recent) >= 5,
             "opponent_strength_matches": sum(m.get("opponent_strength") is not None for m in recent),
             "statistics_matches": sum(bool(m.get("statistics")) for m in recent),
