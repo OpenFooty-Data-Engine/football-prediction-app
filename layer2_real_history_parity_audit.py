@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import json
-from math import isfinite
 import os
 from datetime import datetime, timezone
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +57,7 @@ def _same_number(left: Any, right: Any) -> bool:
         return False
     return (
         isfinite(left_number)
-        and __import__("math").isfinite(right_number)
+        and isfinite(right_number)
         and abs(left_number - right_number) <= 1e-9
     )
 
