@@ -203,6 +203,25 @@ class ParserRunnerSelectionTests(unittest.TestCase):
         self.assertEqual((out["runner"], out["runner_label"]), ("github", "ubuntu-latest"))
         self.assertEqual((out["comment_id"], out["pr_number"]), ("42", "731"))
 
+    def polled_event(self, body, author=parser.OWNER):
+        pr = {"number": 731, "url": "https://api.github.com/repos/OpenFooty-Data-Engine/football-prediction-app/pulls/731"}
+        comment = {"id": 42, "body": body, "created_at": "2026-12-02T10:00:00Z", "user": {"login": author}}
+        return poller.synthetic_event(pr, comment)
+
+    def test_polled_event_passes_the_same_parser_and_allowlist(self):
+        out = self.run_parser(self.polled_event("/cloud-agent run app test_sample.py"),
+                              EVENT_NAME="issue_comment", BLACKSMITH_RUNNER_ENABLED="false")
+        self.assertEqual((out["target_files"], out["runner_label"]), ("test_sample.py", "ubuntu-latest"))
+        self.assertEqual((out["comment_id"], out["pr_number"]), ("42", "731"))
+
+    def test_polled_event_is_rechecked_by_the_parser(self):
+        for event in (self.polled_event("/cloud-agent run app test_sample.py", author="someone-else"),
+                      self.polled_event("/cloud-agent run app app.py"),
+                      self.polled_event("/cloud-agent run app ../secrets/test_x.py"),
+                      self.polled_event("/cloud-agent run app --runner blacksmith test_sample.py")):
+            with self.assertRaises(ValueError):
+                self.run_parser(event, EVENT_NAME="issue_comment", BLACKSMITH_RUNNER_ENABLED="false")
+
     def test_comment_command_can_select_blacksmith(self):
         out = self.run_parser(self.comment_event("/cloud-agent run app --runner blacksmith test_sample.py"),
                               EVENT_NAME="issue_comment", BLACKSMITH_RUNNER_ENABLED="true")

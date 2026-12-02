@@ -105,6 +105,22 @@ def api_page(token, url):
 def fetch_all(token, url):
     return paginate(lambda current: api_page(token, current), url)
 
+def synthetic_event(pr, comment):
+    """Shape a polled comment like an issue_comment event, copying real identity fields so
+    parse_trigger.py re-checks the author, PR linkage and command exactly as on the fast path."""
+    if not isinstance(pr.get("url"), str) or not pr["url"]:
+        raise RuntimeError("GitHub returned a pull request without its API URL")
+    return {
+        "repository": {"full_name": REPOSITORY},
+        "issue": {"number": pr["number"], "pull_request": {"url": pr["url"]}},
+        "comment": {
+            "id": comment["id"],
+            "body": comment["body"],
+            "user": {"login": (comment.get("user") or {}).get("login")},
+            "created_at": comment.get("created_at"),
+        },
+    }
+
 def emit(values):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
         for key, value in values.items():
@@ -137,17 +153,7 @@ def main():
         print("No unprocessed owner-authored cloud-agent command found.")
         return
     pr, comment = selected
-    event = {
-        "repository": {"full_name": REPOSITORY},
-        "issue": {"number": pr["number"], "pull_request": {"url": (pr.get("pull_request") or {}).get("url", "")}},
-        "comment": {
-            "id": comment["id"],
-            "body": comment["body"],
-            "user": {"login": OWNER},
-            "created_at": comment.get("created_at"),
-        },
-        "sender": {"login": OWNER},
-    }
+    event = synthetic_event(pr, comment)
     event_path = Path(os.environ.get("RUNNER_TEMP", ".")) / "cloud-agent-polled-event.json"
     event_path.write_text(json.dumps(event), encoding="utf-8")
     emit({"has_command": "true", "event_path": str(event_path),
