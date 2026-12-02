@@ -15,7 +15,10 @@ def safe_relative(path):
     if path.lower().startswith("scripts/cloud_agent/"): return False
     name=parts[-1]
     if any(x in name for x in (".env","secret","credential","token","private_key","id_rsa")): return False
-    if name in {"requirements.txt","requirements-dev.txt","pyproject.toml","setup.py","setup.cfg","poetry.lock","uv.lock","pipfile","pipfile.lock","environment.yml","environment.yaml"}: return False
+    if name.startswith("requirements") and name.endswith(".txt"): return False
+    if name in {"pyproject.toml","setup.py","setup.cfg","poetry.lock","uv.lock","pipfile","pipfile.lock",
+                "environment.yml","environment.yaml","package.json","package-lock.json","pnpm-lock.yaml",
+                "yarn.lock","cargo.toml","gemfile","gemfile.lock","go.mod","go.sum"}: return False
     if name.endswith((".pem",".key",".p12",".pfx",".sqlite",".db",".parquet",".csv")): return False
     suffix="."+name.rsplit(".",1)[-1] if "." in name else ""
     return suffix in EXTENSIONS
