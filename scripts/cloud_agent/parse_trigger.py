@@ -2,17 +2,27 @@
 from __future__ import annotations
 import json,os,re,sys
 from pathlib import Path
-from access_policy import parse_targets
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from access_policy import parse_targets as parse_targets_for_mode, safe_target as safe_target_for_mode
 OWNER="jacksonader003-ship-it"
 TASK=("Strengthen deterministic offline regression coverage for the selected coordination invariant. "
       "Preserve all existing assertions and fail-closed behavior.")
-def parse_owner_command(body):
+def parse_request_command(body):
     value=body.strip()
     m=re.fullmatch(r"/cloud-agent run (app|engine) ([A-Za-z0-9_./,-]+)",value)
     if m: return "test_only",m.group(1),m.group(2),TASK
     m=re.fullmatch(r"/cloud-agent project (app|engine) ([A-Za-z0-9_./,-]+) :: (.{1,1800})",value,re.DOTALL)
     if m: return "project",m.group(1),m.group(2),m.group(3)
     raise ValueError("Invalid cloud-agent command syntax")
+# Backward-compatible helpers used by the original control-plane tests.
+def parse_owner_command(body):
+    mode,repo,raw,task=parse_request_command(body)
+    if mode!="test_only": raise ValueError("Project commands use parse_request_command")
+    return repo,raw
+def parse_targets(raw,mode="test_only"):
+    return parse_targets_for_mode(raw,mode)
+def safe_target(path):
+    return safe_target_for_mode("test_only",path)
 def emit(values):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:
         for k,v in values.items():
@@ -32,7 +42,7 @@ def main():
         if event.get("repository",{}).get("full_name")!="OpenFooty-Data-Engine/football-prediction-app": raise ValueError("Unexpected repository")
         if event.get("sender",{}).get("login")!=OWNER: raise ValueError("Only repository owner may trigger agent")
         if not event.get("issue",{}).get("pull_request"): raise ValueError("Command must be posted on a PR")
-        mode,repo,raw,task=parse_owner_command(event.get("comment",{}).get("body",""))
+        mode,repo,raw,task=parse_request_command(event.get("comment",{}).get("body",""))
     if mode not in {"test_only","project"} or not task or len(task)>1800 or repo not in {"app","engine"}: raise ValueError("Invalid task/mode/repository")
     targets=parse_targets(raw,mode)
     emit({"task":task,"target_repository":repo,"target_files":",".join(targets),"access_mode":mode})
