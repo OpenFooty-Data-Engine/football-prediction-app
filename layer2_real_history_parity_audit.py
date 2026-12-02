@@ -13,20 +13,33 @@ from sportmonks_layer2 import collect_repository_team_profiles
 
 
 def _id(value: Any) -> str:
-    text = str(value or "").strip()
-    return text.split(":", 1)[-1]
+    """Preserve the complete identifier, including its source namespace."""
+    return str(value or "").strip()
 
 
 def _date(value: Any) -> str | None:
-    if not value:
+    """Normalize only explicitly timezone-aware timestamps."""
+    if value is None or value == "":
         return None
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
         return parsed.astimezone(timezone.utc).isoformat()
     except (TypeError, ValueError):
-        return str(value)
+        return None
+
+
+def _timestamp_evidence(value: Any) -> dict[str, Any]:
+    raw = None if value is None else str(value)
+    normalized = _date(value)
+    return {
+        "raw": raw,
+        "timezone_status": "verified_aware" if normalized else (
+            "missing" if raw is None else "timezone_unverified_or_invalid"
+        ),
+        "normalized_utc": normalized,
+    }
 
 
 def _same_number(left: Any, right: Any) -> bool:
@@ -53,7 +66,7 @@ def _compare_team(team_id: str, team_name: str, sport: dict, neutral: dict) -> d
     sport_ids, neutral_ids = set(sport_matches), set(neutral_matches)
     common = sorted(sport_ids & neutral_ids)
     field_checks = {
-        "kickoff": lambda a, b: _date(a.get("date")) == _date(b.get("date")),
+        "kickoff": lambda a, b: _date(a.get("date")) is not None and _date(b.get("date")) is not None and _date(a.get("date")) == _date(b.get("date")),
         "venue": lambda a, b: a.get("venue") == b.get("venue"),
         "opponent": lambda a, b: _id(a.get("opponent_id")) == _id(b.get("opponent_id")),
         "goals_for": lambda a, b: _same_number(a.get("goals_for"), b.get("goals_for")),
@@ -125,7 +138,7 @@ def main() -> int:
         if not season_id:
             continue
         try:
-            candidate = get_repository_season_snapshot(database_url, season_id, fixture_limit=2000)
+            candidate = get_repository_season_snapshot(database_url, season_id, fixture_limit=None)
             if candidate.get("teams") and candidate.get("fixtures"):
                 selected, snapshot = season, candidate
                 break
