@@ -1,4 +1,4 @@
-"""Merge only a cloud-agent PR whose exact test-only patch passed PR checks."""
+"""Merge only a cloud-agent PR whose exact test-only patch passed PR workflow runs."""
 from __future__ import annotations
 import json
 import os
@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 
 API = "https://api.github.com"
+OWNER = "jacksonader003-ship-it"
 REPOS = {
     "app": "OpenFooty-Data-Engine/football-prediction-app",
     "engine": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
@@ -53,13 +54,33 @@ def safe_path(path: str) -> bool:
         and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path) is not None)
     )
 
+def get_pr_workflow_runs(token: str, repo: str, sha: str, pr_number: int):
+    url = f"{API}/repos/{repo}/actions/runs?head_sha={sha}&per_page=100"
+    data = request(token, "GET", url)
+    if data.get("total_count", 0) > 100:
+        raise RuntimeError("More than 100 workflow runs exist for this SHA; refusing incomplete validation")
+    runs = [
+        row for row in data.get("workflow_runs", [])
+        if row.get("event") == "pull_request"
+        and any(item.get("number") == pr_number for item in row.get("pull_requests", []))
+    ]
+    if not runs:
+        raise RuntimeError("No pull-request workflow runs were found for this PR head SHA")
+    return runs
+
+def workflow_runs_pass(runs: list[dict]) -> bool:
+    for run in runs:
+        if run.get("status") == "completed" and run.get("conclusion") != "success":
+            raise RuntimeError("A PR workflow failed, was cancelled, or did not conclude successfully; PR left open")
+    return all(run.get("status") == "completed" and run.get("conclusion") == "success" for run in runs)
+
 def main():
     token = os.environ.get("GH_AGENT_TOKEN", "").strip()
     key = os.environ.get("TARGET_REPOSITORY", "").strip()
     repo = REPOS.get(key)
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     pr_number = os.environ.get("PR_NUMBER", "")
-    targets = [x.strip() for x in re.split(r"[,\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
+    targets = [x.strip() for x in re.split(r"[,\\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
     if not token or not repo or not run_id.isdigit() or not pr_number.isdigit():
         raise SystemExit("Missing or invalid merge authorization metadata")
     if not targets or len(targets) > 5 or len(set(targets)) != len(targets) or not all(safe_path(x) for x in targets):
@@ -72,8 +93,11 @@ def main():
         pr.get("state") != "open"
         or pr.get("draft") is True
         or pr.get("base", {}).get("ref") != "main"
+        or pr.get("base", {}).get("repo", {}).get("full_name") != repo
         or pr.get("head", {}).get("ref") != expected_branch
-        or pr.get("body", "").find(f"Workflow run: {run_id}") < 0
+        or pr.get("head", {}).get("repo", {}).get("full_name") != repo
+        or pr.get("user", {}).get("login") != OWNER
+        or f"Workflow run: {run_id}" not in pr.get("body", "")
         or not pr.get("title", "").startswith("Cloud agent proposal:")
     ):
         raise RuntimeError("PR identity or provenance did not match this successful agent run")
@@ -92,29 +116,22 @@ def main():
 
     deadline = time.monotonic() + MAX_WAIT_SECONDS
     while True:
-        check_data = request(token, "GET", f"{API}/repos/{repo}/commits/{sha}/check-runs?per_page=100")
-        checks = check_data.get("check_runs", [])
-        if checks and all(
-            row.get("status") == "completed" and row.get("conclusion") == "success"
-            for row in checks
-        ):
+        runs = get_pr_workflow_runs(token, repo, sha, int(pr_number))
+        if workflow_runs_pass(runs):
             break
-        if any(
-            row.get("status") == "completed" and row.get("conclusion") not in {"success", None}
-            for row in checks
-        ):
-            raise RuntimeError("A PR check failed or was cancelled; PR left open")
         if time.monotonic() >= deadline:
-            raise RuntimeError("PR checks did not all complete successfully within 20 minutes; PR left open")
-        print(f"Waiting for PR checks: {len(checks)} check run(s).", flush=True)
+            raise RuntimeError("PR workflows did not all complete successfully within 20 minutes; PR left open")
+        print(f"Waiting for PR workflows: {len(runs)} run(s).", flush=True)
         time.sleep(POLL_SECONDS)
 
     latest = request(token, "GET", pr_url)
     if latest.get("head", {}).get("sha") != sha or latest.get("state") != "open":
-        raise RuntimeError("PR changed while checks were running; refusing to merge")
+        raise RuntimeError("PR changed while workflows were running; refusing to merge")
     files_again = request(token, "GET", f"{API}/repos/{repo}/pulls/{pr_number}/files?per_page=100")
     if {item.get("filename") for item in files_again} != set(targets) or len(files_again) != len(targets):
         raise RuntimeError("PR changed-file list changed during validation")
+    if not workflow_runs_pass(get_pr_workflow_runs(token, repo, sha, int(pr_number))):
+        raise RuntimeError("PR workflow state changed during final validation")
 
     result = request(
         token, "PUT", f"{API}/repos/{repo}/pulls/{pr_number}/merge",
@@ -123,7 +140,7 @@ def main():
     if result.get("merged") is not True:
         raise RuntimeError("GitHub did not confirm the automatic merge")
     print(f"Automatically merged validated test-only PR #{pr_number} at {result.get('sha')}.")
-    print("Merge was blocked unless the exact target-file set and all PR checks passed.")
+    print("Merge was blocked unless the exact target-file set and all PR workflows passed.")
 
 if __name__ == "__main__":
     try:
