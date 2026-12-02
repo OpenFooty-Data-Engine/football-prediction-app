@@ -268,6 +268,15 @@ class ParserRunnerSelectionTests(unittest.TestCase):
 class RunnerWorkflowTests(unittest.TestCase):
     workflow = (ROOT / ".github/workflows/cloud-ai-agent-pr-only.yml").read_text(encoding="utf-8")
     probe = (ROOT / ".github/workflows/cloud-ai-agent-runner-probe.yml").read_text(encoding="utf-8")
+    ci = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+
+    def test_standard_ci_uses_free_github_hosted_runner(self):
+        self.assertIn("runs-on: ubuntu-latest", self.ci)
+        self.assertNotIn("runs-on: blacksmith", self.ci)
+
+    def test_blacksmith_probe_is_manual_only(self):
+        self.assertIn("workflow_dispatch", self.probe)
+        self.assertNotIn("pull_request:", self.probe)
 
     def test_write_permissions_are_scoped_to_command_claim_job(self):
         resolve, execute = self.workflow.split("  propose-and-test:")

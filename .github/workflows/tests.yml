@@ -20,7 +20,7 @@ concurrency:
 jobs:
   test:
     name: Python 3.11 checks
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out repository

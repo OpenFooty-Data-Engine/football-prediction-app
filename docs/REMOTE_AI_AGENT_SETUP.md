@@ -63,8 +63,8 @@ A valid comment is claimed before the agent execution job starts by a `github-ac
 ## Zero-cost constraints
 
 - Use Cloudflare Workers Free; do not enable paid overage, prepaid credits or upgrades.
-- Use GitHub-hosted `ubuntu-latest` by default; Blacksmith is selected only by an explicit per-run owner choice.
-- Blacksmith 2604 selection is enabled only because its dedicated probe passed: run 46938635638 ran on `blacksmith-2vcpu-ubuntu-2604-np4yidepjw2xmrse` (runner group `blacksmith scale sets - blacksmith-2vcpu-ubuntu-2604`). A Blacksmith 2404 job does not prove the 2604 label. The probe re-runs on pull requests that touch the agent workflow, probe or parser; if it fails, set `BLACKSMITH_RUNNER_ENABLED: 'false'` so `blacksmith` requests fail closed.
+- Use GitHub-hosted `ubuntu-latest` for the standard Python CI workflow and as the agent default; Blacksmith is selected only by an explicit per-run owner choice.
+- Blacksmith 2604 selection is enabled only because its dedicated probe passed: run 46938635638 ran on `blacksmith-2vcpu-ubuntu-2604-np4yidepjw2xmrse` (runner group `blacksmith scale sets - blacksmith-2vcpu-ubuntu-2604`). A Blacksmith 2404 job does not prove the 2604 label. The probe is manual-only to avoid recurring runner usage. If a future manual probe fails, set `BLACKSMITH_RUNNER_ENABLED: 'false'` so `blacksmith` requests fail closed.
 - If free inference quota is exhausted, inference fails closed.
 - This is on-demand, not an always-on server.
 
