@@ -151,13 +151,17 @@ def _kickoff_timestamp(fixture: dict[str, Any]) -> int | None:
     """Parse fixture kickoff into UTC epoch seconds, including ISO offsets."""
     raw_timestamp = fixture.get("starting_at_timestamp")
     if raw_timestamp is not None:
+        if isinstance(raw_timestamp, bool):
+            return None
         try:
             value = float(raw_timestamp)
             if value > 100_000_000_000:
                 value /= 1000
+            if not value > 0 or not __import__("math").isfinite(value):
+                return None
             return int(value)
         except (TypeError, ValueError, OverflowError):
-            pass
+            return None
     raw_date = fixture.get("starting_at")
     if not raw_date:
         return None
@@ -165,8 +169,10 @@ def _kickoff_timestamp(fixture: dict[str, Any]) -> int | None:
         parsed = datetime.fromisoformat(
             str(raw_date).strip().replace("Z", "+00:00")
         )
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            # A naive provider timestamp has no verified timezone; do not
+            # silently reinterpret it as UTC.
+            return None
         return int(parsed.astimezone(timezone.utc).timestamp())
     except (TypeError, ValueError, OverflowError):
         return None
