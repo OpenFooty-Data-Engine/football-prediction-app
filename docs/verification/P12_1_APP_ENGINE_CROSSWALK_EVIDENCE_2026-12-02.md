@@ -54,10 +54,10 @@ Consequently:
 
 ## Next gate
 
-Two distinct reviewers must review each candidate with retained evidence before an approved mapping is added to `config/app_engine_competition_season_crosswalk.v1.json`. Until then, standings and SoS feature scope remains unverified and ineligible.
+The authenticated project owner (`github:jacksonader003-ship-it`) must review each candidate with retained evidence before an approved mapping is added to `config/app_engine_competition_season_crosswalk.v1.json`. Until then, standings and SoS feature scope remains unverified and ineligible.
 
 
-## Two-person approval enforcement
+## Single project-owner approval enforcement
 
 The app-to-engine crosswalk validator now rejects an `approved` mapping unless it contains evidence references, exactly one authenticated project-owner `reviewer_ids` entry (`github:jacksonader003-ship-it`), and an explicit UTC review timestamp. Pending or blocked rows cannot carry approval metadata. The crosswalk Git-blob pin has been refreshed after adding this policy. The app team identity bridge applies the same single project-owner approval requirement to approved engine-to-app team mappings.
 
