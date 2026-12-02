@@ -21,11 +21,11 @@ def safe_path(repo: str, raw: str) -> str:
         "diagnostics/", "reports/")
     if any(token in lowered for token in forbidden):
         raise ValueError(f"Protected target path: {path}")
-    if not (path.endswith(".py") or path.endswith(".md")):
-        raise ValueError("Only Python and Markdown targets are allowed")
+    if not path.endswith(".py"):
+        raise ValueError("Only Python test targets are allowed")
     if not (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path)
             ):
-        raise ValueError("Target must be a test or documentation file")
+        raise ValueError("Target must be a Python test file")
     if repo not in REPO_NAMES:
         raise ValueError("Unknown repository")
     return path
