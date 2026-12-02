@@ -1,6 +1,7 @@
 """Apply only exact targets approved by the selected access policy."""
-import json,os
+import json,os,sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from access_policy import MAX_FILE_CHARS,MAX_TOTAL_CHARS,REPO_NAMES,parse_targets
 def main():
     workspace=Path(os.environ["GITHUB_WORKSPACE"]).resolve()
