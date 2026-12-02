@@ -1,0 +1,143 @@
+"""Poll open PR conversations for one unprocessed, owner-authored agent command.
+
+The scheduled fallback is deliberately narrow: only issue comments in this
+control repository, authored by the exact owner account, are eligible. It
+never reads PR descriptions or review comments and never invokes the model.
+"""
+from __future__ import annotations
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+API = "https://api.github.com"
+REPOSITORY = "OpenFooty-Data-Engine/football-prediction-app"
+OWNER = "jacksonader003-ship-it"
+MAX_PAGES = 2
+MARKER = re.compile(r"<!-- cloud-agent-processed:(\d+) -->")
+
+def is_owner_command(comment):
+    if not isinstance(comment, dict):
+        return False
+    user = comment.get("user") or {}
+    body = comment.get("body")
+    return (
+        user.get("login") == OWNER
+        and isinstance(body, str)
+        and (body.startswith("/cloud-agent run ") or body.startswith("/cloud-agent project "))
+        and isinstance(comment.get("id"), int)
+    )
+
+def paginate(fetch_page, url, max_pages=MAX_PAGES):
+    """Fetch every page, failing closed if the configured bound is exceeded."""
+    items = []
+    current = url
+    pages = 0
+    while current:
+        if pages >= max_pages:
+            raise RuntimeError("Pagination limit reached; refusing an incomplete command scan")
+        page_items, next_url = fetch_page(current)
+        if not isinstance(page_items, list):
+            raise RuntimeError("GitHub returned a malformed paginated response")
+        items.extend(page_items)
+        pages += 1
+        current = next_url
+    return items
+
+def choose_command(pr_comment_sets):
+    """Return the oldest unprocessed owner command, or None."""
+    candidates = []
+    for pr, comments in pr_comment_sets:
+        processed = set()
+        for item in comments:
+            if not isinstance(item, dict):
+                continue
+            body = item.get("body")
+            if isinstance(body, str):
+                processed.update(int(value) for value in MARKER.findall(body))
+        for comment in comments:
+            if is_owner_command(comment) and comment["id"] not in processed:
+                candidates.append((comment.get("created_at", ""), comment["id"], pr, comment))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda row: (row[0], row[1]))
+    _, _, pr, comment = candidates[0]
+    return pr, comment
+
+def api_page(token, url):
+    request = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "OpenFooty-Cloud-Agent-Poller",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            data = json.loads(response.read().decode("utf-8"))
+            link = response.headers.get("Link", "")
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"GitHub polling failed ({type(exc).__name__})") from None
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"GitHub polling failed with HTTP {exc.code}") from None
+    match = re.search(r'<([^>]+)>; rel="next"', link)
+    return data, (match.group(1) if match else None)
+
+def fetch_all(token, url):
+    return paginate(lambda current: api_page(token, current), url)
+
+def emit(values):
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+        for key, value in values.items():
+            if "\n" in str(value) or "\r" in str(value):
+                raise ValueError("Multiline workflow output is not permitted")
+            stream.write(f"{key}={value}\n")
+
+def main():
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("Scheduled command polling is restricted to the public control repository")
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("GITHUB_TOKEN is unavailable to the scheduled poller")
+    prs = fetch_all(token, f"{API}/repos/{REPOSITORY}/pulls?state=open&per_page=100")
+    if len(prs) > 200:
+        raise RuntimeError("Open-PR scan exceeded its configured bound")
+    pr_comment_sets = []
+    for pr in prs:
+        number = pr.get("number")
+        if not isinstance(number, int):
+            raise RuntimeError("GitHub returned an invalid pull-request record")
+        comments = fetch_all(token, f"{API}/repos/{REPOSITORY}/issues/{number}/comments?per_page=100")
+        pr_comment_sets.append((pr, comments))
+    selected = choose_command(pr_comment_sets)
+    if selected is None:
+        emit({"has_command": "false"})
+        print("No unprocessed owner-authored cloud-agent command found.")
+        return
+    pr, comment = selected
+    event = {
+        "repository": {"full_name": REPOSITORY},
+        "issue": {"number": pr["number"], "pull_request": {"url": (pr.get("pull_request") or {}).get("url", "")}},
+        "comment": {
+            "id": comment["id"],
+            "body": comment["body"],
+            "user": {"login": OWNER},
+            "created_at": comment.get("created_at"),
+        },
+        "sender": {"login": OWNER},
+    }
+    event_path = Path(os.environ.get("RUNNER_TEMP", ".")) / "cloud-agent-polled-event.json"
+    event_path.write_text(json.dumps(event), encoding="utf-8")
+    emit({"has_command": "true", "event_path": str(event_path),
+          "comment_id": str(comment["id"]), "pr_number": str(pr["number"])})
+    print(f"Selected owner command comment {comment['id']} on PR #{pr['number']}.")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, KeyError) as exc:
+        print(f"Scheduled command poll failed closed: {exc}", file=sys.stderr)
+        raise SystemExit(2)
