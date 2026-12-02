@@ -1,0 +1,62 @@
+name: Cloud AI Agent - read-only audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "A bounded repository audit task (no code changes in this stage)"
+        required: true
+        type: string
+        default: "Inspect the coordination and current technical readiness of both repositories. Report the highest-priority non-collection engineering tasks and evidence gaps."
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-ai-agent-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Run bounded read-only repository audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out public prediction app
+        uses: actions/checkout@v4
+        with:
+          path: football-prediction-app
+          persist-credentials: false
+
+      - name: Check out private data engine
+        uses: actions/checkout@v4
+        with:
+          repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
+          ref: main
+          token: ${{ secrets.GH_AGENT_TOKEN }}
+          path: OpenFooty-Data-Engine
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate agent syntax
+        run: python -m py_compile football-prediction-app/scripts/cloud_agent/read_only_agent.py
+
+      - name: Run read-only AI audit
+        env:
+          AGENT_TASK: ${{ inputs.task }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          AGENT_REPORT_PATH: ${{ github.workspace }}/agent-report.md
+        run: python football-prediction-app/scripts/cloud_agent/read_only_agent.py
+
+      - name: Retain audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-agent-read-only-audit
+          path: agent-report.md
+          if-no-files-found: error
+          retention-days: 30

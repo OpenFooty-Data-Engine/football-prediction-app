@@ -47,13 +47,14 @@ Create a fine-grained personal access token in GitHub:
 3. Select exactly:
    - `football-prediction-app`
    - `OpenFooty-Data-Engine`
-4. For this connectivity stage, grant **Contents: Read-only**.
-5. Do not grant administration, secrets, workflows, deployments, or organization
-   permissions. Do not enable automatic expiry exemptions.
+4. Grant **Contents: Read and write** and **Pull requests: Read and write**.
+5. Leave Metadata at its required read-only default.
+6. Do not grant administration, Actions, secrets, workflows, deployments, or
+   organization permissions. Do not enable automatic expiry exemptions.
 
-The token only needs read access for the first-stage checkout. A later, separately
-reviewed coding-agent stage may require Contents and Pull requests write access
-to create branches and pull requests. Do not broaden permissions yet.
+The token is used only by the checkout action in this read-only stage. Future
+write-capable stages must use a separate, explicitly constrained implementation;
+the model process must never receive this token.
 
 ## 3. Add GitHub Actions secrets
 
@@ -106,3 +107,24 @@ After the connectivity workflow passes, implement the constrained coding loop:
 read/search files, propose bounded patches, run allowlisted tests, create a
 separate branch per repository, and open pull requests. No arbitrary shell
 execution, secret access, automatic merge, or untrusted pull-request triggers.
+
+
+## Read-only agent stage
+
+The manual workflow **Cloud AI Agent - read-only audit** is the first agent run.
+It accepts one bounded task, checks out both repositories, reads only a fixed
+allowlist of instruction/status files, and sends that bounded context to
+Cloudflare Workers AI. It produces a Markdown report as a 30-day Actions artifact.
+
+This stage has no patch, shell, git-write, branch-creation, PR-creation, collection,
+fixture-discovery, prediction, or training tools. The GitHub token is used only
+for the private-repository checkout and is not passed to the Python process.
+The model cannot alter the repositories in this stage.
+
+Run it from **Actions → Cloud AI Agent - read-only audit → Run workflow**.
+Start with the default audit task. Review the report artifact and workflow logs.
+
+A later write-capable stage must be separately reviewed and tested. It must use
+bounded patch application, exact allowlisted test commands, isolated branches,
+and PR-only delivery. It must never merge PRs or enable auto-merge. The owner
+must explicitly approve each PR before merging.
