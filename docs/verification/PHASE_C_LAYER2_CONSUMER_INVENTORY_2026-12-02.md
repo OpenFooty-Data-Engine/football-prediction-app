@@ -35,6 +35,25 @@ That cap could silently make runtime profile histories incomplete for a season w
 
 Statistics are still fetched in batches of 500 fixture IDs. Batching limits SQL parameter count, not the number of fixtures or statistics returned.
 
+
+## Downstream feature-snapshot finding (2026-12-02)
+
+The feature snapshot in `engine.build_prediction_feature_snapshot` preserves up to ten supplied history rows, raw kickoff values, fixture IDs, selected identity fields, numeric observation status and explicit source provenance references. It does not fetch or repair observations. The original identity status was only a presence check (fixture ID plus any non-empty kickoff); that was insufficient to distinguish a timezone-aware kickoff from a naive local timestamp.
+
+Phase C now adds explicit kickoff evidence fields to each history-row identity and the selected target fixture:
+- `kickoff_timezone_status`: `verified_aware`, `verified_epoch`, `timezone_unverified`, `invalid`, or `missing`.
+- `verification_status`: `verified` only when a fixture ID is present and the kickoff is timezone-aware or supplied as an explicit positive epoch timestamp; otherwise `unverified`.
+- Existing `identity_status` remains a structural presence check for compatibility. It must not be interpreted as timezone or schedule verification.
+
+Regression tests cover naive history timestamps, aware history timestamps, naive target-fixture timestamps, and explicit epoch target timestamps. Boolean epoch values are rejected. These fields are diagnostic evidence only; this does not approve fixture identity, make a prediction-ready decision, or change prediction inputs/model weights.
+
+## Remaining downstream verification
+
+- Verify how `build_prediction_component_readiness` and `prediction_readiness.build_prediction_readiness` consume the profile objects and preserve missing-history/fixture blockers.
+- Test that feature snapshots retain all supplied provenance and distinguish missing/invalid observations without mutating the input profiles.
+- Add contract tests for the OpenFooty selected-fixture evidence path separately from provider-native Layer 2 history.
+- Execute the DB-backed multi-season audit once securely configured workflow credentials and CockroachDB certificate are available.
+
 ## Required next coverage
 
 1. Add explicit per-path tests for the two full-season runtime loaders, including a season larger than 2,000 fixtures.
