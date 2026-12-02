@@ -669,15 +669,20 @@ class SportmonksLayer2Tests(unittest.TestCase):
         self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 1)
         self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
 
-    def test_invalid_sportmonks_fixture_id_is_excluded_and_reported(self):
-        row = fixture(10, 10, 20, 2, 0)
-        row["id"] = None
+    def test_invalid_sportmonks_fixture_ids_are_excluded_and_reported(self):
+        missing = fixture(10, 10, 20, 2, 0)
+        missing["id"] = None
+        boolean_id = fixture(11, 10, 20, 2, 0)
+        boolean_id["id"] = True
+        fractional_id = fixture(12, 10, 20, 2, 0)
+        fractional_id["id"] = 12.5
         profile = collect_sportmonks_team_profile(
-            {"id": 10, "name": "Home FC"}, 2026, [row], [],
+            {"id": 10, "name": "Home FC"}, 2026,
+            [missing, boolean_id, fractional_id], [],
         )
         diagnostics = profile["history_collection_diagnostics"]
         self.assertEqual(profile["data_quality"]["matches_returned"], 0)
-        self.assertEqual(diagnostics["excluded_invalid_fixture_id"], 1)
+        self.assertEqual(diagnostics["excluded_invalid_fixture_id"], 3)
         self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
 
 
