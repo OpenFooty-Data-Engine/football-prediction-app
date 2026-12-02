@@ -165,3 +165,49 @@ class Layer2NormalizationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_api_football_profile_rejects_fractional_boolean_and_negative_scores(self):
+        client = Mock()
+        client.last_fixtures.return_value = [
+            {
+                "fixture": {"id": 1, "date": "2026-11-01T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 2, "name": "B"}},
+                "goals": {"home": 2.5, "away": 1},
+            },
+            {
+                "fixture": {"id": 2, "date": "2026-11-02T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 3, "name": "C"}},
+                "goals": {"home": True, "away": 0},
+            },
+            {
+                "fixture": {"id": 3, "date": "2026-11-03T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 4, "name": "D"}},
+                "goals": {"home": -1, "away": 0},
+            },
+            {
+                "fixture": {"id": 4, "date": "2026-11-04T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 5, "name": "E"}},
+                "goals": {"home": "3", "away": "0"},
+            },
+            {
+                "fixture": {"id": 5, "date": "2026-11-05T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 6, "name": "F"}, "away": {"id": 1, "name": "A"}},
+                "goals": {"home": 1.0, "away": 2.0},
+            },
+        ]
+        client.injuries.return_value = []
+        client.next_fixture.return_value = None
+
+        profile = collect_team_profile(
+            client, {"id": 1, "name": "A"}, 39, 2026, [],
+            include_match_statistics=False,
+        )
+
+        self.assertEqual([row["fixture_id"] for row in profile["matches"]], [5, 4])
+        self.assertEqual(
+            [(row["goals_for"], row["goals_against"]) for row in profile["matches"]],
+            [(2, 1), (3, 0)],
+        )
+        self.assertEqual(profile["data_quality"]["invalid_score_count"], 3)
+        self.assertEqual(profile["data_quality"]["invalid_score_fixture_ids"], ["1", "2", "3"])
