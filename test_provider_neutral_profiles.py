@@ -393,6 +393,24 @@ class ProviderNeutralProfileTests(unittest.TestCase):
         )
 
 
+    def test_naive_canonical_kickoffs_are_excluded_not_assumed_utc(self):
+        naive_string = _fixture("naive-string")
+        naive_string["starting_at"] = "2026-11-20T17:00:00"
+        naive_datetime = _fixture("naive-datetime")
+        naive_datetime["starting_at"] = datetime(2026, 11, 19, 17, 0, 0)
+        aware = _fixture("aware")
+        profile = build_provider_neutral_team_profile(
+            {"team_id": "canonical:home", "name": "Home FC"},
+            [naive_string, naive_datetime, aware],
+            season_id="canonical:season",
+        )
+        self.assertEqual([match["fixture_id"] for match in profile["matches"]], ["aware"])
+        diagnostics = profile["history_collection_diagnostics"]
+        self.assertEqual(diagnostics["excluded_invalid_kickoff"], 2)
+        self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
