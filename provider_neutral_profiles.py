@@ -27,8 +27,10 @@ def _utc_datetime(value: Any) -> datetime | None:
             return None
     else:
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        # Canonical repository history must not assign UTC to a naive value.
+        # Without explicit timezone evidence its chronological position is unknown.
+        return None
     return parsed.astimezone(timezone.utc)
 
 
