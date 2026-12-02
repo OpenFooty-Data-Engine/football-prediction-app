@@ -1,0 +1,53 @@
+# Phase C — Layer 2 consumer inventory (2026-12-02)
+
+## Scope and method
+
+This is a static source/call-site inventory prepared for Phase C. It distinguishes direct Layer 2 profile builders, app orchestration, downstream prediction/readiness consumers, and adjacent diagnostics. It is not a runtime trace, database parity result, or proof that every indirect/dynamic call path has been enumerated.
+
+The audit in `layer2_real_history_parity_audit.py` currently compares only:
+- `sportmonks_layer2.collect_repository_team_profiles`
+- `provider_neutral_profiles.build_repository_team_profiles`
+
+It does **not** yet compare all the consumers below.
+
+## Identified consumers and boundaries
+
+| Area | Identified module / call site | Relationship to Layer 2 | Phase C coverage |
+|---|---|---|---|
+| Sportmonks current-season profile | `app.py` → `sportmonks_layer2.collect_sportmonks_team_profile` | Builds the existing profile from provider-native fixtures, standings and enrichment | Not included in repository parity comparison |
+| API-Football profile | `app.py` → `data_layer2.collect_team_profile` (via cached `get_profile`) | Separate provider-native Layer 2 profile path | Not included |
+| CockroachDB repository profiles | `app.py` → `sportmonks_layer2.collect_repository_team_profiles` | Builds multiple team profiles from one shared canonical repository season snapshot | Included as one side of the current parity audit |
+| Provider-neutral profile builder | `provider_neutral_profiles.build_repository_team_profiles` / `build_provider_neutral_team_profile` | Builds profiles from canonical team, fixture and statistic rows | Included as the other side of the current parity audit; standalone builder also used by offline readiness audits |
+| Prediction feature capture | `app.py` → `engine.build_prediction_feature_snapshot` | Captures values passed from selected home/away profiles into the model feature record | Not compared to source history in current audit |
+| Prediction readiness | `app.py` → `prediction_readiness.build_prediction_readiness`, `engine.build_prediction_component_readiness`, standard/OpenFooty gates | Validates profile completeness and prediction action eligibility | Not included in current profile-builder parity comparison |
+| OpenFooty selected-fixture evidence | `app.py` → `openfooty_evidence_snapshot.build_openfooty_evidence_snapshot`; feature adapter and v1/v2 evidence modules | Separate engine-contract evidence path; feeds readiness and feature snapshot, with fail-closed blockers | Separate contract validation; not part of this DB season parity audit |
+| Repository history diagnostics | `app.py` imports `get_repository_team_history`, `diagnose_repository_fixture_history`, `audit_all_repository_team_histories` | Historical repository coverage/quality diagnostics | Not included in profile parity totals |
+| Repository statistics diagnostics | `app.py` imports `audit_repository_fixture_statistics`, `diagnose_fixture_statistics_coverage` | Statistics coverage and relational-integrity diagnostics | Not included in profile parity totals |
+| Competition/season readiness | `competition_readiness_live_audit.py` uses `build_provider_neutral_team_profile` | Offline canonical-profile readiness evaluation | Not included in the current all-season profile comparison |
+
+## Truncation finding and correction
+
+Two runtime profile-loading helpers previously requested `fixture_limit=2000`:
+- `sportmonks_layer2.load_repository_season_snapshot`
+- `provider_neutral_profiles.load_repository_team_profiles`
+
+That cap could silently make runtime profile histories incomplete for a season with more than 2,000 fixtures. Both helpers now request `fixture_limit=None`. The interactive/default repository API limit remains bounded for callers that do not explicitly request an unbounded snapshot; this change removes the cap from these Layer 2 full-season profile paths and from the Phase C audit path.
+
+Statistics are still fetched in batches of 500 fixture IDs. Batching limits SQL parameter count, not the number of fixtures or statistics returned.
+
+## Required next coverage
+
+1. Add explicit per-path tests for the two full-season runtime loaders, including a season larger than 2,000 fixtures.
+2. Compare the provider-native `collect_sportmonks_team_profile` and API-Football `collect_team_profile` paths against the canonical repository profile contract where equivalent source evidence exists; report provider-specific fields separately rather than forcing equality.
+3. Add downstream feature-snapshot and readiness assertions showing the exact profile histories/coverage passed through, without invoking prediction or writing ledger records.
+4. Audit the OpenFooty v1/v2 contract path separately. It has different source identities and fixture-bound evidence contracts and must not be conflated with provider-native repository profile parity.
+5. Keep repository history/statistics diagnostics as separate coverage/integrity checks; do not count their outputs as profile parity.
+6. Record any uninspected dynamic/imported call paths as unknown until verified.
+
+## Safety and interpretation
+
+- This document records technical call-site scope only; it approves no competition, season, team, fixture or provider identity.
+- The audit and loaders remain read-only.
+- No missing values are imputed, no provider fallback is introduced, and no conflicting evidence is averaged.
+- No prediction, training, ledger write, model-weight change or production cutover is authorized by this inventory.
+- Fixture scope is unbounded where full-season profile or audit loading is requested. There is no daily fixture limit.
