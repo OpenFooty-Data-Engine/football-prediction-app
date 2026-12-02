@@ -58,21 +58,30 @@ Regression coverage now checks naive and aware canonical timestamps, explicit Sp
 
 These changes are limited to app-side interpretation. They do not alter source records, assign a timezone, reconcile provider conflicts, approve fixture identity, or modify the engine repository.
 
+## Downstream model-input and action-gate checks (2026-12-02)
+
+The downstream review found three additional integrity risks and added fail-closed handling:
+
+- `engine._validate_team` now requires goals-for and goals-against to be finite, non-negative whole-number scores. Fractional goals and booleans cannot enter model calculations as scores.
+- `engine._snapshot_number` no longer coerces booleans to numeric feature observations. The feature snapshot records them as invalid and retains the raw value.
+- `prediction_readiness._team_readiness` derives history depth from the actual supplied `matches` rows. A stale `data_quality.matches_returned` count cannot overstate the available history; the report exposes whether the reported and actual counts agree.
+- `standard_prediction_gate` now preserves provider namespaces when comparing selected and prediction fixture IDs. A provider-a ID cannot match a provider-b ID merely because the suffix is the same. The Sportmonks-native prefixed/unprefixed alias is accepted only when the prefix explicitly matches the declared provider.
+
+Regression tests cover fractional/boolean goals, boolean feature observations, stale history-count metadata, and cross-provider fixture-ID namespace collisions. Existing OpenFooty v1/v2 contract tests continue to require validated response identity, timestamp format, provenance and freshness; v1/v2 evidence snapshots remain non-executable and do not supply approved model component scores.
+
 ## Remaining downstream verification
 
-- Verify how `build_prediction_component_readiness` and `prediction_readiness.build_prediction_readiness` consume the profile objects and preserve missing-history/fixture blockers.
-- Test that feature snapshots retain all supplied provenance and distinguish missing/invalid observations without mutating the input profiles.
-- Add contract tests for the OpenFooty selected-fixture evidence path separately from provider-native Layer 2 history.
-- Execute the DB-backed multi-season audit once securely configured workflow credentials and CockroachDB certificate are available.
+- Extend runtime integration coverage across all dynamic/indirect Layer 2 call paths; current inventory is static and does not claim exhaustive runtime tracing.
+- Compare the provider-native `collect_sportmonks_team_profile` and API-Football `collect_team_profile` paths against the canonical repository profile contract where equivalent source evidence exists; report provider-specific fields separately.
+- Execute the DB-backed multi-season audit once the manually dispatched workflow is run with the configured GitHub secret and CockroachDB root certificate.
 
 ## Required next coverage
 
 1. Add explicit per-path tests for the two full-season runtime loaders, including a season larger than 2,000 fixtures.
 2. Compare the provider-native `collect_sportmonks_team_profile` and API-Football `collect_team_profile` paths against the canonical repository profile contract where equivalent source evidence exists; report provider-specific fields separately rather than forcing equality.
-3. Add downstream feature-snapshot and readiness assertions showing the exact profile histories/coverage passed through, without invoking prediction or writing ledger records.
-4. Audit the OpenFooty v1/v2 contract path separately. It has different source identities and fixture-bound evidence contracts and must not be conflated with provider-native repository profile parity.
-5. Keep repository history/statistics diagnostics as separate coverage/integrity checks; do not count their outputs as profile parity.
-6. Record any uninspected dynamic/imported call paths as unknown until verified.
+3. Continue OpenFooty v1/v2 contract verification separately. Its source identities and fixture-bound evidence contracts must not be conflated with provider-native repository profile parity; approved component scores remain absent, so prediction stays blocked.
+4. Keep repository history/statistics diagnostics as separate coverage/integrity checks; do not count their outputs as profile parity.
+5. Record any uninspected dynamic/imported call paths as unknown until verified.
 
 ## Safety and interpretation
 
