@@ -615,9 +615,9 @@ class SportmonksLayer2Tests(unittest.TestCase):
             {"id": 10, "name": "Home FC"}, 2026, [first, duplicate], [],
         )
         diagnostics = profile["history_collection_diagnostics"]
-        self.assertEqual(profile["data_quality"]["matches_returned"], 1)
+        self.assertEqual(profile["data_quality"]["matches_returned"], 0)
         self.assertEqual(diagnostics["duplicate_fixture_id_count"], 1)
-        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 1)
+        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 2)
         self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
 
     def test_upcoming_fixture_diagnostics_accept_iso_kickoff_and_report_counts(self):
@@ -655,6 +655,30 @@ class SportmonksLayer2Tests(unittest.TestCase):
         self.assertEqual(diagnostic["exact_home_away"], 1)
         self.assertEqual(diagnostic["missing_kickoff"], 1)
         self.assertIn("kickoff timestamp could not be parsed", diagnostic["reason"])
+
+
+    def test_schedule_duplicate_marker_blocks_the_only_remaining_copy(self):
+        row = fixture(9, 10, 20, 2, 0)
+        row["_schedule_duplicate_fixture_ids"] = [9]
+        profile = collect_sportmonks_team_profile(
+            {"id": 10, "name": "Home FC"}, 2026, [row], [],
+        )
+        diagnostics = profile["history_collection_diagnostics"]
+        self.assertEqual(profile["data_quality"]["matches_returned"], 0)
+        self.assertEqual(diagnostics["duplicate_fixture_ids"], [9])
+        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 1)
+        self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
+
+    def test_invalid_sportmonks_fixture_id_is_excluded_and_reported(self):
+        row = fixture(10, 10, 20, 2, 0)
+        row["id"] = None
+        profile = collect_sportmonks_team_profile(
+            {"id": 10, "name": "Home FC"}, 2026, [row], [],
+        )
+        diagnostics = profile["history_collection_diagnostics"]
+        self.assertEqual(profile["data_quality"]["matches_returned"], 0)
+        self.assertEqual(diagnostics["excluded_invalid_fixture_id"], 1)
+        self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
 
 
 if __name__ == "__main__":
