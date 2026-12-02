@@ -1141,13 +1141,17 @@ def get_repository_season_snapshot(
     database_url: str,
     season_id: str,
     *,
-    fixture_limit: int = 2000,
+    fixture_limit: int | None = 2000,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Read teams, fixtures and normalized statistics for a season on one DB connection."""
+    """Read a complete season snapshot; pass fixture_limit=None for unbounded audits.
+
+    Statistics are fetched in bounded parameter batches, but every fixture ID is
+    included. The optional limit remains for existing interactive callers only.
+    """
     if not database_url:
         raise ValueError("PROVIDER_DATABASE_URL is required.")
     canonical_season_id = str(season_id)
-    safe_limit = max(1, min(int(fixture_limit), 2000))
+    safe_limit = None if fixture_limit is None else max(1, min(int(fixture_limit), 2000))
     with _connect(database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -1164,39 +1168,41 @@ def get_repository_season_snapshot(
             )
             teams = _rows_as_dicts(cursor)
 
-            cursor.execute(
-                """
+            fixture_sql = """
                 SELECT fixture_id, season_id, league_id, home_team_id, away_team_id,
                        starting_at, status, home_goals, away_goals, venue,
                        source_provider, provider_updated_at, collected_at, raw_payload
                 FROM football_fixtures
                 WHERE season_id = %s
                 ORDER BY starting_at DESC NULLS LAST
-                LIMIT %s
-                """,
-                (canonical_season_id, safe_limit),
-            )
+            """
+            if safe_limit is None:
+                cursor.execute(fixture_sql, (canonical_season_id,))
+            else:
+                cursor.execute(f"{fixture_sql} LIMIT %s", (canonical_season_id, safe_limit))
             fixtures = _rows_as_dicts(cursor)
             fixture_ids = list(dict.fromkeys(
                 str(row["fixture_id"]) for row in fixtures if row.get("fixture_id")
             ))
             statistics: list[dict[str, Any]] = []
             if fixture_ids:
-                if len(fixture_ids) > 2000:
-                    raise ValueError("A maximum of 2000 fixture IDs may be queried at once.")
-                placeholders = ", ".join(["%s"] * len(fixture_ids))
-                cursor.execute(
-                    f"""
-                    SELECT statistic_id, fixture_id, team_id, statistic_type,
-                           statistic_value, source_provider, provider_statistic_id,
-                           provider_updated_at, collected_at, raw_payload
-                    FROM football_fixture_statistics
-                    WHERE fixture_id IN ({placeholders})
-                    ORDER BY fixture_id, team_id, statistic_type
-                    """,
-                    tuple(fixture_ids),
-                )
-                statistics = _rows_as_dicts(cursor)
+                # Keep SQL parameter counts bounded without truncating the audit.
+                batch_size = 500
+                for offset in range(0, len(fixture_ids), batch_size):
+                    batch = fixture_ids[offset:offset + batch_size]
+                    placeholders = ", ".join(["%s"] * len(batch))
+                    cursor.execute(
+                        f"""
+                        SELECT statistic_id, fixture_id, team_id, statistic_type,
+                               statistic_value, source_provider, provider_statistic_id,
+                               provider_updated_at, collected_at, raw_payload
+                        FROM football_fixture_statistics
+                        WHERE fixture_id IN ({placeholders})
+                        ORDER BY fixture_id, team_id, statistic_type
+                        """,
+                        tuple(batch),
+                    )
+                    statistics.extend(_rows_as_dicts(cursor))
     return {"teams": teams, "fixtures": fixtures, "statistics": statistics}
 
 
