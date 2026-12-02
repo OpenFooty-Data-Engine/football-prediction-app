@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json, os, re, sys, urllib.error, urllib.request
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_targets
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
