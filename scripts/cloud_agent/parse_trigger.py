@@ -20,6 +20,9 @@ def emit(values):
             f.write(f"{k}={v}\n")
 def main():
     if os.environ.get("EVENT_NAME")=="workflow_dispatch":
+        event=json.loads(Path(os.environ["EVENT_PATH"]).read_text(encoding="utf-8"))
+        if event.get("sender",{}).get("login")!=OWNER: raise ValueError("Only repository owner may dispatch the cloud agent")
+        if event.get("repository",{}).get("full_name")!="OpenFooty-Data-Engine/football-prediction-app": raise ValueError("Unexpected dispatch repository")
         mode=os.environ.get("DISPATCH_MODE","test_only").strip()
         task=os.environ.get("DISPATCH_TASK","").strip()
         repo=os.environ.get("DISPATCH_REPOSITORY","").strip()
