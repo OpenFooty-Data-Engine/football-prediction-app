@@ -46,7 +46,7 @@ jobs:
         with:
           repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
           ref: main
-          token: \${{ secrets.GH_AGENT_TOKEN }}
+          token: ${{ secrets.GH_AGENT_TOKEN }}
           path: OpenFooty-Data-Engine
           persist-credentials: false
 
@@ -64,18 +64,18 @@ jobs:
 
       - name: Generate bounded patch proposal
         env:
-          AGENT_TASK: \${{ inputs.task }}
-          TARGET_REPOSITORY: \${{ inputs.target_repository }}
-          AGENT_TARGET_FILES: \${{ inputs.target_files }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PATCH_PATH: \${{ github.workspace }}/agent-patch.json
+          AGENT_TASK: ${{ inputs.task }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          AGENT_TARGET_FILES: ${{ inputs.target_files }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PATCH_PATH: ${{ github.workspace }}/agent-patch.json
         run: python football-prediction-app/scripts/cloud_agent/patch_agent.py
 
       - name: Apply only exact approved target paths
         env:
-          TARGET_REPOSITORY: \${{ inputs.target_repository }}
-          AGENT_TARGET_FILES: \${{ inputs.target_files }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          AGENT_TARGET_FILES: ${{ inputs.target_files }}
         run: python football-prediction-app/scripts/cloud_agent/apply_patch.py
 
       - name: Install fixed app test dependencies
@@ -92,21 +92,21 @@ jobs:
 
       - name: Run fixed offline test profile
         env:
-          TARGET_REPOSITORY: \${{ inputs.target_repository }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
         run: python football-prediction-app/scripts/cloud_agent/run_tests.py
 
       - name: Retain proposed patch and validation manifest
         uses: actions/upload-artifact@v4
         with:
-          name: cloud-agent-patch-\${{ github.run_id }}
+          name: cloud-agent-patch-${{ github.run_id }}
           path: agent-patch.json
           if-no-files-found: error
           retention-days: 30
 
       - name: Create draft pull request
         env:
-          GH_AGENT_TOKEN: \${{ secrets.GH_AGENT_TOKEN }}
-          TARGET_REPOSITORY: \${{ inputs.target_repository }}
-          AGENT_TARGET_FILES: \${{ inputs.target_files }}
-          GITHUB_RUN_ID: \${{ github.run_id }}
+          GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          AGENT_TARGET_FILES: ${{ inputs.target_files }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
