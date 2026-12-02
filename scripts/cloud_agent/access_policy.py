@@ -18,7 +18,7 @@ def safe_relative(path):
     if any(p in {"",".",".."} for p in parts): return False
     if ".github" in parts:
         if len(parts)!=3 or parts[1]!="workflows" or not is_workflow_target(path): return False
-        if path.lower() in PROTECTED_WORKFLOWS or parts[-1].startswith("cloud-ai-agent-"): return False
+        if path.lower() in PROTECTED_WORKFLOWS or parts[-1].startswith(("cloud-ai-agent-","cloud-agent-owner-signoff")): return False
     elif any(p in {".git",".circleci",".venv","venv","node_modules","migrations","migration","data","datasets","reports","diagnostics","artifacts","secrets","credentials"} for p in parts):
         return False
     if path.lower().startswith("scripts/cloud_agent/"): return False
