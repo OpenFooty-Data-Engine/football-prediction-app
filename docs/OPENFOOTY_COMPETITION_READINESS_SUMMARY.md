@@ -82,3 +82,12 @@ The app consumes only the engine's bundle-bound, approved identity evidence. Thi
 - The OpenFootball date/time source fields have no timezone specified in the upstream README/schema. The Europe/London interpretation remains a cross-source assumption with review status `UNREVIEWED`; the app must not treat those 329 candidates as approved fixture identities.
 - These technical controls do not change the app's current live readiness result: 7/7 competition-season rows not ready, zero approved app-to-engine crosswalk mappings and zero verified upcoming fixtures. No predictions or training are authorized by these candidate registries.
 
+
+
+## Engine offline fixture review queue — 2 December 2026
+
+Engine workflow [#46813587182](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/actions/runs/46813587182) produced an expanded review packet from an already-retained OpenFootball artifact. It contains 2,916 unique fixture rows across eight competitions: 30 historical official-crosscheck rows and 2,886 explicitly unaudited rows. The companion CSV leaves all reviewer and decision fields blank.
+
+This packet does not change app readiness. Every row remains `selection_ready=false`; canonical fixture/team mappings are absent, lifecycle is unknown, confirmation is unconfirmed, current schedule reconfirmation is required, and the source timezone is missing. The 30-row historical sample includes 12 OpenFootball clock mismatches and 8 missing clock comparisons; the 29 official kickoff-time checks and one broadcaster-only time do not establish current schedule status.
+
+The engine artifact is a review queue only, not an app fixture catalogue. The app still requires approved competition/season and team identity crosswalks, exact fixture identity and current schedule evidence before selection. No provider calls, collection, database writes, predictions or training were performed.
