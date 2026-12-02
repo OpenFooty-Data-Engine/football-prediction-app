@@ -39,6 +39,15 @@ def test_boolean_flags_are_not_compared_as_numeric_statistics():
     assert _same_number(1, "1.0") is True
 
 
+def test_non_numeric_or_non_finite_values_are_not_counted_as_matching():
+    from layer2_real_history_parity_audit import _same_number
+
+    assert _same_number("unknown", "unknown") is False
+    assert _same_number(float("nan"), float("nan")) is False
+    assert _same_number(float("inf"), float("inf")) is False
+    assert _same_number("12", 12) is True
+
+
 def test_totals_aggregate_across_all_successful_seasons():
     from layer2_real_history_parity_audit import _empty_totals, _sum_totals
 
