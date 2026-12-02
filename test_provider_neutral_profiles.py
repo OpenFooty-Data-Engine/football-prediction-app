@@ -193,9 +193,11 @@ class ProviderNeutralProfileTests(unittest.TestCase):
             season_id="canonical:season",
         )
         diagnostics = profile["history_collection_diagnostics"]
-        self.assertEqual(len(profile["matches"]), 1)
+        self.assertEqual(profile["matches"], [])
         self.assertEqual(diagnostics["duplicate_fixture_id_count"], 1)
         self.assertEqual(diagnostics["duplicate_fixture_fingerprint_count"], 1)
+        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 2)
+        self.assertEqual(diagnostics["excluded_duplicate_fingerprint"], 1)
         self.assertTrue(diagnostics["duplicate_fixture_ids_checked"])
         self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
         self.assertEqual(diagnostics["team_fixture_accounting_status"], "balanced")
