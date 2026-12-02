@@ -992,7 +992,7 @@ def load_repository_season_snapshot(
 
     canonical_season_id = str(season_id)
     snapshot = get_repository_season_snapshot(
-        database_url, canonical_season_id, fixture_limit=2000
+        database_url, canonical_season_id, fixture_limit=None
     )
     return {
         "season_id": canonical_season_id,
