@@ -41,7 +41,9 @@ def main():
         body={"message":f"Cloud agent ({mode}): update {path}","content":base64.b64encode(item["content"].encode()).decode(),"branch":branch}
         if current and current.get("sha"): body["sha"]=current["sha"]
         request(token,"PUT",f"{API}/repos/{full_repo}/contents/{path}",body)
-    title="Cloud agent ["+mode+"]: "+re.sub(r"\s+"," ",patch.get("summary","engineering change")).strip()[:50]
+    summary_title=re.sub(r"\s+"," ",patch.get("summary","engineering change")).strip()
+    title=("Cloud agent proposal: "+summary_title[:55] if mode=="test_only"
+           else "Cloud agent [project]: "+summary_title[:50])
     merge_note=("- Automatic merge is eligible only under the unchanged test-only gate." if mode=="test_only"
                 else "- Project-mode PR: human review and explicit merge required; automatic merge is disabled.")
     body=("## Cloud-agent proposal\n\n"+patch.get("summary","Engineering change.")[:2000]+"\n\n### Access and safety\n"
