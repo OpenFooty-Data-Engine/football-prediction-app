@@ -62,3 +62,8 @@ The authenticated project owner (`github:jacksonader003-ship-it`) must review ea
 The app-to-engine crosswalk validator now rejects an `approved` mapping unless it contains evidence references, exactly one authenticated project-owner `reviewer_ids` entry (`github:jacksonader003-ship-it`), and an explicit UTC review timestamp. Pending or blocked rows cannot carry approval metadata. The crosswalk Git-blob pin has been refreshed after adding this policy. The app team identity bridge applies the same single project-owner approval requirement to approved engine-to-app team mappings.
 
 The candidate queue and the approved crosswalk remain separate. No reviewer IDs have been supplied, so no mapping has been promoted.
+
+
+## Legacy approval-audit disposition under the 2 December owner policy
+
+The three competition-only audit rows contain no reviewer identity and therefore cannot satisfy the authenticated project-owner approval requirement. They remain historical audit evidence only; they are not migrated into the approved crosswalk. The approved crosswalk remains empty until the owner reviews each candidate against retained evidence and records a fresh owner-attributed decision. The absence of a reviewer identity cannot be repaired by assuming the historical actor was the current owner.
