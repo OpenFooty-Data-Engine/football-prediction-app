@@ -27,6 +27,18 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parser.parse_owner_command("cloud-agent run app test_sample.py")
 
+    def test_targets_accept_comma_and_newline_separated_test_files(self):
+        self.assertEqual(parser.parse_targets("test_one.py,test_two.py"),
+                         ["test_one.py", "test_two.py"])
+        self.assertEqual(parser.parse_targets("test_one.py\ntests/test_two.py"),
+                         ["test_one.py", "tests/test_two.py"])
+
+    def test_target_parser_rejects_duplicates_and_excess_files(self):
+        with self.assertRaises(ValueError):
+            parser.parse_targets("test_one.py,test_one.py")
+        with self.assertRaises(ValueError):
+            parser.parse_targets(",".join(f"test_{n}.py" for n in range(6)))
+
     def test_trigger_path_allowlist_accepts_python_tests(self):
         self.assertTrue(parser.safe_target("test_sample.py"))
         self.assertTrue(parser.safe_target("tests/test_sample.py"))

@@ -31,6 +31,14 @@ def parse_owner_command(body: str) -> tuple[str, str]:
         raise ValueError("Command syntax is invalid")
     return match.group(1), match.group(2)
 
+def parse_targets(raw: str) -> list[str]:
+    targets = [part.strip() for part in re.split(r"[,\n]+", raw) if part.strip()]
+    if not targets or len(targets) > MAX_TARGETS or len(set(targets)) != len(targets):
+        raise ValueError("Supply one to five unique target files")
+    if not all(safe_target(path) for path in targets):
+        raise ValueError("Only safe Python test files may be targeted")
+    return targets
+
 def emit(values: dict[str, str]) -> None:
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
         for key, value in values.items():
@@ -55,11 +63,7 @@ def main() -> int:
         task = TASK
     if not task or len(task) > 1800 or repo not in {"app", "engine"}:
         raise ValueError("Task or target repository is invalid")
-    targets = [part.strip() for part in re.split(r"[,\n]+", raw) if part.strip()]
-    if not targets or len(targets) > MAX_TARGETS or len(set(targets)) != len(targets):
-        raise ValueError("Supply one to five unique target files")
-    if not all(safe_target(path) for path in targets):
-        raise ValueError("Only safe Python test files may be targeted")
+    targets = parse_targets(raw)
     emit({"task": task, "target_repository": repo, "target_files": ",".join(targets)})
     print(f"Validated owner-authorized request for {repo}: {len(targets)} test file(s).")
     return 0
