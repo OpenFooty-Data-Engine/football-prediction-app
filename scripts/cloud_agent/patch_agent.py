@@ -65,7 +65,7 @@ def context_documents(workspace: Path, repo: str, targets: list[str]) -> list[di
         if base not in p.parents or not p.is_file():
             docs.append({"repo": repo_dir, "path": relative, "status": "missing"})
             continue
-        value = p.read_text(encoding="utf-8", errors="replace")[:9000]
+        value = p.read_text(encoding="utf-8", errors="replace")[:6000]
         total += len(value)
         docs.append({"repo": repo_dir, "path": relative, "content": value})
     for relative in targets:
