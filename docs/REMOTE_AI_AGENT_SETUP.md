@@ -51,7 +51,7 @@ Create a fine-grained personal access token:
    - **Pull requests: Read and write**
    - **Actions: Read-only** (to verify completed pull-request workflow runs)
 5. Leave Metadata at its required read-only default.
-6. Do not grant administration, Actions, secrets, workflows, deployments, or
+6. Do not grant administration, Actions write access, secrets, workflows, deployments, or
    organization permissions.
 
 The token is used by the private-repository checkout, bounded PR publisher and
