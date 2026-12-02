@@ -32,6 +32,12 @@ def safe_target(path: str) -> bool:
         and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path) is not None)
     )
 
+def parse_owner_command(body: str) -> tuple[str, str]:
+    match = re.fullmatch(r"/cloud-agent run (app|engine) ([A-Za-z0-9_./,-]+)", body.strip())
+    if not match:
+        raise ValueError("Command syntax is invalid")
+    return match.group(1), match.group(2)
+
 def emit(values: dict[str, str]) -> None:
     output = Path(os.environ["GITHUB_OUTPUT"])
     with output.open("a", encoding="utf-8") as stream:
@@ -53,15 +59,11 @@ def main() -> int:
             raise ValueError("Only the repository owner may trigger the cloud agent")
         if not event.get("issue", {}).get("pull_request"):
             raise ValueError("Command must be posted on a pull request")
-        body = event.get("comment", {}).get("body", "").strip()
-        match = re.fullmatch(r"/cloud-agent run (app|engine) ([A-Za-z0-9_./,-]+)", body)
-        if not match:
-            raise ValueError("Command syntax is invalid")
-        repo, raw = match.group(1), match.group(2)
+        repo, raw = parse_owner_command(event.get("comment", {}).get("body", ""))
         task = TASK
     if not task or len(task) > 1800 or repo not in {"app", "engine"}:
         raise ValueError("Task or target repository is invalid")
-    targets = [part.strip() for part in re.split(r"[,\n]+", raw) if part.strip()]
+    targets = [part.strip() for part in re.split(r"[,\\n]+", raw) if part.strip()]
     if not targets or len(targets) > MAX_TARGETS or len(set(targets)) != len(targets):
         raise ValueError("Supply one to five unique target files")
     if not all(safe_target(path) for path in targets):
