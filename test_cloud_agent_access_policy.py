@@ -1,0 +1,27 @@
+"""Regression tests for cloud-agent access-mode boundaries."""
+import unittest
+from scripts.cloud_agent.access_policy import parse_targets, safe_target
+
+class AccessPolicyTests(unittest.TestCase):
+    def test_project_mode_allows_source_tests_docs_and_ordinary_config(self):
+        for path in ("app.py", "src/providers/feed_adapter.py", "tests/test_feed.py",
+                     "docs/architecture.md", "config/project_scope.json"):
+            self.assertTrue(safe_target("project", path), path)
+    def test_project_mode_blocks_security_and_generated_state(self):
+        for path in (".github/workflows/build.yml", "scripts/cloud_agent/patch_agent.py",
+                     ".env", "config/provider_secret.json", "data/fixtures.json",
+                     "reports/run.json", "requirements.txt", "pyproject.toml",
+                     "db/migrations/001.sql", "output.csv"):
+            self.assertFalse(safe_target("project", path), path)
+    def test_test_only_remains_narrow(self):
+        self.assertTrue(safe_target("test_only", "test_example.py"))
+        self.assertFalse(safe_target("test_only", "engine.py"))
+        self.assertFalse(safe_target("test_only", "src/engine.py"))
+    def test_duplicate_and_count_limits_fail_closed(self):
+        with self.assertRaises(ValueError):
+            parse_targets("test_a.py,test_a.py", "test_only")
+        with self.assertRaises(ValueError):
+            parse_targets(",".join(f"src/module_{i}.py" for i in range(16)), "project")
+
+if __name__ == "__main__":
+    unittest.main()

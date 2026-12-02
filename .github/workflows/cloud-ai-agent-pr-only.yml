@@ -2,8 +2,14 @@ name: Cloud AI Agent - bounded PR proposal
 on:
   workflow_dispatch:
     inputs:
+      access_mode:
+        description: "Test-only auto-merge or review-only project editing"
+        required: true
+        type: choice
+        options: [test_only, project]
+        default: test_only
       task:
-        description: "One narrowly scoped, offline-only engineering task"
+        description: "Engineering task (offline validation only; no live collection/prediction/training)"
         required: true
         type: string
         default: "Strengthen deterministic offline regression coverage for the selected coordination invariant. Preserve all existing assertions and fail-closed behavior."
@@ -14,7 +20,7 @@ on:
         options: [app, engine]
         default: app
       target_files:
-        description: "Exact Python test-file paths to edit (comma or newline separated; maximum five)"
+        description: "Exact target paths (test-only: max five tests; project: max 15 source/tests/docs/config files)"
         required: true
         type: string
         default: "test_competition_candidate_engine_reconciliation.py"
@@ -27,7 +33,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   propose-and-test:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && startsWith(github.event.comment.body, '/cloud-agent run ')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && startsWith(github.event.comment.body, '/cloud-agent ')) }}
     name: Propose, validate, check and conditionally merge a bounded PR
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -42,6 +48,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PATH: ${{ github.event_path }}
+          DISPATCH_MODE: ${{ inputs.access_mode }}
           DISPATCH_TASK: ${{ inputs.task }}
           DISPATCH_REPOSITORY: ${{ inputs.target_repository }}
           DISPATCH_FILES: ${{ inputs.target_files }}
@@ -67,6 +74,7 @@ jobs:
       - name: Generate bounded patch proposal
         env:
           AGENT_TASK: ${{ steps.request.outputs.task }}
+          ACCESS_MODE: ${{ steps.request.outputs.access_mode }}
           TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
           AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -76,6 +84,7 @@ jobs:
       - name: Apply only exact approved target paths
         env:
           TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
+          ACCESS_MODE: ${{ steps.request.outputs.access_mode }}
           AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
         run: python football-prediction-app/scripts/cloud_agent/apply_patch.py
       - name: Install fixed app test dependencies
@@ -104,10 +113,12 @@ jobs:
         env:
           GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
           TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
+          ACCESS_MODE: ${{ steps.request.outputs.access_mode }}
           AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
       - name: Wait for all PR checks and merge only the exact tested patch
+        if: steps.request.outputs.access_mode == 'test_only'
         env:
           GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
           TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
@@ -115,3 +126,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           PR_NUMBER: ${{ steps.publish.outputs.pr_number }}
         run: python football-prediction-app/scripts/cloud_agent/auto_merge_pr.py
+
+      - name: Keep project-mode PR open for human review
+        if: steps.request.outputs.access_mode == 'project'
+        run: echo "Project-mode PR created. Automatic merge is disabled; explicit human review and merge are required."
