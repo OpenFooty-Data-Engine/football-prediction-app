@@ -16,6 +16,10 @@ def request(token,method,url,body=None):
             raw=response.read(); return json.loads(raw.decode()) if raw else {}
     except urllib.error.HTTPError as exc: raise RuntimeError(f"GitHub API operation failed with HTTP {exc.code}") from None
     except (urllib.error.URLError,TimeoutError,json.JSONDecodeError) as exc: raise RuntimeError(f"GitHub API operation failed ({type(exc).__name__})") from None
+def is_owner_comment(event):
+    """Authorize the account that authored the sign-off comment."""
+    return event.get("comment", {}).get("user", {}).get("login") == OWNER
+
 def parse_command(body,current_pr):
     value=body.strip()
     m=re.fullmatch(r"/cloud-agent signoff merge ([0-9a-f]{40})",value)
@@ -35,7 +39,7 @@ def main():
     token=os.environ.get("GH_AGENT_TOKEN","").strip()
     if not token: raise SystemExit("Owner sign-off token is unavailable")
     event=json.loads(Path(os.environ["EVENT_PATH"]).read_text(encoding="utf-8"))
-    if event.get("repository",{}).get("full_name")!=CONTROL_REPO or event.get("sender",{}).get("login")!=OWNER:
+    if event.get("repository",{}).get("full_name")!=CONTROL_REPO or not is_owner_comment(event):
         raise SystemExit("Only the repository owner may issue sign-off from the public control repository")
     issue=event.get("issue",{})
     if not issue.get("pull_request"): raise SystemExit("Sign-off command must be posted on a pull-request conversation")
