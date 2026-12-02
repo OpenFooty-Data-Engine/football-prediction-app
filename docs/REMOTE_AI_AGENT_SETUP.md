@@ -118,7 +118,7 @@ The merge gate requires all of the following:
 4. Every changed file is an added or modified Python test file; deletes,
    renames, unexpected paths and extra files are rejected.
 5. At least one GitHub workflow run exists for the PR head SHA, and every workflow run
-   run completes with conclusion `success`.
+   completes with conclusion `success`.
 6. The PR remains open and its head SHA and file list remain unchanged at the
    final pre-merge check.
 
