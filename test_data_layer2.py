@@ -137,5 +137,31 @@ class Layer2NormalizationTests(unittest.TestCase):
         self.assertEqual(profile["data_quality"]["history_shortfall"], 0)
 
 
+    def test_conflicting_api_football_statistic_duplicates_are_excluded_with_provenance(self):
+        from data_layer2 import _stat_map_with_diagnostics
+
+        rows = [
+            {
+                "team": {"id": 1},
+                "statistics": [
+                    {"type": "Ball Possession", "value": "55%"},
+                    {"type": "Total Shots", "value": 12},
+                    {"type": "Total Shots", "value": 14},
+                ],
+            },
+            {
+                "team": {"id": 2},
+                "statistics": [{"type": "Ball Possession", "value": "45%"}],
+            },
+        ]
+        statistics, conflicts, provenance = _stat_map_with_diagnostics(rows, 1)
+
+        self.assertEqual(statistics, {"Ball Possession": "55%"})
+        self.assertEqual(conflicts, ["Total Shots"])
+        self.assertEqual(len(provenance), 3)
+        self.assertTrue(all(row["provider"] == "api_football" for row in provenance))
+        self.assertTrue(all(row["team_id"] == 1 for row in provenance))
+
+
 if __name__ == "__main__":
     unittest.main()
