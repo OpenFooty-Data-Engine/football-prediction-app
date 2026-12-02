@@ -23,6 +23,18 @@ def parse_targets(raw,mode="test_only"):
     return parse_targets_for_mode(raw,mode)
 def safe_target(path):
     return safe_target_for_mode("test_only",path)
+def is_owner_comment(event):
+    """Authorize the GitHub account that authored the PR comment.
+
+    GitHub App attribution may differ from the event sender metadata; the
+    comment's user is the principal whose command is being authorized.
+    """
+    return event.get("comment", {}).get("user", {}).get("login") == OWNER
+
+def is_owner_dispatch(event):
+    """Manual workflow dispatch is authorized by its event sender."""
+    return event.get("sender", {}).get("login") == OWNER
+
 def emit(values):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:
         for k,v in values.items():
@@ -31,7 +43,7 @@ def emit(values):
 def main():
     if os.environ.get("EVENT_NAME")=="workflow_dispatch":
         event=json.loads(Path(os.environ["EVENT_PATH"]).read_text(encoding="utf-8"))
-        if event.get("sender",{}).get("login")!=OWNER: raise ValueError("Only repository owner may dispatch the cloud agent")
+        if not is_owner_dispatch(event): raise ValueError("Only repository owner may dispatch the cloud agent")
         if event.get("repository",{}).get("full_name")!="OpenFooty-Data-Engine/football-prediction-app": raise ValueError("Unexpected dispatch repository")
         mode=os.environ.get("DISPATCH_MODE","test_only").strip()
         task=os.environ.get("DISPATCH_TASK","").strip()
@@ -40,7 +52,7 @@ def main():
     else:
         event=json.loads(Path(os.environ["EVENT_PATH"]).read_text(encoding="utf-8"))
         if event.get("repository",{}).get("full_name")!="OpenFooty-Data-Engine/football-prediction-app": raise ValueError("Unexpected repository")
-        if event.get("sender",{}).get("login")!=OWNER: raise ValueError("Only repository owner may trigger agent")
+        if not is_owner_comment(event): raise ValueError("Only repository owner may trigger agent")
         if not event.get("issue",{}).get("pull_request"): raise ValueError("Command must be posted on a PR")
         mode,repo,raw,task=parse_request_command(event.get("comment",{}).get("body",""))
     if mode not in {"test_only","project"} or not task or len(task)>1800 or repo not in {"app","engine"}: raise ValueError("Invalid task/mode/repository")
