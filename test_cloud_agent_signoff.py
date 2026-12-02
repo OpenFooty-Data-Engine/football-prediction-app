@@ -6,6 +6,11 @@ class SignoffCommandTests(unittest.TestCase):
         self.assertEqual(parse_command("/cloud-agent signoff merge "+"a"*40, "731"),("app",731,"a"*40))
     def test_engine_pr_signoff_requires_explicit_target_number(self):
         self.assertEqual(parse_command("/cloud-agent signoff merge engine 42 "+"b"*40,"731"),("engine",42,"b"*40))
+    def test_short_sha_and_non_numeric_engine_pr_are_rejected(self):
+        for command in ("/cloud-agent signoff merge "+"d"*39,
+                        "/cloud-agent signoff merge engine 0 "+"e"*40,
+                        "/cloud-agent signoff merge engine x "+"f"*40):
+            with self.assertRaises(ValueError): parse_command(command,"731")
     def test_invalid_or_unbound_signoff_is_rejected(self):
         for command in ("/cloud-agent signoff merge latest","/cloud-agent signoff merge "+"A"*40,"/cloud-agent signoff merge engine "+"c"*40):
             with self.assertRaises(ValueError): parse_command(command,"731")
