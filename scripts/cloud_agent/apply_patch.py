@@ -14,7 +14,7 @@ def allowed(repo, path):
         "prediction", "model", "scoring", "ledger", "workflow", "config/", "data/",
         "diagnostics/", "reports/")
     return (not any(x in low for x in denied)
-        and (path.endswith(".py") or path.endswith(".md"))
+        and path.endswith(".py")
         and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path)
              ))
 
