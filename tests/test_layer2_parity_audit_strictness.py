@@ -30,6 +30,15 @@ def test_missing_timestamp_is_distinguished_from_naive_timestamp():
     assert _timestamp_evidence(None)["timezone_status"] == "missing"
 
 
+def test_boolean_flags_are_not_compared_as_numeric_statistics():
+    from layer2_real_history_parity_audit import _same_number
+
+    assert _same_number(True, 1) is False
+    assert _same_number(False, 0) is False
+    assert _same_number(True, True) is False
+    assert _same_number(1, "1.0") is True
+
+
 def test_totals_aggregate_across_all_successful_seasons():
     from layer2_real_history_parity_audit import _empty_totals, _sum_totals
 
