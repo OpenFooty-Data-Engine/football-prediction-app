@@ -61,6 +61,11 @@ class PollerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             poller.choose_command([({"number": 10}, comments)], NOW)
 
+    def test_future_dated_command_is_not_selected(self):
+        future = (NOW + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        comments = [self.comment(100, "/cloud-agent run app test_x.py", created=future)]
+        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW))
+
     def test_oldest_unprocessed_owner_command_is_selected(self):
         pr = {"number": 10}
         comments = [
