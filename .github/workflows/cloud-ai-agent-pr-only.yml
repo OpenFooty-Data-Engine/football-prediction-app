@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       access_mode:
-        description: "Test-only auto-merge or review-only project editing"
+        description: "Test-only or broad project engineering"
         required: true
         type: choice
         options: [test_only, project]
@@ -20,7 +20,7 @@ on:
         options: [app, engine]
         default: app
       target_files:
-        description: "Exact target paths (test-only: max five tests; project: max 15 source/tests/docs/config files)"
+        description: "Exact target paths (test-only: max five tests; project: max 15 files)"
         required: true
         type: string
         default: "test_competition_candidate_engine_reconciliation.py"
@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   propose-and-test:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && startsWith(github.event.comment.body, '/cloud-agent ')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && startsWith(github.event.comment.body, '/cloud-agent ') && !startsWith(github.event.comment.body, '/cloud-agent signoff ')) }}
     name: Propose, validate, check and conditionally merge a bounded PR
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -117,7 +117,7 @@ jobs:
           AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
-      - name: Wait for all PR checks and merge the exact validated agent patch
+      - name: Wait for PR checks and merge only eligible changes
         env:
           GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
           TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
