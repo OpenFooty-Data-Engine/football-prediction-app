@@ -100,12 +100,24 @@ Never commit or share secret values.
 ## 4. Trigger the agent
 
 The workflow is Cloud AI Agent - bounded PR proposal. Start it manually from
-Actions or post a command on a pull request as the repository owner.
+Actions or post a command on a pull request as the repository owner. If GitHub
+does not deliver an owner-authored `issue_comment` event, a five-minute
+scheduled poller scans open PR issue conversations and submits one unprocessed
+owner command through the same parser and validation pipeline. It records a
+durable hidden comment marker after the bounded PR is published. Polling is
+restricted to owner-authored command comments in this repository.
 
 Test-only commands:
 
     /cloud-agent run app test_competition_candidate_engine_reconciliation.py
     /cloud-agent run engine tests/test_example.py
+
+Existing commands use GitHub-hosted runners. To select a runner explicitly, use:
+
+    /cloud-agent run app --runner blacksmith test_competition_candidate_engine_reconciliation.py
+    /cloud-agent project app --runner github app.py,tests/test_app.py :: Implement the requested offline engineering change
+
+The manual workflow dispatch also exposes a runner choice (`github` or `blacksmith`). GitHub-hosted `ubuntu-latest` remains the default. Blacksmith uses `blacksmith-2vcpu-ubuntu-2604`; the repository's existing test workflow has independently demonstrated Blacksmith provisioning on its `blacksmith-2vcpu-ubuntu-2404` pool. The 2604 pool must be confirmed by a successful selected-run job before it is considered proven.
 
 Project-mode command syntax:
 
