@@ -1,6 +1,7 @@
 """Publish exact validated agent changes as a PR; project mode is never auto-merged."""
 import base64,json,os,re,sys,urllib.error,urllib.request
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from access_policy import MAX_FILE_CHARS,MAX_TOTAL_CHARS,REPO_NAMES,parse_targets
 API="https://api.github.com"
 def request(token,method,url,body=None):
