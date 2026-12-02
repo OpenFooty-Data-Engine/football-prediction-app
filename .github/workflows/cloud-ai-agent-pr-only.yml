@@ -117,16 +117,12 @@ jobs:
           AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
-      - name: Wait for all PR checks and merge only the exact tested patch
-        if: steps.request.outputs.access_mode == 'test_only'
+      - name: Wait for all PR checks and merge the exact validated agent patch
         env:
           GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
           TARGET_REPOSITORY: ${{ steps.request.outputs.target_repository }}
+          ACCESS_MODE: ${{ steps.request.outputs.access_mode }}
           AGENT_TARGET_FILES: ${{ steps.request.outputs.target_files }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           PR_NUMBER: ${{ steps.publish.outputs.pr_number }}
         run: python football-prediction-app/scripts/cloud_agent/auto_merge_pr.py
-
-      - name: Keep project-mode PR open for human review
-        if: steps.request.outputs.access_mode == 'project'
-        run: echo "Project-mode PR created. Automatic merge is disabled; explicit human review and merge are required."
