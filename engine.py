@@ -189,6 +189,28 @@ def _snapshot_number(value):
     return number if isfinite(number) else None
 
 
+def _kickoff_timezone_status(value, *, explicit_epoch=False) -> str:
+    """Classify kickoff evidence without assuming naive timestamps are UTC."""
+    if value in (None, ""):
+        return "missing"
+    if explicit_epoch:
+        try:
+            number = float(value)
+            return "verified_epoch" if isfinite(number) and number > 0 else "invalid"
+        except (TypeError, ValueError, OverflowError):
+            return "invalid"
+    if not isinstance(value, str):
+        return "invalid"
+    try:
+        from datetime import datetime
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return "invalid"
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return "timezone_unverified"
+    return "verified_aware"
+
+
 def build_prediction_feature_snapshot(
     home: Dict,
     away: Dict,
@@ -260,6 +282,12 @@ def build_prediction_feature_snapshot(
             )
             venue = match.get("venue") or match.get("team_venue")
             identity_ok = fixture_id not in (None, "") and kickoff not in (None, "")
+            kickoff_timezone_status = _kickoff_timezone_status(
+                match.get("starting_at_timestamp")
+                if match.get("starting_at_timestamp") not in (None, "")
+                else kickoff,
+                explicit_epoch=match.get("starting_at_timestamp") not in (None, ""),
+            )
             source_provenance = {
                 key: safe_raw(match[key]) for key in match_provenance_keys
                 if match.get(key) not in (None, "")
@@ -268,6 +296,12 @@ def build_prediction_feature_snapshot(
                 "history_index": index,
                 "identity": {
                     "status": "identified" if identity_ok else "incomplete",
+                    "verification_status": (
+                        "verified" if fixture_id not in (None, "")
+                        and kickoff_timezone_status in {"verified_aware", "verified_epoch"}
+                        else "unverified"
+                    ),
+                    "kickoff_timezone_status": kickoff_timezone_status,
                     "fixture_id": safe_raw(fixture_id),
                     "kickoff_at": safe_raw(kickoff),
                     "venue": safe_raw(venue),
@@ -319,11 +353,22 @@ def build_prediction_feature_snapshot(
         key: safe_raw(fixture[key]) for key in fixture_keys
         if fixture.get(key) not in (None, "")
     }
+    target_kickoff = target_fixture.get("starting_at")
+    target_epoch = target_fixture.get("starting_at_timestamp")
+    target_timezone_status = _kickoff_timezone_status(
+        target_epoch if target_epoch is not None else target_kickoff,
+        explicit_epoch=target_epoch is not None,
+    )
     target_fixture["identity_status"] = (
         "identified" if target_fixture.get("id", target_fixture.get("fixture_id")) is not None
-        and (target_fixture.get("starting_at") is not None
-             or target_fixture.get("starting_at_timestamp") is not None)
+        and (target_kickoff is not None or target_epoch is not None)
         else "incomplete"
+    )
+    target_fixture["kickoff_timezone_status"] = target_timezone_status
+    target_fixture["verification_status"] = (
+        "verified" if target_fixture.get("id", target_fixture.get("fixture_id")) is not None
+        and target_timezone_status in {"verified_aware", "verified_epoch"}
+        else "unverified"
     )
     return {
         "schema_version": "prediction-features-v2",
