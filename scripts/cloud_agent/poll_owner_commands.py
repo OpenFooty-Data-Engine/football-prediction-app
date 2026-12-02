@@ -76,7 +76,8 @@ def choose_command(pr_comment_sets, now):
             if not is_owner_command(comment) or comment["id"] in processed:
                 continue
             created = created_at(comment)
-            if now - created <= MAX_COMMAND_AGE:
+            age = now - created
+            if timedelta(0) <= age <= MAX_COMMAND_AGE:
                 candidates.append((created, comment["id"], pr, comment))
     if not candidates:
         return None
