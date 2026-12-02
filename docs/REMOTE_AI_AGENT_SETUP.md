@@ -128,3 +128,41 @@ A later write-capable stage must be separately reviewed and tested. It must use
 bounded patch application, exact allowlisted test commands, isolated branches,
 and PR-only delivery. It must never merge PRs or enable auto-merge. The owner
 must explicitly approve each PR before merging.
+
+
+## Bounded PR-only coding stage (v1)
+
+The manual workflow **Cloud AI Agent - bounded PR proposal** is a separate,
+write-capable stage. It accepts one task, one target repository and an exact
+list of at most five target paths. In this initial version, targets are limited
+to Python test files and Markdown documentation. Production application,
+collection, provider, database, prediction, scoring, TVD, model, configuration,
+workflow and data files are blocked.
+
+The model process receives only the Cloudflare credentials. It receives no
+GitHub token and has no shell or Git write API. It returns complete replacement
+contents for the exact target paths; a second validator independently checks
+the repository, paths, file count and size before applying them in the isolated
+runner checkout.
+
+Only fixed repository CI commands are run:
+- App: Python 3.11 compile, unittest discovery and deployment smoke check.
+- Engine: Python 3.12 pytest and Ruff checks.
+
+The GitHub token is scoped to the private checkout action and the final,
+separate publication step. The publication step revalidates the exact target
+set, creates a unique branch and opens a **draft pull request**. It does not
+merge, enable auto-merge, alter workflow permissions, or trigger a workflow
+dispatch. A failed test prevents publication.
+
+Run it from **Actions → Cloud AI Agent - bounded PR proposal → Run workflow**.
+Choose the owning repository and enter the exact test/documentation paths to
+change. Do not provide secrets. The initial scope intentionally excludes
+production source edits; those require a later separately reviewed expansion
+of the path policy. The PR must be reviewed and explicitly approved by the
+owner before any merge.
+
+The workflow is manual-dispatch only and does not start natural collection,
+fixture discovery, predictions, training, or live provider probes. Engine PR
+CI runs offline tests and lint; live source-smoke is configured for pushes to
+main, not for these agent-created PRs.
