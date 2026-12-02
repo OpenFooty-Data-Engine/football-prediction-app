@@ -10,7 +10,6 @@ import os
 import re
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -82,10 +81,10 @@ def api_page(token, url):
         with urllib.request.urlopen(request, timeout=30) as response:
             data = json.loads(response.read().decode("utf-8"))
             link = response.headers.get("Link", "")
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"GitHub polling failed ({type(exc).__name__})") from None
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"GitHub polling failed with HTTP {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"GitHub polling failed ({type(exc).__name__})") from None
     match = re.search(r'<([^>]+)>; rel="next"', link)
     return data, (match.group(1) if match else None)
 
