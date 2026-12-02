@@ -54,7 +54,10 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
                          standings: list[dict] | dict[int, float], include_match_statistics: bool = True) -> dict[str, Any]:
     team_id = int(team["id"])
     strength_map = standings if isinstance(standings, dict) else _standings_rank_map(standings)
-    fixtures = client.last_fixtures(team_id, season, last=10, league_id=league_id)
+    # API-Football supports at most 20 recent fixtures. Fetch a wider candidate
+    # window so invalid/non-final rows do not prematurely shorten the latest-ten
+    # eligible history. Select the ten valid results before requesting statistics.
+    fixtures = client.last_fixtures(team_id, season, last=20, league_id=league_id)
     matches = []
     for fixture in fixtures:
         fixture_info = fixture.get("fixture") or {}
@@ -93,17 +96,22 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             "opponent_strength": strength_map.get(int(opponent_id)) if opponent_id is not None else None,
             "statistics": {},
         }
-        if include_match_statistics and fixture_info.get("id"):
-            stat_rows = client.fixture_statistics(int(fixture_info["id"]))
-            match["statistics"] = _stat_map(stat_rows, team_id)
         matches.append(match)
 
     matches.sort(
         key=lambda row: _fixture_kickoff_utc(row.get("date")) or datetime.min.replace(tzinfo=timezone.utc),
         reverse=True,
     )
-    form = analyze_form(matches)
-    tactics = analyze_tactics(matches)
+    recent = matches[:10]
+    if include_match_statistics:
+        for match in recent:
+            fixture_id = match.get("fixture_id")
+            if fixture_id is None:
+                continue
+            stat_rows = client.fixture_statistics(int(fixture_id))
+            match["statistics"] = _stat_map(stat_rows, team_id)
+    form = analyze_form(recent)
+    tactics = analyze_tactics(recent)
     try:
         injury_rows = client.injuries(team_id, season)
     except Exception:
@@ -116,7 +124,6 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
     except Exception:
         upcoming_id, lineup_rows = None, []
     lineups = summarize_lineups(lineup_rows)
-    recent = matches[:10]
     return {
         "id": team_id,
         "name": team.get("name", f"Team {team_id}"),
@@ -137,6 +144,9 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
         "data_quality": {
             "season_id": int(season),
             "matches_returned": len(recent),
+            "history_candidate_window": 20,
+            "history_candidate_window_exhausted": len(fixtures) >= 20,
+            "history_shortfall": max(0, 10 - len(recent)),
             "goals_complete": len(recent) >= 5,
             "opponent_strength_matches": sum(m.get("opponent_strength") is not None for m in recent),
             "statistics_matches": sum(bool(m.get("statistics")) for m in recent),
