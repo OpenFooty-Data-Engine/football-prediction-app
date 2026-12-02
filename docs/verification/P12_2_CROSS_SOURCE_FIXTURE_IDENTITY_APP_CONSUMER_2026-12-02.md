@@ -25,3 +25,8 @@ The app requires two distinct reviewer identities for any approved canonical fix
 ## Bundle transport integration
 
 The engine's companion feature bundle now embeds the exact cross-source identity registry snapshot and includes it in the bundle SHA-256. The app validates that registry as part of bundle validation and passes only the bundle-bound registry to the SoS consumer. The committed registry is empty, so the app currently rejects any attempt to bind a source-native SoS target through an unapproved or absent link. A separate out-of-band registry cannot override the validated bundle.
+
+
+## Source retrieval and kickoff timezone provenance
+
+The app consumer now validates source retrieval timestamps and the declared timezone basis for both records. A source-reported timezone must be explicit; a cross-source competition-timezone assumption must leave the source timezone field null and be marked as an assumption. Any approved link that depends on such an assumption requires `kickoff_assumption_review_status=REVIEWED`. The retained OpenFootball EPL rows have a blank timezone field, so the Europe/London interpretation inherited from 11footy remains unreviewed and cannot be used by an approved link.
