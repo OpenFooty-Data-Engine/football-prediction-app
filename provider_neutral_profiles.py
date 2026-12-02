@@ -509,7 +509,7 @@ def load_repository_team_profiles(
     if snapshot is None:
         from football_repository import get_repository_season_snapshot
         snapshot = get_repository_season_snapshot(
-            database_url, str(season_id), fixture_limit=2000
+            database_url, str(season_id), fixture_limit=None
         )
         snapshot = {**snapshot, "season_id": str(season_id)}
     return build_repository_team_profiles(
