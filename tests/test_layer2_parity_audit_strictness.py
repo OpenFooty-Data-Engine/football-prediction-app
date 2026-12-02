@@ -28,3 +28,76 @@ def test_timestamp_evidence_preserves_raw_value_and_unverified_status():
 
 def test_missing_timestamp_is_distinguished_from_naive_timestamp():
     assert _timestamp_evidence(None)["timezone_status"] == "missing"
+
+
+def test_totals_aggregate_across_all_successful_seasons():
+    from layer2_real_history_parity_audit import _empty_totals, _sum_totals
+
+    totals = _empty_totals()
+    totals["teams_compared"] = 2
+    first = {"totals": totals}
+    second_totals = _empty_totals()
+    second_totals["teams_compared"] = 3
+    assert _sum_totals([first, {"totals": second_totals}])["teams_compared"] == 5
+
+
+def test_main_attempts_every_season_and_marks_report_incomplete(
+    monkeypatch, tmp_path
+):
+    import json
+    import layer2_real_history_parity_audit as audit
+
+    seasons = [
+        {"season_id": "league-a:2025", "name": "2025"},
+        {"season_id": "league-a:2026", "name": "2026"},
+    ]
+    calls = []
+
+    def fake_audit(_database_url, season):
+        calls.append(season["season_id"])
+        if season["season_id"] == "league-a:2026":
+            raise RuntimeError("database detail must not be emitted")
+        return {
+            "season": {"season_id": season["season_id"]},
+            "totals": audit._empty_totals(),
+            "teams": [],
+            "status": "completed",
+        }
+
+    monkeypatch.setenv("PROVIDER_DATABASE_URL", "test://database")
+    monkeypatch.setattr(audit, "get_repository_seasons", lambda _url: seasons)
+    monkeypatch.setattr(audit, "_audit_season", fake_audit)
+    monkeypatch.chdir(tmp_path)
+
+    assert audit.main() == 2
+    assert calls == ["league-a:2026", "league-a:2025"]
+    report = json.loads(
+        (tmp_path / "reports/layer2_real_history_parity/latest.json").read_text()
+    )
+    assert report["audit_status"] == "incomplete"
+    assert report["catalogue_seasons"] == 2
+    assert report["completed_seasons"] == 1
+    assert report["failed_seasons"] == 1
+    assert report["season_errors"] == [{
+        "season_id": "league-a:2026",
+        "error_type": "RuntimeError",
+    }]
+    assert report["coverage"]["all_catalogue_seasons_processed"] is False
+    assert "database detail" not in json.dumps(report)
+
+
+def test_empty_catalogue_is_not_reported_as_complete(monkeypatch, tmp_path):
+    import json
+    import layer2_real_history_parity_audit as audit
+
+    monkeypatch.setenv("PROVIDER_DATABASE_URL", "test://database")
+    monkeypatch.setattr(audit, "get_repository_seasons", lambda _url: [])
+    monkeypatch.chdir(tmp_path)
+
+    assert audit.main() == 2
+    report = json.loads(
+        (tmp_path / "reports/layer2_real_history_parity/latest.json").read_text()
+    )
+    assert report["audit_status"] == "incomplete"
+    assert report["catalogue_seasons"] == 0
+    assert report["coverage"]["all_catalogue_seasons_processed"] is False
