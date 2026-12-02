@@ -117,6 +117,132 @@ def _compare_team(team_id: str, team_name: str, sport: dict, neutral: dict) -> d
     }
 
 
+
+def _audit_season(database_url: str, season: dict[str, Any]) -> dict[str, Any]:
+    """Audit one catalogue season; raise on incomplete or inconsistent processing."""
+    season_id = str(season.get("season_id") or "").strip()
+    if not season_id:
+        raise ValueError("Catalogue season has no season_id.")
+    snapshot = get_repository_season_snapshot(
+        database_url, season_id, fixture_limit=None
+    )
+    team_rows = {
+        str(row.get("team_id")): row
+        for row in snapshot.get("teams", [])
+        if row.get("team_id") is not None
+    }
+    team_ids = sorted(team_rows)
+    fixtures = snapshot.get("fixtures") or []
+    if not team_ids or not fixtures:
+        raise ValueError(
+            "Season snapshot must contain at least one team and one fixture."
+        )
+
+    canonical_snapshot = {
+        "season_id": season_id,
+        "teams": snapshot.get("teams") or [],
+        "fixtures": fixtures,
+        "statistics": snapshot.get("statistics") or [],
+    }
+    derived_strength = _canonical_standings_strength(fixtures, season_id)
+    ranked_strength_ids = sorted(
+        derived_strength, key=lambda value: (-derived_strength[value], value)
+    )
+    standings = [
+        {"participant_id": _id(team_id), "position": position}
+        for position, team_id in enumerate(ranked_strength_ids, start=1)
+    ]
+    sport_profiles = collect_repository_team_profiles(
+        database_url, team_ids, season_id,
+        standings=standings, season_snapshot=canonical_snapshot,
+    )
+    neutral_profiles = build_repository_team_profiles(
+        canonical_snapshot, team_ids, season_id,
+    )
+    missing_sport = sorted(set(team_ids) - set(sport_profiles or {}))
+    missing_neutral = sorted(set(team_ids) - set(neutral_profiles or {}))
+    if missing_sport or missing_neutral:
+        raise ValueError(
+            "Profile builders omitted teams: "
+            f"sportmonks={len(missing_sport)}, canonical={len(missing_neutral)}."
+        )
+    teams = [
+        _compare_team(
+            team_id, team_rows[team_id].get("name") or team_id,
+            sport_profiles[team_id], neutral_profiles[team_id],
+        )
+        for team_id in team_ids
+    ]
+    totals = {
+        "teams_compared": len(teams),
+        "teams_with_ten_common_fixtures": sum(
+            row["common_fixture_count"] >= 10 for row in teams
+        ),
+        "common_fixtures": sum(row["common_fixture_count"] for row in teams),
+        "shared_match_fields_compared": sum(
+            item["compared"]
+            for row in teams for item in row["shared_match_fields"].values()
+        ),
+        "shared_match_field_matches": sum(
+            item["matched"]
+            for row in teams for item in row["shared_match_fields"].values()
+        ),
+        "shared_statistic_values_compared": sum(
+            row["shared_statistics"]["compared"] for row in teams
+        ),
+        "shared_statistic_values_matched": sum(
+            row["shared_statistics"]["matched"] for row in teams
+        ),
+        "teams_with_fixture_set_differences": sum(
+            bool(row["sportmonks_only_fixture_ids"] or row["canonical_only_fixture_ids"])
+            for row in teams
+        ),
+        "teams_with_shared_field_mismatches": sum(
+            any(item["mismatched_fixture_ids"]
+                for item in row["shared_match_fields"].values())
+            for row in teams
+        ),
+    }
+    return {
+        "season": {
+            "season_id": season_id,
+            "season_name": season.get("name"),
+            "league_id": season.get("league_id"),
+            "team_rows": len(snapshot.get("teams") or []),
+            "fixture_rows": len(fixtures),
+            "statistics_rows": len(snapshot.get("statistics") or []),
+            "fixtures_with_archived_raw_payload": sum(
+                isinstance(row.get("raw_payload"), dict) for row in fixtures
+            ),
+        },
+        "totals": totals,
+        "teams": teams,
+        "status": "completed",
+    }
+
+
+def _empty_totals() -> dict[str, int]:
+    return {
+        "teams_compared": 0,
+        "teams_with_ten_common_fixtures": 0,
+        "common_fixtures": 0,
+        "shared_match_fields_compared": 0,
+        "shared_match_field_matches": 0,
+        "shared_statistic_values_compared": 0,
+        "shared_statistic_values_matched": 0,
+        "teams_with_fixture_set_differences": 0,
+        "teams_with_shared_field_mismatches": 0,
+    }
+
+
+def _sum_totals(season_results: list[dict[str, Any]]) -> dict[str, int]:
+    totals = _empty_totals()
+    for result in season_results:
+        for key, value in result["totals"].items():
+            totals[key] += int(value)
+    return totals
+
+
 def main() -> int:
     database_url = os.getenv("PROVIDER_DATABASE_URL", "")
     if not database_url:
@@ -130,116 +256,103 @@ def main() -> int:
         ),
         reverse=True,
     )
-    selected = None
-    snapshot = None
-    selection_errors = []
-    for season in seasons:
-        season_id = str(season.get("season_id") or "")
-        if not season_id:
-            continue
-        try:
-            candidate = get_repository_season_snapshot(database_url, season_id, fixture_limit=None)
-            if candidate.get("teams") and candidate.get("fixtures"):
-                selected, snapshot = season, candidate
-                break
-        except Exception as exc:  # retain only safe exception type, never connection details
-            selection_errors.append({"season_id": season_id, "error_type": type(exc).__name__})
-    if selected is None or snapshot is None:
-        raise SystemExit("No readable season snapshot with teams and fixtures was found.")
 
-    team_rows = {str(row.get("team_id")): row for row in snapshot.get("teams", [])}
-    team_ids = sorted(team_rows)
-    if not team_ids:
-        raise SystemExit("The selected season snapshot contains no teams.")
-    canonical_snapshot = {
-        "season_id": str(selected["season_id"]),
-        "teams": snapshot.get("teams") or [],
-        "fixtures": snapshot.get("fixtures") or [],
-        "statistics": snapshot.get("statistics") or [],
+    season_results: list[dict[str, Any]] = []
+    season_errors: list[dict[str, str]] = []
+    seen_season_ids: set[str] = set()
+    for season in seasons:
+        season_id = str(season.get("season_id") or "").strip()
+        if not season_id:
+            season_errors.append({
+                "season_id": "",
+                "error_type": "MissingSeasonId",
+            })
+            continue
+        if season_id in seen_season_ids:
+            season_errors.append({
+                "season_id": season_id,
+                "error_type": "DuplicateCatalogueSeasonId",
+            })
+            continue
+        seen_season_ids.add(season_id)
+        try:
+            season_results.append(_audit_season(database_url, season))
+        except Exception as exc:  # retain safe type only; never expose DB credentials/details
+            season_errors.append({
+                "season_id": season_id,
+                "error_type": type(exc).__name__,
+            })
+
+    completed_ids = {
+        result["season"]["season_id"] for result in season_results
     }
-    derived_strength = _canonical_standings_strength(
-        canonical_snapshot["fixtures"], str(selected["season_id"])
-    )
-    ranked_strength_ids = sorted(
-        derived_strength, key=lambda value: (-derived_strength[value], value)
-    )
-    standings = [
-        {"participant_id": _id(team_id), "position": position}
-        for position, team_id in enumerate(ranked_strength_ids, start=1)
-    ]
-    sport_profiles = collect_repository_team_profiles(
-        database_url, team_ids, str(selected["season_id"]),
-        standings=standings, season_snapshot=canonical_snapshot,
-    )
-    neutral_profiles = build_repository_team_profiles(
-        canonical_snapshot,
-        team_ids,
-        str(selected["season_id"]),
-    )
-    teams = [
-        _compare_team(team_id, team_rows[team_id].get("name") or team_id,
-                      sport_profiles[team_id], neutral_profiles[team_id])
-        for team_id in team_ids
-    ]
-    totals = {
-        "teams_compared": len(teams),
-        "teams_with_ten_common_fixtures": sum(row["common_fixture_count"] >= 10 for row in teams),
-        "common_fixtures": sum(row["common_fixture_count"] for row in teams),
-        "shared_match_fields_compared": sum(
-            item["compared"] for row in teams for item in row["shared_match_fields"].values()
-        ),
-        "shared_match_field_matches": sum(
-            item["matched"] for row in teams for item in row["shared_match_fields"].values()
-        ),
-        "shared_statistic_values_compared": sum(row["shared_statistics"]["compared"] for row in teams),
-        "shared_statistic_values_matched": sum(row["shared_statistics"]["matched"] for row in teams),
-        "teams_with_fixture_set_differences": sum(
-            bool(row["sportmonks_only_fixture_ids"] or row["canonical_only_fixture_ids"]) for row in teams
-        ),
-        "teams_with_shared_field_mismatches": sum(
-            any(item["mismatched_fixture_ids"] for item in row["shared_match_fields"].values())
-            for row in teams
-        ),
-    }
+    failed_ids = {row["season_id"] for row in season_errors if row["season_id"]}
+    unprocessed_ids = sorted(seen_season_ids - completed_ids - failed_ids)
+    if unprocessed_ids:
+        season_errors.extend({
+            "season_id": season_id,
+            "error_type": "NotProcessed",
+        } for season_id in unprocessed_ids)
+
+    complete = bool(seasons) and not season_errors and len(season_results) == len(seasons)
     report = {
-        "report_version": 1,
+        "report_version": 2,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "audit_mode": "read_only",
         "database_writes": False,
         "prediction_engine_modified": False,
         "live_prediction_route_modified": False,
-        "season": {
-            "season_id": str(selected.get("season_id")),
-            "season_name": selected.get("name"),
-            "league_id": selected.get("league_id"),
-            "team_rows": len(snapshot.get("teams") or []),
-            "fixture_rows": len(snapshot.get("fixtures") or []),
-            "statistics_rows": len(snapshot.get("statistics") or []),
-            "fixtures_with_archived_raw_payload": sum(
-                isinstance(row.get("raw_payload"), dict) for row in snapshot.get("fixtures") or []
-            ),
+        "audit_status": "completed" if complete else "incomplete",
+        "catalogue_seasons": len(seasons),
+        "completed_seasons": len(season_results),
+        "failed_seasons": len(season_errors),
+        "season_errors": season_errors,
+        "seasons": [
+            {
+                "season": result["season"],
+                "status": result["status"],
+                "totals": result["totals"],
+                "teams": result["teams"],
+            }
+            for result in season_results
+        ],
+        "totals": _sum_totals(season_results),
+        "coverage": {
+            "all_catalogue_seasons_processed": complete,
+            "fixture_scope": "unbounded_per_season",
+            "failed_season_ids": sorted(failed_ids),
         },
-        "selection_errors": selection_errors,
-        "totals": totals,
+        "consumer_scope": {
+            "profile_builders_compared": [
+                "sportmonks_layer2.collect_repository_team_profiles",
+                "provider_neutral_profiles.build_repository_team_profiles",
+            ],
+            "application_wide_consumer_inventory": "not_completed",
+        },
         "interpretation": (
-            "Compare exact common fixture identities and shared values. Provider-specific "
-            "coverage, provenance, tactical calculations and missing fields are reported, "
-            "not forced equal or imputed. This audit does not authorize live-route promotion."
+            "Every catalogue season is attempted independently. Any missing, duplicate, "
+            "or failed season makes the report incomplete. Fixture snapshots are unbounded; "
+            "provider-specific coverage, provenance, tactical calculations and missing "
+            "fields are not forced equal or imputed. This profile-builder comparison is "
+            "not a complete inventory of every Layer 2 application consumer and does not "
+            "authorize live-route promotion."
         ),
-        "teams": teams,
     }
     output = Path("reports/layer2_real_history_parity")
     output.mkdir(parents=True, exist_ok=True)
     (output / "latest.json").write_text(
-        json.dumps(report, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
+        json.dumps(report, indent=2, sort_keys=True, default=str) + "\\n",
+        encoding="utf-8",
     )
     print(json.dumps({
-        "audit_status": "completed",
-        "season_id": report["season"]["season_id"],
-        "totals": totals,
+        "audit_status": report["audit_status"],
+        "catalogue_seasons": report["catalogue_seasons"],
+        "completed_seasons": report["completed_seasons"],
+        "failed_seasons": report["failed_seasons"],
+        "totals": report["totals"],
         "report_path": str(output / "latest.json"),
     }, indent=2))
-    return 0
+    return 0 if complete else 2
 
 
 if __name__ == "__main__":
