@@ -135,7 +135,7 @@ must explicitly approve each PR before merging.
 The manual workflow **Cloud AI Agent - bounded PR proposal** is a separate,
 write-capable stage. It accepts one task, one target repository and an exact
 list of at most five target paths. In this initial version, targets are limited
-to Python test files and Markdown documentation. Production application,
+to Python test files. Production application,
 collection, provider, database, prediction, scoring, TVD, model, configuration,
 workflow and data files are blocked.
 
@@ -156,7 +156,7 @@ merge, enable auto-merge, alter workflow permissions, or trigger a workflow
 dispatch. A failed test prevents publication.
 
 Run it from **Actions → Cloud AI Agent - bounded PR proposal → Run workflow**.
-Choose the owning repository and enter the exact test/documentation paths to
+Choose the owning repository and enter the exact Python test-file paths to
 change. Do not provide secrets. The initial scope intentionally excludes
 production source edits; those require a later separately reviewed expansion
 of the path policy. The PR must be reviewed and explicitly approved by the
