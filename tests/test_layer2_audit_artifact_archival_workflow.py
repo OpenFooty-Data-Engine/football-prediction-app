@@ -11,7 +11,7 @@ class TestLayer2AuditArtifactArchivalWorkflow(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
     def test_workflow_is_read_only_and_does_not_push_to_main(self):
-        self.assertIn("permissions:\\n  contents: read", self.workflow)
+        self.assertIn("permissions:\n  contents: read", self.workflow)
         self.assertNotIn("git push", self.workflow)
         self.assertNotIn("contents: write", self.workflow)
 
@@ -37,7 +37,7 @@ class TestLayer2AuditArtifactArchivalWorkflow(unittest.TestCase):
 
     def test_workflow_does_not_introduce_a_fixture_count_cap(self):
         self.assertNotIn("fixture_limit", self.workflow)
-        self.assertNotRegex(self.workflow, r"\\bLIMIT\\s+\\d+\\b")
+        self.assertNotRegex(self.workflow, r"\bLIMIT\s+\d+\b")
 
 
 if __name__ == "__main__":
