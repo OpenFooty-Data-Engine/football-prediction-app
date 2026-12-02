@@ -163,10 +163,6 @@ class Layer2NormalizationTests(unittest.TestCase):
         self.assertTrue(all(row["team_id"] == 1 for row in provenance))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_api_football_profile_rejects_fractional_boolean_and_negative_scores(self):
         client = Mock()
         client.last_fixtures.return_value = [
@@ -211,3 +207,7 @@ if __name__ == "__main__":
         )
         self.assertEqual(profile["data_quality"]["invalid_score_count"], 3)
         self.assertEqual(profile["data_quality"]["invalid_score_fixture_ids"], ["1", "2", "3"])
+
+
+if __name__ == "__main__":
+    unittest.main()
