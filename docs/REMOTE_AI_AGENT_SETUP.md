@@ -58,6 +58,7 @@ merge is attributed to the account that owns the fine-grained token.
 
 - Use Cloudflare Workers Free; do not enable paid overage, prepaid credits or upgrades.
 - Use GitHub-hosted `ubuntu-latest` by default; Blacksmith is selected only by an explicit per-run owner choice.
+- Blacksmith 2604 selection remains fail-closed until its dedicated runner probe has passed on the default branch. A successful Blacksmith 2404 job does not prove the 2604 label. The probe workflow is not eligible to run until it exists on the default branch; after publication, dispatch it manually and record the actual runner identity before enabling 2604.
 - If free inference quota is exhausted, inference fails closed.
 - This is on-demand, not an always-on server.
 

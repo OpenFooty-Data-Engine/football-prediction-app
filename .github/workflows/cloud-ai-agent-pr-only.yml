@@ -37,12 +37,15 @@ on:
 permissions:
   contents: read
   pull-requests: read
-  issues: write
 concurrency:
   group: cloud-ai-agent-pr-only
   cancel-in-progress: false
 jobs:
   resolve-request:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && (startsWith(github.event.comment.body, '/cloud-agent run ') || startsWith(github.event.comment.body, '/cloud-agent project '))) }}
     name: Resolve and authorize one owner command
     runs-on: ubuntu-latest
@@ -79,8 +82,8 @@ jobs:
           DISPATCH_REPOSITORY: ${{ inputs.target_repository }}
           DISPATCH_FILES: ${{ inputs.target_files }}
           DISPATCH_RUNNER: ${{ inputs.runner || 'github' }}
-          # Org provisioning verified by Blacksmith-hosted runs of tests.yml. Set to 'false' to make blacksmith fail closed.
-          BLACKSMITH_RUNNER_ENABLED: 'true'
+          # Blacksmith 2604 is unproven. Keep disabled until the dedicated probe passes on main.
+          BLACKSMITH_RUNNER_ENABLED: 'false'
         run: python scripts/cloud_agent/parse_trigger.py
       - name: Claim owner comment command before execution
         if: ${{ steps.request.outputs.comment_id != '' }}
@@ -93,6 +96,8 @@ jobs:
         run: python scripts/cloud_agent/mark_owner_command.py
 
   propose-and-test:
+    permissions:
+      contents: read
     needs: resolve-request
     if: ${{ needs.resolve-request.outputs.has_command == 'true' }}
     name: Propose, validate, check and conditionally merge a bounded PR

@@ -173,6 +173,16 @@ class RunnerWorkflowTests(unittest.TestCase):
     workflow = (ROOT / ".github/workflows/cloud-ai-agent-pr-only.yml").read_text(encoding="utf-8")
     probe = (ROOT / ".github/workflows/cloud-ai-agent-runner-probe.yml").read_text(encoding="utf-8")
 
+    def test_write_permissions_are_scoped_to_command_claim_job(self):
+        resolve, execute = self.workflow.split("  propose-and-test:")
+        self.assertIn("issues: write", resolve)
+        self.assertNotIn("issues: write", execute)
+        self.assertIn("permissions:\\n      contents: read", execute)
+
+    def test_blacksmith_2604_remains_disabled_until_probe_is_verified(self):
+        self.assertIn("BLACKSMITH_RUNNER_ENABLED: 'false'", self.workflow)
+        self.assertIn("runs-on: blacksmith-2vcpu-ubuntu-2604", self.probe)
+
     def test_dispatch_offers_github_default_and_blacksmith(self):
         self.assertIn("options: [github, blacksmith]\n        default: github", self.workflow)
         self.assertIn("DISPATCH_RUNNER: ${{ inputs.runner || 'github' }}", self.workflow)
