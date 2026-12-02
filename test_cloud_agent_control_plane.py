@@ -39,6 +39,12 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parser.parse_targets(",".join(f"test_{n}.py" for n in range(6)))
 
+    def test_workflow_run_gate_requires_success(self):
+        self.assertTrue(merge.workflow_runs_pass([{"status": "completed", "conclusion": "success"}]))
+        self.assertFalse(merge.workflow_runs_pass([{"status": "in_progress", "conclusion": None}]))
+        with self.assertRaises(RuntimeError):
+            merge.workflow_runs_pass([{"status": "completed", "conclusion": "failure"}])
+
     def test_trigger_path_allowlist_accepts_python_tests(self):
         self.assertTrue(parser.safe_target("test_sample.py"))
         self.assertTrue(parser.safe_target("tests/test_sample.py"))
