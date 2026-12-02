@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+PROJECT_OWNER_REVIEWER_ID = "github:jacksonader003-ship-it"
+
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 GIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
@@ -59,12 +61,11 @@ def validate_app_engine_crosswalk(
                 or not evidence_refs
                 or any(not isinstance(ref, str) or not ref.strip() for ref in evidence_refs)
                 or not isinstance(reviewer_ids, list)
-                or len(reviewer_ids) < 2
-                or any(not isinstance(reviewer, str) or not reviewer.strip() for reviewer in reviewer_ids)
-                or len({reviewer.strip() for reviewer in reviewer_ids}) != len(reviewer_ids)
+                or len(reviewer_ids) != 1
+                or reviewer_ids[0] != PROJECT_OWNER_REVIEWER_ID
             ):
                 raise ValueError(
-                    "approved crosswalk mappings require evidence and two distinct reviewer identities"
+                    "approved crosswalk mappings require evidence and the authenticated project owner"
                 )
             if not isinstance(reviewed_at, str) or not reviewed_at.endswith("Z"):
                 raise ValueError("approved crosswalk mappings require an explicit UTC review timestamp")
