@@ -177,7 +177,7 @@ class RunnerWorkflowTests(unittest.TestCase):
         resolve, execute = self.workflow.split("  propose-and-test:")
         self.assertIn("issues: write", resolve)
         self.assertNotIn("issues: write", execute)
-        self.assertIn("permissions:\\n      contents: read", execute)
+        self.assertIn("permissions:\n      contents: read", execute)
 
     def test_blacksmith_2604_remains_disabled_until_probe_is_verified(self):
         self.assertIn("BLACKSMITH_RUNNER_ENABLED: 'false'", self.workflow)
