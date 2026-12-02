@@ -11,6 +11,7 @@
     "response_status",
     "bundle_status",
     "fixture_identity",
+    "cross_source_fixture_identity_registry",
     "contracts",
     "bundle_sha256"
   ],
