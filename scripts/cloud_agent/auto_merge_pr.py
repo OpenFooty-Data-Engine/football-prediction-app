@@ -80,7 +80,7 @@ def main():
     repo = REPOS.get(key)
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     pr_number = os.environ.get("PR_NUMBER", "")
-    targets = [x.strip() for x in re.split(r"[,\\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
+    targets = [x.strip() for x in re.split(r"[,\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
     if not token or not repo or not run_id.isdigit() or not pr_number.isdigit():
         raise SystemExit("Missing or invalid merge authorization metadata")
     if not targets or len(targets) > 5 or len(set(targets)) != len(targets) or not all(safe_path(x) for x in targets):
