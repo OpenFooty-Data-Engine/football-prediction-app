@@ -7,6 +7,9 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from access_policy import parse_targets, safe_target
 
 API = "https://api.github.com"
 OWNER = "jacksonader003-ship-it"
@@ -35,24 +38,9 @@ def request(token: str, method: str, url: str, body=None):
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"GitHub API operation failed ({type(exc).__name__})") from None
 
-def safe_path(path: str) -> bool:
-    if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path:
-        return False
-    if any(part in {"", ".", ".."} for part in path.split("/")):
-        return False
-    low = path.lower()
-    denied = (
-        ".github/", "scripts/cloud_agent/", "tvd.py", "engine.py", "app.py",
-        "requirements", "pyproject.toml", "setup.py", "lock", "secret", "credential",
-        "migration", "database", "provider", "adapter", "collector", "collection",
-        "prediction", "model", "scoring", "ledger", "workflow", "config/", "data/",
-        "diagnostics/", "reports/",
-    )
-    return (
-        not any(token in low for token in denied)
-        and path.endswith(".py")
-        and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path) is not None)
-    )
+def safe_path(path: str, mode: str = "test_only") -> bool:
+    """Compatibility wrapper around the shared fail-closed allowlist."""
+    return safe_target(mode, path)
 
 def get_pr_workflow_runs(token: str, repo: str, sha: str, pr_number: int):
     url = f"{API}/repos/{repo}/actions/runs?head_sha={sha}&per_page=100"
@@ -80,11 +68,16 @@ def main():
     repo = REPOS.get(key)
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     pr_number = os.environ.get("PR_NUMBER", "")
-    targets = [x.strip() for x in re.split(r"[,\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
+    mode = os.environ.get("ACCESS_MODE", "test_only").strip()
+    raw_targets = os.environ.get("AGENT_TARGET_FILES", "")
     if not token or not repo or not run_id.isdigit() or not pr_number.isdigit():
         raise SystemExit("Missing or invalid merge authorization metadata")
-    if not targets or len(targets) > 5 or len(set(targets)) != len(targets) or not all(safe_path(x) for x in targets):
-        raise SystemExit("Target list is outside the test-only allowlist")
+    if mode not in {"test_only", "project"}:
+        raise SystemExit("Unknown access mode; refusing to merge")
+    try:
+        targets = parse_targets(raw_targets, mode)
+    except ValueError as exc:
+        raise SystemExit(f"Target list is outside the {mode} allowlist: {exc}") from None
 
     pr_url = f"{API}/repos/{repo}/pulls/{pr_number}"
     pr = request(token, "GET", pr_url)
@@ -98,7 +91,12 @@ def main():
         or pr.get("head", {}).get("repo", {}).get("full_name") != repo
         or pr.get("user", {}).get("login") != OWNER
         or f"Workflow run: {run_id}" not in pr.get("body", "")
-        or not pr.get("title", "").startswith("Cloud agent proposal:")
+        or not (
+            pr.get("title", "").startswith("Cloud agent proposal:")
+            if mode == "test_only"
+            else pr.get("title", "").startswith("Cloud agent [project]:")
+        )
+        or f"Access mode: {mode}." not in pr.get("body", "")
     ):
         raise RuntimeError("PR identity or provenance did not match this successful agent run")
     sha = pr.get("head", {}).get("sha", "")
@@ -111,8 +109,8 @@ def main():
         raise RuntimeError("PR changed-file list does not exactly match the approved targets")
     if any(item.get("status") not in {"added", "modified"} for item in files):
         raise RuntimeError("Deleted or renamed files are not eligible for automatic merge")
-    if any(not safe_path(item.get("filename", "")) for item in files):
-        raise RuntimeError("PR contains a protected or non-test file")
+    if any(not safe_path(item.get("filename", ""), mode) for item in files):
+        raise RuntimeError("PR contains a protected or out-of-scope file")
 
     deadline = time.monotonic() + MAX_WAIT_SECONDS
     while True:
@@ -128,7 +126,12 @@ def main():
     if latest.get("head", {}).get("sha") != sha or latest.get("state") != "open":
         raise RuntimeError("PR changed while workflows were running; refusing to merge")
     files_again = request(token, "GET", f"{API}/repos/{repo}/pulls/{pr_number}/files?per_page=100")
-    if {item.get("filename") for item in files_again} != set(targets) or len(files_again) != len(targets):
+    if (
+        {item.get("filename") for item in files_again} != set(targets)
+        or len(files_again) != len(targets)
+        or any(item.get("status") not in {"added", "modified"} for item in files_again)
+        or any(not safe_path(item.get("filename", ""), mode) for item in files_again)
+    ):
         raise RuntimeError("PR changed-file list changed during validation")
     if not workflow_runs_pass(get_pr_workflow_runs(token, repo, sha, int(pr_number))):
         raise RuntimeError("PR workflow state changed during final validation")
@@ -139,8 +142,8 @@ def main():
     )
     if result.get("merged") is not True:
         raise RuntimeError("GitHub did not confirm the automatic merge")
-    print(f"Automatically merged validated test-only PR #{pr_number} at {result.get('sha')}.")
-    print("Merge was blocked unless the exact target-file set and all PR workflows passed.")
+    print(f"Automatically merged validated {mode} PR #{pr_number} at {result.get('sha')}.")
+    print("Merge required owner-trigger provenance, exact target files, protected-path policy, unchanged SHA and successful PR workflows.")
 
 if __name__ == "__main__":
     try:
