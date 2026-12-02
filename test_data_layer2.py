@@ -209,5 +209,43 @@ class Layer2NormalizationTests(unittest.TestCase):
         self.assertEqual(profile["data_quality"]["invalid_score_fixture_ids"], ["1", "2", "3"])
 
 
+    def test_api_football_profile_excludes_duplicate_and_missing_fixture_ids(self):
+        client = Mock()
+        client.last_fixtures.return_value = [
+            {
+                "fixture": {"id": 1, "date": "2026-11-01T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 2, "name": "B"}},
+                "goals": {"home": 2, "away": 1},
+            },
+            {
+                "fixture": {"id": 1, "date": "2026-11-02T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 3, "name": "C"}},
+                "goals": {"home": 3, "away": 0},
+            },
+            {
+                "fixture": {"date": "2026-11-03T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 4, "name": "D"}},
+                "goals": {"home": 1, "away": 0},
+            },
+            {
+                "fixture": {"id": 2, "date": "2026-11-04T15:00:00Z", "status": {"short": "FT"}},
+                "teams": {"home": {"id": 1, "name": "A"}, "away": {"id": 5, "name": "E"}},
+                "goals": {"home": 1, "away": 0},
+            },
+        ]
+        client.injuries.return_value = []
+        client.next_fixture.return_value = None
+
+        profile = collect_team_profile(
+            client, {"id": 1, "name": "A"}, 39, 2026, [],
+            include_match_statistics=False,
+        )
+
+        self.assertEqual([row["fixture_id"] for row in profile["matches"]], [2])
+        self.assertEqual(profile["data_quality"]["invalid_fixture_id_count"], 1)
+        self.assertEqual(profile["data_quality"]["duplicate_fixture_ids"], ["1"])
+        self.assertEqual(profile["data_quality"]["duplicate_fixture_row_count"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
