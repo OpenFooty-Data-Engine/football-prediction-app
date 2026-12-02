@@ -1,11 +1,11 @@
 # Competition readiness audit
 
-Generated: 2026-12-01T23:54:58.083210+00:00
-Source crosswalk audit: 2026-12-01T23:54:57.763933+00:00
+Generated: 2026-12-02T07:02:25.799432+00:00
+Source crosswalk audit: 2026-12-02T07:02:25.538761+00:00
 
 | Status | Competition-seasons |
 |---|---:|
-| not_ready | 40 |
+| not_ready | 41 |
 | partially_ready | 0 |
 | prediction_ready | 0 |
 
@@ -132,6 +132,15 @@ Source crosswalk audit: 2026-12-01T23:54:57.763933+00:00
 ### Europa League — Europe
 - competition_identity_not_explicitly_verified
 - competition_name_country_or_type_missing
+- no_verified_upcoming_fixture
+- participating_team_count_invalid
+- season_identity_missing
+- season_identity_not_explicitly_verified
+- season_not_confirmed_active
+- fixture_source_not_confirmed_fresh
+
+### UEFA Champions League — Europe
+- competition_identity_not_explicitly_verified
 - no_verified_upcoming_fixture
 - participating_team_count_invalid
 - season_identity_missing

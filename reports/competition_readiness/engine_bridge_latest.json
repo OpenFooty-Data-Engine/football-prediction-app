@@ -25,8 +25,8 @@
     ]
   },
   "app_source": {
-    "report_generated_at_utc": "2026-11-29T16:07:38.773780+00:00",
-    "report_sha256": "87c5bfd6cca3833d6f0203f67fa6bc9ca7d8104391f1bdd2f60b8f2fd90f650d"
+    "report_generated_at_utc": "2026-12-02T07:02:31.763163+00:00",
+    "report_sha256": "0bf0c91f0e654c3545ef8059ad2f7f3bdf161a8048e8ccb86bca2b86d93932de"
   },
   "competitions": [
     {
@@ -64,8 +64,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
-      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -2014,8 +2014,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
-      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -3944,8 +3944,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
-      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5894,8 +5894,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
-      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5962,8 +5962,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
-      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -7912,8 +7912,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
-      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -9863,8 +9863,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
-      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "insufficient_history:sportmonks:10008",
@@ -12934,7 +12934,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-12-02T06:59:55.865022Z",
+  "generated_at_utc": "2026-12-02T07:02:32.493567Z",
   "global_engine_readiness": {
     "decision": "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
     "feature_components": {

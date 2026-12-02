@@ -336,12 +336,12 @@
           "competition_name": "Austrian Bundesliga",
           "competition_type": null,
           "country": "Austria",
-          "observation_count": 1,
+          "observation_count": 2,
           "provider": "livescore_football",
           "provider_competition_id": "3907",
           "seasons": [
             {
-              "observation_count": 1,
+              "observation_count": 2,
               "provider": "livescore_football",
               "provider_season_id": "3907::2026",
               "season_name": "2026",
@@ -365,7 +365,7 @@
           ]
         },
         {
-          "observation_count": 1,
+          "observation_count": 2,
           "provider": "livescore_football",
           "provider_season_id": "3907::2026",
           "season_name": "2026",
@@ -405,12 +405,12 @@
           "competition_name": "Botola Pro",
           "competition_type": null,
           "country": "Morocco",
-          "observation_count": 13,
+          "observation_count": 12,
           "provider": "bzzoiro",
           "provider_competition_id": "53",
           "seasons": [
             {
-              "observation_count": 13,
+              "observation_count": 12,
               "provider": "bzzoiro",
               "provider_season_id": "53::1962",
               "season_name": "Botola Pro D1 26/27",
@@ -444,7 +444,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 13,
+          "observation_count": 12,
           "provider": "bzzoiro",
           "provider_season_id": "53::1962",
           "season_name": "Botola Pro D1 26/27",
@@ -818,12 +818,12 @@
           "competition_name": "Champions League",
           "competition_type": null,
           "country": "Europe",
-          "observation_count": 18,
+          "observation_count": 36,
           "provider": "bzzoiro",
           "provider_competition_id": "7",
           "seasons": [
             {
-              "observation_count": 18,
+              "observation_count": 36,
               "provider": "bzzoiro",
               "provider_season_id": "7::1112",
               "season_name": "UEFA Champions League 26/27",
@@ -847,7 +847,7 @@
           ]
         },
         {
-          "observation_count": 18,
+          "observation_count": 36,
           "provider": "bzzoiro",
           "provider_season_id": "7::1112",
           "season_name": "UEFA Champions League 26/27",
@@ -903,12 +903,12 @@
           "competition_name": "Championship",
           "competition_type": null,
           "country": "England",
-          "observation_count": 52,
+          "observation_count": 64,
           "provider": "bzzoiro",
           "provider_competition_id": "12",
           "seasons": [
             {
-              "observation_count": 52,
+              "observation_count": 64,
               "provider": "bzzoiro",
               "provider_season_id": "12::1111",
               "season_name": "Championship 26/27",
@@ -922,12 +922,12 @@
           "competition_name": "Championship",
           "competition_type": "LEAGUE",
           "country": "England",
-          "observation_count": 60,
+          "observation_count": 76,
           "provider": "football_data_org",
           "provider_competition_id": "2016",
           "seasons": [
             {
-              "observation_count": 60,
+              "observation_count": 76,
               "provider": "football_data_org",
               "provider_season_id": "2016::2509",
               "season_name": "2026-08-14",
@@ -980,7 +980,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 52,
+          "observation_count": 64,
           "provider": "bzzoiro",
           "provider_season_id": "12::1111",
           "season_name": "Championship 26/27",
@@ -989,7 +989,7 @@
           ]
         },
         {
-          "observation_count": 60,
+          "observation_count": 76,
           "provider": "football_data_org",
           "provider_season_id": "2016::2509",
           "season_name": "2026-08-14",
@@ -1135,12 +1135,12 @@
           "competition_name": "Copa del Rey",
           "competition_type": null,
           "country": "Spain",
-          "observation_count": 84,
+          "observation_count": 74,
           "provider": "bzzoiro",
           "provider_competition_id": "41",
           "seasons": [
             {
-              "observation_count": 84,
+              "observation_count": 74,
               "provider": "bzzoiro",
               "provider_season_id": "41::2052",
               "season_name": "Copa del Rey 26/27",
@@ -1174,7 +1174,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 84,
+          "observation_count": 74,
           "provider": "bzzoiro",
           "provider_season_id": "41::2052",
           "season_name": "Copa del Rey 26/27",
@@ -1311,12 +1311,12 @@
           "competition_name": "Coppa Italia",
           "competition_type": null,
           "country": "Italy",
-          "observation_count": 9,
+          "observation_count": 8,
           "provider": "bzzoiro",
           "provider_competition_id": "42",
           "seasons": [
             {
-              "observation_count": 9,
+              "observation_count": 8,
               "provider": "bzzoiro",
               "provider_season_id": "42::1155",
               "season_name": "Coppa Italia 26/27",
@@ -1350,7 +1350,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 9,
+          "observation_count": 8,
           "provider": "bzzoiro",
           "provider_season_id": "42::1155",
           "season_name": "Coppa Italia 26/27",
@@ -1400,12 +1400,12 @@
           "competition_name": "DFB Pokal",
           "competition_type": null,
           "country": "Germany",
-          "observation_count": 24,
+          "observation_count": 20,
           "provider": "bzzoiro",
           "provider_competition_id": "43",
           "seasons": [
             {
-              "observation_count": 24,
+              "observation_count": 20,
               "provider": "bzzoiro",
               "provider_season_id": "43::1210",
               "season_name": "DFB Pokal 26/27",
@@ -1458,7 +1458,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 24,
+          "observation_count": 20,
           "provider": "bzzoiro",
           "provider_season_id": "43::1210",
           "season_name": "DFB Pokal 26/27",
@@ -1604,12 +1604,12 @@
           "competition_name": "Ekstraklasa",
           "competition_type": null,
           "country": "Poland",
-          "observation_count": 28,
+          "observation_count": 27,
           "provider": "bzzoiro",
           "provider_competition_id": "25",
           "seasons": [
             {
-              "observation_count": 28,
+              "observation_count": 27,
               "provider": "bzzoiro",
               "provider_season_id": "25::1229",
               "season_name": "Ekstraklasa 26/27",
@@ -1643,7 +1643,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 28,
+          "observation_count": 27,
           "provider": "bzzoiro",
           "provider_season_id": "25::1229",
           "season_name": "Ekstraklasa 26/27",
@@ -1692,12 +1692,12 @@
           "competition_name": "Eliteserien",
           "competition_type": null,
           "country": "Norway",
-          "observation_count": 28,
+          "observation_count": 27,
           "provider": "bzzoiro",
           "provider_competition_id": "54",
           "seasons": [
             {
-              "observation_count": 28,
+              "observation_count": 27,
               "provider": "bzzoiro",
               "provider_season_id": "54::1230",
               "season_name": "Eliteserien 2026",
@@ -1731,7 +1731,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 28,
+          "observation_count": 27,
           "provider": "bzzoiro",
           "provider_season_id": "54::1230",
           "season_name": "Eliteserien 2026",
@@ -2116,12 +2116,12 @@
           "competition_name": "Girabola",
           "competition_type": null,
           "country": "Angola",
-          "observation_count": 21,
+          "observation_count": 22,
           "provider": "bzzoiro",
           "provider_competition_id": "98",
           "seasons": [
             {
-              "observation_count": 21,
+              "observation_count": 22,
               "provider": "bzzoiro",
               "provider_season_id": "98::2037",
               "season_name": "Girabola 26/27",
@@ -2155,7 +2155,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 21,
+          "observation_count": 22,
           "provider": "bzzoiro",
           "provider_season_id": "98::2037",
           "season_name": "Girabola 26/27",
@@ -2380,12 +2380,12 @@
           "competition_name": "La Liga",
           "competition_type": null,
           "country": "Spain",
-          "observation_count": 724,
+          "observation_count": 723,
           "provider": "api_ninjas",
           "provider_competition_id": "laliga",
           "seasons": [
             {
-              "observation_count": 724,
+              "observation_count": 723,
               "provider": "api_ninjas",
               "provider_season_id": "laliga::2026",
               "season_name": "2026-27",
@@ -2457,7 +2457,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 724,
+          "observation_count": 723,
           "provider": "api_ninjas",
           "provider_season_id": "laliga::2026",
           "season_name": "2026-27",
@@ -2524,12 +2524,12 @@
           "competition_name": "League One",
           "competition_type": null,
           "country": "England",
-          "observation_count": 39,
+          "observation_count": 27,
           "provider": "bzzoiro",
           "provider_competition_id": "86",
           "seasons": [
             {
-              "observation_count": 39,
+              "observation_count": 27,
               "provider": "bzzoiro",
               "provider_season_id": "86::1655",
               "season_name": "League One 26/27",
@@ -2563,7 +2563,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 39,
+          "observation_count": 27,
           "provider": "bzzoiro",
           "provider_season_id": "86::1655",
           "season_name": "League One 26/27",
@@ -2612,12 +2612,12 @@
           "competition_name": "League Two",
           "competition_type": null,
           "country": "England",
-          "observation_count": 42,
+          "observation_count": 30,
           "provider": "bzzoiro",
           "provider_competition_id": "87",
           "seasons": [
             {
-              "observation_count": 42,
+              "observation_count": 30,
               "provider": "bzzoiro",
               "provider_season_id": "87::1674",
               "season_name": "League Two 26/27",
@@ -2651,7 +2651,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 42,
+          "observation_count": 30,
           "provider": "bzzoiro",
           "provider_season_id": "87::1674",
           "season_name": "League Two 26/27",
@@ -3153,12 +3153,12 @@
           "competition_name": "MLS",
           "competition_type": null,
           "country": "USA",
-          "observation_count": 10,
+          "observation_count": 11,
           "provider": "bzzoiro",
           "provider_competition_id": "18",
           "seasons": [
             {
-              "observation_count": 10,
+              "observation_count": 11,
               "provider": "bzzoiro",
               "provider_season_id": "18::158",
               "season_name": "MLS 2026",
@@ -3172,12 +3172,12 @@
           "competition_name": "MLS",
           "competition_type": null,
           "country": "United States",
-          "observation_count": 10,
+          "observation_count": 9,
           "provider": "livescore_football",
           "provider_competition_id": "770",
           "seasons": [
             {
-              "observation_count": 10,
+              "observation_count": 9,
               "provider": "livescore_football",
               "provider_season_id": "770::2026",
               "season_name": "2026",
@@ -3192,7 +3192,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 10,
+          "observation_count": 11,
           "provider": "bzzoiro",
           "provider_season_id": "18::158",
           "season_name": "MLS 2026",
@@ -3201,7 +3201,7 @@
           ]
         },
         {
-          "observation_count": 10,
+          "observation_count": 9,
           "provider": "livescore_football",
           "provider_season_id": "770::2026",
           "season_name": "2026",
@@ -3241,12 +3241,12 @@
           "competition_name": "National League",
           "competition_type": null,
           "country": "England",
-          "observation_count": 55,
+          "observation_count": 66,
           "provider": "bzzoiro",
           "provider_competition_id": "91",
           "seasons": [
             {
-              "observation_count": 55,
+              "observation_count": 66,
               "provider": "bzzoiro",
               "provider_season_id": "91::1903",
               "season_name": "National League 26/27",
@@ -3280,7 +3280,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 55,
+          "observation_count": 66,
           "provider": "bzzoiro",
           "provider_season_id": "91::1903",
           "season_name": "National League 26/27",
@@ -3347,12 +3347,12 @@
           "competition_name": "Premier League",
           "competition_type": null,
           "country": "England",
-          "observation_count": 780,
+          "observation_count": 779,
           "provider": "api_ninjas",
           "provider_competition_id": "epl",
           "seasons": [
             {
-              "observation_count": 780,
+              "observation_count": 779,
               "provider": "api_ninjas",
               "provider_season_id": "epl::2026",
               "season_name": "2026-27",
@@ -3366,12 +3366,12 @@
           "competition_name": "Premier League",
           "competition_type": null,
           "country": "England",
-          "observation_count": 60,
+          "observation_count": 59,
           "provider": "bzzoiro",
           "provider_competition_id": "1",
           "seasons": [
             {
-              "observation_count": 60,
+              "observation_count": 59,
               "provider": "bzzoiro",
               "provider_season_id": "1::1058",
               "season_name": "Premier League 26/27",
@@ -3385,12 +3385,12 @@
           "competition_name": "Premier League",
           "competition_type": "LEAGUE",
           "country": "England",
-          "observation_count": 100,
+          "observation_count": 98,
           "provider": "football_data_org",
           "provider_competition_id": "2021",
           "seasons": [
             {
-              "observation_count": 100,
+              "observation_count": 98,
               "provider": "football_data_org",
               "provider_season_id": "2021::2502",
               "season_name": "2026-08-21",
@@ -3462,7 +3462,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 780,
+          "observation_count": 779,
           "provider": "api_ninjas",
           "provider_season_id": "epl::2026",
           "season_name": "2026-27",
@@ -3471,7 +3471,7 @@
           ]
         },
         {
-          "observation_count": 60,
+          "observation_count": 59,
           "provider": "bzzoiro",
           "provider_season_id": "1::1058",
           "season_name": "Premier League 26/27",
@@ -3480,7 +3480,7 @@
           ]
         },
         {
-          "observation_count": 100,
+          "observation_count": 98,
           "provider": "football_data_org",
           "provider_season_id": "2021::2502",
           "season_name": "2026-08-21",
@@ -3554,12 +3554,12 @@
           "competition_name": "Primeira Liga",
           "competition_type": "LEAGUE",
           "country": "Portugal",
-          "observation_count": 49,
+          "observation_count": 47,
           "provider": "football_data_org",
           "provider_competition_id": "2017",
           "seasons": [
             {
-              "observation_count": 49,
+              "observation_count": 47,
               "provider": "football_data_org",
               "provider_season_id": "2017::2526",
               "season_name": "2026-08-08",
@@ -3612,7 +3612,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 49,
+          "observation_count": 47,
           "provider": "football_data_org",
           "provider_season_id": "2017::2526",
           "season_name": "2026-08-08",
@@ -3846,12 +3846,12 @@
           "competition_name": "Segunda Divisi\u00f3n",
           "competition_type": null,
           "country": "Spain",
-          "observation_count": 34,
+          "observation_count": 36,
           "provider": "bzzoiro",
           "provider_competition_id": "38",
           "seasons": [
             {
-              "observation_count": 34,
+              "observation_count": 36,
               "provider": "bzzoiro",
               "provider_season_id": "38::1356",
               "season_name": "LaLiga 2 26/27",
@@ -3885,7 +3885,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 34,
+          "observation_count": 36,
           "provider": "bzzoiro",
           "provider_season_id": "38::1356",
           "season_name": "LaLiga 2 26/27",
@@ -3951,12 +3951,12 @@
           "competition_name": "Serie A",
           "competition_type": null,
           "country": "Italy",
-          "observation_count": 752,
+          "observation_count": 750,
           "provider": "api_ninjas",
           "provider_competition_id": "seriea",
           "seasons": [
             {
-              "observation_count": 752,
+              "observation_count": 750,
               "provider": "api_ninjas",
               "provider_season_id": "seriea::2026",
               "season_name": "2026-27",
@@ -3970,12 +3970,12 @@
           "competition_name": "Serie A",
           "competition_type": null,
           "country": "Italy",
-          "observation_count": 32,
+          "observation_count": 30,
           "provider": "bzzoiro",
           "provider_competition_id": "4",
           "seasons": [
             {
-              "observation_count": 32,
+              "observation_count": 30,
               "provider": "bzzoiro",
               "provider_season_id": "4::1375",
               "season_name": "Serie A 26/27",
@@ -4047,7 +4047,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 752,
+          "observation_count": 750,
           "provider": "api_ninjas",
           "provider_season_id": "seriea::2026",
           "season_name": "2026-27",
@@ -4056,7 +4056,7 @@
           ]
         },
         {
-          "observation_count": 32,
+          "observation_count": 30,
           "provider": "bzzoiro",
           "provider_season_id": "4::1375",
           "season_name": "Serie A 26/27",
@@ -4123,12 +4123,12 @@
           "competition_name": "Serie B",
           "competition_type": null,
           "country": "Italy",
-          "observation_count": 41,
+          "observation_count": 50,
           "provider": "bzzoiro",
           "provider_competition_id": "100",
           "seasons": [
             {
-              "observation_count": 41,
+              "observation_count": 50,
               "provider": "bzzoiro",
               "provider_season_id": "100::2084",
               "season_name": "Serie B 26/27",
@@ -4162,7 +4162,7 @@
       "provider_links_created": false,
       "provider_season_records": [
         {
-          "observation_count": 41,
+          "observation_count": 50,
           "provider": "bzzoiro",
           "provider_season_id": "100::2084",
           "season_name": "Serie B 26/27",
@@ -4274,11 +4274,133 @@
       "shared_start_years": [
         2026
       ]
+    },
+    {
+      "automatic_approval": false,
+      "candidate_competition_name": "UEFA Champions League",
+      "candidate_country": "Europe",
+      "candidate_provider_count": 2,
+      "candidate_providers": [
+        "football_data_org",
+        "openligadb"
+      ],
+      "canonical_engine_competition_id": null,
+      "canonical_engine_season_id": null,
+      "canonical_join_approved": false,
+      "competition_type_evidence": {
+        "status": "single_provider_type_evidence",
+        "values": [
+          {
+            "normalized_value": "cup",
+            "provider": "football_data_org",
+            "value": "CUP"
+          }
+        ]
+      },
+      "country_alignment_status": "NOT_COMPARABLE_ENGINE_CATALOGUE_HAS_AUTHORITY_NOT_COUNTRY",
+      "engine_title_overlap_status": "NO_EXACT_TITLE_LABEL_OVERLAP",
+      "engine_title_overlaps": [],
+      "provider_evidence": [
+        {
+          "competition_name": "UEFA Champions League",
+          "competition_type": "CUP",
+          "country": "Europe",
+          "observation_count": 18,
+          "provider": "football_data_org",
+          "provider_competition_id": "2001",
+          "seasons": [
+            {
+              "observation_count": 18,
+              "provider": "football_data_org",
+              "provider_season_id": "2001::2557",
+              "season_name": "2026-09-08",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "UEFA Champions League",
+          "competition_type": null,
+          "country": "Europe",
+          "observation_count": 432,
+          "provider": "openligadb",
+          "provider_competition_id": "4946",
+          "seasons": [
+            {
+              "observation_count": 432,
+              "provider": "openligadb",
+              "provider_season_id": "4946::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        },
+        {
+          "competition_name": "UEFA Champions League",
+          "competition_type": null,
+          "country": "Europe",
+          "observation_count": 96,
+          "provider": "openligadb",
+          "provider_competition_id": "5997",
+          "seasons": [
+            {
+              "observation_count": 96,
+              "provider": "openligadb",
+              "provider_season_id": "5997::2026",
+              "season_name": "2026",
+              "start_years": [
+                2026
+              ]
+            }
+          ]
+        }
+      ],
+      "provider_independence_status": "NOT_ASSESSED",
+      "provider_links_created": false,
+      "provider_season_records": [
+        {
+          "observation_count": 18,
+          "provider": "football_data_org",
+          "provider_season_id": "2001::2557",
+          "season_name": "2026-09-08",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 432,
+          "provider": "openligadb",
+          "provider_season_id": "4946::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        },
+        {
+          "observation_count": 96,
+          "provider": "openligadb",
+          "provider_season_id": "5997::2026",
+          "season_name": "2026",
+          "start_years": [
+            2026
+          ]
+        }
+      ],
+      "review_status": "MANUAL_REVIEW_REQUIRED",
+      "season_alignment_status": "START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY",
+      "season_evidence_status": "cross_provider_start_year_overlap",
+      "shared_start_years": [
+        2026
+      ]
     }
   ],
   "engine_catalogue_generated_at": "2026-12-01T14:41:48.813Z",
   "engine_catalogue_version": "openfooty-official-competition-season-scope-v1",
-  "generated_at_utc": "2026-12-01T23:54:58.160746+00:00",
+  "generated_at_utc": "2026-12-02T07:02:25.844322+00:00",
   "policy": {
     "canonical_or_provider_writes": false,
     "country_must_be_explicitly_comparable": true,
@@ -4290,13 +4412,13 @@
   },
   "report_type": "competition_candidate_engine_reconciliation",
   "schema_version": 1,
-  "source_crosswalk_audit_generated_at": "2026-12-01T23:54:57.763933+00:00",
+  "source_crosswalk_audit_generated_at": "2026-12-02T07:02:25.538761+00:00",
   "summary": {
     "approved_canonical_joins": 0,
     "automatic_approvals": 0,
-    "candidate_count": 40,
+    "candidate_count": 41,
     "candidates_with_exact_title_label_overlap": 6,
-    "candidates_without_exact_title_label_overlap": 34,
+    "candidates_without_exact_title_label_overlap": 35,
     "provider_independence_assessed": 0,
     "provider_links_created": 0
   }

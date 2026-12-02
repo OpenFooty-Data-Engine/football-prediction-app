@@ -1,14 +1,14 @@
 # Competition candidate / engine catalogue reconciliation
 
-Generated: 2026-12-01T23:54:58.160746+00:00
-Crosswalk source: 2026-12-01T23:54:57.763933+00:00
+Generated: 2026-12-02T07:02:25.844322+00:00
+Crosswalk source: 2026-12-02T07:02:25.538761+00:00
 Engine catalogue: openfooty-official-competition-season-scope-v1
 
 | Measure | Count |
 |---|---:|
-| candidate_count | 40 |
+| candidate_count | 41 |
 | candidates_with_exact_title_label_overlap | 6 |
-| candidates_without_exact_title_label_overlap | 34 |
+| candidates_without_exact_title_label_overlap | 35 |
 | provider_independence_assessed | 0 |
 | approved_canonical_joins | 0 |
 | automatic_approvals | 0 |
@@ -257,6 +257,12 @@ Engine catalogue: openfooty-official-competition-season-scope-v1
 - Canonical join approved: false
 
 ### Super League — Switzerland
+- Engine title overlap: NO_EXACT_TITLE_LABEL_OVERLAP
+- Season evidence: START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY
+- Provider independence: NOT_ASSESSED
+- Canonical join approved: false
+
+### UEFA Champions League — Europe
 - Engine title overlap: NO_EXACT_TITLE_LABEL_OVERLAP
 - Season evidence: START_YEAR_OVERLAP_ONLY_NOT_EXACT_SEASON_IDENTITY
 - Provider independence: NOT_ASSESSED
