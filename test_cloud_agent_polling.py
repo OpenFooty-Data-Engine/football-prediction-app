@@ -23,6 +23,7 @@ class PollerTests(unittest.TestCase):
         self.assertTrue(poller.is_owner_command(self.comment(2, "/cloud-agent project app app.py :: update tests")))
         self.assertFalse(poller.is_owner_command(self.comment(3, "/cloud-agent run app test_x.py", "someone-else")))
         self.assertFalse(poller.is_owner_command(self.comment(4, "/cloud-agent diagnostic")))
+        self.assertFalse(poller.is_owner_command(self.comment(7, "/cloud-agent run app not a valid path")))
         self.assertFalse(poller.is_owner_command({"id": 5, "body": "/cloud-agent run app test_x.py"}))
         self.assertFalse(poller.is_owner_command({"id": "6", "body": "/cloud-agent run app test_x.py", "user": {"login": poller.OWNER}}))
 
