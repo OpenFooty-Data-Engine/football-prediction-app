@@ -63,7 +63,7 @@ def main() -> int:
         task = TASK
     if not task or len(task) > 1800 or repo not in {"app", "engine"}:
         raise ValueError("Task or target repository is invalid")
-    targets = [part.strip() for part in re.split(r"[,\\n]+", raw) if part.strip()]
+    targets = [part.strip() for part in re.split(r"[,\n]+", raw) if part.strip()]
     if not targets or len(targets) > MAX_TARGETS or len(set(targets)) != len(targets):
         raise ValueError("Supply one to five unique target files")
     if not all(safe_target(path) for path in targets):
