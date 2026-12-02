@@ -1,0 +1,108 @@
+# Remote AI coding agent — setup
+
+## Architecture
+
+The first-stage runner is a manually triggered GitHub Actions workflow in this
+public repository. It checks out both this repository and the private
+`OpenFooty-Data-Engine` repository, then verifies inference through Cloudflare
+Workers AI. The intended coding model is
+`@cf/zai-org/glm-4.7-flash`.
+
+This initial stage is deliberately a **connectivity check only**. It does not
+edit files, create branches, open pull requests, merge code, run data collection,
+or trigger predictions. Autonomous coding is a later stage after the credentials,
+repository access, tool restrictions, and test policy have been verified.
+
+## Zero-cost constraints
+
+- Use Cloudflare Workers Free and stay within its published free daily inference
+  allocation. Do not enable a paid plan or prepaid credits.
+- Use the public repository's standard GitHub-hosted runner for the workflow.
+  GitHub documents standard runner usage as free for public repositories.
+- If the Cloudflare free quota is exhausted, inference should fail closed. Do not
+  upgrade automatically or enable paid overage.
+- This is an on-demand cloud runner, not an always-on server. A workflow runs
+  only when manually dispatched at this stage.
+
+## 1. Cloudflare account and token
+
+1. Sign in to the Cloudflare dashboard and use the Workers AI section.
+2. Select **Use REST API**, then **Create a Workers AI API Token**.
+3. Copy the API token and the account ID shown by Cloudflare.
+4. Keep both values private. Do not paste them into chat, issues, source files,
+   workflow logs, or commits.
+
+Cloudflare's REST API guide describes the token creation flow:
+https://developers.cloudflare.com/workers-ai/get-started/rest-api/
+
+The selected model's documentation:
+https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/
+
+## 2. GitHub fine-grained token
+
+Create a fine-grained personal access token in GitHub:
+
+1. Set **Resource owner** to `OpenFooty-Data-Engine`.
+2. Set repository access to **Only select repositories**.
+3. Select exactly:
+   - `football-prediction-app`
+   - `OpenFooty-Data-Engine`
+4. For this connectivity stage, grant **Contents: Read-only**.
+5. Do not grant administration, secrets, workflows, deployments, or organization
+   permissions. Do not enable automatic expiry exemptions.
+
+The token only needs read access for the first-stage checkout. A later, separately
+reviewed coding-agent stage may require Contents and Pull requests write access
+to create branches and pull requests. Do not broaden permissions yet.
+
+## 3. Add GitHub Actions secrets
+
+In the `football-prediction-app` repository, open **Settings → Secrets and
+variables → Actions → New repository secret** and add:
+
+| Secret name | Value |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+| `CLOUDFLARE_API_TOKEN` | Workers AI API token |
+| `GH_AGENT_TOKEN` | Fine-grained GitHub token |
+
+Never commit secret values. Do not send them to ChatGPT.
+
+## 4. Run the connectivity check
+
+After the setup pull request is merged:
+
+1. Open the repository's **Actions** tab.
+2. Select **Cloud AI Agent - connectivity check**.
+3. Select **Run workflow**.
+4. Open the run and inspect each step.
+
+A successful run must confirm both repository checkouts and a successful
+Cloudflare model response. The workflow does not print credentials.
+
+## Project invariants for the future coding agent
+
+The agent must read and obey both repositories' current project instructions
+before proposing changes. In particular:
+
+- The two repositories have separate responsibilities and must remain coordinated.
+- Publicly accessible source data is authorized for project use by the owner;
+  technical access controls, credentials, quotas, rate limits, and provider
+  restrictions must still be respected.
+- Do not impose an artificial daily fixture-count cap. The number of fixtures
+  may be any number supported by valid source data and system capacity.
+- Do not fabricate missing values or infer unverified fixture/team identities.
+- Do not silently promote unverified fixtures or provider mappings to
+  prediction-ready status.
+- Preserve the prediction model weights, recency weighting, TVD behavior, and
+  existing data provenance unless the owner explicitly changes those rules.
+- Open pull requests for review. Never merge automatically.
+- Keep natural collection, fixture discovery, prediction, and training disabled
+  unless the task explicitly authorizes that operation.
+
+## Next stage
+
+After the connectivity workflow passes, implement the constrained coding loop:
+read/search files, propose bounded patches, run allowlisted tests, create a
+separate branch per repository, and open pull requests. No arbitrary shell
+execution, secret access, automatic merge, or untrusted pull-request triggers.
