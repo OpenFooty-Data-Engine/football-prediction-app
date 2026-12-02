@@ -121,3 +121,18 @@ The OpenFooty v1/v2 adapters preserve evidence and identity, but do not supply t
 - CI run [46872089507](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46872089507) passed for the candidate-window change.
 - CI run [46872365408](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46872365408) passed for the combined candidate-window and statistic-conflict changes.
 - These are code-level tests and static comparisons, not a live API-Football-vs-Sportmonks-vs-canonical database parity result.
+
+
+## App orchestration source-selection trace (2026-12-02)
+
+A targeted static trace through `app.py` confirms the following source-selection paths:
+
+- In Sportmonks mode, the app first loads a season snapshot from CockroachDB and builds the two selected team profiles through `collect_repository_team_profiles`.
+- If a repository profile lacks tactical evidence, the app may build a separate live Sportmonks profile to recover TVD evidence only. It records `tactical_evidence_source=live_sportmonks_fixture_statistics_fallback`.
+- If the central repository load fails, a selected profile is missing, or a repository profile has fewer than five verified completed matches, the current app path builds a complete live Sportmonks profile instead. The archived `repository_profile_report` records `source=live_sportmonks_fallback` and `fallback_used=true` with the reason. This is an explicit, reportable fallback, not a silent one.
+- Outside Sportmonks mode, the app uses the API-Football `get_profile` / `data_layer2.collect_team_profile` path.
+- OpenFooty evidence is evaluated separately; its standard prediction action remains blocked unless its contract and model-score requirements are satisfied.
+
+This trace matters for architecture claims: the central repository is the preferred history source in Sportmonks mode, but the current app is not strictly repository-only when that source fails or is too shallow. The live fallback is visible in the source report, but its history must not be labelled canonical CockroachDB evidence. The separate TVD-only enrichment must also retain its own source label. No fallback is hidden or represented as a successful canonical repository read.
+
+This is a targeted source-code trace of the main prediction flow, not a complete runtime trace of every UI branch, cache, exception path or indirect import. Further dynamic/integration verification remains open.
