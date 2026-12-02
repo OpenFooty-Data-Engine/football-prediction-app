@@ -45,6 +45,32 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             merge.workflow_runs_pass([{"status": "completed", "conclusion": "failure"}])
 
+    def test_workflow_lookup_filters_by_pr_number_and_event(self):
+        original = merge.request
+        merge.request = lambda token, method, url: {
+            "total_count": 3,
+            "workflow_runs": [
+                {"event": "pull_request", "pull_requests": [{"number": 727}], "status": "completed", "conclusion": "success"},
+                {"event": "push", "pull_requests": [], "status": "completed", "conclusion": "success"},
+                {"event": "pull_request", "pull_requests": [{"number": 728}], "status": "completed", "conclusion": "success"},
+            ],
+        }
+        try:
+            runs = merge.get_pr_workflow_runs("token", "owner/repo", "a" * 40, 727)
+        finally:
+            merge.request = original
+        self.assertEqual(len(runs), 1)
+        self.assertEqual(runs[0]["pull_requests"][0]["number"], 727)
+
+    def test_workflow_lookup_fails_closed_without_pr_runs(self):
+        original = merge.request
+        merge.request = lambda token, method, url: {"total_count": 0, "workflow_runs": []}
+        try:
+            with self.assertRaises(RuntimeError):
+                merge.get_pr_workflow_runs("token", "owner/repo", "a" * 40, 727)
+        finally:
+            merge.request = original
+
     def test_trigger_path_allowlist_accepts_python_tests(self):
         self.assertTrue(parser.safe_target("test_sample.py"))
         self.assertTrue(parser.safe_target("tests/test_sample.py"))
