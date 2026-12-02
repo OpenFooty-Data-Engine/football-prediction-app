@@ -65,3 +65,10 @@ policy.
 Archived reports:
 - [Competition readiness latest](https://github.com/OpenFooty-Data-Engine/football-prediction-app/blob/diagnostics-reports/reports/competition_readiness/latest.md)
 - [Engine bridge latest](https://github.com/OpenFooty-Data-Engine/football-prediction-app/blob/diagnostics-reports/reports/competition_readiness/engine_bridge_latest.md)
+
+
+## P12 team-link review control update — 2 December 2026
+
+Engine PR [#1118](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1118) is merged. The engine identity-registry schema and validator now require two distinct reviewer identities for any future approved `11footy` team source link. Candidate rows cannot carry approval reviewer metadata; whitespace-normalized duplicate reviewer IDs are rejected. Existing non-11footy source links retain their previous contract.
+
+The app consumes only the engine's bundle-bound, approved identity evidence. This engine change does not promote any of the 20 11footy candidate links and does not alter the app team bridge. The 11footy archive retrieved on 24 November remains stale for current fixture selection, so these candidates remain ineligible for current predictions. No prediction or training readiness is implied.
