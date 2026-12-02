@@ -175,6 +175,38 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "explicit review of kickoff timezone assumption"):
             validate_cross_source_fixture_identity_registry(value)
 
+
+    def test_timezone_assumption_candidate_is_explicit_and_unreviewed(self):
+        value = registry("candidate")
+        row = value["links"][0]
+        row["source_b"]["source_kickoff_timezone"] = None
+        row["source_b"]["source_kickoff_timezone_basis"] = "CROSS_SOURCE_COMPETITION_ASSUMPTION"
+        row["kickoff_assumption_review_status"] = "UNREVIEWED"
+        self.assertEqual(validate_cross_source_fixture_identity_registry(value)["approved_link_count"], 0)
+
+    def test_approved_link_requires_reviewed_timezone_assumption(self):
+        value = registry("approved")
+        row = value["links"][0]
+        row["source_b"]["source_kickoff_timezone"] = None
+        row["source_b"]["source_kickoff_timezone_basis"] = "CROSS_SOURCE_COMPETITION_ASSUMPTION"
+        row["kickoff_assumption_review_status"] = "UNREVIEWED"
+        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "explicit review of kickoff timezone assumption"):
+            validate_cross_source_fixture_identity_registry(value)
+
+    def test_approved_link_can_pass_after_timezone_assumption_is_reviewed(self):
+        value = registry("approved")
+        row = value["links"][0]
+        row["source_b"]["source_kickoff_timezone"] = None
+        row["source_b"]["source_kickoff_timezone_basis"] = "CROSS_SOURCE_COMPETITION_ASSUMPTION"
+        row["kickoff_assumption_review_status"] = "REVIEWED"
+        self.assertEqual(validate_cross_source_fixture_identity_registry(value)["approved_link_count"], 1)
+
+    def test_source_retrieval_timestamp_is_required(self):
+        value = registry()
+        value["links"][0]["source_a"]["source_retrieved_at_utc"] = None
+        with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
+            validate_cross_source_fixture_identity_registry(value)
+
     def test_stale_sos_source_retrieval_does_not_become_feature_eligible(self):
         feature = sos()
         feature["target_fixture"]["retrieved_at_utc"] = "2026-12-01T11:59:00Z"
