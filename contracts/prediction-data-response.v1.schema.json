@@ -109,6 +109,98 @@
           "items": {
             "type": "string"
           }
+        },
+        "source_snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "collection_workflow",
+            "collection_run_id",
+            "collection_head_sha",
+            "collection_created_at_utc",
+            "collection_updated_at_utc",
+            "artifact_id",
+            "artifact_name",
+            "artifact_digest",
+            "age_hours",
+            "selection_policy",
+            "reason"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "validated",
+                "unavailable",
+                "invalid"
+              ]
+            },
+            "collection_workflow": {
+              "const": "collect-football-data.yml"
+            },
+            "collection_run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "collection_head_sha": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "collection_created_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "collection_updated_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "artifact_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "artifact_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "artifact_digest": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "age_hours": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "selection_policy": {
+              "const": "latest_successful_main_collection_with_unexpired_expected_artifact_within_36h"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
         }
       }
     },
