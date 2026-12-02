@@ -39,4 +39,4 @@ A3.5c can use this resolver as a hard gate when integrating the canonical fixtur
 
 ## Two-person approval control
 
-The registry validator and JSON Schema require two distinct reviewer identities for every approved app-team mapping. A single reviewer or duplicate reviewer identities are rejected. Candidate mappings remain unreviewed and cannot carry reviewer or review-time metadata. This matches the app-to-engine competition/season crosswalk approval gate.
+The registry validator and JSON Schema require the authenticated project owner (`github:jacksonader003-ship-it`) for every approved app-team mapping. A single reviewer or duplicate reviewer identities are rejected. Candidate mappings remain unreviewed and cannot carry reviewer or review-time metadata. This matches the app-to-engine competition/season crosswalk approval gate.
