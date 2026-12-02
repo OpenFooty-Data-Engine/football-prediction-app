@@ -16,7 +16,7 @@ def allowed(repo, path):
     return (not any(x in low for x in denied)
         and (path.endswith(".py") or path.endswith(".md"))
         and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path)
-             or path.startswith("docs/")))
+             ))
 
 def main():
     workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
