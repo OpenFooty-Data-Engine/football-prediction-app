@@ -154,6 +154,21 @@ class CandidateEngineReconciliationTests(unittest.TestCase):
         self.assertFalse(report["policy"]["canonical_or_provider_writes"])
         self.assertEqual(report["summary"]["automatic_approvals"], 0)
 
+    def test_fail_closed_identity_review_gate_for_stale_evidence(self):
+        crosswalk = json.loads(
+            (ROOT / "reports" / "free_fixture_crosswalk_audit" / "latest.json").read_text(encoding="utf-8")
+        )
+        catalogue = json.loads(
+            (ROOT / "config" / "engine_competition_season_scope_catalogue_2026-12-01.json").read_text(encoding="utf-8")
+        )
+        report = build_candidate_engine_reconciliation(crosswalk, catalogue)
+        self.assertEqual(report["summary"]["candidate_count"], 12)
+        self.assertEqual(report["summary"]["approved_canonical_joins"], 0)
+        self.assertEqual(report["summary"]["automatic_approvals"], 0)
+        self.assertEqual(report["summary"]["provider_independence_assessed"], 0)
+        self.assertTrue(all(not row["canonical_join_approved"] for row in report["candidates"]))
+        self.assertTrue(all(row["review_status"] == "MANUAL_REVIEW_REQUIRED" for row in report["candidates"]))
+
 
 if __name__ == "__main__":
     unittest.main()
