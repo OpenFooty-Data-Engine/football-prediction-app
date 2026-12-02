@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import math
 from typing import Any
 from api_football import APIFootballClient
 from tactical_indicators import analyze_tactics
@@ -22,6 +23,21 @@ def _fixture_kickoff_utc(value: Any) -> datetime | None:
         # as UTC.
         return None
     return parsed.astimezone(timezone.utc)
+
+
+
+
+def _non_negative_whole_score(value: Any) -> int | None:
+    """Accept only finite, non-negative whole-number football scores."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(number) or number < 0 or not number.is_integer():
+        return None
+    return int(number)
 
 
 def _stat_map_with_diagnostics(
@@ -91,6 +107,7 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
     # eligible history. Select the ten valid results before requesting statistics.
     fixtures = client.last_fixtures(team_id, season, last=20, league_id=league_id)
     matches = []
+    invalid_score_fixture_ids: list[str] = []
     for fixture in fixtures:
         fixture_info = fixture.get("fixture") or {}
         # Provider-native history must have an explicit timezone. A naive or
@@ -112,10 +129,14 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             is_home, opponent = False, home
         else:
             continue
-        team_goals = goals.get("home") if is_home else goals.get("away")
-        opponent_goals = goals.get("away") if is_home else goals.get("home")
-        if team_goals is None or opponent_goals is None:
+        home_goals = _non_negative_whole_score(goals.get("home"))
+        away_goals = _non_negative_whole_score(goals.get("away"))
+        if home_goals is None or away_goals is None:
+            fixture_id = fixture_info.get("id")
+            invalid_score_fixture_ids.append(str(fixture_id) if fixture_id is not None else "")
             continue
+        team_goals = home_goals if is_home else away_goals
+        opponent_goals = away_goals if is_home else home_goals
         opponent_id = opponent.get("id")
         match = {
             "fixture_id": fixture_info.get("id"),
@@ -123,8 +144,8 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             "venue": "home" if is_home else "away",
             "opponent_id": opponent_id,
             "opponent_name": opponent.get("name"),
-            "goals_for": int(team_goals),
-            "goals_against": int(opponent_goals),
+            "goals_for": team_goals,
+            "goals_against": opponent_goals,
             "opponent_strength": strength_map.get(int(opponent_id)) if opponent_id is not None else None,
             "statistics": {},
             "statistics_conflicts": [],
@@ -185,6 +206,8 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             "history_candidate_window": 20,
             "history_candidate_window_exhausted": len(fixtures) >= 20,
             "history_shortfall": max(0, 10 - len(recent)),
+            "invalid_score_count": len(invalid_score_fixture_ids),
+            "invalid_score_fixture_ids": invalid_score_fixture_ids,
             "goals_complete": len(recent) >= 5,
             "opponent_strength_matches": sum(m.get("opponent_strength") is not None for m in recent),
             "statistics_matches": sum(bool(m.get("statistics")) for m in recent),
