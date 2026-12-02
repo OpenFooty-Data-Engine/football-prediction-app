@@ -59,6 +59,6 @@ Two distinct reviewers must review each candidate with retained evidence before 
 
 ## Two-person approval enforcement
 
-The app-to-engine crosswalk validator now rejects an `approved` mapping unless it contains evidence references, two distinct non-empty `reviewer_ids`, and an explicit UTC review timestamp. Pending or blocked rows cannot carry approval metadata. The crosswalk Git-blob pin has been refreshed after adding this policy. The app team identity bridge applies the same two-person requirement to approved engine-to-app team mappings.
+The app-to-engine crosswalk validator now rejects an `approved` mapping unless it contains evidence references, exactly one authenticated project-owner `reviewer_ids` entry (`github:jacksonader003-ship-it`), and an explicit UTC review timestamp. Pending or blocked rows cannot carry approval metadata. The crosswalk Git-blob pin has been refreshed after adding this policy. The app team identity bridge applies the same single project-owner approval requirement to approved engine-to-app team mappings.
 
 The candidate queue and the approved crosswalk remain separate. No reviewer IDs have been supplied, so no mapping has been promoted.
