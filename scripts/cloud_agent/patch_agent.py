@@ -78,21 +78,77 @@ def context_documents(workspace: Path, repo: str, targets: list[str]) -> list[di
     return docs
 
 def extract_text(envelope: dict) -> str:
+    """Read common Workers AI and OpenAI-compatible response shapes."""
     result = envelope.get("result") or envelope
     if not isinstance(result, dict):
         return ""
-    response = result.get("response")
-    if isinstance(response, str):
-        return response.strip()
+    candidates = [
+        result.get("response"), result.get("output_text"),
+        envelope.get("response"), envelope.get("output_text")]
     choices = result.get("choices") or envelope.get("choices") or []
-    if choices and isinstance(choices[0], dict):
-        content = (choices[0].get("message") or {}).get("content", "")
-        if isinstance(content, str):
-            return content.strip()
-        if isinstance(content, list):
-            return "".join(x.get("text", "") for x in content
-                if isinstance(x, dict) and isinstance(x.get("text"), str)).strip()
+    if isinstance(choices, list):
+        for choice in choices:
+            if not isinstance(choice, dict):
+                continue
+            message = choice.get("message") or {}
+            if isinstance(message, dict):
+                candidates.append(message.get("content"))
+                candidates.append(message.get("reasoning_content"))
+            candidates.append(choice.get("text"))
+    for candidate in candidates:
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+        if isinstance(candidate, list):
+            parts = [part.get("text", "") for part in candidate
+                     if isinstance(part, dict) and isinstance(part.get("text"), str)]
+            if parts and "".join(parts).strip():
+                return "".join(parts).strip()
     return ""
+
+def parse_json_object(raw: str) -> dict:
+    """Parse a JSON object even when the model adds fences or brief prose.
+
+    Extraction is deliberately limited to a balanced object; the normal schema,
+    exact-path and size checks below remain authoritative.
+    """
+    cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL | re.IGNORECASE).strip()
+    cleaned = re.sub(r"```(?:json)?", "", cleaned, flags=re.IGNORECASE).strip()
+    try:
+        value = json.loads(cleaned)
+        if isinstance(value, dict):
+            return value
+    except json.JSONDecodeError:
+        pass
+
+    start = cleaned.find("{")
+    while start >= 0:
+        depth, in_string, escaped = 0, False, False
+        for index in range(start, len(cleaned)):
+            char = cleaned[index]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    in_string = False
+                continue
+            if char == '"':
+                in_string = True
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        value = json.loads(cleaned[start:index + 1])
+                    except json.JSONDecodeError:
+                        break
+                    if isinstance(value, dict):
+                        return value
+                    break
+        start = cleaned.find("{", start + 1)
+    raise RuntimeError("Model response contained no valid JSON object")
 
 def call_model(account: str, token: str, task: str, repo: str, targets: list[str], docs: list[dict]) -> dict:
     system = (
@@ -137,10 +193,7 @@ def call_model(account: str, token: str, task: str, repo: str, targets: list[str
     raw = extract_text(envelope)
     if not raw or len(raw) > MAX_RESPONSE:
         raise RuntimeError("Model response was empty or exceeded the safety limit")
-    try:
-        result = json.loads(raw)
-    except json.JSONDecodeError:
-        raise RuntimeError("Model did not return valid JSON") from None
+    result = parse_json_object(raw)
     if not isinstance(result, dict) or not isinstance(result.get("summary"), str) or not isinstance(result.get("changes"), list):
         raise RuntimeError("Model response did not match the patch schema")
     return result
