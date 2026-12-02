@@ -57,7 +57,7 @@ merge is attributed to the account that owns the fine-grained token.
 ## Zero-cost constraints
 
 - Use Cloudflare Workers Free; do not enable paid overage, prepaid credits or upgrades.
-- Use the public repository's standard GitHub-hosted runner.
+- Use GitHub-hosted `ubuntu-latest` by default; Blacksmith is selected only by an explicit per-run owner choice.
 - If free inference quota is exhausted, inference fails closed.
 - This is on-demand, not an always-on server.
 
