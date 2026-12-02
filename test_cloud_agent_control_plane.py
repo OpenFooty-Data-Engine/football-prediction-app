@@ -76,6 +76,18 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         self.assertTrue(parser.safe_target("tests/test_sample.py"))
         self.assertTrue(merge.safe_path("tests/test_sample.py"))
 
+    def test_project_mode_merge_allowlist_accepts_code_docs_and_tests(self):
+        self.assertTrue(merge.safe_path("app.py", "project"))
+        self.assertTrue(merge.safe_path("src/providers/feed_adapter.py", "project"))
+        self.assertTrue(merge.safe_path("docs/architecture.md", "project"))
+
+    def test_project_mode_merge_allowlist_still_blocks_security_and_state(self):
+        for path in (".github/workflows/agent.yml", "scripts/cloud_agent/auto_merge_pr.py",
+                     ".env", "data/fixtures.json", "reports/result.json",
+                     "requirements.txt", "db/migrations/001.sql"):
+            with self.subTest(path=path):
+                self.assertFalse(merge.safe_path(path, "project"))
+
     def test_trigger_path_allowlist_rejects_production_and_traversal(self):
         for path in ("app.py", "engine.py", "../test_sample.py", "tests/../../app.py",
                      ".github/workflows/test_sample.py", "scripts/cloud_agent/test_sample.py"):
