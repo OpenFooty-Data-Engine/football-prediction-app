@@ -101,3 +101,67 @@ def test_empty_catalogue_is_not_reported_as_complete(monkeypatch, tmp_path):
     assert report["audit_status"] == "incomplete"
     assert report["catalogue_seasons"] == 0
     assert report["coverage"]["all_catalogue_seasons_processed"] is False
+
+
+def test_unbounded_season_snapshot_reads_all_fixtures_and_batches_statistics(
+    monkeypatch,
+):
+    from types import SimpleNamespace
+    import football_repository as repository
+
+    fixture_ids = [f"fixture:{index}" for index in range(2001)]
+
+    class FakeCursor:
+        def __init__(self):
+            self.description = []
+            self.rows = []
+            self.statistic_batch_sizes = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, query, params=None):
+            normalized = " ".join(query.split())
+            if "SELECT DISTINCT t.team_id" in normalized:
+                self.description = [SimpleNamespace(name="team_id")]
+                self.rows = [("team:home",), ("team:away",)]
+            elif "SELECT fixture_id, season_id" in normalized:
+                self.description = [SimpleNamespace(name="fixture_id")]
+                self.rows = [(fixture_id,) for fixture_id in fixture_ids]
+            elif "SELECT statistic_id, fixture_id" in normalized:
+                batch_size = len(params or ())
+                self.statistic_batch_sizes.append(batch_size)
+                self.description = [SimpleNamespace(name="statistic_id")]
+                self.rows = [(f"stat:{fixture_id}",) for fixture_id in (params or ())]
+            else:
+                raise AssertionError(f"Unexpected SQL in snapshot test: {normalized}")
+
+        def fetchall(self):
+            return self.rows
+
+    class FakeConnection:
+        def __init__(self):
+            self.fake_cursor = FakeCursor()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def cursor(self):
+            return self.fake_cursor
+
+    connection = FakeConnection()
+    monkeypatch.setattr(repository, "_connect", lambda _url: connection)
+
+    snapshot = repository.get_repository_season_snapshot(
+        "test://database", "league:season", fixture_limit=None
+    )
+
+    assert len(snapshot["fixtures"]) == 2001
+    assert len(snapshot["statistics"]) == 2001
+    assert connection.fake_cursor.statistic_batch_sizes == [500, 500, 500, 500, 1]
