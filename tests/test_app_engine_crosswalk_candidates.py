@@ -38,6 +38,8 @@ class AppEngineCrosswalkCandidateTests(unittest.TestCase):
 
     def test_candidates_reference_exact_engine_scope_catalogue_rows(self):
         reference = self.candidates["engine_scope_catalogue_reference"]
+        self.assertEqual(reference["path"], "diagnostics/competition_season_scope_catalogue_2026-12-01.json")
+        self.assertRegex(reference["git_blob_sha1"], r"^[0-9a-f]{40}$")
         self.assertEqual(reference["competition_season_rows"], 8)
         self.assertEqual(reference["prediction_ready_rows"], 0)
         rows = {row["competition_id"]: row for row in reference["relevant_rows"]}
