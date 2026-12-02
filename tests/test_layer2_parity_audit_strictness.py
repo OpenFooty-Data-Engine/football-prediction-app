@@ -165,3 +165,26 @@ def test_unbounded_season_snapshot_reads_all_fixtures_and_batches_statistics(
     assert len(snapshot["fixtures"]) == 2001
     assert len(snapshot["statistics"]) == 2001
     assert connection.fake_cursor.statistic_batch_sizes == [500, 500, 500, 500, 1]
+
+
+def test_catalogue_read_failure_writes_incomplete_report(monkeypatch, tmp_path):
+    import json
+    import layer2_real_history_parity_audit as audit
+
+    monkeypatch.setenv("PROVIDER_DATABASE_URL", "test://database")
+
+    def fail_catalogue(_url):
+        raise ConnectionError("credential and host details must not be emitted")
+
+    monkeypatch.setattr(audit, "get_repository_seasons", fail_catalogue)
+    monkeypatch.chdir(tmp_path)
+
+    assert audit.main() == 2
+    report = json.loads(
+        (tmp_path / "reports/layer2_real_history_parity/latest.json").read_text()
+    )
+    assert report["audit_status"] == "incomplete"
+    assert report["catalogue_seasons"] is None
+    assert report["catalogue_error_type"] == "ConnectionError"
+    assert report["coverage"]["all_catalogue_seasons_processed"] is False
+    assert "credential and host details" not in json.dumps(report)
