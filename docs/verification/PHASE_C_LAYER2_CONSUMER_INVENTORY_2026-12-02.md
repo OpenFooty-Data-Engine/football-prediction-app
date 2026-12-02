@@ -136,3 +136,22 @@ A targeted static trace through `app.py` confirms the following source-selection
 This trace matters for architecture claims: the central repository is the preferred history source in Sportmonks mode, but the current app is not strictly repository-only when that source fails or is too shallow. The live fallback is visible in the source report, but its history must not be labelled canonical CockroachDB evidence. The separate TVD-only enrichment must also retain its own source label. No fallback is hidden or represented as a successful canonical repository read.
 
 This is a targeted source-code trace of the main prediction flow, not a complete runtime trace of every UI branch, cache, exception path or indirect import. Further dynamic/integration verification remains open.
+
+
+## Engine ↔ App contract-schema synchronization (2026-12-02)
+
+A direct cross-repository comparison found schema drift in two shared v1 contracts. The App's v1 prediction-response schema did not include the Engine's additive `diagnostics.source_snapshot` property, and the App's feature-bundle schema did not require the Engine's `cross_source_fixture_identity_registry` envelope. The App's runtime validators already enforce source-snapshot provenance and validate an embedded cross-source registry when present, but the schema copies were not exact.
+
+The App's two schema files have now been synchronized byte-for-byte from Engine `main`. Current SHA-1 blob identities match across both repositories:
+
+| Shared contract schema | Engine/App blob SHA | Result |
+|---|---|---|
+| `prediction-data-response.v1.schema.json` | `a3b6be818190d240705ba7550d4c25d3c0d2f237` | Identical |
+| `prediction-data-response.v2.schema.json` | `e09fbc55759134a24ba91c3d7bdbd7607f881289` | Identical |
+| `prediction-feature-bundle.v1.schema.json` | `1beb7b9673ddbb070fcb024ab477ce51a6edb3c6` | Identical |
+| `home-away-performance-evidence.v1.schema.json` | `20685c8e40f21a99653e6344c405b1b5248069d7` | Identical |
+| `home-away-performance-evidence.v2.schema.json` | `048bb43780bb8fb96ffad7dbb5ca41140a49959e` | Identical |
+
+The v2 response and both home/away evidence schemas were already identical. The two v1 schema drifts are corrected in this PR branch. App v1 and v2 semantic validators remain separate: v2 requires exact request correlation, canonical fixture/schedule evidence, source freshness, unique chronological history and version-aware home/away evidence validation. The OpenFooty prediction action remains blocked because neither response contract supplies the App's approved seven-component model-score vector.
+
+Verification: CI run [46873401183](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46873401183) passed after schema synchronization. This verifies App tests and import/entrypoint smoke checks; it is not a live Engine-to-App workflow-artifact integration run.
