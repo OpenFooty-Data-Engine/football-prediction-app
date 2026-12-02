@@ -1,4 +1,4 @@
-"""Publish a validated patch as a branch and PR. Never merges."""
+"""Publish a validated patch as a non-draft PR; a separate gate handles merging."""
 import base64, json, os, re, sys, urllib.error, urllib.request
 from pathlib import Path
 API = "https://api.github.com"
@@ -14,8 +14,6 @@ def request(token, method, url, body=None):
             raw = response.read()
             return json.loads(raw.decode("utf-8")) if raw else {}
     except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return None
         raise RuntimeError(f"GitHub API operation failed with HTTP {exc.code}") from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"GitHub API operation failed ({type(exc).__name__})") from None
@@ -31,10 +29,8 @@ def safe(path):
         "migration", "database", "provider", "adapter", "collector", "collection",
         "prediction", "model", "scoring", "ledger", "workflow", "config/", "data/",
         "diagnostics/", "reports/")
-    return (not any(x in low for x in denied)
-        and path.endswith(".py")
-        and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py", path)
-             ))
+    return (not any(x in low for x in denied) and path.endswith(".py")
+        and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\\.py", path)) is not None)
 
 def main():
     token = os.environ.get("GH_AGENT_TOKEN", "").strip()
@@ -42,12 +38,12 @@ def main():
     full_repo = ("OpenFooty-Data-Engine/football-prediction-app" if repo_key == "app"
                  else "OpenFooty-Data-Engine/OpenFooty-Data-Engine" if repo_key == "engine" else "")
     expected = "football-prediction-app" if repo_key == "app" else "OpenFooty-Data-Engine"
-    targets = [x.strip() for x in re.split(r"[\n,]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
+    targets = [x.strip() for x in re.split(r"[,\\n]+", os.environ.get("AGENT_TARGET_FILES", "")) if x.strip()]
     patch = json.loads(Path("agent-patch.json").read_text(encoding="utf-8"))
     changes = patch.get("changes")
     if not token or not full_repo or patch.get("target_repository") != expected:
         raise SystemExit("Publishing configuration or patch metadata invalid")
-    if not isinstance(changes, list) or len(changes) != len(targets) or len(targets) > 5:
+    if not isinstance(changes, list) or len(changes) != len(targets) or not targets or len(targets) > 5:
         raise SystemExit("Patch does not match target file list")
     seen = set()
     for item in changes:
@@ -77,24 +73,27 @@ def main():
         if current and current.get("sha"):
             body["sha"] = current["sha"]
         request(token, "PUT", f"{API}/repos/{full_repo}/contents/{path}", body)
-    title = "Cloud agent proposal: " + re.sub(r"\s+", " ", patch.get("summary", "bounded offline change")).strip()[:55]
-    pr_body = (
-        "## Cloud-agent proposal\n\n" + patch.get("summary", "Bounded offline change.")[:2000]
-        + "\n\n### Scope controls\n"
-        + "- Only explicitly supplied target files were eligible.\n"
-        + "- No collection, fixture discovery, predictions, training, or model-weight changes were enabled.\n"
-        + "- No arbitrary shell command or automatic merge was used.\n"
-        + "- This pull request requires human review; the agent cannot merge it.\n\n"
-        + "### Changed files\n" + "\n".join(f"- {x}" for x in targets)
-        + "\n\n### Validation\nFixed repository CI commands passed before this PR was created.\n"
-        + f"\nWorkflow run: {run_id}\n")
+    title = "Cloud agent proposal: " + re.sub(r"\\s+", " ", patch.get("summary", "bounded offline change")).strip()[:55]
+    body = ("## Cloud-agent proposal\\n\\n" + patch.get("summary", "Bounded offline change.")[:2000]
+        + "\\n\\n### Scope controls\\n"
+        + "- Only explicitly supplied target files were eligible.\\n"
+        + "- No collection, fixture discovery, predictions, training, or model-weight changes were enabled.\\n"
+        + "- The model process had no GitHub token or repository-write API.\\n"
+        + "- Automatic merge is attempted only after exact changed-file validation and successful PR checks.\\n\\n"
+        + "### Changed files\\n" + "\\n".join(f"- {x}" for x in targets)
+        + "\\n\\n### Validation\\nThe fixed offline test profile passed before this PR was created.\\n"
+        + f"\\nWorkflow run: {run_id}\\n")
     pr = request(token, "POST", f"{API}/repos/{full_repo}/pulls",
-        {"title": title, "head": branch, "base": "main", "body": pr_body,
-         "draft": True, "maintainer_can_modify": False})
-    if not pr or not pr.get("html_url"):
+        {"title": title, "head": branch, "base": "main", "body": body,
+         "draft": False, "maintainer_can_modify": False})
+    if not pr or not pr.get("html_url") or not pr.get("number"):
         raise SystemExit("GitHub did not confirm pull-request creation")
-    print("Draft pull request created:", pr["html_url"])
-    print("The agent did not and cannot merge the pull request.")
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as stream:
+            stream.write(f"pr_number={pr['number']}\\n")
+    print("Pull request created:", pr["html_url"])
+    print("The separate auto-merge gate must validate the PR and all checks.")
 
 if __name__ == "__main__":
     try:
