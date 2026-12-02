@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from math import isfinite
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,9 +51,15 @@ def _same_number(left: Any, right: Any) -> bool:
     if isinstance(left, bool) or isinstance(right, bool):
         return False
     try:
-        return abs(float(left) - float(right)) <= 1e-9
-    except (TypeError, ValueError):
-        return left == right
+        left_number = float(left)
+        right_number = float(right)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return (
+        isfinite(left_number)
+        and __import__("math").isfinite(right_number)
+        and abs(left_number - right_number) <= 1e-9
+    )
 
 
 def _duplicate_fixture_ids(profile: dict[str, Any]) -> list[str]:
