@@ -47,6 +47,17 @@ Phase C now adds explicit kickoff evidence fields to each history-row identity a
 
 Regression tests cover naive history timestamps, aware history timestamps, naive target-fixture timestamps, and explicit epoch target timestamps. Boolean epoch values are rejected. These fields are diagnostic evidence only; this does not approve fixture identity, make a prediction-ready decision, or change prediction inputs/model weights.
 
+## Runtime history timestamp enforcement (2026-12-02)
+
+The follow-up consumer review found two additional runtime paths that still interpreted timezone-naive history kickoffs as UTC:
+
+- `provider_neutral_profiles._utc_datetime` now rejects naive strings and naive `datetime` objects. Such fixtures are excluded from profile history and counted under `excluded_invalid_kickoff`; they also cannot contribute to standings-derived opponent strength.
+- `sportmonks_layer2._kickoff_timestamp` now accepts an explicit positive finite epoch or a timezone-aware ISO-8601 kickoff. It rejects booleans/invalid epochs and timezone-naive ISO values when no explicit epoch is supplied. The same parser is used by Sportmonks history and fixture-selection paths.
+
+Regression coverage now checks naive and aware canonical timestamps, explicit Sportmonks epochs, timezone-aware Sportmonks ISO timestamps, and rejection of naive Sportmonks ISO timestamps. Test fixture helpers now use explicit UTC offsets rather than relying on implicit UTC interpretation.
+
+These changes are limited to app-side interpretation. They do not alter source records, assign a timezone, reconcile provider conflicts, approve fixture identity, or modify the engine repository.
+
 ## Remaining downstream verification
 
 - Verify how `build_prediction_component_readiness` and `prediction_readiness.build_prediction_readiness` consume the profile objects and preserve missing-history/fixture blockers.
