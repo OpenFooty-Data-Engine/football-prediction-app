@@ -442,15 +442,17 @@ def collect_sportmonks_team_profile(
             id(fixture): _fixture_statistics_index(fixture) for fixture in fixtures
         }
     matches: list[dict[str, Any]] = []
-    fixture_ids = [
-        fixture_id
-        for fixture in fixtures
-        if (fixture_id := _provider_id(fixture.get("id"))) is not None
-    ]
-    duplicate_input_ids = sorted({
-        fixture_id for fixture_id in set(fixture_ids)
-        if fixture_ids.count(fixture_id) > 1
-    })
+    fixture_ids: list[int] = []
+    fixture_id_counts: dict[int, int] = {}
+    for fixture in fixtures:
+        fixture_id = _provider_id(fixture.get("id"))
+        if fixture_id is None:
+            continue
+        fixture_ids.append(fixture_id)
+        fixture_id_counts[fixture_id] = fixture_id_counts.get(fixture_id, 0) + 1
+    duplicate_input_ids = sorted(
+        fixture_id for fixture_id, count in fixture_id_counts.items() if count > 1
+    )
     schedule_duplicate_ids = sorted({
         parsed_id
         for fixture in fixtures
