@@ -2,6 +2,8 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+import urllib.error
 
 ROOT = Path(__file__).resolve().parent
 
@@ -54,6 +56,12 @@ class PollerTests(unittest.TestCase):
         pages["page2"] = ([2], "page3")
         with self.assertRaises(RuntimeError):
             poller.paginate(lambda url: pages[url], "page1", max_pages=2)
+        with self.assertRaises(RuntimeError):
+            poller.paginate(lambda url: ({"not": "a list"}, None), "page1")
+        failure = urllib.error.HTTPError("https://api.github.com", 403, "forbidden", {}, None)
+        with patch.object(poller.urllib.request, "urlopen", side_effect=failure):
+            with self.assertRaises(RuntimeError):
+                poller.api_page("token", "https://api.github.com/repos/example/repo/pulls")
 
     def test_runner_syntax_preserves_github_default_and_allows_explicit_blacksmith(self):
         old = parser.parse_request_command("/cloud-agent run app test_sample.py")
