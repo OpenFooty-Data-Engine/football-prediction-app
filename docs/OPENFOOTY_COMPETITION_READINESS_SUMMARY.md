@@ -72,3 +72,13 @@ Archived reports:
 Engine PR [#1118](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1118) is merged. The engine identity-registry schema and validator now require two distinct reviewer identities for any future approved `11footy` team source link. Candidate rows cannot carry approval reviewer metadata; whitespace-normalized duplicate reviewer IDs are rejected. Existing non-11footy source links retain their previous contract.
 
 The app consumes only the engine's bundle-bound, approved identity evidence. This engine change does not promote any of the 20 11footy candidate links and does not alter the app team bridge. The 11footy archive retrieved on 24 November remains stale for current fixture selection, so these candidates remain ineligible for current predictions. No prediction or training readiness is implied.
+
+
+## P12.2 retained fixture and P12.3 team-link technical controls — 2 December 2026
+
+- Engine PR [#1120](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1120) is merged. Its offline regression test validates the retained 380-row cross-source candidate registry: 329 exact-kickoff candidates, 51 blocked kickoff conflicts, zero approved links and 380 unreviewed timezone assumptions.
+- Engine PR [#1118](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/pull/1118) is merged. Future approved 11footy source links require two distinct reviewer identities and evidence; candidate rows cannot carry approval metadata. The 20 retained 11footy team-link candidates remain unapproved.
+- The latest offline SoS build [run #46812832011](https://github.com/OpenFooty-Data-Engine/OpenFooty-Data-Engine/actions/runs/46812832011) reports 760 history input rows, zero projected rows, 270 blocked target fixtures and zero emitted SoS features. The engine identity registry validates, but it has zero approved exact-scope 11footy source links.
+- The OpenFootball date/time source fields have no timezone specified in the upstream README/schema. The Europe/London interpretation remains a cross-source assumption with review status `UNREVIEWED`; the app must not treat those 329 candidates as approved fixture identities.
+- These technical controls do not change the app's current live readiness result: 7/7 competition-season rows not ready, zero approved app-to-engine crosswalk mappings and zero verified upcoming fixtures. No predictions or training are authorized by these candidate registries.
+
