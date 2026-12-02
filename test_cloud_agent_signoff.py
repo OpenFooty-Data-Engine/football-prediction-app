@@ -2,6 +2,14 @@
 import unittest
 from scripts.cloud_agent.signoff_merge import parse_command
 class SignoffCommandTests(unittest.TestCase):
+    def test_signoff_authorization_uses_comment_author_not_app_sender(self):
+        event = {
+            "sender": {"login": "chatgpt-codex-connector[bot]"},
+            "comment": {"user": {"login": signoff_merge.OWNER}},
+        }
+        self.assertTrue(signoff_merge.is_owner_comment(event))
+        event["comment"]["user"]["login"] = "untrusted-user"
+        self.assertFalse(signoff_merge.is_owner_comment(event))
     def test_app_pr_signoff_binds_to_current_pr_and_exact_sha(self):
         self.assertEqual(parse_command("/cloud-agent signoff merge "+"a"*40, "731"),("app",731,"a"*40))
     def test_engine_pr_signoff_requires_explicit_target_number(self):
