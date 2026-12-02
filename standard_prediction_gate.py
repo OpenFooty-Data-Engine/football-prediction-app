@@ -34,8 +34,24 @@ def _utc_datetime(value: Any) -> datetime | None:
 
 
 def _normalise_fixture_id(value: Any) -> str:
-    text = str(value or "").strip()
-    return text.rsplit(":", 1)[-1] if ":" in text else text
+    # Keep provider namespaces intact: provider-a:123 and provider-b:123
+    # are distinct source identities even when their suffixes are identical.
+    return str(value or "").strip()
+
+
+def _fixture_ids_match(left: Any, right: Any, *, provider: str | None = None) -> bool:
+    left_id = _normalise_fixture_id(left)
+    right_id = _normalise_fixture_id(right)
+    if not left_id or not right_id:
+        return False
+    if left_id == right_id:
+        return True
+    prefix = f"{provider}:" if provider else None
+    if prefix and left_id.startswith(prefix):
+        return left_id[len(prefix):] == right_id and ":" not in right_id
+    if prefix and right_id.startswith(prefix):
+        return right_id[len(prefix):] == left_id and ":" not in left_id
+    return False
 
 
 def _prediction_fixture_kickoff(fixture: Mapping[str, Any]) -> datetime | None:
@@ -101,7 +117,7 @@ def assess_standard_prediction_action(
     prediction_id = _normalise_fixture_id(prediction_fixture.get("id"))
     if not prediction_id:
         blockers.append("selected_prediction_fixture_id_missing")
-    elif selected_id and prediction_id != selected_id:
+    elif selected_id and not _fixture_ids_match(selected_id, prediction_id, provider=provider):
         blockers.append("selected_prediction_fixture_identity_mismatch")
 
     current = _utc_datetime(now_utc) if now_utc else datetime.now(timezone.utc)
@@ -147,7 +163,7 @@ def assess_standard_prediction_action(
     if not readiness_fixture_id:
         blockers.append("verified_fixture_id_missing")
     if provider == "sportmonks":
-        if readiness_fixture_id and selected_id and readiness_fixture_id != selected_id:
+        if readiness_fixture_id and selected_id and not _fixture_ids_match(readiness_fixture_id, selected_id, provider="sportmonks"):
             blockers.append("sportmonks_fixture_identity_mismatch")
     else:
         diagnostic = (
@@ -163,7 +179,7 @@ def assess_standard_prediction_action(
         diagnostic_selected_id = _normalise_fixture_id(diagnostic.get("selected_fixture_id"))
         if not diagnostic_selected_id:
             blockers.append("cross_provider_selected_fixture_identity_missing")
-        elif diagnostic_selected_id and selected_id and diagnostic_selected_id != selected_id:
+        elif diagnostic_selected_id and selected_id and not _fixture_ids_match(diagnostic_selected_id, selected_id, provider=provider):
             blockers.append("cross_provider_selected_fixture_identity_mismatch")
         diagnostic_sportmonks_id = _normalise_fixture_id(
             diagnostic.get("sportmonks_fixture_id")
@@ -171,7 +187,7 @@ def assess_standard_prediction_action(
         if (
             not diagnostic_sportmonks_id
             or not readiness_fixture_id
-            or diagnostic_sportmonks_id != readiness_fixture_id
+            or not _fixture_ids_match(diagnostic_sportmonks_id, readiness_fixture_id, provider="sportmonks")
         ):
             blockers.append("cross_provider_corroborating_fixture_identity_mismatch")
 
