@@ -61,7 +61,7 @@ def main():
     if not runs_pass(get_runs(token,repo,sha,int(number))): raise RuntimeError("PR workflow state changed")
     if requires_owner_signoff(targets):
         print(f"OWNER SIGN-OFF REQUIRED. Review PR #{number} and post this exact command:")
-        print(f"/cloud-agent signoff merge {sha}")
+        print(f"/cloud-agent signoff merge {sha}" if key == "app" else f"/cloud-agent signoff merge engine {number} {sha}")
         return
     result=request(token,"PUT",f"{API}/repos/{repo}/pulls/{number}/merge",{"sha":sha,"merge_method":"squash"})
     if result.get("merged") is not True: raise RuntimeError("GitHub did not confirm merge")
