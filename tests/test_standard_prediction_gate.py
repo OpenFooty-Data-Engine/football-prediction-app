@@ -79,6 +79,22 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         result = self.assess(selected_fixture_id="sportmonks:999")
         self.assertIn("selected_prediction_fixture_identity_mismatch", result["blockers"])
 
+
+    def test_fixture_ids_with_different_provider_namespaces_do_not_match(self):
+        args = valid_inputs("football_data_org")
+        args["selected_fixture_id"] = "provider-a:456"
+        args["prediction_fixture"] = {
+            "id": "provider-b:456",
+            "starting_at": KICKOFF,
+        }
+        result = assess_standard_prediction_action(**args)
+        self.assertIn("selected_prediction_fixture_identity_mismatch", result["blockers"])
+
+    def test_sportmonks_prefix_matches_its_own_unprefixed_native_id(self):
+        result = self.assess()
+        self.assertTrue(result["prediction_action_enabled"])
+
+
     def test_fixture_readiness_identity_mismatch_blocks(self):
         readiness = valid_inputs()["fixture_readiness"]
         readiness["fixture_id"] = 999
