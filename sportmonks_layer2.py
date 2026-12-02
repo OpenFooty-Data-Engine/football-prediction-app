@@ -6,6 +6,7 @@ scores, opponent mappings, or availability ratings are created.
 from __future__ import annotations
 
 from typing import Any
+from math import isfinite
 from datetime import datetime, timezone
 
 from form_analyzer import analyze_form, venue_rating
@@ -157,7 +158,7 @@ def _kickoff_timestamp(fixture: dict[str, Any]) -> int | None:
             value = float(raw_timestamp)
             if value > 100_000_000_000:
                 value /= 1000
-            if not value > 0 or not __import__("math").isfinite(value):
+            if not value > 0 or not isfinite(value):
                 return None
             return int(value)
         except (TypeError, ValueError, OverflowError):
