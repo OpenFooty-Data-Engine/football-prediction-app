@@ -193,9 +193,9 @@
     "training_runs": 0
   },
   "engine_scope_catalogue_reference": {
-    "path": "config/engine_competition_season_scope_catalogue_2026-12-01.json",
-    "git_blob_sha1": "8d4911aee7ca6b3e7351c9d23a0e9dd65c45f2e4",
-    "generated_at_utc": "2026-12-01T14:41:48.813Z",
+    "path": "diagnostics/competition_season_scope_catalogue_2026-12-01.json",
+    "git_blob_sha1": "c61859fb3af7e872056ec23a9fb7b6cc63a6edbb",
+    "generated_at_utc": "2026-12-01T16:05:00Z",
     "catalogue_version": "openfooty-official-competition-season-scope-v1",
     "competition_season_rows": 8,
     "prediction_ready_rows": 0,
