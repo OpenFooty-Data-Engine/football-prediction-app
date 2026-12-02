@@ -10,8 +10,8 @@
     "provider_native_ids_are_evidence_only": true,
     "pending_or_blocked_rows_never_join": true,
     "duplicate_app_or_engine_targets_rejected": true,
-    "approved_requires_two_distinct_reviewers": true,
-    "approved_requires_reviewer_identities": true,
+    "approved_requires_one_authenticated_project_owner": true,
+    "approved_owner_github_login": "jacksonader003-ship-it",
     "legacy_provider_link_audit_is_not_crosswalk_approval": true
   },
   "mappings": [],
