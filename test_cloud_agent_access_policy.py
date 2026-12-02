@@ -6,7 +6,7 @@ class AccessPolicyTests(unittest.TestCase):
         for path in ("app.py","src/providers/feed_adapter.py","tests/test_feed.py","docs/architecture.md","config/project_scope.json",".github/workflows/ci.yml"):
             self.assertTrue(safe_target("project",path),path)
     def test_project_mode_blocks_agent_security_and_generated_state(self):
-        for path in (".github/workflows/cloud-ai-agent-pr-only.yml",".github/workflows/cloud-agent-owner-signoff.yml","scripts/cloud_agent/patch_agent.py",".env","config/provider_secret.json","data/fixtures.json","reports/run.json","requirements.txt","pyproject.toml","db/migrations/001.sql","output.csv"):
+        for path in (".github/workflows/cloud-ai-agent-pr-only.yml",".github/workflows/cloud-agent-owner-signoff.yml",".github/workflows/cloud-agent-owner-signoff.yaml","scripts/cloud_agent/patch_agent.py",".env","config/provider_secret.json","data/fixtures.json","reports/run.json","requirements.txt","pyproject.toml","db/migrations/001.sql","output.csv"):
             self.assertFalse(safe_target("project",path),path)
     def test_workflow_changes_require_explicit_owner_signoff(self):
         self.assertTrue(requires_owner_signoff(["app.py",".github/workflows/ci.yml"]))
