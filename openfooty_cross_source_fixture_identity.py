@@ -63,11 +63,25 @@ def _source(row: Any, field: str) -> dict[str, Any]:
         "source_competition_id": _text(row.get("source_competition_id"), f"{field}.source_competition_id"),
         "source_season_id": _text(row.get("source_season_id"), f"{field}.source_season_id"),
         "source_record_sha256": _text(row.get("source_record_sha256"), f"{field}.source_record_sha256"),
+        "source_retrieved_at_utc": _utc(row.get("source_retrieved_at_utc"), f"{field}.source_retrieved_at_utc"),
         "source_kickoff_at_utc": _utc(row.get("source_kickoff_at_utc"), f"{field}.source_kickoff_at_utc", nullable=True),
+        "source_kickoff_timezone": row.get("source_kickoff_timezone"),
+        "source_kickoff_timezone_basis": row.get("source_kickoff_timezone_basis"),
     }
     digest = result["source_record_sha256"]
     if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
         raise OpenFootyCrossSourceFixtureIdentityError(f"{field}.source_record_sha256 must be lowercase SHA-256")
+    if result["source_kickoff_timezone_basis"] == "SOURCE_REPORTED":
+        _text(result["source_kickoff_timezone"], f"{field}.source_kickoff_timezone")
+    elif result["source_kickoff_timezone_basis"] == "CROSS_SOURCE_COMPETITION_ASSUMPTION":
+        if result["source_kickoff_timezone"] is not None:
+            raise OpenFootyCrossSourceFixtureIdentityError(
+                f"{field} assumed timezone cannot be labelled source-reported"
+            )
+    else:
+        raise OpenFootyCrossSourceFixtureIdentityError(
+            f"{field}.source_kickoff_timezone_basis is unsupported"
+        )
     return result
 
 
@@ -113,6 +127,20 @@ def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any])
         if link["canonical_home_team_id"] == link["canonical_away_team_id"]:
             raise OpenFootyCrossSourceFixtureIdentityError(f"{field} home/away team IDs must differ")
         decision, status = link.get("kickoff_decision"), link.get("identity_status")
+        assumption_review = link.get("kickoff_assumption_review_status")
+        has_timezone_assumption = (
+            a["source_kickoff_timezone_basis"] == "CROSS_SOURCE_COMPETITION_ASSUMPTION"
+            or b["source_kickoff_timezone_basis"] == "CROSS_SOURCE_COMPETITION_ASSUMPTION"
+        )
+        if has_timezone_assumption:
+            if assumption_review not in {"UNREVIEWED", "REVIEWED"}:
+                raise OpenFootyCrossSourceFixtureIdentityError(
+                    f"{field} must explicitly record timezone assumption review state"
+                )
+        elif assumption_review != "NOT_REQUIRED":
+            raise OpenFootyCrossSourceFixtureIdentityError(
+                f"{field} without timezone assumptions must use NOT_REQUIRED"
+            )
         if decision not in {"EXACT_UTC_MATCH", "KICKOFF_CONFLICT", "KICKOFF_UNVERIFIABLE"}:
             raise OpenFootyCrossSourceFixtureIdentityError(f"{field} has unsupported kickoff decision")
         if status not in {"candidate", "approved", "blocked"}:
@@ -130,6 +158,10 @@ def validate_cross_source_fixture_identity_registry(registry: Mapping[str, Any])
         if not isinstance(evidence, list) or any(not isinstance(x, str) or not x.strip() for x in evidence):
             raise OpenFootyCrossSourceFixtureIdentityError(f"{field}.evidence_refs must be an array of non-empty strings")
         if status == "approved":
+            if has_timezone_assumption and assumption_review != "REVIEWED":
+                raise OpenFootyCrossSourceFixtureIdentityError(
+                    f"{field} approved link requires explicit review of kickoff timezone assumption"
+                )
             if decision != "EXACT_UTC_MATCH":
                 raise OpenFootyCrossSourceFixtureIdentityError(f"{field} approved link must have exact kickoff")
             canonical_fixture_id = _uuid(canonical_fixture_id, f"{field}.canonical_fixture_id")
