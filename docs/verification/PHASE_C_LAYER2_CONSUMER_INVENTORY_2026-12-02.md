@@ -91,3 +91,33 @@ Regression tests cover fractional/boolean goals, boolean feature observations, s
 - No missing values are imputed, no provider fallback is introduced, and no conflicting evidence is averaged.
 - No prediction, training, ledger write, model-weight change or production cutover is authorized by this inventory.
 - Fixture scope is unbounded where full-season profile or audit loading is requested. There is no daily fixture limit.
+
+
+## Provider-native profile comparison findings (2026-12-02)
+
+A static comparison of the API-Football, Sportmonks and canonical profile builders identified provider-specific eligibility and statistic-evidence differences. These paths must not be described as equivalent merely because they share the Layer 2 profile shape.
+
+### API-Football history window
+
+`data_layer2.collect_team_profile` previously requested the provider's latest ten raw fixtures and only then filtered non-final outcomes, missing scores and invalid/naive kickoffs. Invalid rows in that raw window could therefore leave fewer than ten eligible historical matches even when earlier valid fixtures were available.
+
+The collector now requests the provider-supported maximum candidate window of 20, validates and sorts eligible completed matches first, selects the latest ten eligible matches, and requests statistics only for those selected fixtures. It reports the candidate-window size, whether the window was exhausted, and any remaining history shortfall. The provider API's 20-record maximum remains a provider boundary; it is not represented as complete history when ten eligible matches cannot be found.
+
+### API-Football statistic conflicts and provenance
+
+The previous API-Football statistic dictionary comprehension silently allowed later duplicate statistic names to overwrite earlier values. It now retains source-native statistic provenance and excludes a statistic name entirely when duplicate observations conflict. The profile reports conflict and provenance-observation counts. This is deliberately conservative: it does not average, impute, or claim cross-provider unit normalization.
+
+### Sportmonks missing-season evidence
+
+`sportmonks_layer2.collect_sportmonks_team_profile` records fixtures without an explicit `season_id` separately in `fixtures_missing_season_id` while allowing them into the season-scoped input's eligible set. The canonical builder rejects a fixture whose explicit season ID does not match the requested canonical season, including a missing ID. Consequently, missing-season Sportmonks records must remain separately identified and must not be counted as confirmed same-season matches in a cross-provider identity/parity claim.
+
+### OpenFooty prediction boundary
+
+The OpenFooty v1/v2 adapters preserve evidence and identity, but do not supply the approved seven-component model score vector. The standard prediction gate therefore remains blocked for OpenFooty-backed prediction actions; no scores are derived in the adapter, and no prediction or ledger write is enabled by evidence snapshot creation.
+
+### Verification status
+
+- API-Football candidate-window regression test and statistic-conflict/provenance regression test added.
+- CI run [46872089507](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46872089507) passed for the candidate-window change.
+- CI run [46872365408](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46872365408) passed for the combined candidate-window and statistic-conflict changes.
+- These are code-level tests and static comparisons, not a live API-Football-vs-Sportmonks-vs-canonical database parity result.
