@@ -105,8 +105,8 @@ def main():
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     if not token:
         raise RuntimeError("GITHUB_TOKEN is unavailable to the scheduled poller")
-    prs = fetch_all(token, f"{API}/repos/{REPOSITORY}/pulls?state=open&per_page=100")
-    if len(prs) > 200:
+    prs = fetch_all(token, f"{API}/repos/{REPOSITORY}/pulls?state=open&per_page=50")
+    if len(prs) > 100:
         raise RuntimeError("Open-PR scan exceeded its configured bound")
     pr_comment_sets = []
     for pr in prs:
