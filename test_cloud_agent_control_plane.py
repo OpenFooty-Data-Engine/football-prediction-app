@@ -5,14 +5,17 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent
 
+
 def load_script(name, relative):
     spec = importlib.util.spec_from_file_location(name, ROOT / relative)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
+
 parser = load_script("cloud_agent_parse_trigger", "scripts/cloud_agent/parse_trigger.py")
 merge = load_script("cloud_agent_auto_merge", "scripts/cloud_agent/auto_merge_pr.py")
+
 
 class CloudAgentControlPlaneTests(unittest.TestCase):
     def test_comment_author_identity_is_used_instead_of_app_sender(self):
@@ -53,10 +56,12 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
             parser.parse_targets(",".join(f"test_{n}.py" for n in range(6)))
 
     def test_workflow_run_gate_requires_success(self):
-        self.assertTrue(merge.workflow_runs_pass([{"status": "completed", "conclusion": "success"}]))
-        self.assertFalse(merge.workflow_runs_pass([{"status": "in_progress", "conclusion": None}]))
+        self.assertTrue(merge.runs_pass([{"status": "completed", "conclusion": "success"}]))
+        self.assertFalse(merge.runs_pass([{"status": "in_progress", "conclusion": None}]))
         with self.assertRaises(RuntimeError):
-            merge.workflow_runs_pass([{"status": "completed", "conclusion": "failure"}])
+            merge.runs_pass([{"status": "completed", "conclusion": "failure"}])
+        with self.assertRaises(RuntimeError):
+            merge.runs_pass([])
 
     def test_workflow_lookup_filters_by_pr_number_and_event(self):
         original = merge.request
@@ -69,7 +74,7 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
             ],
         }
         try:
-            runs = merge.get_pr_workflow_runs("token", "owner/repo", "a" * 40, 727)
+            runs = merge.get_runs("token", "owner/repo", "a" * 40, 727)
         finally:
             merge.request = original
         self.assertEqual(len(runs), 1)
@@ -79,8 +84,9 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         original = merge.request
         merge.request = lambda token, method, url: {"total_count": 0, "workflow_runs": []}
         try:
+            runs = merge.get_runs("token", "owner/repo", "a" * 40, 727)
             with self.assertRaises(RuntimeError):
-                merge.get_pr_workflow_runs("token", "owner/repo", "a" * 40, 727)
+                merge.runs_pass(runs)
         finally:
             merge.request = original
 
@@ -89,14 +95,19 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         self.assertTrue(parser.safe_target("tests/test_sample.py"))
         self.assertTrue(merge.safe_path("tests/test_sample.py"))
 
-    def test_project_mode_merge_allowlist_accepts_code_docs_and_tests(self):
+    def test_project_mode_merge_allowlist_accepts_code_docs_tests_and_ordinary_workflows(self):
         self.assertTrue(merge.safe_path("app.py", "project"))
         self.assertTrue(merge.safe_path("src/providers/feed_adapter.py", "project"))
         self.assertTrue(merge.safe_path("docs/architecture.md", "project"))
+        self.assertTrue(merge.safe_path(".github/workflows/agent.yml", "project"))
+        self.assertTrue(merge.requires_owner_signoff([".github/workflows/agent.yml"]))
 
-    def test_project_mode_merge_allowlist_still_blocks_security_and_state(self):
-        for path in (".github/workflows/agent.yml", "scripts/cloud_agent/auto_merge_pr.py",
-                     ".env", "data/fixtures.json", "reports/result.json",
+    def test_project_mode_merge_allowlist_still_blocks_control_plane_and_state(self):
+        for path in (".github/workflows/cloud-ai-agent-pr-only.yml",
+                     ".github/workflows/cloud-agent-owner-signoff.yml",
+                     ".github/workflows/cloud-ai-agent-runner-probe.yml",
+                     "scripts/cloud_agent/auto_merge_pr.py", ".env",
+                     "data/fixtures.json", "reports/result.json",
                      "requirements.txt", "db/migrations/001.sql"):
             with self.subTest(path=path):
                 self.assertFalse(merge.safe_path(path, "project"))
@@ -107,6 +118,7 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(parser.safe_target(path))
                 self.assertFalse(merge.safe_path(path))
+
 
 if __name__ == "__main__":
     unittest.main()
