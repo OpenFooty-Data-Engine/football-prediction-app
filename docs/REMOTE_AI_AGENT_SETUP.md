@@ -103,9 +103,12 @@ The workflow is Cloud AI Agent - bounded PR proposal. Start it manually from
 Actions or post a command on a pull request as the repository owner. If GitHub
 does not deliver an owner-authored `issue_comment` event, a five-minute
 scheduled poller scans open PR issue conversations and submits one unprocessed
-owner command through the same parser and validation pipeline. It records a
-durable hidden comment marker after the bounded PR is published. Polling is
-restricted to owner-authored command comments in this repository.
+owner command through the same parser and validation pipeline. Every accepted
+comment command (fast path or poller) is claimed with a hidden
+`github-actions[bot]` marker before execution, so it runs at most once; a failed
+run is not retried and must be re-posted. The poller ignores commands older than
+two hours and markers from any other author. Polling is restricted to
+owner-authored command comments in this repository.
 
 Test-only commands:
 
@@ -117,7 +120,7 @@ Existing commands use GitHub-hosted runners. To select a runner explicitly, use:
     /cloud-agent run app --runner blacksmith test_competition_candidate_engine_reconciliation.py
     /cloud-agent project app --runner github app.py,tests/test_app.py :: Implement the requested offline engineering change
 
-The manual workflow dispatch also exposes a runner choice (`github` or `blacksmith`). GitHub-hosted `ubuntu-latest` remains the default. Blacksmith uses `blacksmith-2vcpu-ubuntu-2604`; the repository's existing test workflow has independently demonstrated Blacksmith provisioning on its `blacksmith-2vcpu-ubuntu-2404` pool. The 2604 pool must be confirmed by a successful selected-run job before it is considered proven.
+The manual workflow dispatch also exposes a runner choice (`github` or `blacksmith`). GitHub-hosted `ubuntu-latest` remains the default. Blacksmith uses `blacksmith-2vcpu-ubuntu-2604`; the repository's existing test workflow has independently demonstrated Blacksmith provisioning on its `blacksmith-2vcpu-ubuntu-2404` pool. The `Cloud AI Agent - Blacksmith runner probe` workflow boots that exact label with no secrets or token permissions and fails unless the runner name matches it. Blacksmith selection is gated by `BLACKSMITH_RUNNER_ENABLED` in the workflow; with it set to anything but `'true'`, a `blacksmith` request is rejected with a setup error and never falls back to GitHub-hosted runners.
 
 Project-mode command syntax:
 

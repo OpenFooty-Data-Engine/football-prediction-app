@@ -11,6 +11,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from parse_trigger import parse_request_command
@@ -20,6 +21,10 @@ REPOSITORY = "OpenFooty-Data-Engine/football-prediction-app"
 OWNER = "jacksonader003-ship-it"
 MAX_PAGES = 2
 MARKER = re.compile(r"<!-- cloud-agent-processed:(\d+) -->")
+MARKER_AUTHOR = "github-actions[bot]"
+# Commands older than this are never replayed: they predate claim markers or
+# outlived an outage, and the owner must re-post them deliberately.
+MAX_COMMAND_AGE = timedelta(hours=2)
 
 def is_owner_command(comment):
     if not isinstance(comment, dict):
@@ -50,20 +55,29 @@ def paginate(fetch_page, url, max_pages=MAX_PAGES):
         current = next_url
     return items
 
-def choose_command(pr_comment_sets):
-    """Return the oldest unprocessed owner command, or None."""
+def created_at(comment):
+    try:
+        return datetime.strptime(comment.get("created_at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        raise RuntimeError("GitHub returned a command comment without a valid timestamp") from None
+
+def choose_command(pr_comment_sets, now):
+    """Return the oldest recent, unclaimed owner command, or None."""
     candidates = []
     for pr, comments in pr_comment_sets:
         processed = set()
         for item in comments:
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or (item.get("user") or {}).get("login") != MARKER_AUTHOR:
                 continue
             body = item.get("body")
             if isinstance(body, str):
                 processed.update(int(value) for value in MARKER.findall(body))
         for comment in comments:
-            if is_owner_command(comment) and comment["id"] not in processed:
-                candidates.append((comment.get("created_at", ""), comment["id"], pr, comment))
+            if not is_owner_command(comment) or comment["id"] in processed:
+                continue
+            created = created_at(comment)
+            if now - created <= MAX_COMMAND_AGE:
+                candidates.append((created, comment["id"], pr, comment))
     if not candidates:
         return None
     candidates.sort(key=lambda row: (row[0], row[1]))
@@ -114,7 +128,7 @@ def main():
             raise RuntimeError("GitHub returned an invalid pull-request record")
         comments = fetch_all(token, f"{API}/repos/{REPOSITORY}/issues/{number}/comments?per_page=100")
         pr_comment_sets.append((pr, comments))
-    selected = choose_command(pr_comment_sets)
+    selected = choose_command(pr_comment_sets, datetime.now(timezone.utc))
     if selected is None:
         emit({"has_command": "false"})
         print("No unprocessed owner-authored cloud-agent command found.")

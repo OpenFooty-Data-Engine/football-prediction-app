@@ -55,8 +55,6 @@ jobs:
       access_mode: ${{ steps.request.outputs.access_mode }}
       runner: ${{ steps.request.outputs.runner }}
       runner_label: ${{ steps.request.outputs.runner_label }}
-      comment_id: ${{ steps.poll.outputs.comment_id }}
-      pr_number: ${{ steps.poll.outputs.pr_number }}
     steps:
       - name: Check out public prediction app
         uses: actions/checkout@v4
@@ -81,8 +79,18 @@ jobs:
           DISPATCH_REPOSITORY: ${{ inputs.target_repository }}
           DISPATCH_FILES: ${{ inputs.target_files }}
           DISPATCH_RUNNER: ${{ inputs.runner || 'github' }}
+          # Org provisioning verified by Blacksmith-hosted runs of tests.yml. Set to 'false' to make blacksmith fail closed.
           BLACKSMITH_RUNNER_ENABLED: 'true'
         run: python scripts/cloud_agent/parse_trigger.py
+      - name: Claim owner comment command before execution
+        if: ${{ steps.request.outputs.comment_id != '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          CLAIM_COMMENT_ID: ${{ steps.request.outputs.comment_id }}
+          CLAIM_PR_NUMBER: ${{ steps.request.outputs.pr_number }}
+          CLAIM_RUNNER: ${{ steps.request.outputs.runner }}
+        run: python scripts/cloud_agent/mark_owner_command.py
 
   propose-and-test:
     needs: resolve-request
@@ -170,13 +178,6 @@ jobs:
           AGENT_TARGET_FILES: ${{ needs.resolve-request.outputs.target_files }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
-      - name: Mark polled owner command as processed
-        if: ${{ github.event_name == 'schedule' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          POLL_COMMENT_ID: ${{ needs.resolve-request.outputs.comment_id }}
-          POLL_PR_NUMBER: ${{ needs.resolve-request.outputs.pr_number }}
-        run: python football-prediction-app/scripts/cloud_agent/mark_owner_command.py
       - name: Wait for PR checks and merge only eligible changes
         env:
           GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}

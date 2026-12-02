@@ -1,6 +1,11 @@
 """Deterministic tests for the scheduled owner-command recovery path."""
 import importlib.util
+import json
+import os
+import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 import unittest
 from unittest.mock import patch
 import urllib.error
@@ -15,6 +20,7 @@ def load_module(name, relative):
 
 poller = load_module("cloud_agent_poller", "scripts/cloud_agent/poll_owner_commands.py")
 parser = load_module("cloud_agent_parser_runner", "scripts/cloud_agent/parse_trigger.py")
+NOW = datetime(2026, 12, 2, 11, 30, tzinfo=timezone.utc)
 
 class PollerTests(unittest.TestCase):
     def comment(self, ident, body, author=poller.OWNER, created="2026-12-02T10:00:00Z"):
@@ -35,7 +41,25 @@ class PollerTests(unittest.TestCase):
             self.comment(100, "/cloud-agent run app test_x.py"),
             {"id": 101, "body": "<!-- cloud-agent-processed:100 -->", "user": {"login": "github-actions[bot]"}},
         ]
-        self.assertIsNone(poller.choose_command([(pr, comments)]))
+        self.assertIsNone(poller.choose_command([(pr, comments)], NOW))
+
+    def test_markers_from_other_authors_do_not_suppress_commands(self):
+        comments = [
+            self.comment(100, "/cloud-agent run app test_x.py"),
+            self.comment(101, "<!-- cloud-agent-processed:100 -->", author="someone-else"),
+            self.comment(102, "<!-- cloud-agent-processed:100 -->"),
+        ]
+        self.assertEqual(poller.choose_command([({"number": 10}, comments)], NOW)[1]["id"], 100)
+
+    def test_commands_older_than_the_replay_window_are_never_replayed(self):
+        stale = (NOW - poller.MAX_COMMAND_AGE - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        comments = [self.comment(100, "/cloud-agent run app test_x.py", created=stale)]
+        self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW))
+
+    def test_command_without_valid_timestamp_fails_closed(self):
+        comments = [self.comment(100, "/cloud-agent run app test_x.py", created="yesterday")]
+        with self.assertRaises(RuntimeError):
+            poller.choose_command([({"number": 10}, comments)], NOW)
 
     def test_oldest_unprocessed_owner_command_is_selected(self):
         pr = {"number": 10}
@@ -43,7 +67,7 @@ class PollerTests(unittest.TestCase):
             self.comment(102, "/cloud-agent run app test_b.py", created="2026-12-02T11:00:00Z"),
             self.comment(101, "/cloud-agent run app test_a.py", created="2026-12-02T10:00:00Z"),
         ]
-        selected = poller.choose_command([(pr, comments)])
+        selected = poller.choose_command([(pr, comments)], NOW)
         self.assertEqual(selected[1]["id"], 101)
 
     def test_pagination_follows_next_links_and_stops_at_bound(self):
@@ -78,6 +102,89 @@ class PollerTests(unittest.TestCase):
         self.assertEqual(parser.resolve_runner_label("blacksmith", "true"), "blacksmith-2vcpu-ubuntu-2604")
         with self.assertRaises(ValueError):
             parser.resolve_runner_label("unknown", "true")
+
+class ParserRunnerSelectionTests(unittest.TestCase):
+    def run_parser(self, event, **env):
+        with tempfile.TemporaryDirectory() as tmp:
+            event_path = Path(tmp) / "event.json"
+            output_path = Path(tmp) / "output"
+            event_path.write_text(json.dumps(event), encoding="utf-8")
+            output_path.write_text("", encoding="utf-8")
+            values = {"EVENT_PATH": str(event_path), "GITHUB_OUTPUT": str(output_path), **env}
+            with mock.patch.dict(os.environ, values, clear=True):
+                parser.main()
+            return dict(line.split("=", 1) for line in output_path.read_text(encoding="utf-8").splitlines())
+
+    def comment_event(self, body):
+        return {
+            "repository": {"full_name": "OpenFooty-Data-Engine/football-prediction-app"},
+            "issue": {"number": 731, "pull_request": {"url": "https://api.github.com/x"}},
+            "comment": {"id": 42, "body": body, "user": {"login": parser.OWNER}},
+        }
+
+    def dispatch_event(self):
+        return {"repository": {"full_name": "OpenFooty-Data-Engine/football-prediction-app"},
+                "sender": {"login": parser.OWNER}}
+
+    def dispatch_env(self, runner):
+        return {"EVENT_NAME": "workflow_dispatch", "DISPATCH_MODE": "test_only", "DISPATCH_TASK": "Add tests",
+                "DISPATCH_REPOSITORY": "app", "DISPATCH_FILES": "test_sample.py", "DISPATCH_RUNNER": runner,
+                "BLACKSMITH_RUNNER_ENABLED": "true"}
+
+    def test_existing_comment_command_runs_on_github_and_is_claimable(self):
+        out = self.run_parser(self.comment_event("/cloud-agent run app test_sample.py"),
+                              EVENT_NAME="issue_comment", BLACKSMITH_RUNNER_ENABLED="true")
+        self.assertEqual((out["runner"], out["runner_label"]), ("github", "ubuntu-latest"))
+        self.assertEqual((out["comment_id"], out["pr_number"]), ("42", "731"))
+
+    def test_comment_command_can_select_blacksmith(self):
+        out = self.run_parser(self.comment_event("/cloud-agent run app --runner blacksmith test_sample.py"),
+                              EVENT_NAME="issue_comment", BLACKSMITH_RUNNER_ENABLED="true")
+        self.assertEqual((out["runner"], out["runner_label"]), ("blacksmith", "blacksmith-2vcpu-ubuntu-2604"))
+
+    def test_blacksmith_comment_fails_closed_without_falling_back(self):
+        with self.assertRaisesRegex(ValueError, "BLACKSMITH_RUNNER_ENABLED"):
+            self.run_parser(self.comment_event("/cloud-agent run app --runner blacksmith test_sample.py"),
+                            EVENT_NAME="issue_comment", BLACKSMITH_RUNNER_ENABLED="false")
+
+    def test_ambiguous_runner_syntax_is_rejected(self):
+        for body in ("/cloud-agent run app --runner=blacksmith test_sample.py",
+                     "/cloud-agent run app --runner Blacksmith test_sample.py",
+                     "/cloud-agent run app test_sample.py --runner blacksmith",
+                     "/cloud-agent run app --runner github --runner blacksmith test_sample.py"):
+            with self.assertRaises(ValueError, msg=body):
+                parser.parse_request_command(body)
+
+    def test_dispatch_runner_choice_is_validated_and_never_claimed(self):
+        github = self.run_parser(self.dispatch_event(), **self.dispatch_env("github"))
+        self.assertEqual(github["runner_label"], "ubuntu-latest")
+        self.assertNotIn("comment_id", github)
+        blacksmith = self.run_parser(self.dispatch_event(), **self.dispatch_env("blacksmith"))
+        self.assertEqual(blacksmith["runner_label"], "blacksmith-2vcpu-ubuntu-2604")
+        with self.assertRaises(ValueError):
+            self.run_parser(self.dispatch_event(), **self.dispatch_env("ubuntu-latest"))
+
+class RunnerWorkflowTests(unittest.TestCase):
+    workflow = (ROOT / ".github/workflows/cloud-ai-agent-pr-only.yml").read_text(encoding="utf-8")
+    probe = (ROOT / ".github/workflows/cloud-ai-agent-runner-probe.yml").read_text(encoding="utf-8")
+
+    def test_dispatch_offers_github_default_and_blacksmith(self):
+        self.assertIn("options: [github, blacksmith]\n        default: github", self.workflow)
+        self.assertIn("DISPATCH_RUNNER: ${{ inputs.runner || 'github' }}", self.workflow)
+
+    def test_agent_job_uses_only_the_validated_label(self):
+        self.assertIn("runs-on: ${{ needs.resolve-request.outputs.runner_label }}", self.workflow)
+        self.assertEqual(self.workflow.count("runs-on: blacksmith"), 0)
+
+    def test_comment_commands_are_claimed_before_execution(self):
+        resolve, execute = self.workflow.split("  propose-and-test:")
+        self.assertIn("mark_owner_command.py", resolve)
+        self.assertNotIn("mark_owner_command.py", execute)
+
+    def test_probe_uses_the_agent_blacksmith_label_without_privileges(self):
+        self.assertIn(f"runs-on: {parser.RUNNER_LABELS['blacksmith']}", self.probe)
+        self.assertIn("permissions: {}", self.probe)
+        self.assertNotIn("secrets.", self.probe)
 
 if __name__ == "__main__":
     unittest.main()

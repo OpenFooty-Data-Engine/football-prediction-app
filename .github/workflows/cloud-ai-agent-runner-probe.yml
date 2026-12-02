@@ -1,0 +1,32 @@
+name: Cloud AI Agent - Blacksmith runner probe
+# Harmless proof that the cloud agent's Blacksmith label is served for this
+# organization. No secrets, no token permissions, no model, no data access.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/cloud-ai-agent-pr-only.yml
+      - .github/workflows/cloud-ai-agent-runner-probe.yml
+      - scripts/cloud_agent/parse_trigger.py
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: cloud-ai-agent-runner-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  blacksmith-probe:
+    name: Prove the selected Blacksmith label boots
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 5
+    steps:
+      - name: Check out public prediction app
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Match runner identity to the agent's Blacksmith label
+        run: |
+          label=$(python3 -c 'import sys; sys.path.insert(0, "scripts/cloud_agent"); import parse_trigger as p; print(p.resolve_runner_label("blacksmith", "true"))')
+          echo "Runner ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH}); agent Blacksmith label ${label}" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "${RUNNER_NAME}" in
+            "${label}"-*) echo "Blacksmith runner confirmed." ;;
+            *) echo "::error::Runner ${RUNNER_NAME} does not match ${label}"; exit 1 ;;
+          esac
