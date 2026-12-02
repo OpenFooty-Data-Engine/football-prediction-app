@@ -188,3 +188,42 @@ def test_catalogue_read_failure_writes_incomplete_report(monkeypatch, tmp_path):
     assert report["catalogue_error_type"] == "ConnectionError"
     assert report["coverage"]["all_catalogue_seasons_processed"] is False
     assert "credential and host details" not in json.dumps(report)
+
+
+def test_duplicate_fixture_ids_are_excluded_instead_of_last_write_wins():
+    from layer2_real_history_parity_audit import _duplicate_fixture_ids, _match_index
+
+    profile = {"matches": [
+        {"fixture_id": "provider:fixture-1", "goals_for": 1},
+        {"fixture_id": "provider:fixture-1", "goals_for": 9},
+        {"fixture_id": "provider:fixture-2", "goals_for": 2},
+    ]}
+    assert _duplicate_fixture_ids(profile) == ["provider:fixture-1"]
+    assert _match_index(profile) == {"provider:fixture-2": profile["matches"][2]}
+
+
+def test_parity_audit_reports_statistics_missing_from_either_profile():
+    from layer2_real_history_parity_audit import _compare_team
+
+    sport = {"matches": [{
+        "fixture_id": "canonical:fixture-1", "date": "2026-11-01T12:00:00Z",
+        "venue": "home", "opponent_id": "team:away", "goals_for": 2,
+        "goals_against": 0, "opponent_strength": 70,
+        "statistics": {"Shots on Goal": 5, "Tackles": 12},
+    }]}
+    neutral = {"matches": [{
+        "fixture_id": "canonical:fixture-1", "date": "2026-11-01T12:00:00Z",
+        "venue": "home", "opponent_id": "team:away", "goals_for": 2,
+        "goals_against": 0, "opponent_strength": 70,
+        "statistics": {"Shots on Goal": 5, "Interceptions": 4},
+    }]}
+    result = _compare_team("team:home", "Home", sport, neutral)
+    stats = result["shared_statistics"]
+    assert stats["compared"] == 3
+    assert stats["matched"] == 1
+    assert stats["missing_from_sportmonks"] == [
+        {"fixture_id": "canonical:fixture-1", "metric": "Interceptions"}
+    ]
+    assert stats["missing_from_canonical"] == [
+        {"fixture_id": "canonical:fixture-1", "metric": "Tackles"}
+    ]
