@@ -18,3 +18,50 @@ The report deliberately displays canonical competition IDs rather than guessing 
 - This summary is read-only and does not call providers, modify engine/app databases, create canonical identities, approve fixture schedules, invoke the model or write the prediction ledger.
 - A selectable fixture remains blocked from standard prediction until the approved model-component evidence is supplied and the existing strict readiness gate passes.
 - No fallback to app-side providers is introduced by this summary.
+
+
+## P12 live readiness snapshot — 2 December 2026
+
+Latest read-only audit: [workflow run #46773794280](https://github.com/OpenFooty-Data-Engine/football-prediction-app/actions/runs/46773794280), archived to the `diagnostics-reports` branch.
+
+- Competition-season rows: **7**
+- `not_ready`: **7**
+- `partially_ready`: **0**
+- `prediction_ready`: **0**
+- Verified upcoming fixtures: **0**
+- Approved app-to-engine crosswalk mappings: **0**
+- Engine bridge decision: `NOT_PREDICTION_READY`
+- Every app row has `MISSING_APP_CANONICAL_IDENTITY`; all season IDs remain null in the readiness bridge.
+
+Stored fixture counts in the same audit (repository row counts, not daily-volume targets):
+
+| Competition | Season | Stored fixture rows | Participating teams |
+|---|---:|---:|---:|
+| Premier League | 2025/26 | 380 | 20 |
+| Premier League | 2026/27 | 380 | 20 |
+| Serie A | 2025/26 | 380 | 20 |
+| Serie A | 2026/27 | 0 | 0 |
+| La Liga | 2025/26 | 380 | 20 |
+| La Liga | 2026/27 | 380 | 20 |
+| La Liga 2 | 2026/27 | 11 | 22 |
+
+The 3 competition and 3 current-season crosswalk rows in
+`config/app_engine_competition_season_crosswalk_candidates.v1.json` remain
+candidates only. The 3 legacy API-Football audit rows do not contain reviewer
+identities and cover competition links only; no season approval-audit rows
+exist. La Liga 2 and the three 2025/26 app seasons remain unmapped.
+
+The engine bundle now carries the cross-source fixture identity registry and
+the app consumes only that bundle-bound registry. It currently contains zero
+approved links. The ADP-01 24-hour freshness gate is active, so the retained
+11footy snapshot retrieved on 24 November remains stale.
+
+All four optional feature-contract entries continue to report explicit
+`NOT_SUPPLIED` or blocked states until reviewed fixture-bound payloads exist.
+This snapshot does not authorize predictions or training and does not change
+fixture-volume acceptance, model weights, TVD or the ten-match 60/40 history
+policy.
+
+Archived reports:
+- [Competition readiness latest](https://github.com/OpenFooty-Data-Engine/football-prediction-app/blob/diagnostics-reports/reports/competition_readiness/latest.md)
+- [Engine bridge latest](https://github.com/OpenFooty-Data-Engine/football-prediction-app/blob/diagnostics-reports/reports/competition_readiness/engine_bridge_latest.md)
