@@ -50,7 +50,14 @@ jobs:
           path: OpenFooty-Data-Engine
           persist-credentials: false
 
-      - name: Set up Python
+      - name: Set up Python for app checks
+        if: inputs.target_repository == 'app'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Python for engine checks
+        if: inputs.target_repository == 'engine'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
