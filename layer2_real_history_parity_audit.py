@@ -51,16 +51,29 @@ def _same_number(left: Any, right: Any) -> bool:
         return left == right
 
 
-def _match_index(profile: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    result = {}
+def _duplicate_fixture_ids(profile: dict[str, Any]) -> list[str]:
+    counts: dict[str, int] = {}
     for match in profile.get("matches") or []:
         key = _id(match.get("fixture_id"))
         if key:
+            counts[key] = counts.get(key, 0) + 1
+    return sorted(key for key, count in counts.items() if count > 1)
+
+
+def _match_index(profile: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    # Ambiguous duplicate identities must not be resolved by input ordering.
+    duplicates = set(_duplicate_fixture_ids(profile))
+    result = {}
+    for match in profile.get("matches") or []:
+        key = _id(match.get("fixture_id"))
+        if key and key not in duplicates:
             result[key] = match
     return result
 
 
 def _compare_team(team_id: str, team_name: str, sport: dict, neutral: dict) -> dict:
+    sport_duplicate_ids = _duplicate_fixture_ids(sport)
+    neutral_duplicate_ids = _duplicate_fixture_ids(neutral)
     sport_matches = _match_index(sport)
     neutral_matches = _match_index(neutral)
     sport_ids, neutral_ids = set(sport_matches), set(neutral_matches)
@@ -74,7 +87,10 @@ def _compare_team(team_id: str, team_name: str, sport: dict, neutral: dict) -> d
         "opponent_strength": lambda a, b: _same_number(a.get("opponent_strength"), b.get("opponent_strength")),
     }
     checks = {name: {"compared": 0, "matched": 0, "mismatched_fixture_ids": []} for name in field_checks}
-    statistic_checks = {"compared": 0, "matched": 0, "mismatched": []}
+    statistic_checks = {
+        "compared": 0, "matched": 0, "mismatched": [],
+        "missing_from_sportmonks": [], "missing_from_canonical": [],
+    }
     for fixture_id in common:
         left, right = sport_matches[fixture_id], neutral_matches[fixture_id]
         for name, compare in field_checks.items():
@@ -85,9 +101,17 @@ def _compare_team(team_id: str, team_name: str, sport: dict, neutral: dict) -> d
                 checks[name]["mismatched_fixture_ids"].append(fixture_id)
         left_stats = left.get("statistics") or {}
         right_stats = right.get("statistics") or {}
-        for metric in sorted(set(left_stats) & set(right_stats)):
+        for metric in sorted(set(left_stats) | set(right_stats)):
             statistic_checks["compared"] += 1
-            if _same_number(left_stats[metric], right_stats[metric]):
+            if metric not in left_stats:
+                statistic_checks["missing_from_sportmonks"].append({
+                    "fixture_id": fixture_id, "metric": metric,
+                })
+            elif metric not in right_stats:
+                statistic_checks["missing_from_canonical"].append({
+                    "fixture_id": fixture_id, "metric": metric,
+                })
+            elif _same_number(left_stats[metric], right_stats[metric]):
                 statistic_checks["matched"] += 1
             else:
                 statistic_checks["mismatched"].append({
@@ -104,6 +128,10 @@ def _compare_team(team_id: str, team_name: str, sport: dict, neutral: dict) -> d
         "sportmonks_only_fixture_ids": sorted(sport_ids - neutral_ids),
         "canonical_only_fixture_ids": sorted(neutral_ids - sport_ids),
         "common_fixture_ids": common,
+        "duplicate_fixture_ids": {
+            "sportmonks": sport_duplicate_ids,
+            "canonical": neutral_duplicate_ids,
+        },
         "shared_match_fields": checks,
         "shared_statistics": statistic_checks,
         "sportmonks_history_diagnostics": sport.get("data_quality", {}),
