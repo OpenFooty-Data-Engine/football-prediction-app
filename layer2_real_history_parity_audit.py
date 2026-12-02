@@ -45,6 +45,10 @@ def _timestamp_evidence(value: Any) -> dict[str, Any]:
 def _same_number(left: Any, right: Any) -> bool:
     if left is None or right is None:
         return left is right
+    # Boolean flags are not numeric match/statistic observations, even though
+    # Python would coerce True/False to 1/0 during float conversion.
+    if isinstance(left, bool) or isinstance(right, bool):
+        return False
     try:
         return abs(float(left) - float(right)) <= 1e-9
     except (TypeError, ValueError):
