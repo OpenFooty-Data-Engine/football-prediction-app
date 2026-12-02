@@ -169,8 +169,17 @@ def _fixture_identity_status(
 def _team_readiness(profile: dict[str, Any]) -> dict[str, Any]:
     matches = profile.get("matches") or []
     quality = profile.get("data_quality") or {}
-    count = int(quality.get("matches_returned", len(matches)) or 0)
-    recent = matches[:10]
+    # The supplied rows are authoritative for depth. A stale diagnostic
+    # count must never make a short profile appear prediction-ready.
+    count = len(matches) if isinstance(matches, list) else 0
+    reported_count = quality.get("matches_returned")
+    try:
+        reported_count_matches = (
+            reported_count is None or int(reported_count) == count
+        )
+    except (TypeError, ValueError, OverflowError):
+        reported_count_matches = False
+    recent = matches[:10] if isinstance(matches, list) else []
     stats_count = sum(bool(row.get("statistics")) for row in recent if isinstance(row, dict))
     strength_count = sum(
         row.get("opponent_strength") is not None
@@ -191,6 +200,7 @@ def _team_readiness(profile: dict[str, Any]) -> dict[str, Any]:
     return {
         "team": profile.get("name"),
         "completed_matches_available": count,
+        "reported_history_count_matches": reported_count_matches,
         "history_minimum": 5,
         "history_target": 10,
         "history_status": "target_met" if count >= 10 else "minimum_met" if count >= 5 else "insufficient",
