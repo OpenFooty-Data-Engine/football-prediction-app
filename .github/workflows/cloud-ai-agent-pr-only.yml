@@ -1,0 +1,112 @@
+name: Cloud AI Agent - bounded PR proposal
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "One narrowly scoped, offline-only engineering task"
+        required: true
+        type: string
+        default: "Strengthen deterministic offline regression coverage for the selected coordination invariant. Preserve all existing assertions and fail-closed behavior."
+      target_repository:
+        description: "Repository that owns the requested change"
+        required: true
+        type: choice
+        options:
+          - app
+          - engine
+        default: app
+      target_files:
+        description: "Exact Python test-file paths to edit (comma or newline separated; maximum five)"
+        required: true
+        type: string
+        default: "test_competition_candidate_engine_reconciliation.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-ai-agent-pr-only
+  cancel-in-progress: false
+
+jobs:
+  propose-and-test:
+    name: Propose, validate and open a draft PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out public prediction app
+        uses: actions/checkout@v4
+        with:
+          path: football-prediction-app
+          persist-credentials: false
+
+      - name: Check out private data engine
+        uses: actions/checkout@v4
+        with:
+          repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
+          ref: main
+          token: ${{ secrets.GH_AGENT_TOKEN }}
+          path: OpenFooty-Data-Engine
+          persist-credentials: false
+
+      - name: Set up Python for app checks
+        if: inputs.target_repository == 'app'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Python for engine checks
+        if: inputs.target_repository == 'engine'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate bounded patch proposal
+        env:
+          AGENT_TASK: ${{ inputs.task }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          AGENT_TARGET_FILES: ${{ inputs.target_files }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PATCH_PATH: ${{ github.workspace }}/agent-patch.json
+        run: python football-prediction-app/scripts/cloud_agent/patch_agent.py
+
+      - name: Apply only exact approved target paths
+        env:
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          AGENT_TARGET_FILES: ${{ inputs.target_files }}
+        run: python football-prediction-app/scripts/cloud_agent/apply_patch.py
+
+      - name: Install fixed app test dependencies
+        if: inputs.target_repository == 'app'
+        working-directory: football-prediction-app
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Install fixed engine test dependencies
+        if: inputs.target_repository == 'engine'
+        working-directory: OpenFooty-Data-Engine
+        run: python -m pip install -e ".[dev]"
+
+      - name: Run fixed offline test profile
+        env:
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+        run: python football-prediction-app/scripts/cloud_agent/run_tests.py
+
+      - name: Retain proposed patch and validation manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-agent-patch-${{ github.run_id }}
+          path: agent-patch.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create draft pull request
+        env:
+          GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          AGENT_TARGET_FILES: ${{ inputs.target_files }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
