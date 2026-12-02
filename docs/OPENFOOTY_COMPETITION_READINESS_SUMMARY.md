@@ -91,3 +91,8 @@ Engine workflow [#46813587182](https://github.com/OpenFooty-Data-Engine/OpenFoot
 This packet does not change app readiness. Every row remains `selection_ready=false`; canonical fixture/team mappings are absent, lifecycle is unknown, confirmation is unconfirmed, current schedule reconfirmation is required, and the source timezone is missing. The 30-row historical sample includes 12 OpenFootball clock mismatches and 8 missing clock comparisons; the 29 official kickoff-time checks and one broadcaster-only time do not establish current schedule status.
 
 The engine artifact is a review queue only, not an app fixture catalogue. The app still requires approved competition/season and team identity crosswalks, exact fixture identity and current schedule evidence before selection. No provider calls, collection, database writes, predictions or training were performed.
+
+
+## Single project-owner approval policy — 2 December 2026
+
+The project owner has authorized one authenticated project-owner approval to replace the earlier two-distinct-human approval requirements for Phase A and Phase C. The app validators, schemas, tests and review documentation are being aligned to `github:jacksonader003-ship-it`. This changes who may approve; it does not approve any individual mapping or make a candidate selection-ready. Evidence, exact scope, kickoff/timezone, freshness and conflict gates remain mandatory.
