@@ -58,6 +58,10 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
     matches = []
     for fixture in fixtures:
         fixture_info = fixture.get("fixture") or {}
+        # Provider-native history must have an explicit timezone. A naive or
+        # malformed kickoff cannot be safely ordered into the latest-ten window.
+        if _fixture_kickoff_utc(fixture_info.get("date")) is None:
+            continue
         # Keep completed competitive outcomes only; postponed, abandoned and
         # scheduled fixtures must never enter form or goals calculations.
         status = (fixture_info.get("status") or {}).get("short")
