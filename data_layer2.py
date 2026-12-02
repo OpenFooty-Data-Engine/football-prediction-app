@@ -24,11 +24,43 @@ def _fixture_kickoff_utc(value: Any) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
+def _stat_map_with_diagnostics(
+    rows: list[dict], team_id: int
+) -> tuple[dict[str, Any], list[str], list[dict[str, Any]]]:
+    """Keep unambiguous team statistics and retain source-native evidence."""
+    observed: dict[str, Any] = {}
+    conflicts: set[str] = set()
+    provenance: list[dict[str, Any]] = []
+    for row in rows or []:
+        team = row.get("team") or {}
+        if team.get("id") != team_id:
+            continue
+        for statistic in row.get("statistics") or []:
+            if not isinstance(statistic, dict):
+                continue
+            name = statistic.get("type")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            name = name.strip()
+            value = statistic.get("value")
+            provenance.append({
+                "provider": "api_football",
+                "team_id": team_id,
+                "statistic_type_raw": name,
+                "raw_value": value,
+            })
+            if name in observed and observed[name] != value:
+                conflicts.add(name)
+            else:
+                observed[name] = value
+    for name in conflicts:
+        observed.pop(name, None)
+    return observed, sorted(conflicts), provenance
+
+
 def _stat_map(rows: list[dict], team_id: int) -> dict[str, Any]:
-    for row in rows:
-        if (row.get("team") or {}).get("id") == team_id:
-            return {x.get("type"): x.get("value") for x in row.get("statistics", []) if x.get("type")}
-    return {}
+    """Compatibility wrapper; conflicting duplicate metrics are excluded."""
+    return _stat_map_with_diagnostics(rows, team_id)[0]
 
 
 def _standings_rank_map(rows: list[dict]) -> dict[int, float]:
@@ -95,6 +127,8 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             "goals_against": int(opponent_goals),
             "opponent_strength": strength_map.get(int(opponent_id)) if opponent_id is not None else None,
             "statistics": {},
+            "statistics_conflicts": [],
+            "statistics_provenance": [],
         }
         matches.append(match)
 
@@ -109,7 +143,11 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             if fixture_id is None:
                 continue
             stat_rows = client.fixture_statistics(int(fixture_id))
-            match["statistics"] = _stat_map(stat_rows, team_id)
+            (
+                match["statistics"],
+                match["statistics_conflicts"],
+                match["statistics_provenance"],
+            ) = _stat_map_with_diagnostics(stat_rows, team_id)
     form = analyze_form(recent)
     tactics = analyze_tactics(recent)
     try:
@@ -150,5 +188,11 @@ def collect_team_profile(client: APIFootballClient, team: dict, league_id: int, 
             "goals_complete": len(recent) >= 5,
             "opponent_strength_matches": sum(m.get("opponent_strength") is not None for m in recent),
             "statistics_matches": sum(bool(m.get("statistics")) for m in recent),
+            "statistics_conflict_count": sum(
+                len(m.get("statistics_conflicts") or []) for m in recent
+            ),
+            "statistics_provenance_observations": sum(
+                len(m.get("statistics_provenance") or []) for m in recent
+            ),
         },
     }
