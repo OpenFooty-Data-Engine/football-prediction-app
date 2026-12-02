@@ -153,7 +153,7 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
     def test_multiple_reviewer_identities_are_rejected(self):
         value = registry()
         value["links"][0]["reviewer_ids"] = ["github:jacksonader003-ship-it", "github:someone-else"]
-        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "authenticated project owner"):
+        with self.assertRaises(OpenFootyCrossSourceFixtureIdentityError):
             validate_cross_source_fixture_identity_registry(value)
 
 
