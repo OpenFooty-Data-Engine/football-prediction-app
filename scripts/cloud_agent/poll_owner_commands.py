@@ -13,6 +13,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parse_trigger import parse_request_command
 
 API = "https://api.github.com"
 REPOSITORY = "OpenFooty-Data-Engine/football-prediction-app"
@@ -25,12 +27,13 @@ def is_owner_command(comment):
         return False
     user = comment.get("user") or {}
     body = comment.get("body")
-    return (
-        user.get("login") == OWNER
-        and isinstance(body, str)
-        and (body.startswith("/cloud-agent run ") or body.startswith("/cloud-agent project "))
-        and isinstance(comment.get("id"), int)
-    )
+    if user.get("login") != OWNER or not isinstance(body, str) or not isinstance(comment.get("id"), int):
+        return False
+    try:
+        parse_request_command(body)
+    except ValueError:
+        return False
+    return True
 
 def paginate(fetch_page, url, max_pages=MAX_PAGES):
     """Fetch every page, failing closed if the configured bound is exceeded."""
