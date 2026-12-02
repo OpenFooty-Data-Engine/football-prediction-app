@@ -9,7 +9,7 @@
 - App team identity: exact `football_teams.team_id` values.
 - Source-native provider team IDs are neither engine canonical IDs nor app team IDs. They are not accepted as mapping keys.
 
-The new `openfooty-app-team-identity-bridge.v1` registry maps an engine canonical team UUID to an app team ID for an exact competition and season. Each mapping carries status, evidence references and creator. An approved, disputed or retired mapping also requires two distinct reviewer identities and a UTC review time; candidate rows carry no approval review metadata. Duplicate canonical mappings and duplicate app targets within a competition/season scope are rejected.
+The new `openfooty-app-team-identity-bridge.v1` registry maps an engine canonical team UUID to an app team ID for an exact competition and season. Each mapping carries status, evidence references and creator. An approved, disputed or retired mapping also requires one authenticated project-owner identity (`github:jacksonader003-ship-it`) and a UTC review time; candidate rows carry no approval review metadata. Duplicate canonical mappings and duplicate app targets within a competition/season scope are rejected.
 
 ## Resolver behavior
 
