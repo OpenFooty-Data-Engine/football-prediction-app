@@ -275,9 +275,11 @@ class RunnerWorkflowTests(unittest.TestCase):
         self.assertNotIn("issues: write", execute)
         self.assertIn("permissions:\n      contents: read", execute)
 
-    def test_blacksmith_2604_remains_disabled_until_probe_is_verified(self):
-        self.assertIn("BLACKSMITH_RUNNER_ENABLED: 'false'", self.workflow)
+    def test_blacksmith_2604_is_enabled_only_with_recorded_probe_proof(self):
+        self.assertIn("BLACKSMITH_RUNNER_ENABLED: 'true'", self.workflow)
+        self.assertIn("Proven by probe run 46938635638", self.workflow)
         self.assertIn("runs-on: blacksmith-2vcpu-ubuntu-2604", self.probe)
+        self.assertEqual(self.workflow.count("BLACKSMITH_RUNNER_ENABLED:"), 1)
 
     def test_dispatch_offers_github_default_and_blacksmith(self):
         self.assertIn("options: [github, blacksmith]\n        default: github", self.workflow)

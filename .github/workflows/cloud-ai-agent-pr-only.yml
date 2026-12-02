@@ -84,7 +84,7 @@ jobs:
           DISPATCH_REPOSITORY: ${{ inputs.target_repository }}
           DISPATCH_FILES: ${{ inputs.target_files }}
           DISPATCH_RUNNER: ${{ inputs.runner || 'github' }}
-          # Blacksmith 2604 is unproven. Keep disabled until the dedicated probe passes on main.
+          # Proven by probe run 46938635638 (runner blacksmith-2vcpu-ubuntu-2604-np4yidepjw2xmrse). Set 'false' to fail closed.
           BLACKSMITH_RUNNER_ENABLED: 'true'
         run: python scripts/cloud_agent/parse_trigger.py
       - name: Claim owner comment command before execution
