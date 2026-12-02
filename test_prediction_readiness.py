@@ -151,6 +151,20 @@ class PredictionReadinessTests(unittest.TestCase):
         self.assertEqual(report["overall_status"], "limited_history")
         self.assertTrue(report["prediction_allowed_by_history"])
 
+
+    def test_stale_reported_match_count_cannot_overstate_actual_history(self):
+        home = profile("Home FC", 4)
+        home["data_quality"]["matches_returned"] = 10
+        report = build_prediction_readiness(
+            home, profile("Away FC", 10), selected_fixture=fixture(),
+            home_team_id=10, away_team_id=20, season_id=2026, now=self.NOW,
+        )
+        self.assertEqual(report["teams"]["home"]["completed_matches_available"], 4)
+        self.assertFalse(report["teams"]["home"]["reported_history_count_matches"])
+        self.assertFalse(report["prediction_allowed_by_history"])
+        self.assertEqual(report["overall_status"], "insufficient_history")
+
+
     def test_four_matches_still_blocks_history_eligibility(self):
         report = self.report(4, 10, fixture())
         self.assertFalse(report["prediction_allowed_by_history"])
