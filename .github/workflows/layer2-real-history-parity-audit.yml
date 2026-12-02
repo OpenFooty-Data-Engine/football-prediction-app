@@ -9,10 +9,10 @@ on:
       - ".github/workflows/layer2-real-history-parity-audit.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: main-report-archive
+  group: layer2-real-history-parity-audit
   queue: max
 
 jobs:
@@ -46,11 +46,10 @@ jobs:
           python -m json.tool reports/layer2_real_history_parity/latest.json >/dev/null
           stamp="$(date -u +%Y%m%dT%H%M%SZ)"
           cp reports/layer2_real_history_parity/latest.json "reports/layer2_real_history_parity/${stamp}.json"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/layer2_real_history_parity
-          if ! git diff --cached --quiet; then
-            git commit -m "Archive read-only Layer 2 real-history parity audit ${stamp}"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
+      - name: Preserve audit report as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: layer2-real-history-parity-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/layer2_real_history_parity/
+          if-no-files-found: error
+          retention-days: 90
