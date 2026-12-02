@@ -1,0 +1,52 @@
+name: Cloud AI Agent - connectivity check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-ai-agent-connectivity
+  cancel-in-progress: false
+
+jobs:
+  connectivity:
+    name: Verify cloud runner, private repo access and AI inference
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out public prediction app
+        uses: actions/checkout@v4
+        with:
+          path: football-prediction-app
+          persist-credentials: false
+
+      - name: Check out private data engine
+        uses: actions/checkout@v4
+        with:
+          repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
+          ref: main
+          token: ${{ secrets.GH_AGENT_TOKEN }}
+          path: OpenFooty-Data-Engine
+          persist-credentials: false
+
+      - name: Verify both repositories are present
+        shell: bash
+        run: |
+          test -f football-prediction-app/README.md
+          test -f OpenFooty-Data-Engine/PROJECT_GUIDELINES.md
+          echo "Both repositories checked out successfully."
+          echo "App repository: $(git -C football-prediction-app rev-parse --short HEAD)"
+          echo "Engine repository: $(git -C OpenFooty-Data-Engine rev-parse --short HEAD)"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test Cloudflare Workers AI inference
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python football-prediction-app/scripts/cloud_agent/smoke_test.py
