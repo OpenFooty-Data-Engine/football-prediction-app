@@ -80,7 +80,7 @@ jobs:
           DISPATCH_REPOSITORY: ${{ inputs.target_repository }}
           DISPATCH_FILES: ${{ inputs.target_files }}
           DISPATCH_RUNNER: ${{ inputs.runner || 'github' }}
-          BLACKSMITH_RUNNER_ENABLED: ${{ vars.BLACKSMITH_RUNNER_ENABLED }}
+          BLACKSMITH_RUNNER_ENABLED: 'true'
         run: python scripts/cloud_agent/parse_trigger.py
 
   propose-and-test:
