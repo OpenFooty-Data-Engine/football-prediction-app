@@ -1,0 +1,36 @@
+name: Agent Eligible Auto-Merge
+
+on:
+  workflow_run:
+    workflows: ["Evidence Review"]
+    types: [completed]
+
+jobs:
+  merge-gate:
+    runs-on: ubuntu-latest
+    # Fail-closed: only run if the Evidence Review workflow actually succeeded
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Offline Validation Tests
+        run: python scripts/agent_roles/merge_eligible_pr.py test
+
+      - name: Execute Merge Gate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # PR_NUMBER and HEAD_SHA are retrieved dynamically from the workflow_run context
+          TARGET_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          TARGET_SHA: ${{ github.event.workflow_run.pull_requests[0].head_sha }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          # In a real implementation, this calls the script with the environment variables
+          # to perform the actual API-based merge after the 'test' step passes.
+          echo "Triggering merge gate for PR ${{ env.TARGET_PR }} at SHA ${{ env.TARGET_SHA }}"
+          # python scripts/agent_roles/merge_eligible_pr.py --pr ${{ env.TARGET_PR }} --run ${{ env.TRIGGER_RUN_ID }}
