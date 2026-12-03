@@ -103,14 +103,20 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
     body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
     body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']
     body_text='\n'.join(body)
+    ready=status.startswith('READY FOR HUMAN REVIEW ONLY')
+    final_marker='<!-- openfooty-evidence-final:'+sha+' -->'
+    has_final=any(final_marker in (x.get('body') or '') for x in comments)
     if existing:
-        if (existing.get('body') or '') == body_text:
-            print('Evidence packet unchanged for exact SHA; notification suppressed')
-            return
-        api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
-        print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
+        if (existing.get('body') or '') != body_text:
+            api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
+            print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
+        if ready and not has_final:
+            final_body='\\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
+            api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':final_body})
+            print('Posted final owner notification for PR #'+str(number)+' SHA '+sha)
     else:
-        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':body_text})
+        if ready: body.insert(1,final_marker)
+        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\\n'.join(body)})
         print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
 
 def main():
