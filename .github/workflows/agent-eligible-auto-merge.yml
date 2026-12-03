@@ -1,0 +1,44 @@
+name: Agent Eligible Auto-Merge Gate
+
+on:
+  workflow_run:
+    workflows: ["Agent Role - Evidence Review"]
+    types:
+      - completed
+
+jobs:
+  unattended-merge-gate:
+    # Only run if the Evidence Review workflow completed successfully
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Verify and Execute Merge Gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The manifest is provided by the Evidence Review role as an artifact
+        run: |
+          # 1. Download the HandoffManifest artifact from the triggering run
+          gh run download ${{ github.event.workflow_run.id }} --name handoff-manifest --repo ${{ github.repository }}
+          
+          # 2. Extract metadata from the triggering run's context
+          # In a real implementation, we parse the specific PR/SHA from the Evidence Review output
+          # For this template, we assume the manifest contains the target info
+          
+          # 3. Run the gate script
+          # The script will fail-closed if any check (Audit, SHA, Manifest, Permissions) fails
+          python scripts/agent_roles/merge_eligible_pr.py \
+            "${{ github.repository }}" \
+            "$PR_NUMBER" \
+            "$HEAD_SHA" \
+            "handoff_manifest.json"
+
+# Note: This workflow requires owner sign-off for modification.
+# It acts as the final gate in the three-role system.
