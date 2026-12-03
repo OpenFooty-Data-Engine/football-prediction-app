@@ -13,5 +13,7 @@ class SignoffEligibilityTests(unittest.TestCase):
         pr={'number':739,'head':{'ref':'agent/role-control-plane-bootstrap'},'title':'feat: activate isolated auditor and evidence workflows','body':'One-time signoff gate bootstrap.'}
         self.assertTrue(is_bootstrap_pr(pr, list(BOOTSTRAP_PATHS)))
         self.assertFalse(is_bootstrap_pr(pr, list(BOOTSTRAP_PATHS)+['unexpected.py']))
+        wrong_pr=dict(pr, number=740)
+        self.assertFalse(is_bootstrap_pr(wrong_pr, list(BOOTSTRAP_PATHS)))
 
 if __name__=='__main__': unittest.main()
