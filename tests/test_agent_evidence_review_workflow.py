@@ -49,7 +49,7 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
 
     def test_only_exact_ready_status_can_continue(self):
         self.assertIn("Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization", self.script)
-        self.assertIn("if (!packet.includes(readyStatus))", self.script)
+        self.assertIn("if (packetStatus !== readyStatus)", self.script)
         self.assertIn("unknown or malformed status", self.script)
 
     def test_final_dispatch_revalidates_open_state_and_exact_sha(self):
