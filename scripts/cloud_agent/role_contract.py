@@ -26,6 +26,7 @@ class Action(str, Enum):
     PREPARE_DECISION_PACKET = "prepare_decision_packet"
     APPROVE_PR = "approve_pr"
     MERGE_PR = "merge_pr"
+    MERGE_ELIGIBLE_PR = "merge_eligible_pr"
     CHANGE_CONTROL_PLANE = "change_control_plane"
 
 
@@ -33,7 +34,7 @@ class Action(str, Enum):
 ROLE_ACTIONS = {
     Role.ENGINEERING: frozenset({
         Action.READ_REPOSITORY, Action.READ_WORKFLOW_LOGS,
-        Action.PROPOSE_PATCH, Action.PUBLISH_PR,
+        Action.PROPOSE_PATCH, Action.PUBLISH_PR, Action.MERGE_ELIGIBLE_PR,
     }),
     Role.AUDITOR: frozenset({
         Action.READ_REPOSITORY, Action.READ_WORKFLOW_LOGS,
