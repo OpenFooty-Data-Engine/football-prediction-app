@@ -114,7 +114,7 @@ jobs:
     if: ${{ needs.resolve-request.outputs.has_command == 'true' }}
     name: Propose, validate, check and conditionally merge a bounded PR
     runs-on: ${{ needs.resolve-request.outputs.runner_label }}
-    timeout-minutes: 45
+    timeout-minutes: 240
     steps:
       - name: Check out public prediction app
         uses: actions/checkout@v4
