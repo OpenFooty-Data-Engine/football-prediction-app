@@ -54,6 +54,14 @@ def fingerprint(snapshots: list[dict]) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
+def latest_workflow_status(snapshots: list[dict], repo: str, workflow_name: str) -> str:
+    snapshot = next((item for item in snapshots if item.get('repo') == repo), {})
+    matches = [run for run in snapshot.get('runs', []) if run.get('name') == workflow_name]
+    if not matches:
+        return 'not observed yet'
+    run = matches[0]
+    state = run.get('status') if run.get('status') != 'completed' else 'completed / ' + str(run.get('conclusion'))
+    return state + ' — ' + str(run.get('url'))
 def render_report(snapshots: list[dict], digest: str) -> str:
     lines = [
         f"{MARKER}<!-- fingerprint:{digest} -->",
@@ -75,12 +83,12 @@ def render_report(snapshots: list[dict], digest: str) -> str:
             lines.append("- No open pull requests.")
     lines.extend([
         "### Three-agent rollout",
-        "- **Engineering:** existing bounded Cloudflare patch agent is available; current work is still routed through the shared dispatcher.",
-        "- **Independent auditor:** not yet proven as a separately dispatchable, read-only role.",
-        "- **Evidence / owner-review:** not yet proven as a separately dispatchable role with an enforced authorization pause.",
-        "- The monitor reports actual GitHub runs and PRs; it does not infer role independence from labels or task wording.",
+        "- **Engineering:** " + latest_workflow_status(snapshots, APP_REPO, "Cloud AI Agent - bounded PR proposal"),
+        "- **Independent auditor (read-only):** " + latest_workflow_status(snapshots, APP_REPO, "Agent Role - Independent Auditor"),
+        "- **Evidence review (decision packet only):** " + latest_workflow_status(snapshots, APP_REPO, "Agent Role - Evidence Review"),
+        "- Role statuses come from actual workflow runs; an unobserved run is not proof of readiness.",
         "### Escalation",
-        "Review any failed/in-progress run linked above. Owner-only decisions remain paused until explicitly authorized; this monitor cannot approve, sign off, or merge.",
+        "Review any failed/in-progress run linked above. Evidence review cannot approve or merge; owner-only decisions remain paused until explicitly authorized.",
     ])
     return "\n".join(lines)
 
