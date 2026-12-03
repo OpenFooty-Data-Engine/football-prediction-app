@@ -329,7 +329,7 @@ class RunnerWorkflowTests(unittest.TestCase):
         for scope in ("actions: write", "administration", "secrets: write", "deployments"):
             self.assertNotIn(scope, self.workflow)
         self.assertEqual(sorted(set(re.findall(r"secrets\.(\w+)", self.workflow))),
-                         ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "GH_AGENT_TOKEN"])
+                         ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID2", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_TOKEN2", "GH_AGENT_TOKEN"])
         model_step = self.workflow.split("- name: Generate bounded patch proposal")[1].split("- name:")[0]
         self.assertNotIn("GITHUB_TOKEN", model_step)
         self.assertNotIn("GH_AGENT_TOKEN", model_step)
