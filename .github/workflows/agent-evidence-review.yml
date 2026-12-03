@@ -1,0 +1,36 @@
+name: Agent Role - Evidence Review
+on:
+  workflow_run:
+    workflows: ['Agent Role - Independent Auditor']
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  prepare-packet:
+    if: ${{ github.event.workflow_run.pull_requests[0] != null }}
+    name: Prepare owner decision packet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      issues: write
+    steps:
+      - name: Check out trusted review code from the PR base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.pull_requests[0].base.sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Wait for project checks and publish SHA-bound evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ROLE_MODE: evidence
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          AUDIT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: python scripts/agent_roles/pr_review.py
