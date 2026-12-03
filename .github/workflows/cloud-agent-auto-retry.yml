@@ -9,7 +9,7 @@ permissions:
 jobs:
   retry:
     if: >-
-      ${{ github.event.workflow_run.conclusion == 'failure' &&
+      ${{ contains(fromJSON('["failure","timed_out"]'), github.event.workflow_run.conclusion) &&
           github.event.workflow_run.run_attempt < 3 &&
           github.event.workflow_run.event != 'schedule' }}
     runs-on: ubuntu-latest
@@ -22,14 +22,16 @@ jobs:
             const run = context.payload.workflow_run;
             const expectedRepo = "OpenFooty-Data-Engine/football-prediction-app";
             const expectedWorkflow = ".github/workflows/cloud-ai-agent-pr-only.yml";
+            const retryable = ["failure", "timed_out"];
             if (context.repo.owner + "/" + context.repo.repo !== expectedRepo ||
                 run.repository?.full_name !== expectedRepo ||
                 run.path !== expectedWorkflow ||
                 run.name !== "Cloud AI Agent - bounded PR proposal" ||
                 run.head_branch !== "main" ||
+                run.actor?.login !== "jacksonader003-ship-it" ||
                 !["issue_comment", "workflow_dispatch"].includes(run.event) ||
                 run.run_attempt >= 3 ||
-                run.conclusion !== "failure") {
+                !retryable.includes(run.conclusion)) {
               core.notice("Run did not meet the strict automatic-retry policy; no retry requested.");
               return;
             }
@@ -42,7 +44,8 @@ jobs:
                 current.head_branch !== "main" ||
                 current.event !== run.event ||
                 current.run_attempt !== run.run_attempt ||
-                current.conclusion !== "failure") {
+                current.actor?.login !== "jacksonader003-ship-it" ||
+                !retryable.includes(current.conclusion)) {
               core.setFailed("Workflow run identity or state changed; refusing automatic retry.");
               return;
             }
