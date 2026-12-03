@@ -32,7 +32,7 @@ def api(token: str, url: str, method: str = "GET", payload=None):
 
 def repo_snapshot(repo: str, token: str) -> dict:
     base = f"https://api.github.com/repos/{repo}"
-    runs = api(token, f"{base}/actions/runs?per_page=8").get("workflow_runs", [])
+    runs = api(token, f"{base}/actions/runs?per_page=50").get("workflow_runs", [])
     prs = api(token, f"{base}/pulls?state=open&per_page=8")
     return {
         "repo": repo,
