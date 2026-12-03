@@ -141,6 +141,30 @@ def _error_codes(envelope: dict) -> set[int]:
     errors = envelope.get('errors', []) if isinstance(envelope, dict) else []
     return {item.get('code') for item in errors if isinstance(item, dict) and isinstance(item.get('code'), int)}
 
+def _error_messages(envelope: dict) -> list[str]:
+    """Return short provider diagnostics without logging request data or credentials."""
+    if not isinstance(envelope, dict):
+        return []
+    result = envelope.get("result") if isinstance(envelope.get("result"), dict) else {}
+    values = []
+    errors = envelope.get("errors", [])
+    if isinstance(errors, list):
+        values.extend(item.get("message") for item in errors if isinstance(item, dict))
+    for source in (envelope, result):
+        for key in ("message", "error"):
+            value = source.get(key)
+            if isinstance(value, str):
+                values.append(value)
+            elif isinstance(value, dict) and isinstance(value.get("message"), str):
+                values.append(value["message"])
+    return [value.strip()[:300] for value in values if isinstance(value, str) and value.strip()]
+
+def _is_daily_quota_error(codes: set[int], messages: list[str]) -> bool:
+    if 3036 in codes:
+        return True
+    text = " ".join(messages).lower()
+    return "daily free allocation" in text or ("used up" in text and "neurons" in text)
+
 def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
     url = f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}'
     request = urllib.request.Request(url, data=json.dumps(payload).encode(),
@@ -153,19 +177,33 @@ def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
         try: details = json.loads(raw)
         except json.JSONDecodeError: details = {}
         codes = _error_codes(details)
-        if 3036 in codes:
-            raise RuntimeError('Cloudflare daily free allocation is exhausted; stopping without paid fallback.') from None
+        messages = _error_messages(details)
+        diagnostic = "; ".join(messages)[:500] or "provider returned no diagnostic message"
+        if _is_daily_quota_error(codes, messages):
+            raise RuntimeError(
+                "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: Workers AI daily free allocation is exhausted; "
+                "the agent will stop without retrying other models. Check Workers AI usage/billing or retry after the UTC daily reset. "
+                f"Provider detail: {diagnostic}"
+            ) from None
         if exc.code in {408, 429, 500, 502, 503, 504} or codes & {3007, 3040, 5035}:
-            raise InferenceUnavailable(f'{model} unavailable (HTTP {exc.code}, Cloudflare codes {sorted(codes)})') from None
+            raise InferenceUnavailable(
+                f'{model} unavailable (HTTP {exc.code}, Cloudflare codes {sorted(codes)}; {diagnostic})'
+            ) from None
         raise RuntimeError(f'Cloudflare inference failed with HTTP {exc.code}') from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise InferenceUnavailable(f'{model} request failed ({type(exc).__name__})') from None
     if not isinstance(envelope, dict) or envelope.get('success') is not True:
         codes = _error_codes(envelope) if isinstance(envelope, dict) else set()
-        if 3036 in codes:
-            raise RuntimeError('Cloudflare daily free allocation is exhausted; stopping without paid fallback.')
+        messages = _error_messages(envelope)
+        diagnostic = "; ".join(messages)[:500] or "provider returned no diagnostic message"
+        if _is_daily_quota_error(codes, messages):
+            raise RuntimeError(
+                "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: Workers AI daily free allocation is exhausted; "
+                "the agent will stop without retrying other models. Check Workers AI usage/billing or retry after the UTC daily reset. "
+                f"Provider detail: {diagnostic}"
+            )
         if codes & {3007, 3040, 5035}:
-            raise InferenceUnavailable(f'{model} unavailable (Cloudflare codes {sorted(codes)})')
+            raise InferenceUnavailable(f'{model} unavailable (Cloudflare codes {sorted(codes)}; {diagnostic})')
         raise RuntimeError(f'{model} returned an unsuccessful inference response')
     return envelope
 
@@ -270,6 +308,13 @@ def main() -> int:
             "target_repository": REPO_NAMES[repo], "access_mode": mode, "summary": result["summary"][:2000],
             "changes": normalized}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except (OSError, ValueError, RuntimeError) as exc:
+        if "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED" in str(exc):
+            output_path = os.environ.get("GITHUB_OUTPUT")
+            if output_path:
+                with open(output_path, "a", encoding="utf-8") as output_file:
+                    output_file.write("status=quota_exhausted\n")
+            print(f"Agent paused safely: {exc}", file=sys.stderr, flush=True)
+            return 0
         print(f"Patch proposal failed safely: {exc}", file=sys.stderr)
         return 1
     print(f"Patch proposal succeeded for {len(normalized)} explicitly listed files.")
