@@ -21,6 +21,32 @@ class PatchAgentFallbackTests(unittest.TestCase):
             [patch_agent.MODEL] * patch_agent.MODEL_ATTEMPTS + [patch_agent.FALLBACK_MODEL],
         )
 
+    def test_primary_daily_quota_switches_to_secondary_account(self):
+        envelope={'success':True,'result':{'response':json.dumps({'summary':'secondary','changes':[]})}}
+        with patch.object(patch_agent,'_request_model',side_effect=[
+            RuntimeError('CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: primary exhausted'),
+            envelope,
+        ]) as request:
+            result=patch_agent.call_model(
+                'primary-account','primary-token','task','app','project',['app.py'],[],
+                'secondary-account','secondary-token')
+        self.assertEqual(result['summary'],'secondary')
+        self.assertEqual(request.call_args_list[0].args[:2],('primary-account','primary-token'))
+        self.assertEqual(request.call_args_list[1].args[:2],('secondary-account','secondary-token'))
+
+    def test_secondary_quota_stops_without_looping_back_to_primary(self):
+        with patch.object(patch_agent,'_request_model',side_effect=[
+            RuntimeError('CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: primary exhausted'),
+            RuntimeError('CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: secondary exhausted'),
+        ]) as request:
+            with self.assertRaisesRegex(RuntimeError,'CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED'):
+                patch_agent.call_model(
+                    'primary-account','primary-token','task','app','project',['app.py'],[],
+                    'secondary-account','secondary-token')
+        self.assertEqual(request.call_count,2)
+        self.assertEqual(request.call_args_list[0].args[0],'primary-account')
+        self.assertEqual(request.call_args_list[1].args[0],'secondary-account')
+
     def test_daily_free_quota_error_stops_without_second_model_call(self):
         with patch.object(patch_agent,'_request_model',side_effect=RuntimeError('daily free allocation exhausted')) as request:
             with self.assertRaises(RuntimeError):
