@@ -149,6 +149,27 @@ class OpenFootyV2CatalogueTests(unittest.TestCase):
         )
         self.assertEqual(source, before)
 
+    def test_no_selection_ready_status_rejects_catalogue_with_zero_selectable_fixtures(self):
+        source = payload()
+        source["response_status"] = "NO_SELECTION_READY_FIXTURES"
+        source["diagnostics"]["selection_ready_count"] = 0
+        source["diagnostics"]["blocked_count"] = 0
+        source["diagnostics"]["returned_count"] = 0
+        source["diagnostics"]["matched_count"] = 0
+        with self.assertRaises(OpenFootyV2CatalogueError):
+            validate_openfooty_fixture_selection_catalogue_v2(
+                source, expected_request_id=REQUEST_ID
+            )
+
+    def test_unready_fixture_with_empty_blockers_list_is_rejected(self):
+        source = payload()
+        source["fixtures"][0]["selection_ready"] = False
+        source["fixtures"][0]["blockers"] = []
+        with self.assertRaises(OpenFootyV2CatalogueError):
+            validate_openfooty_fixture_selection_catalogue_v2(
+                source, expected_request_id=REQUEST_ID
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
