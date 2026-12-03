@@ -35,7 +35,9 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
     def test_packet_must_bind_exact_pr_and_sha(self):
         self.assertIn('"PR: #" + pr.number', self.script)
         self.assertIn('"Exact head SHA: " + sha', self.script)
-        self.assertIn("Evidence packet PR/SHA identity mismatch", self.script)
+        self.assertIn("markerCount === 1", self.script)
+        self.assertIn("statusLines.length !== 1", self.script)
+        self.assertIn("Evidence packet marker or PR/SHA identity is duplicated", self.script)
 
     def test_not_ready_is_terminal_before_auditor_or_merge_gate(self):
         not_ready = self.script.index("if (notReadyStatus)")
