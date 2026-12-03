@@ -11,7 +11,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
             patch_agent.InferenceUnavailable('timeout'),
             patch_agent.InferenceUnavailable('timeout'),
             envelope,
-]) as request, patch('time.sleep'):
+        ]) as request, patch('time.sleep'):
             result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
         self.assertEqual(result['summary'],'safe')
         self.assertEqual(
