@@ -309,12 +309,8 @@ def main() -> int:
             "changes": normalized}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except (OSError, ValueError, RuntimeError) as exc:
         if "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED" in str(exc):
-            output_path = os.environ.get("GITHUB_OUTPUT")
-            if output_path:
-                with open(output_path, "a", encoding="utf-8") as output_file:
-                    output_file.write("status=quota_exhausted\n")
             print(f"Agent paused safely: {exc}", file=sys.stderr, flush=True)
-            return 0
+            return 1
         print(f"Patch proposal failed safely: {exc}", file=sys.stderr)
         return 1
     print(f"Patch proposal succeeded for {len(normalized)} explicitly listed files.")
