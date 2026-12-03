@@ -158,6 +158,8 @@ jobs:
           AGENT_TARGET_FILES: ${{ needs.resolve-request.outputs.target_files }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID2: ${{ secrets.CLOUDFLARE_ACCOUNT_ID2 }}
+          CLOUDFLARE_API_TOKEN2: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
           PATCH_PATH: ${{ github.workspace }}/agent-patch.json
         run: python football-prediction-app/scripts/cloud_agent/patch_agent.py
       - name: Apply only exact approved target paths
