@@ -3,7 +3,7 @@ from pathlib import Path
 API='https://api.github.com'
 REPO='OpenFooty-Data-Engine/football-prediction-app'
 OWNER='jacksonader003-ship-it'
-PROTECTED={'.github/workflows/cloud-ai-agent-pr-only.yml','.github/workflows/cloud-agent-owner-signoff.yml','.github/workflows/agent-independent-auditor.yml','scripts/cloud_agent/access_policy.py','scripts/cloud_agent/signoff_merge.py','scripts/cloud_agent/role_contract.py','scripts/agent_roles/pr_review.py'}
+PROTECTED={'.github/workflows/cloud-ai-agent-pr-only.yml','.github/workflows/cloud-agent-owner-signoff.yml','.github/workflows/agent-independent-auditor.yml','.github/workflows/agent-evidence-review.yml','.github/workflows/agent-eligible-auto-merge.yml','scripts/cloud_agent/access_policy.py','scripts/cloud_agent/signoff_merge.py','scripts/cloud_agent/role_contract.py','scripts/agent_roles/pr_review.py','scripts/agent_roles/merge_eligible_pr.py'}
 SENSITIVE={'data','datasets','migrations','migration','diagnostics','provider','providers','collection','collector','database','db','prediction','predictions','scoring','model','ledger'}
 SECRETS=[re.compile(r'\bgh[pousr]_[A-Za-z0-9]{20,}\b'),re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'),re.compile(r'\bsk-[A-Za-z0-9]{20,}\b'),re.compile(r'\bBearer\s+[A-Za-z0-9._-]{24,}\b',re.I)]
 
