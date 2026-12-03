@@ -1,4 +1,6 @@
 import json
+from io import BytesIO
+import urllib.error
 import unittest
 from unittest.mock import patch
 
@@ -24,6 +26,27 @@ class PatchAgentFallbackTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 patch_agent.call_model('account','token','task','app','project',['app.py'],[])
         request.assert_called_once()
+
+
+    def test_daily_allocation_message_with_4006_stops_before_fallback(self):
+        body = json.dumps({
+            "success": False,
+            "errors": [{"code": 4006, "message": "You have used up your daily free allocation of 10,000 neurons."}],
+        }).encode()
+        error = urllib.error.HTTPError("https://example.invalid", 429, "Too Many Requests", {}, BytesIO(body))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED"):
+                patch_agent._request_model("account", "token", patch_agent.MODEL, {})
+
+    def test_capacity_3040_remains_retryable(self):
+        body = json.dumps({
+            "success": False,
+            "errors": [{"code": 3040, "message": "Capacity temporarily exceeded, please try again."}],
+        }).encode()
+        error = urllib.error.HTTPError("https://example.invalid", 429, "Too Many Requests", {}, BytesIO(body))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(patch_agent.InferenceUnavailable, "3040"):
+                patch_agent._request_model("account", "token", patch_agent.MODEL, {})
 
     def test_invalid_primary_output_falls_back(self):
         valid={'success':True,'result':{'response':json.dumps({'summary':'fallback','changes':[]})}}
