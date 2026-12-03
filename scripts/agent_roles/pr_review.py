@@ -74,7 +74,16 @@ def audit(number,sha):
         Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
-def evidence(number,sha,audit_conclusion):
+def resolve_audit_conclusion(sha,trigger_workflow,event_conclusion):
+    if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
+    data=api('GET','/repos/'+REPO+'/actions/runs?head_sha='+sha+'&per_page=100')
+    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request']
+    if not runs: return 'missing'
+    latest=max(runs,key=lambda x:(x.get('run_number') or 0,x.get('id') or 0))
+    return latest.get('conclusion') or latest.get('status') or 'unknown'
+
+def evidence(number,sha,trigger_workflow,event_conclusion):
+    audit_conclusion=resolve_audit_conclusion(sha,trigger_workflow,event_conclusion)
     deadline=time.monotonic()+480
     while True:
         pr,files,checks=snapshot(number,sha)
@@ -87,19 +96,27 @@ def evidence(number,sha,audit_conclusion):
     elif findings or state!='passed': status='NOT READY — findings or incomplete/failed checks remain'
     else: status='READY FOR HUMAN REVIEW ONLY — not approval or merge authorization'
     marker='<!-- openfooty-evidence:'+sha+' -->'; comments=paged('/repos/'+REPO+'/issues/'+str(number)+'/comments')
-    if any(marker in (x.get('body') or '') for x in comments): print('Duplicate packet suppressed for exact SHA'); return
+    existing=next((x for x in comments if marker in (x.get('body') or '')),None)
     body=[marker,'## Evidence & owner-review packet','@'+OWNER+' — the evidence-review role has prepared this packet.','','Status: '+status,'PR: #'+str(number),'Exact head SHA: '+sha,'Auditor workflow: '+audit_conclusion,'Check status: '+state,'','Changed files']
     body += ['- '+x for x in paths] or ['- None returned']
     body += ['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
     body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
     body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']
-    api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\n'.join(body)})
-    print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
+    body_text='\n'.join(body)
+    if existing:
+        if (existing.get('body') or '') == body_text:
+            print('Evidence packet unchanged for exact SHA; notification suppressed')
+            return
+        api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
+        print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
+    else:
+        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':body_text})
+        print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
 
 def main():
     mode=os.environ['ROLE_MODE']; number=int(os.environ['PR_NUMBER']); sha=os.environ['HEAD_SHA']
     if mode=='auditor': audit(number,sha)
-    elif mode=='evidence': evidence(number,sha,os.environ.get('AUDIT_CONCLUSION',''))
+    elif mode=='evidence': evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''))
     else: raise SystemExit('ROLE_MODE must be auditor or evidence')
 
 if __name__=='__main__':
