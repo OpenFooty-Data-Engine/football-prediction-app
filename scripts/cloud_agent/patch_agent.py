@@ -165,6 +165,21 @@ def _is_daily_quota_error(codes: set[int], messages: list[str]) -> bool:
     text = " ".join(messages).lower()
     return "daily free allocation" in text or ("used up" in text and "neurons" in text)
 
+
+def _is_capacity_error(codes: set[int], messages: list[str]) -> bool:
+    """Recognize documented capacity code or explicit capacity wording.
+
+    Cloudflare's published Workers AI code for capacity is 3040. Some 429
+    responses have surfaced undocumented code 4006 with an explicit
+    "service temporarily at capacity" message. Retry/fail over only when
+    that message makes the transient capacity meaning clear; otherwise fail
+    closed for manual diagnosis.
+    """
+    if 3040 in codes:
+        return True
+    text = " ".join(messages).lower()
+    return "service temporarily at capacity" in text or "capacity temporarily exceeded" in text
+
 def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
     url = f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}'
     request = urllib.request.Request(url, data=json.dumps(payload).encode(),
@@ -186,9 +201,13 @@ def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
                 f"Provider detail: {diagnostic}"
             ) from None
         if 4006 in codes:
+            if _is_capacity_error(codes, messages):
+                raise InferenceUnavailable(
+                    f'{model} temporarily at capacity (HTTP {exc.code}, Cloudflare codes {sorted(codes)}; {diagnostic})'
+                ) from None
             raise RuntimeError(
                 "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED: Cloudflare returned undocumented error code 4006 "
-                "without a documented daily-quota explanation. Stopping model fallback and automatic retry to avoid repeating an unclassified account-level failure. "
+                "without a recognized capacity or daily-quota explanation. Stopping safely. "
                 f"Provider detail: {diagnostic}"
             ) from None
         if exc.code in {408, 429, 500, 502, 503, 504} or codes & {3007, 3040, 5035}:
@@ -209,9 +228,13 @@ def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
                 f"Provider detail: {diagnostic}"
             )
         if 4006 in codes:
+            if _is_capacity_error(codes, messages):
+                raise InferenceUnavailable(
+                    f'{model} temporarily at capacity (Cloudflare codes {sorted(codes)}; {diagnostic})'
+                )
             raise RuntimeError(
                 "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED: Cloudflare returned undocumented error code 4006 "
-                "without a documented daily-quota explanation. Stopping model fallback and automatic retry to avoid repeating an unclassified account-level failure. "
+                "without a recognized capacity or daily-quota explanation. Stopping safely. "
                 f"Provider detail: {diagnostic}"
             )
         if codes & {3007, 3040, 5035}:
