@@ -75,8 +75,14 @@ def audit(number,sha):
     print(json.dumps(report,indent=2))
 
 def evidence(number,sha,audit_conclusion):
-    pr,files,checks=snapshot(number,sha); paths=[x.get('filename','') for x in files]
-    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files]); state,labels=check_state(checks)
+    deadline=time.monotonic()+480
+    while True:
+        pr,files,checks=snapshot(number,sha)
+        state,labels=check_state(checks)
+        if state not in {'pending','unknown'} or time.monotonic()>=deadline: break
+        time.sleep(20)
+    paths=[x.get('filename','') for x in files]
+    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])
     if audit_conclusion!='success': status='NOT READY — auditor workflow did not succeed'
     elif findings or state!='passed': status='NOT READY — findings or incomplete/failed checks remain'
     else: status='READY FOR HUMAN REVIEW ONLY — not approval or merge authorization'
