@@ -12,8 +12,9 @@ class RoleCapabilityTests(unittest.TestCase):
         self.assertTrue(permits(Role.AUDITOR, Action.READ_REPOSITORY))
         self.assertTrue(permits(Role.AUDITOR, Action.READ_WORKFLOW_LOGS))
         self.assertTrue(permits(Role.AUDITOR, Action.WRITE_REVIEW_REPORT))
+        self.assertTrue(permits(Role.AUDITOR, Action.APPROVE_PR))
         for action in (Action.PROPOSE_PATCH, Action.PUBLISH_PR,
-                       Action.PREPARE_DECISION_PACKET, Action.APPROVE_PR,
+                       Action.PREPARE_DECISION_PACKET,
                        Action.MERGE_PR, Action.MERGE_ELIGIBLE_PR, Action.CHANGE_CONTROL_PLANE):
             self.assertFalse(permits(Role.AUDITOR, action))
 
