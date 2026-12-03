@@ -311,8 +311,11 @@ class RunnerWorkflowTests(unittest.TestCase):
         self.assertIn("github.event_name != 'workflow_dispatch'", retire)
         self.assertIn("CLAIM_OUTCOME: rejected", retire)
 
-    def test_poll_ticks_cannot_replace_pending_dispatch_or_comment_runs(self):
-        self.assertIn("group: cloud-ai-agent-pr-only${{ github.event_name == 'schedule' && '-poll' || '' }}", self.workflow)
+    def test_poll_ticks_and_distinct_owner_commands_use_isolated_concurrency_groups(self):
+        self.assertIn("group: cloud-ai-agent-pr-only-${{ github.event_name == 'schedule' && 'poll' || github.event.comment.id || github.run_id }}", self.workflow)
+        self.assertIn("github.event.comment.id", self.workflow)
+        self.assertIn("github.run_id", self.workflow)
+        self.assertIn("&& 'poll'", self.workflow)
         self.assertIn("cancel-in-progress: false", self.workflow)
         self.assertIn('cron: "*/5 * * * *"', self.workflow)
 
