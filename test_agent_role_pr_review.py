@@ -22,6 +22,20 @@ class RoleReviewTests(unittest.TestCase):
         self.assertEqual(check_state([])[0],'unknown')
     def test_role_workflow_checks_do_not_block_project_status(self):
         self.assertEqual(check_state([{'name':'Read-only PR audit','status':'in_progress'}])[0],'unknown')
+
+    def test_optional_blacksmith_proof_skip_does_not_block_ready_status(self):
+        checks=[
+            {'name':'Python 3.11 checks','status':'completed','conclusion':'success'},
+            {'name':'Read-only PR audit','status':'completed','conclusion':'success'},
+            {'name':'Proof','status':'completed','conclusion':'skipped'},
+        ]
+        state, labels=check_state(checks)
+        self.assertEqual(state,'passed')
+        self.assertNotIn('Proof: skipped',labels)
+
+    def test_other_skipped_checks_remain_fail_closed(self):
+        checks=[{'name':'Required validation','status':'completed','conclusion':'skipped'}]
+        self.assertEqual(check_state(checks)[0],'failed')
     def test_auditor_completion_uses_its_own_conclusion(self):
         self.assertEqual(resolve_audit_conclusion(739,'a'*40,'Agent Role - Independent Auditor','success'),'success')
 
