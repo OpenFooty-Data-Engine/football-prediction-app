@@ -22,14 +22,14 @@ def check_state(checks):
     labels=[]; pending=[]; failed=[]
     for item in checks:
         name=str(item.get('name') or 'unnamed check')
-        if name.startswith('Agent Role -'): continue
+        if name.startswith('Agent Role -') or name in {'Read-only PR audit','Prepare owner decision packet'}: continue
         status=item.get('status'); conclusion=item.get('conclusion')
         labels.append(name+': '+str(conclusion or status or 'unknown'))
         if status!='completed': pending.append(name)
         elif conclusion!='success': failed.append(name)
     if failed: return 'failed',labels
     if pending: return 'pending',labels
-    if not checks: return 'unknown',labels
+    if not labels: return 'unknown',labels
     return 'passed',labels
 
 def api(method,path,body=None):
