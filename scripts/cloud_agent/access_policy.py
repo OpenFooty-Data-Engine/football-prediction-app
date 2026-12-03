@@ -10,7 +10,7 @@ PROTECTED_WORKFLOWS={".github/workflows/cloud-ai-agent-pr-only.yml",".github/wor
 def is_workflow_target(path):
     return path.startswith(".github/workflows/") and path.lower().endswith((".yml",".yaml"))
 def requires_owner_signoff(paths):
-    return any(is_workflow_target(path) for path in paths)
+    return any(is_workflow_target(path) or path == "scripts/cloud_agent/patch_agent.py" for path in paths)
 def safe_relative(path):
     if not isinstance(path,str) or not path or len(path)>240 or path.startswith(("/","\\")) or "\\" in path:
         return False
@@ -21,7 +21,7 @@ def safe_relative(path):
         if path.lower() in PROTECTED_WORKFLOWS or parts[-1].startswith(("cloud-ai-agent-","cloud-agent-owner-signoff")): return False
     elif any(p in {".git",".circleci",".venv","venv","node_modules","migrations","migration","data","datasets","reports","diagnostics","artifacts","secrets","credentials"} for p in parts):
         return False
-    if path.lower().startswith("scripts/cloud_agent/"): return False
+    if path.lower().startswith("scripts/cloud_agent/") and path.lower() != "scripts/cloud_agent/patch_agent.py": return False
     name=parts[-1]
     if any(x in name for x in (".env","secret","credential","token","private_key","id_rsa")): return False
     if name.startswith("requirements") and name.endswith(".txt"): return False
