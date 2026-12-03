@@ -5,7 +5,7 @@ REPO='OpenFooty-Data-Engine/football-prediction-app'
 OWNER='jacksonader003-ship-it'
 PROTECTED={'.github/workflows/cloud-ai-agent-pr-only.yml','.github/workflows/cloud-agent-owner-signoff.yml','scripts/cloud_agent/access_policy.py','scripts/cloud_agent/signoff_merge.py'}
 SENSITIVE={'data','datasets','migrations','migration','diagnostics','provider','providers','collection','collector','database','db','prediction','predictions','scoring','model','ledger'}
-SECRETS=[re.compile(r'\\bgh[pousr]_[A-Za-z0-9]{20,}\\b'),re.compile(r'\\bgithub_pat_[A-Za-z0-9_]{20,}\\b'),re.compile(r'\\bsk-[A-Za-z0-9]{20,}\\b'),re.compile(r'\\bBearer\\s+[A-Za-z0-9._-]{24,}\\b',re.I)]
+SECRETS=[re.compile(r'\bgh[pousr]_[A-Za-z0-9]{20,}\b'),re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'),re.compile(r'\bsk-[A-Za-z0-9]{20,}\b'),re.compile(r'\bBearer\s+[A-Za-z0-9._-]{24,}\b',re.I)]
 
 def changed_path_findings(paths):
     out=[]
@@ -40,7 +40,7 @@ def api(method,path,body=None):
     try:
         with urllib.request.urlopen(req,timeout=30) as response:
             raw=response.read(); return json.loads(raw.decode()) if raw else {}
-    except urllib.error.HTTPError as exc: raise RuntimeError('GitHub API HTTP '+str(exc.code)) from None
+    except urllib.error.HTTPError as exc: raise RuntimeError('GitHub API HTTP '+str(exc.code)+' for '+method+' '+path) from None
     except (urllib.error.URLError,TimeoutError,json.JSONDecodeError) as exc: raise RuntimeError('GitHub API error: '+type(exc).__name__) from None
 
 def paged(path):
