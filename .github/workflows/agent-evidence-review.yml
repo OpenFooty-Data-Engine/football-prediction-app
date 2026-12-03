@@ -89,14 +89,14 @@ jobs:
             const markerCount = packet.split(packetMarker).length - 1;
             const identityValid =
               markerCount === 1 &&
-              packet.split("\\n").filter(line => line === "PR: #" + pr.number).length === 1 &&
-              packet.split("\\n").filter(line => line === "Exact head SHA: " + sha).length === 1;
+              packet.split("\n").filter(line => line === "PR: #" + pr.number).length === 1 &&
+              packet.split("\n").filter(line => line === "Exact head SHA: " + sha).length === 1;
             if (!identityValid) {
               core.setFailed("Evidence packet marker or PR/SHA identity is duplicated, malformed, or mismatched.");
               return;
             }
             const readyStatus = "Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization";
-            const statusLines = packet.split("\\n").filter(line => line.startsWith("Status: "));
+            const statusLines = packet.split("\n").filter(line => line.startsWith("Status: "));
             if (statusLines.length !== 1) {
               core.setFailed("Evidence packet must contain exactly one status line.");
               return;
