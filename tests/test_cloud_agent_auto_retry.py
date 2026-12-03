@@ -47,6 +47,17 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
             with self.subTest(guard=guard):
                 self.assertIn(guard, self.source)
 
+
+    def test_auditor_script_bootstraps_repository_root(self):
+        auditor = (
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "agent_roles"
+            / "pr_review.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("Path(__file__).resolve().parents[2]", auditor)
+        self.assertIn("sys.path.insert(0, str(ROOT))", auditor)
+
     def test_confirms_github_created_the_retry(self):
         self.assertIn("retryResult.status !== 201", self.source)
         self.assertIn("rerun-failed-jobs", self.source)
