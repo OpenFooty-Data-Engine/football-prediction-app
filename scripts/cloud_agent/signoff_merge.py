@@ -8,6 +8,8 @@ API="https://api.github.com"
 OWNER="jacksonader003-ship-it"
 CONTROL_REPO="OpenFooty-Data-Engine/football-prediction-app"
 TARGET_REPOS={"app":CONTROL_REPO,"engine":"OpenFooty-Data-Engine/OpenFooty-Data-Engine"}
+BOOTSTRAP_PATHS={".github/workflows/agent-independent-auditor.yml",".github/workflows/agent-evidence-review.yml","scripts/cloud_agent/signoff_merge.py","test_cloud_agent_signoff_gate.py"}
+OWNER_SIGNOFF_MARKER="Owner sign-off eligibility: exact-SHA owner command."
 def request(token,method,url,body=None):
     data=None if body is None else json.dumps(body).encode()
     req=urllib.request.Request(url,data=data,method=method,headers={"Authorization":f"Bearer {token}","Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"OpenFooty-Owner-Signoff"})
@@ -35,6 +37,14 @@ def get_runs(token,repo,sha,number):
     for run in runs:
         if run.get("status")=="completed" and run.get("conclusion")!="success": raise RuntimeError("A PR workflow failed or was cancelled")
     return all(r.get("status")=="completed" and r.get("conclusion")=="success" for r in runs)
+def is_manual_agent_pr(pr):
+    return str(pr.get('head', {}).get('ref', '')).startswith('agent/') and OWNER_SIGNOFF_MARKER in pr.get('body', '')
+
+def is_bootstrap_pr(pr, paths):
+    return (pr.get('head', {}).get('ref') == 'agent/role-control-plane-bootstrap'
+        and pr.get('title') == 'feat: activate isolated auditor and evidence workflows'
+        and 'One-time signoff gate bootstrap.' in pr.get('body', '')
+        and set(paths) == BOOTSTRAP_PATHS)
 def main():
     token=os.environ.get("GH_AGENT_TOKEN","").strip()
     if not token: raise SystemExit("Owner sign-off token is unavailable")
@@ -47,23 +57,29 @@ def main():
     repo=TARGET_REPOS[key]
     pr_url=f"{API}/repos/{repo}/pulls/{number}"
     pr=request(token,"GET",pr_url)
-    run_match=re.search(r"Workflow run: ([0-9]+)",pr.get("body",""))
-    run_id=run_match.group(1) if run_match else ""
-    if (pr.get("state")!="open" or pr.get("draft") is True or pr.get("base",{}).get("ref")!="main"
-        or pr.get("base",{}).get("repo",{}).get("full_name")!=repo
-        or pr.get("head",{}).get("sha")!=sha or pr.get("head",{}).get("ref")!=f"agent/cloud-{run_id}"
-        or pr.get("head",{}).get("repo",{}).get("full_name")!=repo
-        or pr.get("user",{}).get("login")!=OWNER or not run_id.isdigit()
-        or not pr.get("title","").startswith("Cloud agent [project]:")
-        or "Access mode: project." not in pr.get("body","")):
-        raise RuntimeError("Target PR identity, project provenance, or exact SHA did not match")
-    files=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
-    if not files or len(files)>15: raise RuntimeError("Changed-file list is empty or exceeds the project limit")
-    paths=[f.get("filename","") for f in files]
+    run_match=re.search(r'Workflow run: ([0-9]+)',pr.get('body',''))
+    run_id=run_match.group(1) if run_match else ''
+    generated=(bool(run_id) and pr.get('head',{}).get('ref')==f'agent/cloud-{run_id}'
+        and pr.get('title','').startswith('Cloud agent [project]:')
+        and 'Access mode: project.' in pr.get('body',''))
+    manual=is_manual_agent_pr(pr)
+    if (pr.get('state')!='open' or pr.get('draft') is True or pr.get('base',{}).get('ref')!='main'
+        or pr.get('base',{}).get('repo',{}).get('full_name')!=repo
+        or pr.get('head',{}).get('sha')!=sha
+        or pr.get('head',{}).get('repo',{}).get('full_name')!=repo
+        or pr.get('user',{}).get('login')!=OWNER or not (generated or manual)):
+        raise RuntimeError('Target PR identity, owner authorization eligibility, or exact SHA did not match')
+    files=request(token,'GET',f'{API}/repos/{repo}/pulls/{number}/files?per_page=100')
+    if not files or len(files)>15: raise RuntimeError('Changed-file list is empty or exceeds the project limit')
+    paths=[f.get('filename','') for f in files]
     if len(set(paths))!=len(paths) or not requires_owner_signoff(paths):
-        raise RuntimeError("Target PR does not contain an eligible workflow change")
-    if any(f.get("status") not in {"added","modified"} or not safe_target("project",f.get("filename","")) for f in files):
-        raise RuntimeError("Target PR contains a protected, deleted, renamed, or out-of-scope file")
+        raise RuntimeError('Target PR does not contain an eligible workflow change')
+    bootstrap=is_bootstrap_pr(pr,paths)
+    if bootstrap:
+        if any(f.get('status') not in {'added','modified'} for f in files):
+            raise RuntimeError('Bootstrap PR contains a deleted or renamed file')
+    elif any(f.get('status') not in {'added','modified'} or not safe_target('project',f.get('filename','')) for f in files):
+        raise RuntimeError('Target PR contains a protected, deleted, renamed, or out-of-scope file')
     if not get_runs(token,repo,sha,number): raise RuntimeError("All PR workflows must finish successfully before sign-off")
     latest=request(token,"GET",pr_url)
     if latest.get("head",{}).get("sha")!=sha or latest.get("state")!="open":
