@@ -86,20 +86,29 @@ jobs:
               return;
             }
             const packet = packets[0].body || "";
-            const identityValid = packet.includes("PR: #" + pr.number) &&
-              packet.includes("Exact head SHA: " + sha);
+            const markerCount = packet.split(packetMarker).length - 1;
+            const identityValid =
+              markerCount === 1 &&
+              packet.split("\\n").filter(line => line === "PR: #" + pr.number).length === 1 &&
+              packet.split("\\n").filter(line => line === "Exact head SHA: " + sha).length === 1;
             if (!identityValid) {
-              core.setFailed("Evidence packet PR/SHA identity mismatch.");
+              core.setFailed("Evidence packet marker or PR/SHA identity is duplicated, malformed, or mismatched.");
               return;
             }
             const readyStatus = "Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization";
-            const notReadyStatus = /^Status: NOT READY(?: —|$)/m.test(packet);
+            const statusLines = packet.split("\\n").filter(line => line.startsWith("Status: "));
+            if (statusLines.length !== 1) {
+              core.setFailed("Evidence packet must contain exactly one status line.");
+              return;
+            }
+            const packetStatus = statusLines[0];
+            const notReadyStatus = packetStatus.startsWith("Status: NOT READY —");
             if (notReadyStatus) {
               core.notice("Evidence handoff completed as NOT READY for PR #" + pr.number +
                 " at " + sha + "; final READY marker, auditor polling, and merge dispatch skipped.");
               return;
             }
-            if (!packet.includes(readyStatus)) {
+            if (packetStatus !== readyStatus) {
               core.setFailed("Evidence packet has an unknown or malformed status; refusing handoff.");
               return;
             }
