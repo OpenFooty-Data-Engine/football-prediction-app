@@ -139,8 +139,8 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
             "assertions, and must not make network requests or dispatch collection, predictions or training.")
     else:
         scope = ("PROJECT MODE: edit production source, providers/adapters, database access code, prediction/scoring/model "
-            "source, tests, documentation and ordinary project configuration in the exact requested paths. Do not edit "
-            "GitHub workflows, credentials/secrets, cloud-agent security scripts, dependency manifests/lockfiles, "
+            "source, tests, documentation, ordinary project configuration, and ordinary CI/workflow files in the exact requested paths. Workflow changes require owner sign-off before merge. Do not edit "
+            "the agent control-plane workflows or owner-signoff workflow, credentials/secrets, cloud-agent security scripts, dependency manifests/lockfiles, "
             "deployment permissions, migrations, generated datasets, reports/diagnostics, or live database state. "
             "Never execute or enable natural collection, fixture discovery, predictions or training. Preserve invariants.")
     system = common + " " + scope

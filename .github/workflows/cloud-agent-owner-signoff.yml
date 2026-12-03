@@ -1,0 +1,25 @@
+name: Cloud Agent Owner Sign-off
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+concurrency:
+  group: cloud-agent-owner-signoff
+  cancel-in-progress: false
+jobs:
+  approve-and-merge:
+    if: ${{ github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && startsWith(github.event.comment.body, '/cloud-agent signoff merge ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out protected sign-off verifier
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Validate owner approval and merge exact PR head
+        env:
+          EVENT_PATH: ${{ github.event_path }}
+          GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
+        run: python scripts/cloud_agent/signoff_merge.py
