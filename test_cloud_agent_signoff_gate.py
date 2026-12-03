@@ -5,6 +5,7 @@ class SignoffEligibilityTests(unittest.TestCase):
     def test_exact_sha_owner_command_eligibility_requires_agent_branch(self):
         marker='Owner sign-off eligibility: exact-SHA owner command.'
         self.assertTrue(is_manual_agent_pr({'head':{'ref':'agent/review-workflows'},'body':marker}))
+        self.assertTrue(is_manual_agent_pr({'head':{'ref':'monitor/project-progress-30m'},'body':marker}))
         self.assertFalse(is_manual_agent_pr({'head':{'ref':'feature/review-workflows'},'body':marker}))
         self.assertFalse(is_manual_agent_pr({'head':{'ref':'agent/review-workflows'},'body':'no marker'}))
 
