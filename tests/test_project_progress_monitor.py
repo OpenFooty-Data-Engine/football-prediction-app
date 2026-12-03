@@ -24,8 +24,8 @@ class ProjectProgressMonitorTests(unittest.TestCase):
 
     def test_report_uses_observed_workflow_status_and_does_not_infer_missing_roles(self):
         snapshot = {"repo": APP_REPO, "runs": [
-            {"name": "Cloud AI Agent - bounded PR proposal", "status": "completed", "conclusion": "success", "url": "https://example.test/engineering"},
-            {"name": "Agent Role - Independent Auditor", "status": "in_progress", "conclusion": None, "url": "https://example.test/auditor"},
+            {"id": 1, "name": "Cloud AI Agent - bounded PR proposal", "status": "completed", "conclusion": "success", "url": "https://example.test/engineering", "created_at": "2026-12-03T08:00:00Z"},
+            {"id": 2, "name": "Agent Role - Independent Auditor", "status": "in_progress", "conclusion": None, "url": "https://example.test/auditor", "created_at": "2026-12-03T08:01:00Z"},
         ], "prs": []}
         report = render_report([snapshot], "a" * 16)
         self.assertIn("completed / success", report)
