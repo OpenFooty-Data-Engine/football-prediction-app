@@ -34,7 +34,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ROLE_MODE: evidence
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number || '' }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           TRIGGER_WORKFLOW: ${{ github.event.workflow_run.name }}
           AUDIT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
@@ -104,3 +103,4 @@ jobs:
               ref: "main",
               inputs: { head_sha: sha }
             });
+
