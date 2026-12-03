@@ -14,6 +14,7 @@ class ThreeRoleArchitectureContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.text = DOC.read_text(encoding="utf-8")
+        cls.normalized = " ".join(cls.text.split())
 
     def test_all_three_roles_are_defined(self):
         for role in ("Engineering", "Independent auditor", "Evidence and owner-review"):
@@ -28,7 +29,7 @@ class ThreeRoleArchitectureContractTests(unittest.TestCase):
 
     def test_auditor_is_read_only_and_cannot_approve_or_merge(self):
         self.assertIn("read-only repository and workflow-log access", self.text)
-        self.assertIn("cannot push commits, edit files, approve or merge PRs", self.text)
+        self.assertIn("cannot push commits, edit files, approve or merge PRs", self.normalized)
 
     def test_evidence_review_pauses_for_authenticated_owner_decision(self):
         self.assertIn("pauses at the owner-decision boundary", self.text)
@@ -48,7 +49,7 @@ class ThreeRoleArchitectureContractTests(unittest.TestCase):
 
     def test_terminal_notifications_and_owner_gate_are_explicit(self):
         self.assertIn("terminal notification", self.text)
-        self.assertIn("Only a separately authenticated owner action", self.text)
+        self.assertIn("Only a separately authenticated owner action", self.normalized)
         self.assertIn("SHA-bound owner-signoff process", self.text)
 
     def test_current_shared_pipeline_is_not_misrepresented_as_three_agents(self):
