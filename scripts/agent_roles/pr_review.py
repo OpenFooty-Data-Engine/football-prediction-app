@@ -85,12 +85,12 @@ def audit(number,sha):
     if state!='passed': findings.append('GitHub check state is '+state+'.')
     result='needs-attention' if findings else 'automated-review-clear; human review still required'
     report={'role':'auditor','repository':REPO,'pull_request':number,'head_sha':sha,'result':result,'checks_state':state,'changed_files':paths,'findings':findings,'checks':labels,'permissions':'read-only; report artifact only','approval_or_merge':False}
-    Path('role-review-report.json').write_text(json.dumps(report,indent=2)+'\\n',encoding='utf-8')
+    Path('role-review-report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     summary=os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         lines=['## Independent auditor report — PR #'+str(number),'Head SHA: '+sha,'Result: '+result,'','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
         lines+=['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
-        Path(summary).write_text('\\n'.join(lines)+'\\n',encoding='utf-8')
+        Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
 def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
@@ -121,7 +121,7 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
     body += ['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
     body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
     body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']
-    body_text='\\n'.join(body)
+    body_text='\n'.join(body)
     ready=status.startswith('READY FOR HUMAN REVIEW ONLY')
     final_marker='<!-- openfooty-evidence-final:'+sha+' -->'
     has_final=any(final_marker in (x.get('body') or '') for x in comments)
@@ -130,12 +130,12 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
             api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
             print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
         if ready and not has_final:
-            final_body='\\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
+            final_body='\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
             api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':final_body})
             print('Posted final owner notification for PR #'+str(number)+' SHA '+sha)
     else:
         if ready: body.insert(1,final_marker)
-        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\\n'.join(body)})
+        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\n'.join(body)})
         print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
 
 def main():
