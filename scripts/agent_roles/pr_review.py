@@ -5,7 +5,7 @@ REPO='OpenFooty-Data-Engine/football-prediction-app'
 OWNER='jacksonader003-ship-it'
 PROTECTED={'.github/workflows/cloud-ai-agent-pr-only.yml','.github/workflows/cloud-agent-owner-signoff.yml','scripts/cloud_agent/access_policy.py','scripts/cloud_agent/signoff_merge.py'}
 SENSITIVE={'data','datasets','migrations','migration','diagnostics','provider','providers','collection','collector','database','db','prediction','predictions','scoring','model','ledger'}
-SECRETS=[re.compile(r'\bgh[pousr]_[A-Za-z0-9]{20,}\b'),re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'),re.compile(r'\bsk-[A-Za-z0-9]{20,}\b'),re.compile(r'\bBearer\s+[A-Za-z0-9._-]{24,}\b',re.I)]
+SECRETS=[re.compile(r'\\bgh[pousr]_[A-Za-z0-9]{20,}\\b'),re.compile(r'\\bgithub_pat_[A-Za-z0-9_]{20,}\\b'),re.compile(r'\\bsk-[A-Za-z0-9]{20,}\\b'),re.compile(r'\\bBearer\\s+[A-Za-z0-9._-]{24,}\\b',re.I)]
 
 def changed_path_findings(paths):
     out=[]
@@ -52,6 +52,25 @@ def paged(path):
         if len(data)<100: return result
     raise RuntimeError('GitHub list exceeded safe pagination limit')
 
+def resolve_pr_number(sha):
+    """Resolve a PR from the exact commit when workflow_run omits pull_requests."""
+    if not isinstance(sha,str) or not re.fullmatch(r'[0-9a-f]{40}',sha):
+        raise RuntimeError('A full lowercase head SHA is required to resolve the PR')
+    prs=api('GET','/repos/'+REPO+'/commits/'+sha+'/pulls?per_page=100')
+    if not isinstance(prs,list):
+        raise RuntimeError('GitHub returned a malformed commit-to-PR association')
+    matches=[]
+    for pr in prs:
+        head=pr.get('head') or {}
+        base=pr.get('base') or {}
+        base_repo=(base.get('repo') or {}).get('full_name')
+        number=pr.get('number')
+        if head.get('sha')==sha and base_repo==REPO and isinstance(number,int) and number>0:
+            matches.append(number)
+    if len(matches)!=1:
+        raise RuntimeError('Expected exactly one PR for the exact head SHA; found '+str(len(matches)))
+    return matches[0]
+
 def snapshot(number,sha):
     pr=api('GET','/repos/'+REPO+'/pulls/'+str(number))
     if pr.get('head',{}).get('sha')!=sha: raise RuntimeError('PR head SHA changed; refusing stale review')
@@ -66,18 +85,18 @@ def audit(number,sha):
     if state!='passed': findings.append('GitHub check state is '+state+'.')
     result='needs-attention' if findings else 'automated-review-clear; human review still required'
     report={'role':'auditor','repository':REPO,'pull_request':number,'head_sha':sha,'result':result,'checks_state':state,'changed_files':paths,'findings':findings,'checks':labels,'permissions':'read-only; report artifact only','approval_or_merge':False}
-    Path('role-review-report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    Path('role-review-report.json').write_text(json.dumps(report,indent=2)+'\\n',encoding='utf-8')
     summary=os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         lines=['## Independent auditor report — PR #'+str(number),'Head SHA: '+sha,'Result: '+result,'','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
         lines+=['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
-        Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
+        Path(summary).write_text('\\n'.join(lines)+'\\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
 def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
     if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
     data=api('GET','/repos/'+REPO+'/actions/runs?head_sha='+sha+'&per_page=100')
-    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request' and any(p.get('number')==number for p in x.get('pull_requests',[]))]
+    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request' and x.get('head_sha')==sha]
     if not runs: return 'missing'
     latest=max(runs,key=lambda x:(x.get('run_number') or 0,x.get('id') or 0))
     return latest.get('conclusion') or latest.get('status') or 'unknown'
@@ -102,7 +121,7 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
     body += ['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
     body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
     body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']
-    body_text='\n'.join(body)
+    body_text='\\n'.join(body)
     ready=status.startswith('READY FOR HUMAN REVIEW ONLY')
     final_marker='<!-- openfooty-evidence-final:'+sha+' -->'
     has_final=any(final_marker in (x.get('body') or '') for x in comments)
@@ -111,16 +130,20 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
             api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
             print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
         if ready and not has_final:
-            final_body='\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
+            final_body='\\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
             api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':final_body})
             print('Posted final owner notification for PR #'+str(number)+' SHA '+sha)
     else:
         if ready: body.insert(1,final_marker)
-        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\n'.join(body)})
+        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\\n'.join(body)})
         print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
 
 def main():
-    mode=os.environ['ROLE_MODE']; number=int(os.environ['PR_NUMBER']); sha=os.environ['HEAD_SHA']
+    mode=os.environ['ROLE_MODE']
+    sha=os.environ['HEAD_SHA']
+    raw_number=os.environ.get('PR_NUMBER','').strip()
+    number=int(raw_number) if raw_number else resolve_pr_number(sha)
+    if number<1: raise ValueError('PR_NUMBER must be a positive integer')
     if mode=='auditor': audit(number,sha)
     elif mode=='evidence': evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''))
     else: raise SystemExit('ROLE_MODE must be auditor or evidence')
