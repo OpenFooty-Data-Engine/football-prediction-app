@@ -194,8 +194,8 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
             'The patch proposer itself (scripts/cloud_agent/patch_agent.py) may only be edited when it is an exact requested target and its PR must receive owner sign-off. Do not edit '
             'the agent control-plane workflows, owner-signoff workflow, access policy, publisher, applier, auto-merge, polling, '
             'credentials/secrets, other cloud-agent security scripts, dependency manifests/lockfiles, deployment permissions, '
-            'migrations, generated datasets, reports/diagnostics, or live database state. Never execute or enable natural collection, '
-            'fixture discovery, predictions or training. Preserve invariants.')
+            'migrations, generated datasets, reports/diagnostics, or live database state. '
+            'Never execute or enable natural collection, fixture discovery, predictions or training. Preserve invariants.')
     system = common + ' ' + scope
     payload = {'messages': [
         {'role': 'system', 'content': system},
