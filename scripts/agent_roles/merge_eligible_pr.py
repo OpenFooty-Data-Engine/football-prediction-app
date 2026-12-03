@@ -1,6 +1,7 @@
 """SHA-bound eligible auto-merge gate; never approves or bypasses protection."""
 import json, os, re, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, unittest
 from pathlib import Path
+from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
 from scripts.cloud_agent.role_contract import Role, Action, HandoffManifest, permits
