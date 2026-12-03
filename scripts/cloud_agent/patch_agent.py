@@ -185,6 +185,12 @@ def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
                 "the agent will stop without retrying other models. Check Workers AI usage/billing or retry after the UTC daily reset. "
                 f"Provider detail: {diagnostic}"
             ) from None
+        if 4006 in codes:
+            raise RuntimeError(
+                "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED: Cloudflare returned undocumented error code 4006 "
+                "without a documented daily-quota explanation. Stopping model fallback and automatic retry to avoid repeating an unclassified account-level failure. "
+                f"Provider detail: {diagnostic}"
+            ) from None
         if exc.code in {408, 429, 500, 502, 503, 504} or codes & {3007, 3040, 5035}:
             raise InferenceUnavailable(
                 f'{model} unavailable (HTTP {exc.code}, Cloudflare codes {sorted(codes)}; {diagnostic})'
@@ -200,6 +206,12 @@ def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
             raise RuntimeError(
                 "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: Workers AI daily free allocation is exhausted; "
                 "the agent will stop without retrying other models. Check Workers AI usage/billing or retry after the UTC daily reset. "
+                f"Provider detail: {diagnostic}"
+            )
+        if 4006 in codes:
+            raise RuntimeError(
+                "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED: Cloudflare returned undocumented error code 4006 "
+                "without a documented daily-quota explanation. Stopping model fallback and automatic retry to avoid repeating an unclassified account-level failure. "
                 f"Provider detail: {diagnostic}"
             )
         if codes & {3007, 3040, 5035}:
