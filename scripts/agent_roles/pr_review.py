@@ -1,4 +1,4 @@
-import json, os, re, sys, urllib.error, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.request
 from pathlib import Path
 API='https://api.github.com'
 REPO='OpenFooty-Data-Engine/football-prediction-app'
@@ -21,13 +21,15 @@ def secret_findings(patches):
 def check_state(checks):
     labels=[]; pending=[]; failed=[]
     for item in checks:
-        name=str(item.get('name') or 'unnamed check'); status=item.get('status'); conclusion=item.get('conclusion')
+        name=str(item.get('name') or 'unnamed check')
+        if name.startswith('Agent Role -') or name in {'Read-only PR audit','Prepare owner decision packet'}: continue
+        status=item.get('status'); conclusion=item.get('conclusion')
         labels.append(name+': '+str(conclusion or status or 'unknown'))
         if status!='completed': pending.append(name)
         elif conclusion!='success': failed.append(name)
     if failed: return 'failed',labels
     if pending: return 'pending',labels
-    if not checks: return 'unknown',labels
+    if not labels: return 'unknown',labels
     return 'passed',labels
 
 def api(method,path,body=None):
@@ -72,26 +74,55 @@ def audit(number,sha):
         Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
-def evidence(number,sha,audit_conclusion):
-    pr,files,checks=snapshot(number,sha); paths=[x.get('filename','') for x in files]
-    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files]); state,labels=check_state(checks)
+def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
+    if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
+    data=api('GET','/repos/'+REPO+'/actions/runs?head_sha='+sha+'&per_page=100')
+    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request' and any(p.get('number')==number for p in x.get('pull_requests',[]))]
+    if not runs: return 'missing'
+    latest=max(runs,key=lambda x:(x.get('run_number') or 0,x.get('id') or 0))
+    return latest.get('conclusion') or latest.get('status') or 'unknown'
+
+def evidence(number,sha,trigger_workflow,event_conclusion):
+    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion)
+    deadline=time.monotonic()+480
+    while True:
+        pr,files,checks=snapshot(number,sha)
+        state,labels=check_state(checks)
+        if state not in {'pending','unknown'} or time.monotonic()>=deadline: break
+        time.sleep(20)
+    paths=[x.get('filename','') for x in files]
+    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])
     if audit_conclusion!='success': status='NOT READY — auditor workflow did not succeed'
     elif findings or state!='passed': status='NOT READY — findings or incomplete/failed checks remain'
     else: status='READY FOR HUMAN REVIEW ONLY — not approval or merge authorization'
     marker='<!-- openfooty-evidence:'+sha+' -->'; comments=paged('/repos/'+REPO+'/issues/'+str(number)+'/comments')
-    if any(marker in (x.get('body') or '') for x in comments): print('Duplicate packet suppressed for exact SHA'); return
+    existing=next((x for x in comments if marker in (x.get('body') or '')),None)
     body=[marker,'## Evidence & owner-review packet','@'+OWNER+' — the evidence-review role has prepared this packet.','','Status: '+status,'PR: #'+str(number),'Exact head SHA: '+sha,'Auditor workflow: '+audit_conclusion,'Check status: '+state,'','Changed files']
     body += ['- '+x for x in paths] or ['- None returned']
     body += ['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
     body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
     body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']
-    api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\n'.join(body)})
-    print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
+    body_text='\n'.join(body)
+    ready=status.startswith('READY FOR HUMAN REVIEW ONLY')
+    final_marker='<!-- openfooty-evidence-final:'+sha+' -->'
+    has_final=any(final_marker in (x.get('body') or '') for x in comments)
+    if existing:
+        if (existing.get('body') or '') != body_text:
+            api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
+            print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
+        if ready and not has_final:
+            final_body='\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
+            api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':final_body})
+            print('Posted final owner notification for PR #'+str(number)+' SHA '+sha)
+    else:
+        if ready: body.insert(1,final_marker)
+        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\n'.join(body)})
+        print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
 
 def main():
     mode=os.environ['ROLE_MODE']; number=int(os.environ['PR_NUMBER']); sha=os.environ['HEAD_SHA']
     if mode=='auditor': audit(number,sha)
-    elif mode=='evidence': evidence(number,sha,os.environ.get('AUDIT_CONCLUSION',''))
+    elif mode=='evidence': evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''))
     else: raise SystemExit('ROLE_MODE must be auditor or evidence')
 
 if __name__=='__main__':

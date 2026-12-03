@@ -1,0 +1,42 @@
+name: Agent Role - Independent Auditor
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: agent-auditor-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    name: Read-only PR audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Check out trusted review code from the PR base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Audit exact PR snapshot without executing PR code
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ROLE_MODE: auditor
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python scripts/agent_roles/pr_review.py
+      - name: Retain auditor report
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditor-report-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          path: role-review-report.json
+          if-no-files-found: error
+          retention-days: 14
