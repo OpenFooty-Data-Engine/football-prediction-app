@@ -40,7 +40,7 @@ def api(method,path,body=None):
     try:
         with urllib.request.urlopen(req,timeout=30) as response:
             raw=response.read(); return json.loads(raw.decode()) if raw else {}
-    except urllib.error.HTTPError as exc: raise RuntimeError('GitHub API HTTP '+str(exc.code)) from None
+    except urllib.error.HTTPError as exc: raise RuntimeError('GitHub API HTTP '+str(exc.code)+' for '+method+' '+path) from None
     except (urllib.error.URLError,TimeoutError,json.JSONDecodeError) as exc: raise RuntimeError('GitHub API error: '+type(exc).__name__) from None
 
 def paged(path):
@@ -51,6 +51,25 @@ def paged(path):
         result.extend(data)
         if len(data)<100: return result
     raise RuntimeError('GitHub list exceeded safe pagination limit')
+
+def resolve_pr_number(sha):
+    """Resolve a PR from the exact commit when workflow_run omits pull_requests."""
+    if not isinstance(sha,str) or not re.fullmatch(r'[0-9a-f]{40}',sha):
+        raise RuntimeError('A full lowercase head SHA is required to resolve the PR')
+    prs=api('GET','/repos/'+REPO+'/commits/'+sha+'/pulls?per_page=100')
+    if not isinstance(prs,list):
+        raise RuntimeError('GitHub returned a malformed commit-to-PR association')
+    matches=[]
+    for pr in prs:
+        head=pr.get('head') or {}
+        base=pr.get('base') or {}
+        base_repo=(base.get('repo') or {}).get('full_name')
+        number=pr.get('number')
+        if head.get('sha')==sha and base_repo==REPO and isinstance(number,int) and number>0:
+            matches.append(number)
+    if len(matches)!=1:
+        raise RuntimeError('Expected exactly one PR for the exact head SHA; found '+str(len(matches)))
+    return matches[0]
 
 def snapshot(number,sha):
     pr=api('GET','/repos/'+REPO+'/pulls/'+str(number))
@@ -76,10 +95,13 @@ def audit(number,sha):
 
 def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
     if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
-    data=api('GET','/repos/'+REPO+'/actions/runs?head_sha='+sha+'&per_page=100')
-    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request' and any(p.get('number')==number for p in x.get('pull_requests',[]))]
-    if not runs: return 'missing'
-    latest=max(runs,key=lambda x:(x.get('run_number') or 0,x.get('id') or 0))
+    # The evidence workflow is triggered by workflow_run, where Actions API
+    # access can be restricted. The exact-SHA check-runs endpoint is already
+    # available to the read-only auditor and identifies its check directly.
+    data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100')
+    checks=[x for x in data.get('check_runs',[]) if x.get('name')=='Read-only PR audit']
+    if not checks: return 'missing'
+    latest=max(checks,key=lambda x:(x.get('completed_at') or x.get('started_at') or '',x.get('id') or 0))
     return latest.get('conclusion') or latest.get('status') or 'unknown'
 
 def evidence(number,sha,trigger_workflow,event_conclusion):
@@ -120,7 +142,11 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
         print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
 
 def main():
-    mode=os.environ['ROLE_MODE']; number=int(os.environ['PR_NUMBER']); sha=os.environ['HEAD_SHA']
+    mode=os.environ['ROLE_MODE']
+    sha=os.environ['HEAD_SHA']
+    raw_number=os.environ.get('PR_NUMBER','').strip()
+    number=int(raw_number) if raw_number else resolve_pr_number(sha)
+    if number<1: raise ValueError('PR_NUMBER must be a positive integer')
     if mode=='auditor': audit(number,sha)
     elif mode=='evidence': evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''))
     else: raise SystemExit('ROLE_MODE must be auditor or evidence')
