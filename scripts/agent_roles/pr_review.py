@@ -24,6 +24,11 @@ def check_state(checks):
         name=str(item.get('name') or 'unnamed check')
         if name.startswith('Agent Role -') or name in {'Read-only PR audit','Prepare owner decision packet'}: continue
         status=item.get('status'); conclusion=item.get('conclusion')
+        # Blacksmith's optional Proof integration is explicitly opt-in. Its
+        # skipped state ("Not checked") is not a project gate or failed check.
+        # Keep every other skipped/neutral check fail-closed.
+        if name == 'Proof' and status == 'completed' and conclusion == 'skipped':
+            continue
         labels.append(name+': '+str(conclusion or status or 'unknown'))
         if status!='completed': pending.append(name)
         elif conclusion!='success': failed.append(name)
