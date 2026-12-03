@@ -21,7 +21,7 @@ class RoleCapabilityTests(unittest.TestCase):
         self.assertTrue(permits(Role.EVIDENCE_REVIEW, Action.PREPARE_DECISION_PACKET))
         for action in (Action.PROPOSE_PATCH, Action.PUBLISH_PR,
                        Action.WRITE_REVIEW_REPORT, Action.APPROVE_PR,
-                       Action.MERGE_PR, Action.CHANGE_CONTROL_PLANE):
+                       Action.MERGE_PR, Action.MERGE_ELIGIBLE_PR, Action.CHANGE_CONTROL_PLANE):
             self.assertFalse(permits(Role.EVIDENCE_REVIEW, action))
 
     def test_engineering_cannot_approve_merge_or_change_control_plane(self):
