@@ -44,7 +44,7 @@ jobs:
               archive = get(f"{base}/actions/jobs/{job['id']}/logs")
               with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
                   logs = "\n".join(bundle.read(name).decode("utf-8", "replace") for name in bundle.namelist())
-              if "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED" in logs:
+              if any(marker in logs for marker in ("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED")):
                   with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                       output.write("exhausted=true\n")
                   print("Workers AI account quota exhaustion confirmed; suppressing futile automatic retry.")
