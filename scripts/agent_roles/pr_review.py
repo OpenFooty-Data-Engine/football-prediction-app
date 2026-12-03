@@ -1,0 +1,100 @@
+import json, os, re, sys, urllib.error, urllib.request
+from pathlib import Path
+API='https://api.github.com'
+REPO='OpenFooty-Data-Engine/football-prediction-app'
+OWNER='jacksonader003-ship-it'
+PROTECTED={'.github/workflows/cloud-ai-agent-pr-only.yml','.github/workflows/cloud-agent-owner-signoff.yml','scripts/cloud_agent/access_policy.py','scripts/cloud_agent/signoff_merge.py'}
+SENSITIVE={'data','datasets','migrations','migration','diagnostics','provider','providers','collection','collector','database','db','prediction','predictions','scoring','model','ledger'}
+SECRETS=[re.compile(r'\bgh[pousr]_[A-Za-z0-9]{20,}\b'),re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'),re.compile(r'\bsk-[A-Za-z0-9]{20,}\b'),re.compile(r'\bBearer\s+[A-Za-z0-9._-]{24,}\b',re.I)]
+
+def changed_path_findings(paths):
+    out=[]
+    for path in paths:
+        parts=set(path.lower().split('/'))
+        if path in PROTECTED or path.startswith('scripts/cloud_agent/'): out.append('Protected agent control-plane path changed: '+path)
+        elif parts & SENSITIVE: out.append('Sensitive data/model/provider path requires specialist review: '+path)
+    return out
+
+def secret_findings(patches):
+    return ['Possible hard-coded credential pattern in patch #'+str(i+1) for i,p in enumerate(patches) if any(x.search(p or '') for x in SECRETS)]
+
+def check_state(checks):
+    labels=[]; pending=[]; failed=[]
+    for item in checks:
+        name=str(item.get('name') or 'unnamed check'); status=item.get('status'); conclusion=item.get('conclusion')
+        labels.append(name+': '+str(conclusion or status or 'unknown'))
+        if status!='completed': pending.append(name)
+        elif conclusion!='success': failed.append(name)
+    if failed: return 'failed',labels
+    if pending: return 'pending',labels
+    if not checks: return 'unknown',labels
+    return 'passed',labels
+
+def api(method,path,body=None):
+    token=os.environ.get('GITHUB_TOKEN','').strip()
+    if not token: raise RuntimeError('GITHUB_TOKEN unavailable')
+    data=None if body is None else json.dumps(body).encode()
+    req=urllib.request.Request(API+path,data=data,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json','User-Agent':'OpenFooty-Role-Review'})
+    try:
+        with urllib.request.urlopen(req,timeout=30) as response:
+            raw=response.read(); return json.loads(raw.decode()) if raw else {}
+    except urllib.error.HTTPError as exc: raise RuntimeError('GitHub API HTTP '+str(exc.code)) from None
+    except (urllib.error.URLError,TimeoutError,json.JSONDecodeError) as exc: raise RuntimeError('GitHub API error: '+type(exc).__name__) from None
+
+def paged(path):
+    result=[]
+    for page in range(1,11):
+        data=api('GET',path+('&' if '?' in path else '?')+'per_page=100&page='+str(page))
+        if not isinstance(data,list): raise RuntimeError('Malformed GitHub list response')
+        result.extend(data)
+        if len(data)<100: return result
+    raise RuntimeError('GitHub list exceeded safe pagination limit')
+
+def snapshot(number,sha):
+    pr=api('GET','/repos/'+REPO+'/pulls/'+str(number))
+    if pr.get('head',{}).get('sha')!=sha: raise RuntimeError('PR head SHA changed; refusing stale review')
+    files=paged('/repos/'+REPO+'/pulls/'+str(number)+'/files')
+    data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100'); checks=data.get('check_runs',[])
+    if data.get('total_count',len(checks))>100: raise RuntimeError('Too many checks; refusing incomplete assessment')
+    return pr,files,checks
+
+def audit(number,sha):
+    pr,files,checks=snapshot(number,sha); paths=[x.get('filename','') for x in files]
+    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files]); state,labels=check_state(checks)
+    if state!='passed': findings.append('GitHub check state is '+state+'.')
+    result='needs-attention' if findings else 'automated-review-clear; human review still required'
+    report={'role':'auditor','repository':REPO,'pull_request':number,'head_sha':sha,'result':result,'checks_state':state,'changed_files':paths,'findings':findings,'checks':labels,'permissions':'read-only; report artifact only','approval_or_merge':False}
+    Path('role-review-report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    summary=os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        lines=['## Independent auditor report — PR #'+str(number),'Head SHA: '+sha,'Result: '+result,'','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
+        lines+=['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
+        Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    print(json.dumps(report,indent=2))
+
+def evidence(number,sha,audit_conclusion):
+    pr,files,checks=snapshot(number,sha); paths=[x.get('filename','') for x in files]
+    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files]); state,labels=check_state(checks)
+    if audit_conclusion!='success': status='NOT READY — auditor workflow did not succeed'
+    elif findings or state!='passed': status='NOT READY — findings or incomplete/failed checks remain'
+    else: status='READY FOR HUMAN REVIEW ONLY — not approval or merge authorization'
+    marker='<!-- openfooty-evidence:'+sha+' -->'; comments=paged('/repos/'+REPO+'/issues/'+str(number)+'/comments')
+    if any(marker in (x.get('body') or '') for x in comments): print('Duplicate packet suppressed for exact SHA'); return
+    body=[marker,'## Evidence & owner-review packet','@'+OWNER+' — the evidence-review role has prepared this packet.','','Status: '+status,'PR: #'+str(number),'Exact head SHA: '+sha,'Auditor workflow: '+audit_conclusion,'Check status: '+state,'','Changed files']
+    body += ['- '+x for x in paths] or ['- None returned']
+    body += ['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
+    body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
+    body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']
+    api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\n'.join(body)})
+    print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
+
+def main():
+    mode=os.environ['ROLE_MODE']; number=int(os.environ['PR_NUMBER']); sha=os.environ['HEAD_SHA']
+    if mode=='auditor': audit(number,sha)
+    elif mode=='evidence': evidence(number,sha,os.environ.get('AUDIT_CONCLUSION',''))
+    else: raise SystemExit('ROLE_MODE must be auditor or evidence')
+
+if __name__=='__main__':
+    try: main()
+    except (KeyError,ValueError,OSError,RuntimeError) as exc:
+        print('Role review failed closed: '+str(exc),file=sys.stderr); raise SystemExit(1)
