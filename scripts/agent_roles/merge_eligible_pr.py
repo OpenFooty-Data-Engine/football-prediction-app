@@ -1,5 +1,5 @@
 """SHA-bound eligible auto-merge gate; never approves or bypasses protection."""
-import io, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request, unittest, zipfile
+import json, os, re, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
@@ -63,18 +63,15 @@ def download_auditor_report(repo,run_id,number,sha):
     name=f"auditor-report-{number}-{sha}"
     matches=[a for a in items if a.get("name")==name and not a.get("expired")]
     need(len(matches)==1,"Exact-SHA auditor report artifact missing or ambiguous")
-    url=matches[0].get("archive_download_url")
-    need(bool(url),"Auditor report artifact has no download URL")
-    token=os.environ["GITHUB_TOKEN"]
-    req=urllib.request.Request(url,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"})
-    try:
-        with urllib.request.urlopen(req,timeout=30) as response: raw=response.read()
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            names=[n for n in archive.namelist() if n.endswith("role-review-report.json")]
-            need(len(names)==1,"Auditor artifact report file missing or ambiguous")
-            return json.loads(archive.read(names[0]).decode())
-    except GateError: raise
-    except Exception as exc: raise GateError("Unable to inspect auditor artifact: "+type(exc).__name__) from None
+    env=os.environ.copy(); env["GH_TOKEN"]=env["GITHUB_TOKEN"]
+    with tempfile.TemporaryDirectory(prefix="openfooty-audit-") as directory:
+        result=subprocess.run(["gh","run","download",str(run_id),"--repo",repo,"--name",name,"--dir",directory],
+                              env=env,capture_output=True,text=True,timeout=60)
+        need(result.returncode==0,"Unable to download exact auditor artifact: "+(result.stderr or result.stdout).strip())
+        reports=list(Path(directory).rglob("role-review-report.json"))
+        need(len(reports)==1,"Auditor report file missing or ambiguous")
+        try: return json.loads(reports[0].read_text(encoding="utf-8"))
+        except (OSError,json.JSONDecodeError) as exc: raise GateError("Auditor report unreadable: "+type(exc).__name__) from None
 
 def check_state(checks):
     required=[]
