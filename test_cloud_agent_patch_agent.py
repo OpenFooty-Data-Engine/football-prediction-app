@@ -29,7 +29,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_invalid_primary_output_falls_back(self):
         valid={'success':True,'result':{'response':json.dumps({'summary':'fallback','changes':[]})}}
         invalid={'success':True,'result':{'response':'not json'}}
-        with patch.object(patch_agent,'_request_model',side_effect=[invalid,valid]) as request, patch('time.sleep'):
+        with patch.object(patch_agent,'_request_model',side_effect=[invalid] * patch_agent.MODEL_ATTEMPTS + [valid]) as request, patch('time.sleep'):
             result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
         self.assertEqual(result['summary'],'fallback')
         self.assertEqual(
