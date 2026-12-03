@@ -1,0 +1,88 @@
+name: Agent Eligible Auto-Merge
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR Number to merge'
+        required: true
+        type: number
+      head_sha:
+        description: 'Head SHA of the PR'
+        required: true
+        type: string
+      ready_packet_json:
+        description: 'JSON string of the READY packet'
+        required: true
+        type: string
+      changed_files_json:
+        description: 'JSON string of the changed files list'
+        required: true
+        type: string
+      auditor_run_id:
+        description: 'ID of the Auditor run'
+        required: true
+        type: string
+      auditor_conclusion:
+        description: 'Conclusion of the Auditor run'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  verify-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run merge eligibility script
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          READY_PACKET_JSON: ${{ inputs.ready_packet_json }}
+          CHANGED_FILES_JSON: ${{ inputs.changed_files_json }}
+          AUDITOR_RUN_ID: ${{ inputs.auditor_run_id }}
+          AUDITOR_CONCLUSION: ${{ inputs.auditor_conclusion }}
+        run: python scripts/agent_roles/merge_eligible_pr.py
+
+      - name: Upload rejection test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rejection-test-results
+          path: rejection_test_results.txt
+
+  auto-merge:
+    needs: verify-evidence
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up GitHub CLI
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.pulls.merge({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: ${{ inputs.pr_number }},
+              merge_method: 'squash',
+              commit_title: 'Auto-merge by Agent',
+              commit_message: 'Auto-merge by Agent',
+              sha: '${{ inputs.head_sha }}'
+            })
