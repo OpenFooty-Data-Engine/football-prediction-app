@@ -7,9 +7,9 @@ from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_tar
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
 FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it"
-MODEL_TIMEOUT_SECONDS = 300
-MODEL_ATTEMPTS = 3
-MODEL_RETRY_DELAYS_SECONDS = (10, 30)
+MODEL_TIMEOUT_SECONDS = 180
+MODEL_ATTEMPTS = 2
+MODEL_RETRY_DELAYS_SECONDS = (10,)
 MAX_TASK, MAX_RESPONSE = 1800, 120000
 
 class InferenceUnavailable(RuntimeError):
@@ -211,15 +211,17 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
     for model in (MODEL, FALLBACK_MODEL):
         for attempt in range(MODEL_ATTEMPTS):
             try:
+                print(f'Calling free inference model {model} (attempt {attempt + 1}/{MODEL_ATTEMPTS}; timeout {MODEL_TIMEOUT_SECONDS}s).', flush=True)
                 envelope = _request_model(account, token, model, payload)
                 result = _parse_model_response(envelope)
                 print(f'Patch proposal model: {model} (attempt {attempt + 1}/{MODEL_ATTEMPTS})')
                 return result
             except InferenceUnavailable as exc:
                 failures.append(f'{model} attempt {attempt + 1}/{MODEL_ATTEMPTS}: {exc}')
+                print(f'Inference attempt failed: {model} ({attempt + 1}/{MODEL_ATTEMPTS}): {exc}', file=sys.stderr, flush=True)
                 if attempt + 1 < MODEL_ATTEMPTS:
                     delay = MODEL_RETRY_DELAYS_SECONDS[min(attempt, len(MODEL_RETRY_DELAYS_SECONDS) - 1)]
-                    print(f'Transient inference failure; retrying {model} in {delay}s.', file=sys.stderr)
+                    print(f'Transient inference failure; retrying {model} in {delay}s.', file=sys.stderr, flush=True)
                     import time
                     time.sleep(delay)
     raise RuntimeError('All free Cloudflare models failed safely after bounded retries: ' + '; '.join(failures))

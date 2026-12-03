@@ -10,7 +10,6 @@ class PatchAgentFallbackTests(unittest.TestCase):
         with patch.object(patch_agent,'_request_model',side_effect=[
             patch_agent.InferenceUnavailable('timeout'),
             patch_agent.InferenceUnavailable('timeout'),
-            patch_agent.InferenceUnavailable('timeout'),
             envelope,
         ]) as request, patch('time.sleep'):
             result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
