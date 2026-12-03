@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from scripts.agent_roles.pr_review import (
-    changed_path_findings, check_state, secret_findings,
+    approval_eligibility_findings, changed_path_findings, check_state, secret_findings,
     resolve_audit_conclusion, resolve_pr_number,
 )
 
@@ -11,6 +11,18 @@ class RoleReviewTests(unittest.TestCase):
         self.assertEqual(len(findings),2)
     def test_sensitive_paths_are_flagged(self):
         self.assertEqual(len(changed_path_findings(['data/catalog.csv','scripts/provider/collector.py'])),2)
+    def test_auditor_control_plane_cannot_self_approve(self):
+        findings=changed_path_findings(['scripts/agent_roles/pr_review.py','.github/workflows/agent-independent-auditor.yml'])
+        self.assertEqual(len(findings),2)
+    def test_approval_rejects_forks_drafts_and_auditor_self_authored_prs(self):
+        base={'state':'open','draft':False,'base':{'repo':{'full_name':'OpenFooty-Data-Engine/football-prediction-app'}},'head':{'repo':{'full_name':'OpenFooty-Data-Engine/football-prediction-app'}},'user':{'login':'contributor'}}
+        self.assertEqual(approval_eligibility_findings(base,'openfooty-independent-auditor'),[])
+        fork={**base,'head':{'repo':{'full_name':'external/fork'}}}
+        self.assertTrue(approval_eligibility_findings(fork,'openfooty-independent-auditor'))
+        draft={**base,'draft':True}
+        self.assertTrue(approval_eligibility_findings(draft,'openfooty-independent-auditor'))
+        self_pr={**base,'user':{'login':'openfooty-independent-auditor[bot]'}}
+        self.assertTrue(approval_eligibility_findings(self_pr,'openfooty-independent-auditor'))
     def test_ordinary_test_path_is_not_flagged(self):
         self.assertEqual(changed_path_findings(['tests/test_app.py']),[])
     def test_credential_patterns_are_detected(self):

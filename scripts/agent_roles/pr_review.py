@@ -3,7 +3,7 @@ from pathlib import Path
 API='https://api.github.com'
 REPO='OpenFooty-Data-Engine/football-prediction-app'
 OWNER='jacksonader003-ship-it'
-PROTECTED={'.github/workflows/cloud-ai-agent-pr-only.yml','.github/workflows/cloud-agent-owner-signoff.yml','scripts/cloud_agent/access_policy.py','scripts/cloud_agent/signoff_merge.py'}
+PROTECTED={'.github/workflows/cloud-ai-agent-pr-only.yml','.github/workflows/cloud-agent-owner-signoff.yml','.github/workflows/agent-independent-auditor.yml','.github/workflows/agent-evidence-review.yml','.github/workflows/agent-eligible-auto-merge.yml','scripts/cloud_agent/access_policy.py','scripts/cloud_agent/signoff_merge.py','scripts/cloud_agent/role_contract.py','scripts/agent_roles/pr_review.py','scripts/agent_roles/merge_eligible_pr.py'}
 SENSITIVE={'data','datasets','migrations','migration','diagnostics','provider','providers','collection','collector','database','db','prediction','predictions','scoring','model','ledger'}
 SECRETS=[re.compile(r'\bgh[pousr]_[A-Za-z0-9]{20,}\b'),re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'),re.compile(r'\bsk-[A-Za-z0-9]{20,}\b'),re.compile(r'\bBearer\s+[A-Za-z0-9._-]{24,}\b',re.I)]
 
@@ -37,8 +37,8 @@ def check_state(checks):
     if not labels: return 'unknown',labels
     return 'passed',labels
 
-def api(method,path,body=None):
-    token=os.environ.get('GITHUB_TOKEN','').strip()
+def api(method,path,body=None,token=None):
+    token=(token or os.environ.get('GITHUB_TOKEN','')).strip()
     if not token: raise RuntimeError('GITHUB_TOKEN unavailable')
     data=None if body is None else json.dumps(body).encode()
     req=urllib.request.Request(API+path,data=data,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json','User-Agent':'OpenFooty-Role-Review'})
@@ -84,16 +84,77 @@ def snapshot(number,sha):
     if data.get('total_count',len(checks))>100: raise RuntimeError('Too many checks; refusing incomplete assessment')
     return pr,files,checks
 
+def file_fingerprint(files):
+    return tuple((x.get('filename'),x.get('status'),x.get('patch')) for x in files)
+
+def approval_eligibility_findings(pr,app_slug):
+    findings=[]
+    if pr.get('state')!='open' or pr.get('draft') is True:
+        findings.append('PR is not open and ready for review.')
+    if (pr.get('base',{}).get('repo') or {}).get('full_name')!=REPO:
+        findings.append('Base repository is outside the approved repository.')
+    if (pr.get('head',{}).get('repo') or {}).get('full_name')!=REPO:
+        findings.append('Fork or cross-repository PRs are not eligible for automated approval.')
+    bot_login=(app_slug or '').strip().lower()+'[bot]'
+    if not app_slug or pr.get('user',{}).get('login','').lower()==bot_login:
+        findings.append('Auditor App identity is missing or authored this PR; self-approval is prohibited.')
+    return findings
+
+def submit_approval(number,sha,app_token):
+    reviews=paged('/repos/'+REPO+'/pulls/'+str(number)+'/reviews')
+    app_slug=os.environ.get('AUDITOR_APP_SLUG','').strip().lower()
+    bot_login=app_slug+'[bot]'
+    for review in reviews:
+        if (review.get('user') or {}).get('login','').lower()==bot_login and review.get('state')=='APPROVED' and review.get('commit_id')==sha:
+            return 'already-approved'
+    result=api('POST','/repos/'+REPO+'/pulls/'+str(number)+'/reviews',{
+        'event':'APPROVE',
+        'commit_id':sha,
+        'body':'Independent Auditor approval for this exact head SHA. Automated checks passed; no protected, sensitive, or credential-bearing changes were detected.'
+    },token=app_token)
+    if result.get('state')!='APPROVED' or result.get('commit_id')!=sha:
+        raise RuntimeError('GitHub did not confirm approval for the exact audited SHA')
+    return 'approved'
+
 def audit(number,sha):
-    pr,files,checks=snapshot(number,sha); paths=[x.get('filename','') for x in files]
-    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files]); state,labels=check_state(checks)
+    pr,files,checks=snapshot(number,sha)
+    paths=[x.get('filename','') for x in files]
+    findings=changed_path_findings(paths)
+    if any(not x.get('patch') for x in files):
+        findings.append('One or more changed-file patches are unavailable; complete review cannot be established.')
+    findings+=secret_findings([x.get('patch','') for x in files])
+    state,labels=check_state(checks)
     if state!='passed': findings.append('GitHub check state is '+state+'.')
-    result='needs-attention' if findings else 'automated-review-clear; human review still required'
-    report={'role':'auditor','repository':REPO,'pull_request':number,'head_sha':sha,'result':result,'checks_state':state,'changed_files':paths,'findings':findings,'checks':labels,'permissions':'read-only; report artifact only','approval_or_merge':False}
+    approval_status='not-approved'
+    if not findings:
+        app_slug=os.environ.get('AUDITOR_APP_SLUG','').strip()
+        findings+=approval_eligibility_findings(pr,app_slug)
+    if not findings:
+        # Re-fetch the entire PR snapshot immediately before review to close the
+        # race between audit and approval. The head SHA and file patches must match.
+        fresh_pr,fresh_files,fresh_checks=snapshot(number,sha)
+        if file_fingerprint(files)!=file_fingerprint(fresh_files):
+            findings.append('Changed-file snapshot changed during audit; refusing approval.')
+        if approval_eligibility_findings(fresh_pr,os.environ.get('AUDITOR_APP_SLUG','').strip()):
+            findings+=approval_eligibility_findings(fresh_pr,os.environ.get('AUDITOR_APP_SLUG','').strip())
+        fresh_state,fresh_labels=check_state(fresh_checks)
+        if fresh_state!='passed':
+            findings.append('GitHub check state changed before approval: '+fresh_state+'.')
+        if not findings:
+            from scripts.cloud_agent.role_contract import Action,Role,permits
+            if not permits(Role.AUDITOR,Action.APPROVE_PR):
+                raise RuntimeError('Role contract does not permit Auditor approval.')
+            app_token=os.environ.get('AUDITOR_APP_TOKEN','').strip()
+            if not app_token:
+                raise RuntimeError('Dedicated Auditor App token is unavailable.')
+            approval_status=submit_approval(number,sha,app_token)
+            labels=fresh_labels
+    result='needs-attention' if findings else ('approved' if approval_status in {'approved','already-approved'} else 'approval-not-confirmed')
+    report={'role':'auditor','repository':REPO,'pull_request':number,'head_sha':sha,'result':result,'approval_status':approval_status,'checks_state':state,'changed_files':paths,'findings':findings,'checks':labels,'permissions':'read-only audit plus pull-request approval only; no contents, settings, or merge permissions','approval_or_merge':approval_status in {'approved','already-approved'},'merge_authority':False}
     Path('role-review-report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     summary=os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
-        lines=['## Independent auditor report — PR #'+str(number),'Head SHA: '+sha,'Result: '+result,'','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
+        lines=['## Independent auditor report — PR #'+str(number),'Head SHA: '+sha,'Result: '+result,'Approval: '+approval_status,'','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
         lines+=['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
         Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))

@@ -38,7 +38,7 @@ ROLE_ACTIONS = {
     }),
     Role.AUDITOR: frozenset({
         Action.READ_REPOSITORY, Action.READ_WORKFLOW_LOGS,
-        Action.WRITE_REVIEW_REPORT,
+        Action.WRITE_REVIEW_REPORT, Action.APPROVE_PR,
     }),
     Role.EVIDENCE_REVIEW: frozenset({
         Action.READ_REPOSITORY, Action.READ_WORKFLOW_LOGS,

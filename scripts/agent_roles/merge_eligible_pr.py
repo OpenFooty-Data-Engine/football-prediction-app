@@ -1,12 +1,14 @@
 """SHA-bound eligible auto-merge gate; never approves or bypasses protection."""
 import json, os, re, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, unittest
 from pathlib import Path
+from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
 from scripts.cloud_agent.role_contract import Role, Action, HandoffManifest, permits
 from scripts.cloud_agent.access_policy import requires_owner_signoff
 API="https://api.github.com"
 REPO="OpenFooty-Data-Engine/football-prediction-app"
+AUDITOR_BOT_LOGIN="openfooty-independent-auditor[bot]"
 FINAL=re.compile(r"<!-- openfooty-evidence-final:([0-9a-f]{40}) -->")
 PACKET=re.compile(r"<!-- openfooty-evidence:([0-9a-f]{40}) -->")
 class GateError(RuntimeError): pass
@@ -72,6 +74,14 @@ def download_auditor_report(repo,run_id,number,sha):
         need(len(reports)==1,"Auditor report file missing or ambiguous")
         try: return json.loads(reports[0].read_text(encoding="utf-8"))
         except (OSError,json.JSONDecodeError) as exc: raise GateError("Auditor report unreadable: "+type(exc).__name__) from None
+
+def require_auditor_approval(repo,number,sha):
+    reviews=pages(f"/repos/{repo}/pulls/{number}/reviews")
+    approved=[r for r in reviews
+              if (r.get("user") or {}).get("login","").lower()==AUDITOR_BOT_LOGIN
+              and r.get("state")=="APPROVED" and r.get("commit_id")==sha]
+    need(len(approved)==1,"Exact-head Independent Auditor approval is missing or ambiguous")
+    return True
 
 def check_state(checks):
     required=[]
@@ -154,6 +164,13 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(GateError): validate_auditor_report(bad,REPO,752,self.SHA,("a.py","b.yml"))
         bad=dict(good); bad["head_sha"]="b"*40
         with self.assertRaises(GateError): validate_auditor_report(bad,REPO,752,self.SHA,("a.py","b.yml"))
+    def test_auditor_approval_must_match_exact_sha_and_app_identity(self):
+        with patch(__name__+'.pages',return_value=[{'user':{'login':AUDITOR_BOT_LOGIN},'state':'APPROVED','commit_id':self.SHA}]):
+            self.assertTrue(require_auditor_approval(REPO,752,self.SHA))
+        with patch(__name__+'.pages',return_value=[{'user':{'login':AUDITOR_BOT_LOGIN},'state':'APPROVED','commit_id':'b'*40}]):
+            with self.assertRaises(GateError): require_auditor_approval(REPO,752,self.SHA)
+        with patch(__name__+'.pages',return_value=[{'user':{'login':'other[bot]'},'state':'APPROVED','commit_id':self.SHA}]):
+            with self.assertRaises(GateError): require_auditor_approval(REPO,752,self.SHA)
     def test_checks_fail_closed(self):
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"success"}]),"passed")
         self.assertEqual(check_state([{"name":"Python","status":"queued"}]),"pending")
