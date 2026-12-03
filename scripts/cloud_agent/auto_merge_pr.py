@@ -29,6 +29,9 @@ def main():
     token=os.environ.get("GH_AGENT_TOKEN","").strip(); key=os.environ.get("TARGET_REPOSITORY","").strip()
     repo=REPOS.get(key); run_id=os.environ.get("GITHUB_RUN_ID",""); number=os.environ.get("PR_NUMBER","")
     mode=os.environ.get("ACCESS_MODE","test_only").strip(); raw=os.environ.get("AGENT_TARGET_FILES","")
+    if number=="0":
+        print("No-op proposal: publisher found no effective file changes; merge stage skipped.")
+        return
     if not token or not repo or not run_id.isdigit() or not number.isdigit(): raise SystemExit("Missing or invalid merge authorization metadata")
     if mode not in {"test_only","project"}: raise SystemExit("Unknown access mode")
     targets=parse_targets(raw,mode); url=f"{API}/repos/{repo}/pulls/{number}"; pr=request(token,"GET",url)
