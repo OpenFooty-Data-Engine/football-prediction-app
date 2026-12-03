@@ -1,7 +1,11 @@
 name: Agent Eligible Auto-Merge
 on:
-  issue_comment:
-    types: [created]
+  workflow_dispatch:
+    inputs:
+      head_sha:
+        description: Exact PR head SHA emitted by Evidence Review
+        required: true
+        type: string
 permissions:
   contents: read
   pull-requests: write
@@ -9,14 +13,10 @@ permissions:
   checks: read
   actions: read
 concurrency:
-  group: eligible-auto-merge-\${{ github.event.issue.number }}
+  group: eligible-auto-merge-\${{ inputs.head_sha }}
   cancel-in-progress: false
 jobs:
   verify-and-request-auto-merge:
-    if: >-
-      github.event.issue.pull_request != null &&
-      github.event.comment.user.login == 'github-actions[bot]' &&
-      contains(github.event.comment.body, '<!-- openfooty-evidence-final:')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -35,8 +35,5 @@ jobs:
         env:
           GITHUB_TOKEN: \${{ github.token }}
           GITHUB_REPOSITORY: \${{ github.repository }}
-          PR_NUMBER: \${{ github.event.issue.number }}
-          COMMENT_ID: \${{ github.event.comment.id }}
-          COMMENT_AUTHOR: \${{ github.event.comment.user.login }}
-          COMMENT_BODY: \${{ github.event.comment.body }}
+          HEAD_SHA: \${{ inputs.head_sha }}
         run: python scripts/agent_roles/merge_eligible_pr.py
