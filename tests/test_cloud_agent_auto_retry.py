@@ -58,6 +58,13 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
         self.assertIn("Path(__file__).resolve().parents[2]", auditor)
         self.assertIn("sys.path.insert(0, str(ROOT))", auditor)
 
+
+    def test_detects_explicit_workers_ai_quota_marker_before_retry(self):
+        self.assertIn("Detect Workers AI daily quota exhaustion before retry", self.source)
+        self.assertIn("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", self.source)
+        self.assertIn("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", self.source)
+        self.assertIn("steps.quota.outputs.exhausted != 'true'", self.source)
+
     def test_confirms_github_created_the_retry(self):
         self.assertIn("retryResult.status !== 201", self.source)
         self.assertIn("rerun-failed-jobs", self.source)
