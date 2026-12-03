@@ -74,16 +74,16 @@ def audit(number,sha):
         Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
-def resolve_audit_conclusion(sha,trigger_workflow,event_conclusion):
+def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
     if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
     data=api('GET','/repos/'+REPO+'/actions/runs?head_sha='+sha+'&per_page=100')
-    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request']
+    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request' and any(p.get('number')==number for p in x.get('pull_requests',[]))]
     if not runs: return 'missing'
     latest=max(runs,key=lambda x:(x.get('run_number') or 0,x.get('id') or 0))
     return latest.get('conclusion') or latest.get('status') or 'unknown'
 
 def evidence(number,sha,trigger_workflow,event_conclusion):
-    audit_conclusion=resolve_audit_conclusion(sha,trigger_workflow,event_conclusion)
+    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion)
     deadline=time.monotonic()+480
     while True:
         pr,files,checks=snapshot(number,sha)
