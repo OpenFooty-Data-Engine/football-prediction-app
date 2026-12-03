@@ -25,17 +25,18 @@ class RoleReviewTests(unittest.TestCase):
     def test_auditor_completion_uses_its_own_conclusion(self):
         self.assertEqual(resolve_audit_conclusion(739,'a'*40,'Agent Role - Independent Auditor','success'),'success')
 
-    def test_ci_completion_finds_auditor_without_pull_request_association(self):
+    def test_ci_completion_finds_auditor_from_exact_sha_check_run(self):
         sha='b'*40
-        response={'workflow_runs':[{'name':'Agent Role - Independent Auditor','event':'pull_request','head_sha':sha,'run_number':2,'conclusion':'success'}]}
+        response={'check_runs':[{'name':'Read-only PR audit','status':'completed','conclusion':'success','id':22}]}
         with patch('scripts.agent_roles.pr_review.api',return_value=response) as request:
-            self.assertEqual(resolve_audit_conclusion(739,sha,'Python tests','success'),'success')
-        self.assertIn(sha,request.call_args.args[1])
+            self.assertEqual(resolve_audit_conclusion(740,sha,'Python tests','success'),'success')
+        self.assertIn('/commits/'+sha+'/check-runs',request.call_args.args[1])
 
-    def test_ci_completion_does_not_reuse_auditor_from_another_sha(self):
-        response={'workflow_runs':[{'name':'Agent Role - Independent Auditor','event':'pull_request','head_sha':'d'*40,'run_number':3,'conclusion':'success'}]}
+    def test_ci_completion_does_not_accept_missing_auditor_check(self):
+        sha='c'*40
+        response={'check_runs':[{'name':'Python 3.11 checks','status':'completed','conclusion':'success','id':23}]}
         with patch('scripts.agent_roles.pr_review.api',return_value=response):
-            self.assertEqual(resolve_audit_conclusion(739,'c'*40,'Python tests','success'),'missing')
+            self.assertEqual(resolve_audit_conclusion(740,sha,'Python tests','success'),'missing')
 
     def test_resolve_pr_number_uses_exact_head_sha_and_base_repository(self):
         sha='e'*40
