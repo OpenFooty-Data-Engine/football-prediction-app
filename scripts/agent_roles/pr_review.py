@@ -1,5 +1,11 @@
 import json, os, re, sys, time, urllib.error, urllib.request
 from pathlib import Path
+
+# Running this file directly sets sys.path[0] to scripts/agent_roles.
+# Add the repository root so scripts.cloud_agent imports resolve in Actions.
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 API='https://api.github.com'
 REPO='OpenFooty-Data-Engine/football-prediction-app'
 OWNER='jacksonader003-ship-it'
