@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
 from scripts.cloud_agent.role_contract import Role, Action, HandoffManifest, permits
+from scripts.cloud_agent.access_policy import requires_owner_signoff
 API="https://api.github.com"
 REPO="OpenFooty-Data-Engine/football-prediction-app"
 FINAL=re.compile(r"<!-- openfooty-evidence-final:([0-9a-f]{40}) -->")
@@ -103,6 +104,7 @@ def main():
     paths=tuple(x.get("filename","") for x in files)
     need(bool(paths) and all(paths),"Live changed-file list missing")
     manifest=HandoffManifest.create(repo,number,sha,paths)
+    need(not requires_owner_signoff(paths),"Control-plane/workflow changes require explicit owner sign-off")
     comments=pages(f"/repos/{repo}/issues/{number}/comments")
     final=[c for c in comments if FINAL.findall(c.get("body") or "")==[sha]]
     packet=[c for c in comments if PACKET.findall(c.get("body") or "")==[sha]]
@@ -161,6 +163,9 @@ class GateTests(unittest.TestCase):
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"failure"}]),"failed")
         self.assertEqual(check_state([{"name":"Proof","status":"completed","conclusion":"skipped"}]),"unknown")
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"success"},{"name":"Proof","status":"completed","conclusion":"skipped"}]),"passed")
+    def test_owner_signoff_paths_never_auto_merge(self):
+        self.assertTrue(requires_owner_signoff([".github/workflows/agent-evidence-review.yml"]))
+        self.assertFalse(requires_owner_signoff(["scripts/agent_roles/merge_eligible_pr.py"]))
     def test_trusted_policy_only(self):
         self.assertTrue(permits(Role.ENGINEERING,Action.MERGE_ELIGIBLE_PR))
         self.assertFalse(permits(Role.AUDITOR,Action.MERGE_ELIGIBLE_PR))
