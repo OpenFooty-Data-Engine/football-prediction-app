@@ -38,9 +38,10 @@ permissions:
   contents: read
   pull-requests: read
 concurrency:
-  # Poll ticks get their own group so they never replace a pending dispatch or
-  # comment run; the atomic claim reaction keeps the two groups from double-executing.
-  group: cloud-ai-agent-pr-only${{ github.event_name == 'schedule' && '-poll' || '' }}
+  # Each owner command gets an isolated execution slot so app and engine work can
+  # proceed concurrently. Duplicate deliveries share the comment ID and are
+  # protected by the atomic claim reaction. Scheduled polling remains serialized.
+  group: cloud-ai-agent-pr-only-${{ github.event_name == 'schedule' && 'poll' || github.event.comment.id || github.run_id }}
   cancel-in-progress: false
 jobs:
   resolve-request:
