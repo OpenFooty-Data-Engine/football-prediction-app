@@ -38,7 +38,7 @@ def get_runs(token,repo,sha,number):
         if run.get("status")=="completed" and run.get("conclusion")!="success": raise RuntimeError("A PR workflow failed or was cancelled")
     return all(r.get("status")=="completed" and r.get("conclusion")=="success" for r in runs)
 def is_manual_agent_pr(pr):
-    return str(pr.get('head', {}).get('ref', '')).startswith('agent/') and OWNER_SIGNOFF_MARKER in pr.get('body', '')
+    return str(pr.get('head', {}).get('ref', '')).startswith(('agent/','monitor/')) and OWNER_SIGNOFF_MARKER in pr.get('body', '')
 
 def is_bootstrap_pr(pr, paths):
     return (pr.get('head', {}).get('ref') == 'agent/role-control-plane-bootstrap'
