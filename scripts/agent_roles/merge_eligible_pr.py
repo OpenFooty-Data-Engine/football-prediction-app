@@ -1,5 +1,5 @@
 """SHA-bound eligible auto-merge gate; never approves or bypasses protection."""
-import json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request, unittest
+import io, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request, unittest, zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
@@ -39,6 +39,42 @@ def parse_packet(body,number,sha):
     files=tuple(re.findall(r"(?m)^- (.+?)\s*$",m.group(1)))
     need(bool(files) and len(files)==len(set(files)),"Changed-file evidence empty/duplicated")
     return files
+def validate_auditor_report(report,repo,number,sha,paths):
+    need(isinstance(report,dict),"Auditor report missing or malformed")
+    need(report.get("role")=="auditor" and report.get("repository")==repo,"Auditor report identity mismatch")
+    need(report.get("pull_request")==number and report.get("head_sha")==sha,"Auditor report is stale or for another PR")
+    need(tuple(report.get("changed_files") or ())==tuple(paths),"Auditor report changed-file snapshot mismatch")
+    findings=report.get("findings")
+    need(isinstance(findings,list),"Auditor findings missing")
+    # The auditor can start before the parallel Python check finishes. Its only
+    # permissible transient finding is that exact pending-check observation;
+    # current live checks are independently required to pass below.
+    need(findings in ([],["GitHub check state is pending."]),
+         "Independent auditor reported policy findings")
+    need(report.get("checks_state") in {"passed","pending"},
+         "Independent auditor did not produce a valid check assessment")
+    return True
+
+def download_auditor_report(repo,run_id,number,sha):
+    artifacts=api("GET",f"/repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100")
+    items=artifacts.get("artifacts") if isinstance(artifacts,dict) else None
+    need(isinstance(items,list),"Auditor artifacts response malformed")
+    name=f"auditor-report-{number}-{sha}"
+    matches=[a for a in items if a.get("name")==name and not a.get("expired")]
+    need(len(matches)==1,"Exact-SHA auditor report artifact missing or ambiguous")
+    url=matches[0].get("archive_download_url")
+    need(bool(url),"Auditor report artifact has no download URL")
+    token=os.environ["GITHUB_TOKEN"]
+    req=urllib.request.Request(url,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(req,timeout=30) as response: raw=response.read()
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            names=[n for n in archive.namelist() if n.endswith("role-review-report.json")]
+            need(len(names)==1,"Auditor artifact report file missing or ambiguous")
+            return json.loads(archive.read(names[0]).decode())
+    except GateError: raise
+    except Exception as exc: raise GateError("Unable to inspect auditor artifact: "+type(exc).__name__) from None
+
 def check_state(checks):
     required=[]
     for c in checks:
@@ -73,7 +109,11 @@ def main():
     need(len(final)==1 and len(packet)==1,"Final Evidence Review marker or packet missing/ambiguous")
     need((final[0].get("user") or {}).get("login")=="github-actions[bot]","Final marker author is untrusted")
     need((packet[0].get("user") or {}).get("login")=="github-actions[bot]","Evidence packet author is untrusted")
-    need(parse_packet(packet[0].get("body") or "",number,sha)==manifest.changed_files,"Packet files differ from live PR files")
+    packet_body=packet[0].get("body") or ""
+    need(parse_packet(packet_body,number,sha)==manifest.changed_files,"Packet files differ from live PR files")
+    findings_section=re.search(r"(?ms)^Findings\\s*\\n(.*?)(?=^This role prepares evidence only\\.)",packet_body)
+    need(findings_section is not None and findings_section.group(1).strip()=="- No automated policy findings.",
+         "Evidence Review packet contains findings or malformed findings section")
     need(manifest.matches_snapshot((pr.get("head") or {}).get("sha"),paths),"Handoff manifest snapshot mismatch")
     run_path=f"/repos/{repo}/actions/workflows/agent-independent-auditor.yml/runs"
     run_data=api("GET",run_path+"?"+urllib.parse.urlencode({"head_sha":sha,"event":"pull_request","per_page":100}))
@@ -83,6 +123,8 @@ def main():
           and r.get("status")=="completed" and r.get("conclusion")=="success"
           and (r.get("head_repository") or {}).get("full_name")==repo]
     need(len(good)==1,"Expected exactly one successful same-SHA Auditor pull_request run")
+    audit_report=download_auditor_report(repo,good[0]["id"],number,sha)
+    validate_auditor_report(audit_report,repo,number,sha,paths)
     data=api("GET",f"/repos/{repo}/commits/{sha}/check-runs?per_page=100")
     checks=data.get("check_runs") if isinstance(data,dict) else None
     need(isinstance(checks,list) and data.get("total_count",len(checks))<=100,"Incomplete check-run evidence")
@@ -105,6 +147,14 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(GateError): parse_packet(self.BODY.replace("READY FOR HUMAN REVIEW ONLY","NOT READY"),752,self.SHA)
     def test_wrong_identity(self):
         with self.assertRaises(GateError): parse_packet(self.BODY,753,self.SHA)
+    def test_auditor_report_identity_and_findings(self):
+        good={"role":"auditor","repository":REPO,"pull_request":752,"head_sha":self.SHA,
+              "changed_files":["a.py","b.yml"],"findings":["GitHub check state is pending."],"checks_state":"pending"}
+        self.assertTrue(validate_auditor_report(good,REPO,752,self.SHA,("a.py","b.yml")))
+        bad=dict(good); bad["findings"]=["Possible hard-coded credential pattern"]
+        with self.assertRaises(GateError): validate_auditor_report(bad,REPO,752,self.SHA,("a.py","b.yml"))
+        bad=dict(good); bad["head_sha"]="b"*40
+        with self.assertRaises(GateError): validate_auditor_report(bad,REPO,752,self.SHA,("a.py","b.yml"))
     def test_checks_fail_closed(self):
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"success"}]),"passed")
         self.assertEqual(check_state([{"name":"Python","status":"queued"}]),"pending")
