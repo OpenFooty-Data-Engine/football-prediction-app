@@ -65,7 +65,17 @@ class PatchAgentFallbackTests(unittest.TestCase):
                 patch_agent._request_model("account", "token", patch_agent.MODEL, {})
 
 
-    def test_undocumented_4006_without_quota_message_pauses_for_diagnosis(self):
+    def test_4006_explicit_capacity_message_is_retryable(self):
+        body = json.dumps({
+            "success": False,
+            "errors": [{"code": 4006, "message": "AiError: Service temporarily at capacity."}],
+        }).encode()
+        error = urllib.error.HTTPError("https://example.invalid", 429, "Too Many Requests", {}, BytesIO(body))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(patch_agent.InferenceUnavailable, "temporarily at capacity"):
+                patch_agent._request_model("account", "token", patch_agent.MODEL, {})
+
+    def test_undocumented_4006_without_quota_or_capacity_message_pauses(self):
         body = json.dumps({
             "success": False,
             "errors": [{"code": 4006, "message": "Unclassified provider failure."}],
