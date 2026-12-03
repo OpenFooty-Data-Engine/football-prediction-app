@@ -10,7 +10,7 @@ class SignoffEligibilityTests(unittest.TestCase):
         self.assertFalse(is_manual_agent_pr({'head':{'ref':'agent/review-workflows'},'body':'no marker'}))
 
     def test_bootstrap_allowlist_is_exact(self):
-        pr={'head':{'ref':'agent/role-control-plane-bootstrap'},'title':'feat: activate isolated auditor and evidence workflows','body':'One-time signoff gate bootstrap.'}
+        pr={'number':739,'head':{'ref':'agent/role-control-plane-bootstrap'},'title':'feat: activate isolated auditor and evidence workflows','body':'One-time signoff gate bootstrap.'}
         self.assertTrue(is_bootstrap_pr(pr, list(BOOTSTRAP_PATHS)))
         self.assertFalse(is_bootstrap_pr(pr, list(BOOTSTRAP_PATHS)+['unexpected.py']))
 
