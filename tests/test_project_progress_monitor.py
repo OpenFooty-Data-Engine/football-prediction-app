@@ -22,10 +22,16 @@ class ProjectProgressMonitorTests(unittest.TestCase):
         ]
         self.assertEqual(latest_monitor_fingerprint(comments), "2222222222222222")
 
-    def test_report_does_not_claim_three_roles_are_operational(self):
-        report = render_report([{"repo": APP_REPO, "runs": [], "prs": []}], "a" * 16)
-        self.assertIn("not yet proven as a separately dispatchable", report)
-        self.assertIn("cannot approve, sign off, or merge", report)
+    def test_report_uses_observed_workflow_status_and_does_not_infer_missing_roles(self):
+        snapshot = {"repo": APP_REPO, "runs": [
+            {"name": "Cloud AI Agent - bounded PR proposal", "status": "completed", "conclusion": "success", "url": "https://example.test/engineering"},
+            {"name": "Agent Role - Independent Auditor", "status": "in_progress", "conclusion": None, "url": "https://example.test/auditor"},
+        ], "prs": []}
+        report = render_report([snapshot], "a" * 16)
+        self.assertIn("completed / success", report)
+        self.assertIn("in_progress", report)
+        self.assertIn("not observed yet", report)
+        self.assertIn("cannot approve or merge", report)
 
 
 if __name__ == "__main__":
