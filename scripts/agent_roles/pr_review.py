@@ -1,4 +1,4 @@
-import json, os, re, sys, urllib.error, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.request
 from pathlib import Path
 API='https://api.github.com'
 REPO='OpenFooty-Data-Engine/football-prediction-app'
@@ -21,7 +21,9 @@ def secret_findings(patches):
 def check_state(checks):
     labels=[]; pending=[]; failed=[]
     for item in checks:
-        name=str(item.get('name') or 'unnamed check'); status=item.get('status'); conclusion=item.get('conclusion')
+        name=str(item.get('name') or 'unnamed check')
+        if name.startswith('Agent Role -'): continue
+        status=item.get('status'); conclusion=item.get('conclusion')
         labels.append(name+': '+str(conclusion or status or 'unknown'))
         if status!='completed': pending.append(name)
         elif conclusion!='success': failed.append(name)
