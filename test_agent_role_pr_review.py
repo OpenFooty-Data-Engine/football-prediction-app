@@ -16,7 +16,7 @@ class RoleReviewTests(unittest.TestCase):
         self.assertEqual(check_state([{'name':'test','status':'in_progress'}])[0],'pending')
         self.assertEqual(check_state([{'name':'test','status':'completed','conclusion':'failure'}])[0],'failed')
         self.assertEqual(check_state([])[0],'unknown')
-
-if __name__=='__main__': unittest.main()
     def test_role_workflow_checks_do_not_block_project_status(self):
         self.assertEqual(check_state([{'name':'Read-only PR audit','status':'in_progress'}])[0],'unknown')
+
+if __name__=='__main__': unittest.main()
