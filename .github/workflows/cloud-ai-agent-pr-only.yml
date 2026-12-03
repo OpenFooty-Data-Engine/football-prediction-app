@@ -46,7 +46,7 @@ jobs:
   resolve-request:
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'jacksonader003-ship-it' && (startsWith(github.event.comment.body, '/cloud-agent run ') || startsWith(github.event.comment.body, '/cloud-agent project '))) }}
     name: Resolve and authorize one owner command
