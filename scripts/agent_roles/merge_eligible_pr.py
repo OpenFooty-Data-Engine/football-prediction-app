@@ -111,7 +111,7 @@ def main():
     need((packet[0].get("user") or {}).get("login")=="github-actions[bot]","Evidence packet author is untrusted")
     packet_body=packet[0].get("body") or ""
     need(parse_packet(packet_body,number,sha)==manifest.changed_files,"Packet files differ from live PR files")
-    findings_section=re.search(r"(?ms)^Findings\\s*\\n(.*?)(?=^This role prepares evidence only\\.)",packet_body)
+    findings_section=re.search(r"(?ms)^Findings\s*\n(.*?)(?=^This role prepares evidence only\.)",packet_body)
     need(findings_section is not None and findings_section.group(1).strip()=="- No automated policy findings.",
          "Evidence Review packet contains findings or malformed findings section")
     need(manifest.matches_snapshot((pr.get("head") or {}).get("sha"),paths),"Handoff manifest snapshot mismatch")
