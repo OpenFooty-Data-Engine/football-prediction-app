@@ -1,0 +1,28 @@
+name: OpenFooty project progress monitor
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  issues: write
+concurrency:
+  group: openfooty-project-progress-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    name: Read-only two-repository progress check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out monitor
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect progress and notify only on material changes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
+        run: python scripts/project_progress_monitor.py
