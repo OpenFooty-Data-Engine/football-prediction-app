@@ -8,6 +8,7 @@ permissions:
   actions: read
   pull-requests: read
   issues: write
+  pull-requests: write
 concurrency:
   group: openfooty-project-progress-monitor
   cancel-in-progress: false
