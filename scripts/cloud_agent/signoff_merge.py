@@ -10,6 +10,7 @@ CONTROL_REPO="OpenFooty-Data-Engine/football-prediction-app"
 TARGET_REPOS={"app":CONTROL_REPO,"engine":"OpenFooty-Data-Engine/OpenFooty-Data-Engine"}
 BOOTSTRAP_PATHS={".github/workflows/agent-independent-auditor.yml",".github/workflows/agent-evidence-review.yml","scripts/cloud_agent/signoff_merge.py","scripts/agent_roles/pr_review.py","test_cloud_agent_signoff_gate.py","test_agent_role_pr_review.py"}
 OWNER_SIGNOFF_MARKER="Owner sign-off eligibility: exact-SHA owner command."
+BOOTSTRAP_PR_NUMBER=739
 def request(token,method,url,body=None):
     data=None if body is None else json.dumps(body).encode()
     req=urllib.request.Request(url,data=data,method=method,headers={"Authorization":f"Bearer {token}","Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"OpenFooty-Owner-Signoff"})
@@ -41,7 +42,8 @@ def is_manual_agent_pr(pr):
     return str(pr.get('head', {}).get('ref', '')).startswith(('agent/','monitor/')) and OWNER_SIGNOFF_MARKER in pr.get('body', '')
 
 def is_bootstrap_pr(pr, paths):
-    return (pr.get('head', {}).get('ref') == 'agent/role-control-plane-bootstrap'
+    return (pr.get('number') == BOOTSTRAP_PR_NUMBER
+        and pr.get('head', {}).get('ref') == 'agent/role-control-plane-bootstrap'
         and pr.get('title') == 'feat: activate isolated auditor and evidence workflows'
         and 'One-time signoff gate bootstrap.' in pr.get('body', '')
         and set(paths) == BOOTSTRAP_PATHS)
