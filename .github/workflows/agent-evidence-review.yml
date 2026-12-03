@@ -39,7 +39,7 @@ jobs:
           TRIGGER_WORKFLOW: \${{ github.event.workflow_run.name }}
           AUDIT_CONCLUSION: \${{ github.event.workflow_run.conclusion }}
         run: python scripts/agent_roles/pr_review.py
-      - name: Dispatch independent auto-merge eligibility gate
+      - name: Publish final SHA marker and dispatch auto-merge gate
         if: success()
         uses: actions/github-script@v7
         env:
@@ -52,9 +52,54 @@ jobs:
               core.setFailed("Evidence Review did not supply a full head SHA.");
               return;
             }
+            const { owner, repo } = context.repo;
+            const associated = await github.request(
+              "GET /repos/{owner}/{repo}/commits/{ref}/pulls",
+              { owner, repo, ref: sha, headers: { accept: "application/vnd.github+json" } }
+            );
+            const matches = associated.data.filter(pr =>
+              pr.state === "open" &&
+              pr.head?.sha === sha &&
+              pr.base?.repo?.full_name === owner + "/" + repo &&
+              pr.head?.repo?.full_name === owner + "/" + repo
+            );
+            if (matches.length !== 1) {
+              core.setFailed("Expected exactly one open same-repository PR for this SHA.");
+              return;
+            }
+            const pr = matches[0];
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: pr.number, per_page: 100
+            });
+            const packetMarker = "<!-- openfooty-evidence:" + sha + " -->";
+            const finalMarker = "<!-- openfooty-evidence-final:" + sha + " -->";
+            const packets = comments.filter(c => (c.body || "").includes(packetMarker));
+            if (packets.length !== 1 ||
+                !(packets[0].body || "").includes("Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization") ||
+                !(packets[0].body || "").includes("PR: #" + pr.number) ||
+                !(packets[0].body || "").includes("Exact head SHA: " + sha)) {
+              core.setFailed("The unique SHA-bound READY packet is missing or invalid.");
+              return;
+            }
+            const finals = comments.filter(c => (c.body || "").includes(finalMarker));
+            if (finals.length > 1) {
+              core.setFailed("Duplicate final SHA markers make the handoff ambiguous.");
+              return;
+            }
+            if (finals.length === 0) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: pr.number,
+                body: [
+                  finalMarker,
+                  "## Evidence Review completed",
+                  "PR: #" + pr.number,
+                  "Head SHA: " + sha,
+                  "READY FOR HUMAN REVIEW ONLY — this is not approval or merge authorization."
+                ].join("\n")
+              });
+            }
             await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
+              owner, repo,
               workflow_id: "agent-eligible-auto-merge.yml",
               ref: "main",
               inputs: { head_sha: sha }
