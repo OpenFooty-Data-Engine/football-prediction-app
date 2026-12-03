@@ -1,4 +1,4 @@
-"""Publish exact validated agent changes as a pull requests, safely and idempotently."""
+"""Publish exact validated agent changes as a pull request, safely and idempotently."""
 import base64,json,os,re,sys,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
