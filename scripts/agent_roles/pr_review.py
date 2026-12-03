@@ -95,10 +95,13 @@ def audit(number,sha):
 
 def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
     if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
-    data=api('GET','/repos/'+REPO+'/actions/runs?head_sha='+sha+'&per_page=100')
-    runs=[x for x in data.get('workflow_runs',[]) if x.get('name')=='Agent Role - Independent Auditor' and x.get('event')=='pull_request' and x.get('head_sha')==sha]
-    if not runs: return 'missing'
-    latest=max(runs,key=lambda x:(x.get('run_number') or 0,x.get('id') or 0))
+    # The evidence workflow is triggered by workflow_run, where Actions API
+    # access can be restricted. The exact-SHA check-runs endpoint is already
+    # available to the read-only auditor and identifies its check directly.
+    data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100')
+    checks=[x for x in data.get('check_runs',[]) if x.get('name')=='Read-only PR audit']
+    if not checks: return 'missing'
+    latest=max(checks,key=lambda x:(x.get('completed_at') or x.get('started_at') or '',x.get('id') or 0))
     return latest.get('conclusion') or latest.get('status') or 'unknown'
 
 def evidence(number,sha,trigger_workflow,event_conclusion):
