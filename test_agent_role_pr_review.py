@@ -11,6 +11,9 @@ class RoleReviewTests(unittest.TestCase):
         self.assertEqual(len(findings),2)
     def test_sensitive_paths_are_flagged(self):
         self.assertEqual(len(changed_path_findings(['data/catalog.csv','scripts/provider/collector.py'])),2)
+    def test_auditor_control_plane_cannot_self_approve(self):
+        findings=changed_path_findings(['scripts/agent_roles/pr_review.py','.github/workflows/agent-independent-auditor.yml'])
+        self.assertEqual(len(findings),2)
     def test_ordinary_test_path_is_not_flagged(self):
         self.assertEqual(changed_path_findings(['tests/test_app.py']),[])
     def test_credential_patterns_are_detected(self):
