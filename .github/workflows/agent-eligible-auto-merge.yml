@@ -13,7 +13,7 @@ permissions:
   checks: read
   actions: read
 concurrency:
-  group: eligible-auto-merge-\${{ inputs.head_sha }}
+  group: eligible-auto-merge-${{ inputs.head_sha }}
   cancel-in-progress: false
 jobs:
   verify-and-request-auto-merge:
@@ -33,7 +33,7 @@ jobs:
         run: python scripts/agent_roles/merge_eligible_pr.py --self-test
       - name: Verify evidence and request protected auto-merge
         env:
-          GITHUB_TOKEN: \${{ github.token }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          HEAD_SHA: \${{ inputs.head_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ inputs.head_sha }}
         run: python scripts/agent_roles/merge_eligible_pr.py
