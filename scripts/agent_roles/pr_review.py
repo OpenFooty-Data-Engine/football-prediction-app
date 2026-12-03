@@ -111,12 +111,12 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
             api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
             print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
         if ready and not has_final:
-            final_body='\\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
+            final_body='\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
             api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':final_body})
             print('Posted final owner notification for PR #'+str(number)+' SHA '+sha)
     else:
         if ready: body.insert(1,final_marker)
-        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\\n'.join(body)})
+        api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':'\n'.join(body)})
         print('Posted evidence packet for PR #'+str(number)+' SHA '+sha)
 
 def main():
