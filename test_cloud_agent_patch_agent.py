@@ -38,6 +38,17 @@ class PatchAgentFallbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED"):
                 patch_agent._request_model("account", "token", patch_agent.MODEL, {})
 
+
+    def test_undocumented_4006_without_quota_message_pauses_for_diagnosis(self):
+        body = json.dumps({
+            "success": False,
+            "errors": [{"code": 4006, "message": "Unclassified provider failure."}],
+        }).encode()
+        error = urllib.error.HTTPError("https://example.invalid", 429, "Too Many Requests", {}, BytesIO(body))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED"):
+                patch_agent._request_model("account", "token", patch_agent.MODEL, {})
+
     def test_capacity_3040_remains_retryable(self):
         body = json.dumps({
             "success": False,
