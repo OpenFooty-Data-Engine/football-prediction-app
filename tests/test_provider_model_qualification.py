@@ -6,23 +6,26 @@ from scripts import provider_model_qualification as qualification
 
 
 class ProviderModelQualificationTests(TestCase):
-    def test_candidate_list_prioritizes_configured_then_preferred_and_caps_at_three(self):
+    def test_candidate_list_prioritizes_configured_then_preferred_and_caps_at_five(self):
         values = ["meta/llama-3.1-8b-instruct", "nvidia/nemotron-3.5-bolt-e4b",
-                  "meta/llama-3.1-70b-instruct", "extra/model"]
+                  "meta/llama-3.1-70b-instruct", "bigcode/starcoder2-15b",
+                  "deepseek-ai/deepseek-v4-flash", "extra/model"]
         selected = qualification._unique_limited(values, "custom/model")
-        self.assertEqual(selected, ["custom/model", values[0], values[1]])
+        self.assertEqual(selected, ["custom/model", values[0], values[1], values[2], values[3]])
 
     def test_nvidia_discovery_filters_non_chat_catalogue_entries(self):
         with patch.object(qualification.patch_agent, "_get_provider_json", return_value={
             "data": [
                 {"id": "nvidia/nemotron-3.5-bolt-e4b"},
                 {"id": "text-embedding-3-large"},
+                {"id": "fastino/gliner2-pii"},
                 {"id": "meta/llama-3.1-8b-instruct"},
             ]
         }):
             selected = qualification.discover_candidates("NVIDIA", "secret")
         self.assertEqual(selected[0], "nvidia/nemotron-3.5-bolt-e4b")
         self.assertNotIn("text-embedding-3-large", selected)
+        self.assertNotIn("fastino/gliner2-pii", selected)
 
     def test_gemini_discovery_requires_generate_content_capability(self):
         with patch.object(qualification.patch_agent, "_get_provider_json", return_value={
@@ -51,6 +54,14 @@ class ProviderModelQualificationTests(TestCase):
             "preferred capability order among exact patch-schema passes; latency is diagnostic",
         )
         self.assertEqual([x["status"] for x in result["candidates"]], ["PASS", "FAIL", "PASS"])
+
+
+    def test_patch_qualification_prompt_uses_exact_repository_and_probe_content(self):
+        self.assertIn(
+            f'repo="{qualification.patch_agent.REPO_NAMES["app"]}"',
+            qualification.PROMPT,
+        )
+        self.assertIn('content="qualification-probe"', qualification.PROMPT)
 
     def test_exact_benchmark_output_is_required(self):
         with (
