@@ -20,6 +20,11 @@ def assess(payloads: dict[str, Any], reports: dict[str, dict], workstreams: dict
     comp_rows = comp.get("competitions") or comp.get("rows") or []
     if not isinstance(comp_rows, list) or not comp_rows:
         blockers.append("competition_season_evidence_rows_missing")
+    summary = comp.get("summary") if isinstance(comp.get("summary"), dict) else {}
+    if comp_rows and summary.get("prediction_ready", 0) == 0:
+        blockers.append("no_competition_season_currently_prediction_ready")
+    if any(isinstance(row, dict) and row.get("readiness", {}).get("prediction_ready") is False for row in comp_rows):
+        blockers.append("one_or_more_competition_seasons_not_prediction_ready")
     layer2 = payloads.get("layer2_history_parity") or {}
     if layer2.get("selection_errors"):
         blockers.append("layer2_parity_selection_errors")
@@ -28,8 +33,13 @@ def assess(payloads: dict[str, Any], reports: dict[str, dict], workstreams: dict
         blockers.append("layer2_team_history_evidence_missing")
     elif any(not isinstance(row, dict) or row.get("canonical_history_count", 0) < 5 for row in teams):
         blockers.append("layer2_minimum_five_match_history_not_met")
-    if isinstance(teams, list) and any(isinstance(row, dict) and row.get("canonical_history_diagnostics", {}).get("history_integrity_status") not in (None, "ok") for row in teams):
-        blockers.append("layer2_history_integrity_failure")
+    if isinstance(teams, list):
+        if any(isinstance(row, dict) and row.get("canonical_history_diagnostics", {}).get("history_integrity_status") not in (None, "ok") for row in teams):
+            blockers.append("layer2_history_integrity_failure")
+        if any(isinstance(row, dict) and (row.get("statistics_conflict_count", 0) or row.get("statistics_invalid_value_count", 0) or row.get("opponent_statistics_conflict_count", 0)) for row in teams):
+            blockers.append("layer2_statistics_or_opponent_evidence_conflicts")
+        if any(isinstance(row, dict) and row.get("statistics_complete") is False for row in teams):
+            blockers.append("layer2_core_statistics_incomplete")
     identity = payloads.get("provider_identity_parity") or {}
     providers = identity.get("providers") or []
     if not providers:
