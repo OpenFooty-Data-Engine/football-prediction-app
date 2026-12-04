@@ -51,7 +51,7 @@ def resolve_pr(sha):
     if len(matches)>1: raise ReviewError("Ambiguous exact-SHA PR association")
     if not matches:
         closed=[p for p in same_repo if p.get("state")=="closed"]
-        if len(closed)==1: return None
+        if len(closed)==1 and len(same_repo)==1: return None
         raise ReviewError("No exact-SHA PR association")
     return matches[0] if matches[0].get("state")=="open" else None
 
