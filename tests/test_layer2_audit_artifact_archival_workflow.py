@@ -18,7 +18,7 @@ class TestLayer2AuditArtifactArchivalWorkflow(unittest.TestCase):
     def test_report_is_validated_and_preserved_as_a_required_artifact(self):
         self.assertIn("python layer2_real_history_parity_audit.py", self.workflow)
         self.assertIn(
-            "python -m json.tool reports/layer2_real_history_parity/latest.json",
+            'python -m json.tool "$report"',
             self.workflow,
         )
         self.assertIn("actions/upload-artifact@v4", self.workflow)
