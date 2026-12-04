@@ -64,6 +64,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh pr list --state open --limit 100 --json number,title,files > active-prs.json
+          gh run list --status in_progress --limit 100 --json databaseId,name,workflowName,headBranch > active-runs.json
       - name: Run deterministic offline acceptance tests
         run: python -m unittest discover -s tests -p 'test_prediction_readiness_agent.py' -v
       - name: Assess evidence without collection or prediction side effects
@@ -71,7 +72,7 @@ jobs:
           FIXTURE_EVIDENCE_PATH: ${{ inputs.fixture_evidence_path || '' }}
           MAX_AGE_HOURS: ${{ inputs.max_age_hours || '72' }}
         run: |
-          args=(--max-age-hours "$MAX_AGE_HOURS" --active-prs active-prs.json)
+          args=(--max-age-hours "$MAX_AGE_HOURS" --active-prs active-prs.json --active-runs active-runs.json)
           if [ -n "$FIXTURE_EVIDENCE_PATH" ]; then args+=(--fixture-evidence "$FIXTURE_EVIDENCE_PATH"); fi
           python -m scripts.prediction_readiness_agent.runner "${args[@]}"
       - name: Upload timestamped report and durable checkpoint
