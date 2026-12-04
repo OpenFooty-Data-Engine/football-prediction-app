@@ -136,10 +136,10 @@ class PatchAgentFallbackTests(unittest.TestCase):
         )
 
     def test_incomplete_primary_target_set_moves_to_fallback_model(self):
-        incomplete = valid_patch_envelope("partial", targets=())
-        complete = valid_patch_envelope("complete", targets=("app.py",))
+        incomplete = valid_patch_envelope("partial", targets=("app.py",))
+        complete = valid_patch_envelope("complete", targets=("app.py", "engine.py"))
         with patch.object(patch_agent,'_request_model',side_effect=[incomplete,complete]) as request:
-            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+            result=patch_agent.call_model('account','token','task','app','project',['app.py', 'engine.py'],[])
         self.assertEqual(result['summary'],'complete')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
