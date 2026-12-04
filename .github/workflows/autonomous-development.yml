@@ -252,7 +252,8 @@ jobs:
       actions: read
       issues: write
     steps:
-      - name: Detect quota errors and publish a timestamped report
+      - name: Detect quota errors and prepare a timestamped report
+        id: classify
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -333,15 +334,29 @@ jobs:
               f"{detail}\n\n"
               f"**Workflow:** {os.environ['RUN_URL']}"
           )
-          url = f"https://api.github.com/repos/{os.environ['REPOSITORY']}/issues/54/comments"
-          request = Request(url, data=json.dumps({"body": body}).encode(), headers={
-              "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-              "X-GitHub-Api-Version": "2022-11-28",
-              "Content-Type": "application/json",
-          }, method="POST")
-          with urlopen(request, timeout=20) as response:
-              print(f"Published {status} report (HTTP {response.status}).")
+          delimiter = "AUTONOMOUS_REPORT_BODY"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"report_body<<{delimiter}\n{body}\n{delimiter}\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               summary.write(f"## {status}\n\n{detail}\n\n[Workflow run]({os.environ['RUN_URL']})\n")
           PY
+
+      - name: Publish quota report to the controller issue
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          REPORT_BODY: ${{ steps.classify.outputs.report_body }}
+        with:
+          script: |
+            const body = process.env.REPORT_BODY;
+            if (!body) {
+              core.setFailed("The quota report body was not produced; see the job summary.");
+              return;
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: 54,
+              body
+            });
+            core.info("Published quota report to controller issue #54.");
