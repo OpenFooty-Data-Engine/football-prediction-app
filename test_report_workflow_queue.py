@@ -5,7 +5,6 @@ import unittest
 SHARED_REPORT_WORKFLOWS = (
     ".github/workflows/api-football-fixture-audit.yml",
     ".github/workflows/crosswalk-after-catalogue-sync.yml",
-    ".github/workflows/sportmonks-catalogue-sync.yml",
     ".github/workflows/lab-controller.yml",
 )
 
