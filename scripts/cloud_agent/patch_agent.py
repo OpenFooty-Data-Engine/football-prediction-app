@@ -20,6 +20,10 @@ class InvalidModelResponse(InferenceUnavailable):
     """A malformed or incomplete model proposal; skip identical retries and try fallback."""
 
 
+class ProviderConfigurationError(RuntimeError):
+    """A permanent provider, endpoint, credential, or model configuration failure."""
+
+
 
 def read_file(root: Path, relative: str) -> tuple[str, bool]:
     path = (root / relative).resolve()
@@ -285,6 +289,46 @@ NVIDIA_DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
 GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 
+def _provider_error_message(details: dict) -> str:
+    error = details.get("error", {}) if isinstance(details, dict) else {}
+    if isinstance(error, dict):
+        value = error.get("message", "")
+    else:
+        value = error
+    return value[:300] if isinstance(value, str) else ""
+
+
+def _provider_http_error(provider: str, exc: urllib.error.HTTPError, details: dict):
+    message = _provider_error_message(details)
+    diagnostic = f"; {message}" if message else ""
+    if exc.code in {408, 425, 429, 500, 502, 503, 504}:
+        raise InferenceUnavailable(
+            f"{provider} temporarily unavailable (HTTP {exc.code}{diagnostic})"
+        ) from None
+    raise ProviderConfigurationError(
+        f"{provider} rejected the request (HTTP {exc.code}{diagnostic}); "
+        "check API entitlement, endpoint, model availability and key permissions"
+    ) from None
+
+
+def _get_provider_json(url: str, headers: dict, provider: str) -> dict:
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=MODEL_TIMEOUT_SECONDS) as response:
+            envelope = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            details = json.loads(exc.read().decode("utf-8", errors="replace"))
+        except json.JSONDecodeError:
+            details = {}
+        _provider_http_error(provider, exc, details)
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise InferenceUnavailable(f"{provider} model discovery failed ({type(exc).__name__})") from None
+    if not isinstance(envelope, dict) or envelope.get("error"):
+        raise ProviderConfigurationError(f"{provider} model discovery returned an invalid response")
+    return envelope
+
+
 def _post_provider_json(url: str, headers: dict, payload: dict, provider: str) -> dict:
     request = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"),
@@ -297,28 +341,56 @@ def _post_provider_json(url: str, headers: dict, payload: dict, provider: str) -
             details = json.loads(exc.read().decode("utf-8", errors="replace"))
         except json.JSONDecodeError:
             details = {}
-        message = details.get("error", {})
-        if isinstance(message, dict):
-            message = message.get("message", "")
-        if not isinstance(message, str):
-            message = ""
-        raise InferenceUnavailable(
-            f"{provider} inference unavailable (HTTP {exc.code}"
-            + (f"; {message[:240]}" if message else "") + ")") from None
+        _provider_http_error(provider, exc, details)
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise InferenceUnavailable(f"{provider} request failed ({type(exc).__name__})") from None
     if not isinstance(envelope, dict):
         raise InferenceUnavailable(f"{provider} returned a malformed response")
     if envelope.get("error"):
-        error = envelope["error"]
-        detail = error.get("message", "") if isinstance(error, dict) else str(error)
-        raise InferenceUnavailable(f"{provider} inference failed: {detail[:240]}")
+        detail = _provider_error_message(envelope)
+        raise InferenceUnavailable(f"{provider} inference failed: {detail or 'unspecified provider error'}")
     return envelope
 
 
+def _discover_nvidia_model(api_key: str, requested_model: str = "") -> str:
+    """Choose only a model advertised by the authenticated NVIDIA account."""
+    envelope = _get_provider_json(
+        "https://integrate.api.nvidia.com/v1/models",
+        {"Authorization": f"Bearer {api_key}"}, "NVIDIA")
+    rows = envelope.get("data", [])
+    available = [
+        row.get("id") for row in rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+        and row.get("id").strip()
+        and not any(term in row.get("id", "").lower()
+                    for term in ("embed", "embedding", "rerank", "reward", "guard"))
+    ] if isinstance(rows, list) else []
+    if not available:
+        raise ProviderConfigurationError("NVIDIA model catalogue returned no chat-capable model IDs")
+    if requested_model and requested_model in available:
+        return requested_model
+    preferred = (
+        "meta/llama-3.3-70b-instruct",
+        "deepseek-ai/deepseek-v3.1",
+        "qwen/qwen3-235b-a22b",
+        "meta/llama-3.1-70b-instruct",
+        "meta/llama-3.1-8b-instruct",
+    )
+    for candidate in preferred:
+        if candidate in available:
+            return candidate
+    # The account-scoped catalogue is authoritative; choose its first non-embedding
+    # model rather than sending a stale hard-coded identifier.
+    return available[0]
+
+
 def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
-    """Call NVIDIA's OpenAI-compatible hosted inference API."""
-    selected_model = model or os.environ.get("NVIDIA_MODEL") or NVIDIA_DEFAULT_MODEL
+    """Discover an account-enabled model, then call NVIDIA's OpenAI-compatible API."""
+    configured = model or os.environ.get("NVIDIA_MODEL", "")
+    selected_model = _discover_nvidia_model(api_key, configured)
+    if configured and configured != selected_model:
+        print(f"NVIDIA configured model is unavailable; using account-listed model {selected_model}.",
+              file=sys.stderr, flush=True)
     request_payload = {
         "model": selected_model,
         "messages": payload["messages"],
@@ -331,14 +403,68 @@ def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
         request_payload, "NVIDIA")
 
 
+def _discover_gemini_model(api_key: str, requested_model: str = "") -> str:
+    """Choose a generateContent model actually exposed by this Gemini API key."""
+    envelope = _get_provider_json(
+        GEMINI_ENDPOINT,
+        {"x-goog-api-key": api_key}, "Gemini")
+    rows = envelope.get("models", [])
+    available = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        methods = row.get("supportedGenerationMethods", [])
+        name = row.get("name", "")
+        if (isinstance(name, str) and name.startswith("models/")
+                and isinstance(methods, list) and "generateContent" in methods):
+            available.append(name.removeprefix("models/"))
+    if not available:
+        raise ProviderConfigurationError("Gemini model catalogue exposed no generateContent models")
+    if requested_model and requested_model in available:
+        return requested_model
+    preferred = (
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+    )
+    for candidate in preferred:
+        if candidate in available:
+            return candidate
+    return available[0]
+
+
 def _request_gemini(api_key: str, payload: dict, model: str = "") -> dict:
-    """Call Gemini generateContent; normalize its text into the common response shape."""
-    selected_model = model or os.environ.get("GEMINI_MODEL") or GEMINI_DEFAULT_MODEL
+    """Discover a supported Gemini model and request schema-constrained JSON."""
+    configured = model or os.environ.get("GEMINI_MODEL", "")
+    selected_model = _discover_gemini_model(api_key, configured)
+    if configured and configured != selected_model:
+        print(f"Gemini configured model is unavailable; using account-listed model {selected_model}.",
+              file=sys.stderr, flush=True)
     messages = payload["messages"]
     system_text = "\n\n".join(
         item["content"] for item in messages if item.get("role") == "system")
     user_text = "\n\n".join(
         item["content"] for item in messages if item.get("role") != "system")
+    response_schema = {
+        "type": "OBJECT",
+        "properties": {
+            "summary": {"type": "STRING"},
+            "changes": {
+                "type": "ARRAY",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "repo": {"type": "STRING"},
+                        "path": {"type": "STRING"},
+                        "content": {"type": "STRING"},
+                    },
+                    "required": ["repo", "path", "content"],
+                },
+            },
+        },
+        "required": ["summary", "changes"],
+    }
     request_payload = {
         "systemInstruction": {"parts": [{"text": system_text}]},
         "contents": [{"role": "user", "parts": [{"text": user_text}]}],
@@ -346,6 +472,7 @@ def _request_gemini(api_key: str, payload: dict, model: str = "") -> dict:
             "temperature": payload.get("temperature", 0),
             "maxOutputTokens": payload.get("max_completion_tokens", 12000),
             "responseMimeType": "application/json",
+            "responseSchema": response_schema,
         },
     }
     url = f"{GEMINI_ENDPOINT}/{selected_model}:generateContent"
@@ -354,14 +481,18 @@ def _request_gemini(api_key: str, payload: dict, model: str = "") -> dict:
     candidates = envelope.get("candidates", [])
     if not candidates or not isinstance(candidates[0], dict):
         raise InferenceUnavailable("Gemini returned no candidate")
-    parts = candidates[0].get("content", {}).get("parts", [])
+    candidate = candidates[0]
+    finish_reason = candidate.get("finishReason")
+    if finish_reason in {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT"}:
+        raise InvalidModelResponse(f"Gemini blocked the response ({finish_reason})")
+    parts = candidate.get("content", {}).get("parts", [])
     response_text = "".join(
         part.get("text", "") for part in parts
         if isinstance(part, dict) and isinstance(part.get("text"), str))
     if not response_text.strip():
-        raise InferenceUnavailable("Gemini returned an empty candidate")
+        raise InvalidModelResponse(
+            f"Gemini returned no usable text (finishReason={finish_reason or 'unknown'})")
     return {"response": response_text}
-
 
 def _accept_provider_response(envelope: dict, repo: str, targets: list[str]) -> dict:
     result = _parse_model_response(envelope)
@@ -455,10 +586,19 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
                 result = _accept_provider_response(envelope, repo, targets)
                 print(f"Patch proposal succeeded via {provider_name}.", flush=True)
                 return result
+            except ProviderConfigurationError as exc:
+                failures.append(f"{provider_name}: {exc}")
+                print(f"{provider_name} configuration/access problem; skipping this provider: {exc}",
+                      file=sys.stderr, flush=True)
+                break
             except (InferenceUnavailable, InvalidModelResponse) as exc:
                 failures.append(f"{provider_name} attempt {attempt + 1}/{MODEL_ATTEMPTS}: {exc}")
                 print(f"{provider_name} backup unavailable; continuing fallback chain: {exc}",
                       file=sys.stderr, flush=True)
+                if attempt + 1 < MODEL_ATTEMPTS:
+                    import time
+                    delay = MODEL_RETRY_DELAYS_SECONDS[min(attempt, len(MODEL_RETRY_DELAYS_SECONDS) - 1)]
+                    time.sleep(delay)
 
     if last_quota_error and not external_providers:
         raise last_quota_error
