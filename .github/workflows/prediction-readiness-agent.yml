@@ -1,0 +1,29 @@
+name: Prediction Readiness Agent
+
+on
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feature/prediction-readiness-agent
+
+permissions:
+  contents: read
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run offline acceptance tests and readiness agent
+        env:
+          PYTHONPATH: .
+        run: |
+          python -m unittest discover -s tests -p 'test_prediction_readiness_agent.py'
