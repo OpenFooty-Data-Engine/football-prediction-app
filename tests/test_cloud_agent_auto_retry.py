@@ -37,7 +37,12 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
 
     def test_lineup_qa_helper_is_in_the_bounded_retry_allowlist(self):
         self.assertIn('"Agent Role - Lineup QA Helper"', self.source)
-        self.assertIn('"Review exact tested PR SHA"', self.source)
+        inspector = (
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "retry_quota_detection.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"Review exact tested PR SHA"', inspector)
 
     def test_revalidates_exact_run_identity_before_retry(self):
         for guard in (
@@ -68,9 +73,21 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
 
     def test_detects_explicit_workers_ai_quota_marker_before_retry(self):
         self.assertIn("Detect Workers AI daily quota exhaustion before retry", self.source)
-        self.assertIn("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", self.source)
-        self.assertIn("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", self.source)
+        self.assertIn("python -m scripts.retry_quota_detection", self.source)
         self.assertIn("steps.quota.outputs.exhausted != 'true'", self.source)
+        inspector = (
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "retry_quota_detection.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", inspector)
+        self.assertIn("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", inspector)
+
+    def test_checkout_precedes_repository_module_import(self):
+        checkout = self.source.index("uses: actions/checkout@v4")
+        inspector = self.source.index("run: python -m scripts.retry_quota_detection")
+        self.assertLess(checkout, inspector)
+        self.assertIn("persist-credentials: false", self.source)
 
     def test_confirms_github_created_the_retry(self):
         self.assertIn("retryResult.status !== 201", self.source)
@@ -136,10 +153,11 @@ class CloudAgentRetryLogRedirectTests(unittest.TestCase):
         self.assertEqual(redirected.get_header("Authorization"), "Bearer retained")
 
     def test_retry_workflow_uses_safe_redirect_handler_for_log_downloads(self):
-        workflow = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn(
-            "from scripts.retry_run_logs import safe_urlopen",
-            workflow,
-        )
-        self.assertIn("with safe_urlopen(request, timeout=45) as response:", workflow)
-        self.assertNotIn("with urllib.request.urlopen(request, timeout=45) as response:", workflow)
+        inspector = (
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "retry_quota_detection.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("from scripts.retry_run_logs import safe_urlopen", inspector)
+        self.assertIn("with safe_urlopen(request, timeout=45) as response:", inspector)
+        self.assertNotIn("with urllib.request.urlopen(request, timeout=45) as response:", inspector)
