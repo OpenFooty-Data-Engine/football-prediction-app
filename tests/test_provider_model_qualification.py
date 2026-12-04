@@ -1,0 +1,57 @@
+from unittest import TestCase
+from unittest.mock import patch
+
+from scripts import provider_model_qualification as qualification
+
+
+class ProviderModelQualificationTests(TestCase):
+    def test_candidate_list_prioritizes_configured_then_preferred_and_caps_at_three(self):
+        values = ["meta/llama-3.1-8b-instruct", "nvidia/nemotron-3.5-bolt-e4b",
+                  "meta/llama-3.1-70b-instruct", "extra/model"]
+        selected = qualification._unique_limited(values, "custom/model")
+        self.assertEqual(selected, ["custom/model", values[0], values[1]])
+
+    def test_nvidia_discovery_filters_non_chat_catalogue_entries(self):
+        with patch.object(qualification.patch_agent, "_get_provider_json", return_value={
+            "data": [
+                {"id": "nvidia/nemotron-3.5-bolt-e4b"},
+                {"id": "text-embedding-3-large"},
+                {"id": "meta/llama-3.1-8b-instruct"},
+            ]
+        }):
+            selected = qualification.discover_candidates("NVIDIA", "secret")
+        self.assertEqual(selected[0], "nvidia/nemotron-3.5-bolt-e4b")
+        self.assertNotIn("text-embedding-3-large", selected)
+
+    def test_gemini_discovery_requires_generate_content_capability(self):
+        with patch.object(qualification.patch_agent, "_get_provider_json", return_value={
+            "models": [
+                {"name": "models/gemini-3.5-flash", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
+            ]
+        }):
+            selected = qualification.discover_candidates("Gemini", "secret")
+        self.assertEqual(selected, ["gemini-3.5-flash"])
+
+    def test_qualification_selects_fastest_passing_model_only(self):
+        with (
+            patch.object(qualification, "discover_candidates", return_value=["m1", "m2", "m3"]),
+            patch.object(qualification, "infer_candidate", side_effect=[
+                {"model": "m1", "status": "PASS", "latency_ms": 300},
+                RuntimeError("model unavailable"),
+                {"model": "m3", "status": "PASS", "latency_ms": 120},
+            ]),
+        ):
+            result = qualification.qualify_provider("NVIDIA", "secret")
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["recommended_model"], "m3")
+        self.assertEqual([x["status"] for x in result["candidates"]], ["PASS", "FAIL", "PASS"])
+
+    def test_exact_benchmark_output_is_required(self):
+        with (
+            patch.object(qualification.patch_agent, "_post_provider_json", return_value={
+                "choices": [{"message": {"content": '{"answer":437,"checks":["multiplication","json"]}'}}]
+            }),
+        ):
+            result = qualification.infer_candidate("NVIDIA", "secret", "candidate")
+        self.assertEqual(result["status"], "PASS")
