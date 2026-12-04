@@ -92,7 +92,7 @@ def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_
         owned = set(manifest_item.get("owned_paths", [])) if isinstance(manifest_item, dict) else set()
         overlaps = []
         for pr in active_prs:
-            pr_files = {str(x) for x in pr.get("files", [])}
+            pr_files = {str(x.get("path")) if isinstance(x, dict) else str(x) for x in pr.get("files", [])}
             shared = sorted(owned & pr_files)
             if shared:
                 overlaps.append({"pr": pr.get("number"), "title": pr.get("title"), "paths": shared})
