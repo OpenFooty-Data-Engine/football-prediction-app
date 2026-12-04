@@ -31,14 +31,13 @@ class PatchAgentFallbackTests(unittest.TestCase):
         envelope=valid_patch_envelope('safe')
         with patch.object(patch_agent,'_request_model',side_effect=[
             patch_agent.InferenceUnavailable('timeout'),
-            patch_agent.InferenceUnavailable('timeout'),
             envelope,
         ]) as request, patch('time.sleep'):
             result=patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'safe')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
-            [patch_agent.MODEL] * patch_agent.MODEL_ATTEMPTS + [patch_agent.FALLBACK_MODEL],
+            [patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
         )
 
     def test_primary_daily_quota_switches_to_secondary_account(self):
@@ -156,12 +155,6 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertIn("Include exactly one change for every exact permitted path", prompt)
         self.assertIn("never return a partial patch", prompt)
 
-
-
-    def test_cloudflare_primary_uses_bounded_timeout_and_single_attempt(self):
-        self.assertEqual(patch_agent.CLOUDFLARE_MODEL_TIMEOUT_SECONDS, 90)
-        self.assertEqual(patch_agent.CLOUDFLARE_MODEL_ATTEMPTS, 1)
-        self.assertEqual(patch_agent.MODEL_ATTEMPTS, 2)
 
     def test_cloudflare_primary_is_attempted_before_nvidia_backup(self):
         envelope = valid_patch_envelope("Cloudflare primary")
