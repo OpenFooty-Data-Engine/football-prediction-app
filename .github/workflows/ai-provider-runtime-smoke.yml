@@ -1,0 +1,44 @@
+name: AI Providers - read-only production runtime smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-provider-runtime-smoke
+  cancel-in-progress: false
+
+jobs:
+  runtime-smoke:
+    name: Exercise production NVIDIA and Gemini routing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile runtime and qualification code
+        run: |
+          python -m compileall -q scripts/cloud_agent/patch_agent.py scripts/provider_model_qualification.py scripts/provider_runtime_smoke_test.py
+
+      - name: Run offline provider routing tests
+        run: |
+          python -m unittest discover -s tests -p 'test_provider_model_qualification.py' -v
+          python -m unittest discover -s tests -p 'test_cloud_agent_provider_routing.py' -v
+
+      - name: Run read-only live production runtime smoke test
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python scripts/provider_runtime_smoke_test.py
