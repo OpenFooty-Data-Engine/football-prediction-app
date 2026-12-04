@@ -23,8 +23,12 @@ class TestLayer2AuditArtifactArchivalWorkflow(unittest.TestCase):
         )
         self.assertIn("actions/upload-artifact@v4", self.workflow)
         self.assertIn("reports/layer2_real_history_parity/", self.workflow)
-        self.assertIn("if-no-files-found: error", self.workflow)
+        self.assertIn("if-no-files-found: warn", self.workflow)
+        self.assertIn("if: always()", self.workflow)
         self.assertIn("retention-days: 90", self.workflow)
+        self.assertIn("id: audit", self.workflow)
+        self.assertIn("Preserve incomplete audit status", self.workflow)
+        self.assertIn("steps.audit.outputs.exit_code != '0'", self.workflow)
 
     def test_artifact_identity_is_unique_per_workflow_attempt(self):
         self.assertIn("${{ github.run_id }}", self.workflow)
