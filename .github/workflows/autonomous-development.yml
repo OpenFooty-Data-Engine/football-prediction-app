@@ -266,6 +266,7 @@ jobs:
           import os
           import re
           import urllib.request
+          import urllib.parse
           import zipfile
           from datetime import datetime, timezone
           from zoneinfo import ZoneInfo
@@ -279,23 +280,15 @@ jobs:
               "X-GitHub-Api-Version": "2022-11-28",
           }
 
-          class StripAuthorizationOnRedirect(urllib.request.HTTPRedirectHandler):
-              # GitHub redirects log downloads to a signed object-storage URL.
-              # Never forward the GitHub bearer token to that different host.
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
-                  if redirected is not None:
-                      redirected.remove_header("Authorization")
-                      redirected.remove_header("Cookie")
-                  return redirected
+          import subprocess
+          import tempfile
 
-          opener = urllib.request.build_opener(StripAuthorizationOnRedirect())
           logs = ""
           retrieval_error = ""
           try:
               jobs_url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
               jobs_request = urllib.request.Request(jobs_url, headers=api_headers)
-              with opener.open(jobs_request, timeout=30) as response:
+              with urllib.request.urlopen(jobs_request, timeout=30) as response:
                   jobs_payload = json.loads(response.read().decode("utf-8"))
               failed_jobs = [
                   job for job in jobs_payload.get("jobs", [])
@@ -306,17 +299,60 @@ jobs:
                   raise RuntimeError("GitHub returned no failed agent job for this run.")
               job_id = failed_jobs[0]["id"]
               logs_url = f"https://api.github.com/repos/{repository}/actions/jobs/{job_id}/logs"
-              logs_request = urllib.request.Request(logs_url, headers=api_headers)
-              with opener.open(logs_request, timeout=60) as response:
-                  archive_bytes = response.read()
-              with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
-                  logs = "\n".join(
-                      archive.read(name).decode("utf-8", errors="replace")
-                      for name in archive.namelist()
-                      if name.lower().endswith(".txt")
-                  )
-              if not logs.strip():
-                  raise RuntimeError("The downloaded failed-job log archive contained no text logs.")
+              with tempfile.TemporaryDirectory() as temp_dir:
+                  archive_path = os.path.join(temp_dir, "job-logs.zip")
+                  headers_path = os.path.join(temp_dir, "response-headers.txt")
+                  api_command = [
+                      "curl", "--silent", "--show-error", "--max-redirs", "0",
+                      "--connect-timeout", "15", "--max-time", "30",
+                      "--dump-header", headers_path, "--output", archive_path,
+                      "--write-out", "%{http_code}",
+                      "--header", "Accept: application/vnd.github+json",
+                      "--header", f"Authorization: Bearer {token}",
+                      "--header", "X-GitHub-Api-Version: 2022-11-28",
+                      logs_url,
+                  ]
+                  api_result = subprocess.run(api_command, check=True, capture_output=True, text=True)
+                  api_status = int(api_result.stdout.strip())
+                  if 300 <= api_status < 400:
+                      with open(headers_path, "r", encoding="utf-8", errors="replace") as header_file:
+                          response_headers = header_file.read()
+                      locations = re.findall(r"(?im)^Location:\s*(.+?)\s*$", response_headers)
+                      if not locations:
+                          raise RuntimeError(f"GitHub returned HTTP {api_status} without a log-download Location header.")
+                      signed_url = urllib.parse.urljoin(logs_url, locations[-1])
+                      # Fetch signed storage URL separately, without GitHub credentials.
+                      storage_command = [
+                          "curl", "--silent", "--show-error", "--location", "--max-redirs", "5",
+                          "--connect-timeout", "15", "--max-time", "90",
+                          "--dump-header", headers_path, "--output", archive_path,
+                          "--write-out", "%{http_code} %{content_type} %{url_effective}",
+                          signed_url,
+                      ]
+                      result = subprocess.run(storage_command, check=True, capture_output=True, text=True)
+                  elif api_status == 200:
+                      result = api_result
+                  else:
+                      raise RuntimeError(f"GitHub log endpoint returned unexpected HTTP {api_status}.")
+                  with open(archive_path, "rb") as archive_file:
+                      archive_bytes = archive_file.read()
+                  if not zipfile.is_zipfile(io.BytesIO(archive_bytes)):
+                      with open(headers_path, "r", encoding="utf-8", errors="replace") as header_file:
+                          response_headers = header_file.read()[-2000:]
+                      preview = archive_bytes[:240].decode("utf-8", errors="replace")
+                      raise RuntimeError(
+                          "GitHub log endpoint did not return a ZIP archive; "
+                          f"curl={result.stdout.strip()!r}; "
+                          f"headers={response_headers!r}; body_preview={preview!r}"
+                      )
+                  with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+                      logs = "\\n".join(
+                          archive.read(name).decode("utf-8", errors="replace")
+                          for name in archive.namelist()
+                          if name.lower().endswith(".txt")
+                      )
+                  if not logs.strip():
+                      raise RuntimeError("The downloaded failed-job ZIP contained no text logs.")
           except Exception as error:
               retrieval_error = f"{type(error).__name__}: {error}"
 
