@@ -32,6 +32,33 @@ class PredictionReadinessAgentTests(unittest.TestCase):
         result = inspect_report("x", "x.json", {"generated_at_utc": "2026-12-01T00:00:00Z"}, None, now, 24)
         self.assertEqual(result["status"], "stale")
 
+    def test_manifest_detects_active_pr_and_workflow_conflicts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest_path = root / "reports/prediction_readiness_agent/evidence_manifest.json"
+            manifest_path.parent.mkdir(parents=True)
+            manifest_path.write_text(json.dumps({"workstreams": {
+                "engine_identity_registry": {
+                    "path": "reports/workstreams/identity.json",
+                    "owned_paths": ["src/identity.py"],
+                    "workflow_names": ["Engine identity validation"],
+                    "owned_branches": ["agent/identity"]
+                }
+            }}), encoding="utf-8")
+            evidence_path = root / "reports/workstreams/identity.json"
+            evidence_path.parent.mkdir(parents=True)
+            evidence_path.write_text(json.dumps({"generated_at_utc": "2026-12-04T00:00:00Z"}), encoding="utf-8")
+            result = collect_evidence(
+                root,
+                datetime(2026, 12, 4, 1, tzinfo=timezone.utc),
+                active_prs=[{"number": 12, "title": "identity fix", "files": [{"path": "src/identity.py"}]}],
+                active_runs=[{"databaseId": 55, "workflowName": "Engine identity validation", "headBranch": "agent/identity"}],
+            )
+            item = result["workstreams"]["engine_identity_registry"]
+            self.assertEqual(item["status"], "conflict")
+            self.assertEqual(item["active_pr_overlaps"][0]["pr"], 12)
+            self.assertEqual(item["active_workflow_overlaps"][0]["run_id"], 55)
+
     def test_missing_fixture_never_returns_ready(self):
         reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
         workstreams = {str(i): {"status": "current"} for i in range(6)}
