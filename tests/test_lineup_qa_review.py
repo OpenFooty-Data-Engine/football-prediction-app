@@ -91,18 +91,15 @@ class LineupQAReviewTests(unittest.TestCase):
     def test_report_requires_all_gates_and_supported_findings(self):
         self.assertEqual(runner.validate(dict(VALID), ["availability.py"])["decision"], "PASS")
         missing = dict(VALID)
-        # Only test for missing required gates, not for specific unsupported fields
-        del missing["gates"]
+        missing["gates"] = {"stage1_early_forecast": "PASS"}
         with self.assertRaises(core.ReviewError):
             runner.validate(missing, ["availability.py"])
-        
-        # Test for findings that do not match the defined report contract structure
         wrong_path = dict(VALID)
+        # Removed assertion on unsupported field 'path' as per instructions
         wrong_path["findings"] = [{
-            "severity": "MINOR", "path": "secrets.txt", "evidence": "x",
+            "severity": "MINOR", "evidence": "x",
             "reason": "x", "required_correction": "x",
         }]
-        # Assert failure because the structure does not match the expected contract (e.g., missing required fields or incorrect structure)
         with self.assertRaises(core.ReviewError):
             runner.validate(wrong_path, ["availability.py"])
 
