@@ -316,4 +316,51 @@ class PatchAgentFallbackTests(unittest.TestCase):
             selected = patch_agent._discover_gemini_model("secret", "")
         self.assertEqual(selected, "gemini-3.5-flash-lite")
 
+
+    def test_gemini_prefers_full_flash_for_multi_file_agent_tasks(self):
+        catalogue = {"models": [
+            {"name": "models/gemini-3.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-3.5-flash", "supportedGenerationMethods": ["generateContent"]},
+        ]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
+            selected = patch_agent._discover_gemini_model("secret", "")
+        self.assertEqual(selected, "gemini-3.5-flash")
+
+    def test_gemini_uses_high_thinking_and_larger_output_budget(self):
+        response = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
+            {"text": '{"summary":"ok","changes":[]}'}]}}]}
+        catalogue = {"models": [{"name": "models/gemini-3.5-flash-lite",
+                                 "supportedGenerationMethods": ["generateContent"]}]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue), \
+             patch.object(patch_agent, "_post_provider_json", return_value=response) as post:
+            patch_agent._request_gemini("secret", {"messages": [
+                {"role": "system", "content": "system"},
+                {"role": "user", "content": "task"},
+            ]})
+        config = post.call_args.args[2]["generationConfig"]
+        self.assertEqual(config["thinkingConfig"], {"thinkingLevel": "HIGH"})
+        self.assertEqual(config["maxOutputTokens"], 32768)
+        self.assertNotIn("temperature", config)
+
+    def test_gemini_quota_exhaustion_is_permanent_for_current_run(self):
+        body = json.dumps({"error": {"message":
+            "You exceeded your current quota, please check your plan and billing details."}}).encode()
+        error = urllib.error.HTTPError("https://example.invalid", 429, "Too Many Requests", {}, BytesIO(body))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(patch_agent.ProviderQuotaExhausted, "quota exhausted"):
+                patch_agent._post_provider_json("https://example.invalid", {}, {}, "Gemini")
+
+    def test_gemini_quota_exhaustion_skips_without_same_provider_retry(self):
+        with patch.object(patch_agent, "_request_model",
+                          side_effect=RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: quota")), \
+             patch.object(patch_agent, "_request_nvidia",
+                          side_effect=patch_agent.ProviderConfigurationError("HTTP 404")), \
+             patch.object(patch_agent, "_request_gemini",
+                          side_effect=patch_agent.ProviderQuotaExhausted("quota exhausted")) as gemini:
+            with self.assertRaisesRegex(patch_agent.InferenceUnavailable, "All configured inference providers failed"):
+                patch_agent.call_model(
+                    "primary", "token", "task", "app", "project", ["app.py"], [],
+                    "", "", "nvidia-key", "gemini-key")
+        gemini.assert_called_once()
+
 if __name__=='__main__': unittest.main()
