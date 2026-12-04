@@ -81,5 +81,15 @@ class PredictionReadinessAgentTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("engine_fixture_gate_not_ready", result["blockers"])
 
+    def test_readiness_workstream_count_integrity(self):
+        reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
+        # 6 total, 5 current, 1 invalid
+        workstreams = {str(i): {"status": "current"} for i in range(5)}
+        workstreams["5"] = {"status": "invalid"}
+        result = assess({}, reports, workstreams, None)
+        self.assertEqual(result["workstreams_current"], 5)
+        self.assertEqual(result["workstreams_total"], 6)
+        self.assertEqual(result["status"], "BLOCKED")
+
 if __name__ == "__main__":
     unittest.main()
