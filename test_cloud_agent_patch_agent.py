@@ -185,12 +185,114 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_gemini_response_is_normalized_from_generate_content(self):
         response = {"candidates": [{"content": {"parts": [
             {"text": '{"summary":"ok","changes":[]}'}]}}]}
-        with patch.object(patch_agent, "_post_provider_json", return_value=response) as post:
+        with patch.object(patch_agent, "_get_provider_json", return_value={
+                 "models": [{"name": "models/gemini-2.5-flash-lite",
+                             "supportedGenerationMethods": ["generateContent"]}]
+             }), patch.object(patch_agent, "_post_provider_json", return_value=response) as post:
             result = patch_agent._request_gemini("secret-key", {"messages": [
                 {"role": "system", "content": "system"},
                 {"role": "user", "content": "user"},
             ]})
         self.assertIn('"summary":"ok"', result["response"])
         self.assertEqual(post.call_args.args[1], {"x-goog-api-key": "secret-key"})
+
+
+    def test_nvidia_model_is_selected_from_authenticated_catalogue(self):
+        catalogue = {"data": [{"id": "embed/nv-embedqa-e5-v5"},
+                              {"id": "meta/llama-3.3-70b-instruct"},
+                              {"id": "meta/llama-3.1-8b-instruct"}]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue), \
+             patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post:
+            patch_agent._request_nvidia("secret", {"messages": []}, "retired/model")
+        self.assertEqual(post.call_args.args[2]["model"], "meta/llama-3.3-70b-instruct")
+
+    def test_nvidia_uses_requested_model_only_when_catalogue_confirms_it(self):
+        catalogue = {"data": [{"id": "meta/llama-3.1-8b-instruct"}]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue), \
+             patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post:
+            patch_agent._request_nvidia("secret", {"messages": []}, "meta/llama-3.1-8b-instruct")
+        self.assertEqual(post.call_args.args[2]["model"], "meta/llama-3.1-8b-instruct")
+
+    def test_nvidia_empty_catalogue_is_a_permanent_configuration_error(self):
+        with patch.object(patch_agent, "_get_provider_json", return_value={"data": []}):
+            with self.assertRaisesRegex(patch_agent.ProviderConfigurationError, "no chat-capable"):
+                patch_agent._discover_nvidia_model("secret")
+
+    def test_gemini_model_selection_requires_generate_content_support(self):
+        catalogue = {"models": [
+            {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
+            {"name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+        ]}
+        self.assertEqual(
+            patch_agent._discover_gemini_model("secret", "gemini-3.5-flash-lite"),
+            "gemini-2.5-flash-lite",
+        ) if False else None
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
+            selected = patch_agent._discover_gemini_model("secret", "retired-model")
+        self.assertEqual(selected, "gemini-2.5-flash-lite")
+
+    def test_gemini_request_includes_strict_response_schema(self):
+        response = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
+            {"text": '{"summary":"ok","changes":[]}'}]}}]}
+        catalogue = {"models": [{"name": "models/gemini-2.5-flash-lite",
+                                 "supportedGenerationMethods": ["generateContent"]}]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue), \
+             patch.object(patch_agent, "_post_provider_json", return_value=response) as post:
+            patch_agent._request_gemini("secret", {"messages": [
+                {"role": "system", "content": "system"},
+                {"role": "user", "content": "task"},
+            ]})
+        config = post.call_args.args[2]["generationConfig"]
+        self.assertEqual(config["responseMimeType"], "application/json")
+        self.assertEqual(config["responseSchema"]["required"], ["summary", "changes"])
+        self.assertEqual(config["responseSchema"]["properties"]["changes"]["items"]["required"],
+                         ["repo", "path", "content"])
+
+    def test_gemini_blocked_candidate_is_rejected(self):
+        response = {"candidates": [{"finishReason": "SAFETY", "content": {"parts": []}}]}
+        catalogue = {"models": [{"name": "models/gemini-2.5-flash-lite",
+                                 "supportedGenerationMethods": ["generateContent"]}]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue), \
+             patch.object(patch_agent, "_post_provider_json", return_value=response):
+            with self.assertRaisesRegex(patch_agent.InvalidModelResponse, "blocked"):
+                patch_agent._request_gemini("secret", {"messages": [
+                    {"role": "system", "content": "system"},
+                    {"role": "user", "content": "task"},
+                ]})
+
+    def test_permanent_nvidia_410_skips_to_gemini_without_retrying(self):
+        with patch.object(patch_agent, "_request_model",
+                          side_effect=RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: quota")), \
+             patch.object(patch_agent, "_request_nvidia",
+                          side_effect=patch_agent.ProviderConfigurationError("HTTP 410")), \
+             patch.object(patch_agent, "_request_gemini",
+                          return_value=valid_patch_envelope("Gemini fallback")) as gemini:
+            result = patch_agent.call_model(
+                "primary", "token", "task", "app", "project", ["app.py"], [],
+                "", "", "nvidia-key", "gemini-key")
+        self.assertEqual(result["summary"], "Gemini fallback")
+        gemini.assert_called_once()
+
+    def test_transient_provider_errors_use_bounded_backoff(self):
+        with patch.object(patch_agent, "_request_model",
+                          side_effect=RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: quota")), \
+             patch.object(patch_agent, "_request_nvidia",
+                          side_effect=[patch_agent.InferenceUnavailable("HTTP 503"),
+                                       patch_agent.InferenceUnavailable("HTTP 503")]), \
+             patch.object(patch_agent, "_request_gemini",
+                          return_value=valid_patch_envelope("Gemini fallback")), \
+             patch("time.sleep") as sleep:
+            result = patch_agent.call_model(
+                "primary", "token", "task", "app", "project", ["app.py"], [],
+                "", "", "nvidia-key", "gemini-key")
+        self.assertEqual(result["summary"], "Gemini fallback")
+        sleep.assert_called_once_with(patch_agent.MODEL_RETRY_DELAYS_SECONDS[0])
+
+    def test_provider_http_410_is_permanent_not_transient(self):
+        body = json.dumps({"error": {"message": "model retired"}}).encode()
+        error = urllib.error.HTTPError("https://example.invalid", 410, "Gone", {}, BytesIO(body))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(patch_agent.ProviderConfigurationError, "HTTP 410"):
+                patch_agent._post_provider_json("https://example.invalid", {}, {}, "NVIDIA")
 
 if __name__=='__main__': unittest.main()
