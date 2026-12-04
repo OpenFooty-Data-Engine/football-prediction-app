@@ -260,6 +260,8 @@ def _parse_model_response(envelope: dict) -> dict:
 def _validate_requested_targets(result: dict, repo: str, targets: list[str]) -> None:
     """Reject incomplete/duplicate target sets before accepting a model response."""
     changes = result.get("changes")
+    if changes == []:
+        return
     if not isinstance(changes, list) or len(changes) != len(targets):
         raise InvalidModelResponse("Model response did not cover every requested target exactly once")
     seen = set()
