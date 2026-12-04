@@ -6,11 +6,19 @@ from scripts import provider_model_qualification as qualification
 
 
 class ProviderModelQualificationTests(TestCase):
-    def test_candidate_list_prioritizes_configured_then_preferred_and_caps_at_three(self):
+    def test_candidate_list_ignores_configured_model_missing_from_catalogue(self):
         values = ["meta/llama-3.1-8b-instruct", "nvidia/nemotron-3.5-bolt-e4b",
                   "meta/llama-3.1-70b-instruct", "extra/model"]
-        selected = qualification._unique_limited(values, "custom/model")
-        self.assertEqual(selected, ["custom/model", values[0], values[1]])
+        selected = qualification._unique_limited(values, "stale/custom-model")
+        self.assertEqual(selected, values[:qualification.MAX_CANDIDATES])
+        self.assertNotIn("stale/custom-model", selected)
+
+    def test_candidate_list_prioritizes_configured_model_only_when_catalogued(self):
+        values = ["meta/llama-3.1-8b-instruct", "nvidia/nemotron-3.5-bolt-e4b",
+                  "meta/llama-3.1-70b-instruct", "extra/model"]
+        selected = qualification._unique_limited(values, values[2])
+        self.assertEqual(selected[0], values[2])
+        self.assertEqual(len(selected), qualification.MAX_CANDIDATES)
 
     def test_nvidia_discovery_filters_non_chat_catalogue_entries(self):
         with patch.object(qualification.patch_agent, "_get_provider_json", return_value={
