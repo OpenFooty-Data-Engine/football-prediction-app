@@ -49,7 +49,25 @@ def validate_response(envelope: dict, provider: str) -> None:
 
 def run_nvidia(key: str) -> dict:
     model = patch_agent._discover_nvidia_model(key, os.environ.get("NVIDIA_MODEL", ""))
-    envelope = patch_agent._request_nvidia(key, PAYLOAD, model=model)
+    print(f"NVIDIA discovered model: {model}", flush=True)
+    # Use the already-discovered model directly so the smoke test makes one
+    # catalogue request and one inference request, with no second discovery.
+    request_payload = {
+        "model": model,
+        "messages": PAYLOAD["messages"],
+        "max_tokens": PAYLOAD.get("max_completion_tokens", 256),
+        "temperature": 0,
+        "stream": False,
+    }
+    try:
+        envelope = patch_agent._post_provider_json(
+            patch_agent.NVIDIA_ENDPOINT,
+            {"Authorization": f"Bearer {key}"},
+            request_payload,
+            "NVIDIA",
+        )
+    except Exception as exc:
+        raise RuntimeError(f"inference for discovered model {model!r} failed: {exc}") from None
     validate_response(envelope, "NVIDIA")
     return {"provider": "NVIDIA", "status": "PASS", "model": model}
 
