@@ -95,7 +95,7 @@ def inspect_workstream_report(name: str, path: str, value: dict | None, error: s
     status["declared_status"] = declared
     coverage = value.get("verified_coverage")
     test_results = value.get("test_results")
-    if not coverage:
+    if declared in {"READY", "VERIFIED", "PARTIAL", "PARTIALLY_READY"} and not coverage:
         return {**status, "status": "invalid", "reason": "empty_verified_coverage"}
 
     known_test_states = {
