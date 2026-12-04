@@ -225,7 +225,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         ]}
         with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
             selected = patch_agent._discover_gemini_model("secret", "retired-model")
-        self.assertEqual(selected, "gemini-2.5-flash-lite")
+        self.assertEqual(selected, "gemini-3.5-flash-lite")
 
     def test_gemini_request_includes_strict_response_schema(self):
         response = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
