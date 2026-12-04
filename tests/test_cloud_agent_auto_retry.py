@@ -72,3 +72,61 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CloudAgentRetryLogRedirectTests(unittest.TestCase):
+    def test_cross_host_signed_log_redirect_drops_api_credentials(self):
+        from email.message import Message
+        from urllib.request import Request
+
+        from scripts.cloud_agent.retry_run_logs import _StripCrossHostAuthorization
+
+        request = Request(
+            "https://api.github.com/repos/example/repo/actions/jobs/1/logs",
+            headers={
+                "Authorization": "Bearer do-not-forward",
+                "Proxy-Authorization": "Basic do-not-forward",
+            },
+        )
+        redirected = _StripCrossHostAuthorization().redirect_request(
+            request,
+            None,
+            302,
+            "Found",
+            Message(),
+            "https://signed-blob.example.net/job-logs.zip",
+        )
+
+        self.assertIsNotNone(redirected)
+        self.assertIsNone(redirected.get_header("Authorization"))
+        self.assertIsNone(redirected.get_header("Proxy-Authorization"))
+
+    def test_same_host_redirect_keeps_api_authentication(self):
+        from email.message import Message
+        from urllib.request import Request
+
+        from scripts.cloud_agent.retry_run_logs import _StripCrossHostAuthorization
+
+        request = Request(
+            "https://api.github.com/repos/example/repo/actions/jobs/1/logs",
+            headers={"Authorization": "Bearer retained"},
+        )
+        redirected = _StripCrossHostAuthorization().redirect_request(
+            request,
+            None,
+            302,
+            "Found",
+            Message(),
+            "https://api.github.com/repos/example/repo/actions/jobs/1/logs/",
+        )
+
+        self.assertIsNotNone(redirected)
+        self.assertEqual(redirected.get_header("Authorization"), "Bearer retained")
+
+    def test_retry_workflow_uses_safe_redirect_handler_for_log_downloads(self):
+        self.assertIn(
+            "from scripts.cloud_agent.retry_run_logs import safe_urlopen",
+            self.source,
+        )
+        self.assertIn("with safe_urlopen(request, timeout=45) as response:", self.source)
+        self.assertNotIn("with urllib.request.urlopen(request, timeout=45) as response:", self.source)
