@@ -6,7 +6,7 @@ from pathlib import Path
 
 from scripts.prediction_readiness_agent.checkpoints import CheckpointManager
 from scripts.prediction_readiness_agent.conflicts import ConflictDetector
-from scripts.prediction_readiness_agent.evidence import inspect_report, parse_time
+from scripts.prediction_readiness_agent.evidence import collect_evidence, inspect_report, parse_time
 from scripts.prediction_readiness_agent.readiness import assess
 
 class PredictionReadinessAgentTests(unittest.TestCase):
