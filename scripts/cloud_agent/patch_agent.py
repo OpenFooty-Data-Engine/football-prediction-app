@@ -12,6 +12,8 @@ from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_tar
 MODEL = "@cf/zai-org/glm-4.7-flash"
 FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 MODEL_TIMEOUT_SECONDS = 180
+CLOUDFLARE_MODEL_TIMEOUT_SECONDS = 90
+CLOUDFLARE_MODEL_ATTEMPTS = 1
 MODEL_ATTEMPTS = 2
 MODEL_RETRY_DELAYS_SECONDS = (10,)
 MAX_TASK, MAX_RESPONSE = 1800, 120000
@@ -199,7 +201,7 @@ def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
     request = urllib.request.Request(url, data=json.dumps(payload).encode(),
         headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}, method='POST')
     try:
-        with urllib.request.urlopen(request, timeout=MODEL_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=CLOUDFLARE_MODEL_TIMEOUT_SECONDS) as response:
             envelope = json.loads(response.read().decode())
     except urllib.error.HTTPError as exc:
         raw = exc.read().decode('utf-8', errors='replace')
@@ -628,7 +630,7 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
         print(f"Cloudflare {account_label} account enabled as primary.", flush=True)
         account_exhausted = False
         for model in (MODEL, FALLBACK_MODEL):
-            for attempt in range(MODEL_ATTEMPTS):
+            for attempt in range(CLOUDFLARE_MODEL_ATTEMPTS):
                 try:
                     envelope = _request_model(account_id, account_token, model, payload)
                     result = _accept_provider_response(envelope, repo, targets)
