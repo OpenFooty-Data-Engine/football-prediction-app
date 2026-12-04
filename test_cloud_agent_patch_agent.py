@@ -223,10 +223,6 @@ class PatchAgentFallbackTests(unittest.TestCase):
             {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
             {"name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
         ]}
-        self.assertEqual(
-            patch_agent._discover_gemini_model("secret", "gemini-3.5-flash-lite"),
-            "gemini-2.5-flash-lite",
-        ) if False else None
         with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
             selected = patch_agent._discover_gemini_model("secret", "retired-model")
         self.assertEqual(selected, "gemini-2.5-flash-lite")
