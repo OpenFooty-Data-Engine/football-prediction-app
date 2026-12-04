@@ -4,7 +4,7 @@
 
 The Lineup QA Helper is a read-only reviewer. It may inspect PR diffs, source evidence, immutable forecast records, test results and reports, then publish a review. It must not edit source/tests, alter workflows or permissions, approve as owner, merge, or write production data.
 
-This document defines the review protocol; it is not proof that a scheduled/autonomous helper workflow is deployed.
+This protocol is executed by .github/workflows/agent-lineup-qa.yml after the exact-SHA Python test workflow completes. The helper is model-assisted and read-only: its report is advisory, cannot approve or merge, and cannot override the independent auditor or owner gates. It skips PRs without a lineup-related diff and discards stale SHAs.
 
 Before reviewing, record repository, PR number, exact 40-character head SHA, base SHA, UTC review time, helper run ID, test run IDs and changed-file manifest. If the head SHA changes, discard the report and restart.
 
