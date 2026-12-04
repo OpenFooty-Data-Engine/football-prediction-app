@@ -1,0 +1,53 @@
+"""Guardrail: football-provider collection belongs only in OpenFooty-Data-Engine."""
+
+from pathlib import Path
+import unittest
+
+
+RETIRED_APP_WORKFLOWS = (
+    ".github/workflows/upcoming-fixture-collection.yml",
+    ".github/workflows/api-football-fixture-audit.yml",
+    ".github/workflows/premier-league-roster-audit.yml",
+    ".github/workflows/sportmonks-fa-cup-pagination-probe.yml",
+    ".github/workflows/sportmonks-bundesliga-catalogue-audit.yml",
+    ".github/workflows/crosswalk-after-catalogue-sync.yml",
+    ".github/workflows/sportmonks-catalogue-sync.yml",
+    ".github/workflows/lab-controller.yml",
+)
+
+DIRECT_PROVIDER_SECRETS = (
+    "SPORTMONKS_API_TOKEN",
+    "SPORTMONKS_API_KEY",
+    "APISPORTS_API_KEY",
+    "API_FOOTBALL_KEY",
+    "API_NINJAS_API_KEY",
+    "HIGHLIGHTLY_API_KEY",
+)
+
+
+class AppProviderWorkflowRetirementTests(unittest.TestCase):
+    def test_app_owned_direct_provider_workflows_are_absent(self):
+        root = Path(__file__).resolve().parents[1]
+        for relative_path in RETIRED_APP_WORKFLOWS:
+            with self.subTest(workflow=relative_path):
+                self.assertFalse(
+                    (root / relative_path).exists(),
+                    f"{relative_path} must remain retired; provider collection belongs in OpenFooty-Data-Engine.",
+                )
+
+    def test_remaining_app_workflows_do_not_receive_direct_provider_credentials(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow_dir = root / ".github" / "workflows"
+        for workflow in workflow_dir.glob("*.yml"):
+            source = workflow.read_text(encoding="utf-8")
+            for secret in DIRECT_PROVIDER_SECRETS:
+                with self.subTest(workflow=workflow.name, secret=secret):
+                    self.assertNotIn(
+                        secret,
+                        source,
+                        f"{workflow.name} must not receive direct football-provider credentials.",
+                    )
+
+
+if __name__ == "__main__":
+    unittest.main()
