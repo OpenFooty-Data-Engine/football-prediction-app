@@ -1,5 +1,8 @@
 # Multi-source football data architecture
 
+> **Historical/deprecated design record — not the current runtime architecture.**
+> As of 4 December 2026, `OpenFooty-Data-Engine` is the sole football-data provider for `football-prediction-app`. The app must not call upstream football providers directly or hold their credentials. Provider collection, reconciliation and credentials belong in the Engine repository. See [docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md](docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md) for the binding architecture.
+
 ## Decision record
 
 Operating mode: **hybrid**. Accuracy is the priority. Existing Layer 1 calculations, Layer 2 workflows, model weights, recency weighting, and `tvd.py` are protected.
