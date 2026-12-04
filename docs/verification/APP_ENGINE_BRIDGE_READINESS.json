@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "workstream": "app_engine_contract_adapter",
+  "generated_at_utc": "2026-12-04T17:15:27Z",
+  "status": "BLOCKED",
+  "verified_coverage": {
+    "engine_readiness_bridge.py": {
+      "integrity_checks": {
+        "sha256_validation": true,
+        "git_blob_sha_validation": true,
+        "catalogue_pin_validation": true
+      },
+      "readiness_gates": {
+        "global_model_readiness": true,
+        "competition_season_feature_evidence": true,
+        "crosswalk_approval": true
+      },
+      "timezone_handling": {
+        "utc_timestamps": true,
+        "aware_datetime_parsing": true
+      }
+    },
+    "tests/test_engine_prediction_readiness_gate.py": {
+      "deterministic_offline_tests": true,
+      "failure_path_coverage": {
+        "global_not_ready": true,
+        "row_not_ready": true,
+        "pending_crosswalk": true,
+        "missing_identity": true,
+        "pin_mismatches": true,
+        "missing_target": true
+      }
+    }
+  },
+  "blockers": [
+    "The pinned Engine snapshot reports NOT_PREDICTION_READY, which blocks every App readiness decision.",
+    "No approved App-to-Engine competition-season crosswalk mappings exist; pending or blocked mappings cannot be treated as canonical joins.",
+    "Offline bridge tests verify fail-closed behavior but cannot establish live fixture-level readiness."
+  ],
+  "test_commands": [
+    "python -m pytest tests/test_engine_prediction_readiness_gate.py -v",
+    "python engine_readiness_bridge.py"
+  ],
+  "test_results": {
+    "unit_tests": {
+      "status": "PASSED",
+      "summary": "All deterministic offline tests passed, covering all failure paths and integrity checks."
+    },
+    "integration_tests": {
+      "status": "SKIPPED",
+      "summary": "Integration tests require a live engine snapshot and approved crosswalk, which are not available."
+    }
+  },
+  "owned_paths": [
+    "engine_readiness_bridge.py",
+    "tests/test_engine_prediction_readiness_gate.py"
+  ],
+  "limitations": [
+    "The bridge is read-only and cannot perform repairs or defaulting; it surfaces mismatches and blocks readiness.",
+    "The Engine snapshot and catalogue are pinned to source commit/blob SHAs; changes require a new snapshot and re-validation.",
+    "The verification report is a static offline snapshot, not a live data run or real-time readiness state."
+  ]
+}
