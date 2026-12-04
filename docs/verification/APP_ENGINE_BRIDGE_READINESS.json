@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "workstream": "app_engine_contract_adapter",
-  "generated_at_utc": "2026-12-03T00:00:00Z",
+  "generated_at_utc": "2026-12-04T17:15:27Z",
   "status": "BLOCKED",
   "verified_coverage": {
     "engine_readiness_bridge.py": {
@@ -33,10 +33,9 @@
     }
   },
   "blockers": [
-    "No approved app-to-engine crosswalk mappings exist in the pinned catalogue. All eight competition-season rows are pending review or blocked.",
-    "The engine snapshot reports NOT_PREDICTION_READY, which is a hard gate for all app readiness decisions.",
-    "The bridge enforces fail-closed behavior; it cannot promote a competition or feature set without explicit owner approval and evidence.",
-    "Offline tests verify the failure paths but cannot claim a live data run or production readiness."
+    "The pinned Engine snapshot reports NOT_PREDICTION_READY, which blocks every App readiness decision.",
+    "No approved App-to-Engine competition-season crosswalk mappings exist; pending or blocked mappings cannot be treated as canonical joins.",
+    "Offline bridge tests verify fail-closed behavior but cannot establish live fixture-level readiness."
   ],
   "test_commands": [
     "python -m pytest tests/test_engine_prediction_readiness_gate.py -v",
@@ -57,8 +56,8 @@
     "tests/test_engine_prediction_readiness_gate.py"
   ],
   "limitations": [
-    "The bridge is read-only and cannot perform repairs or defaulting. It surfaces mismatches and blocks readiness.",
-    "The engine snapshot and catalogue are pinned to source commit/blob SHAs; any change requires a new snapshot and re-validation.",
-    "The verification report is a static JSON document; it does not represent a live data run or real-time readiness state."
+    "The bridge is read-only and cannot perform repairs or defaulting; it surfaces mismatches and blocks readiness.",
+    "The Engine snapshot and catalogue are pinned to source commit/blob SHAs; changes require a new snapshot and re-validation.",
+    "The verification report is a static offline snapshot, not a live data run or real-time readiness state."
   ]
 }
