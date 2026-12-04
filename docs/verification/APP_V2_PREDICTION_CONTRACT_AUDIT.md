@@ -1,37 +1,29 @@
 # OpenFooty v2 Prediction Contract Audit
 
-**Scope:** Read-only audit of the current OpenFooty v2 application prediction contract, tracing the app adapter, readiness gate, selected-fixture prediction path, and associated tests.
+## Observed Facts
 
-**Observed Facts:**
-1. The application relies on a versioned OpenFooty consumer contract (A0 in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`).
-2. The app requires ten valid pre-kickoff matches per team, preserving latest-five 60% / preceding-five 40% weighting (A1 in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`).
-3. Readiness is enforced immediately before standard prediction execution (A2 in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md).
-4. The system requires explicit operator-configured freshness thresholds (A2 in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md).
-5. The application uses a read-only interface to OpenFooty data (Cross-repository ownership in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`).
-6. Engine output currently reports 0 emitted features for target fixtures (run #46812832011 in `docs/PROGRESS_TRACKER.md`).
-7. Prediction readiness remains BLOCKED due to lack of source-to-canonical mapping approval (P12 coordinated update in `docs/PROGRESS_TRACKER.md`).
+1.  **Contract Goal:** The application must adhere to a versioned OpenFooty consumer contract (A0 in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`).
+2.  **Data Scope:** OpenFooty collects data for the current and immediately preceding season only (from `OpenFooty-Data-Engine/config/project_scope.json`).
+3.  **Form Weighting:** The required model form window is 10 matches, with latest five at 60% and preceding five at 40% (`OpenFooty-Data-Engine/config/project_scope.json`, `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`).
+4.  **Readiness Gate:** A strict readiness assessment must occur before standard prediction execution, blocking if required model/tactical components are missing (A2 in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`).
+5.  **Engine Output Status:** The latest canonical SoS offline build reports 0 emitted features, indicating no feature payload is currently eligible for consumption (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
+6.  **Fixture Status:** 2,916 unique fixture rows are pending identity review; zero canonical fixture/team IDs have been approved (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
+7.  **Timezone:** Source records lack defined timezones; the candidate builder assumes Europe/London, which is an explicit assumption, not source evidence (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
 
-**Required Seven-Component Score-Vector Schema:**
-*   **Fact:** The exact seven-component score-vector schema required by the app is **not present** in the provided evidence.
-*   **Inference:** This schema is critical for contract validation (A0).
+## Analysis & Mismatches
 
-**Engine Emission Status:**
-*   **Fact:** The Engine currently reports **0 emitted features** for the selected target fixtures (run #46812832011 in `docs/PROGRESS_TRACKER.md`). It is **not confirmed** that it emits the required seven-component schema.
+*   **Required Score-Vector Schema:** The exact seven-component score-vector schema required by the app is **not defined** in the provided evidence. (Inference: This is a critical missing contract detail).
+*   **Engine Emission:** The Engine **does not currently emit** the required schema, as the latest build reported 0 emitted features (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
+*   **Blocking Mismatches:**
+    1.  No fixture identity approval exists (0 approved links out of 2,916 candidates) (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
+    2.  Timezone ambiguity exists (assumption vs. source data) (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
+    3.  Readiness is blocked because no feature payload is eligible (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
 
-**Blocking Mismatches:**
-1.  **Missing Schema Definition:** The required seven-component score-vector schema is undefined in the evidence.
-2.  **Schema Verification:** No evidence confirms the Engine emits this specific schema.
-3.  **Readiness Block:** Prediction readiness is explicitly BLOCKED (P12 coordinated update in `docs/PROGRESS_TRACKER.md`).
-4.  **Identity Linker:** Zero approved 11footy source links exist, confirming an identity-link blocker (run #46812832011 in `docs/PROGRESS_TRACKER.md`).
+## Minimum Evidence/Tests Needed to Unblock
 
-**Minimum Evidence/Tests Needed to Unblock:**
-1.  **Schema Definition:** Explicit documentation defining the exact seven-component score-vector schema (Source: New documentation/contract definition).
-2.  **Engine Emission Proof:** Evidence (e.g., Engine test output, schema validation log) confirming the Engine emits this exact schema for a selected fixture.
-3.  **Contract Test:** New offline golden-contract and adversarial tests validating the app's consumption of this specific seven-component schema (A0 in `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`).
+1.  **Schema Definition:** Explicit documentation or code defining the exact seven-component score-vector schema required by the app (Target: `football-prediction-app` source).
+2.  **Engine Output Validation:** Evidence (e.g., a successful offline run report) confirming the Engine emits the required schema structure, matching the contract (Target: `OpenFooty-Data-Engine` source/tests).
+3.  **Identity Approval:** Evidence of approved canonical fixture/team/season mappings for a test fixture, satisfying P12.3 requirements (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
+4.  **Timezone Resolution:** Source evidence or explicit configuration resolving the timezone for all relevant fixture sources.
 
-**Source Path Citations:**
-*   Contract requirements: `docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md`
-*   Feature emission status: `docs/PROGRESS_TRACKER.md` (run #46812832011)
-*   Readiness status: `docs/PROGRESS_TRACKER.md` (P12 coordinated update)
-
-**Conclusion:** The contract audit is incomplete without the definition of the required score-vector schema and corresponding validation tests.
+**Conclusion:** Prediction readiness remains BLOCKED due to unapproved source-to-canonical mapping and zero emitted features, despite technical interface advancements (P12) (`OpenFooty-Data-Engine/docs/PROGRESS_TRACKER.md`).
