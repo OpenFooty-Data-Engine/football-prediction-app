@@ -49,8 +49,13 @@ GEMINI_PREFERRED = (
 
 
 def _unique_limited(values: list[str], configured: str = "") -> list[str]:
-    ordered = ([configured] if configured else []) + values
-    return list(dict.fromkeys(value for value in ordered if value))[:MAX_CANDIDATES]
+    # The authenticated catalogue is authoritative. A stale environment
+    # override must never be sent to inference merely because it is configured.
+    ordered = list(dict.fromkeys(value for value in values if value))
+    if configured and configured in ordered:
+        ordered.remove(configured)
+        ordered.insert(0, configured)
+    return ordered[:MAX_CANDIDATES]
 
 
 def discover_candidates(provider: str, key: str, configured: str = "") -> list[str]:
