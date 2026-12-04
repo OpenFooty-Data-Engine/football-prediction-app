@@ -51,14 +51,31 @@ def main() -> int:
     output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     checkpoint = CheckpointManager(root / args.checkpoint)
     previous = checkpoint.load()
+    old_tasks = previous.get("tasks", {}) if isinstance(previous.get("tasks"), dict) else {}
+    tasks = {}
+    for name, status in evidence["workstreams"].items():
+        old = old_tasks.get(name, {}) if isinstance(old_tasks.get(name, {}), dict) else {}
+        tasks[name] = {
+            "task_id": status.get("task_id") or name,
+            "owner": status.get("owner") or name,
+            "scope": name,
+            "status": status.get("status", "missing"),
+            "checkpoint": "evidence_assessed",
+            "last_successful_step": "evidence_report_loaded" if status.get("status") == "current" else old.get("last_successful_step"),
+            "retry_count": int(old.get("retry_count", 0)),
+            "blocker": status.get("reason") or ("active ownership conflict" if status.get("status") == "conflict" else None),
+            "evidence_path": status.get("path"),
+            "updated_at_utc": report["generated_at_utc"],
+        }
     checkpoint.save({
-        "schema_version": 1,
+        "schema_version": 2,
         "last_run_id": run_id,
         "last_commit": commit,
         "last_status": decision["status"],
         "last_successful_step": "evidence_assessment_and_report",
         "retry_count": int(previous.get("retry_count", 0)),
         "failure_history": previous.get("failure_history", []),
+        "tasks": tasks,
         "updated_at_utc": report["generated_at_utc"],
     })
     print(json.dumps({"status": decision["status"], "blockers": decision["blockers"], "report": str(output)}, indent=2))
