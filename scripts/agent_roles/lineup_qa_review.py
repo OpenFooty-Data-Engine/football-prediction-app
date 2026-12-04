@@ -59,7 +59,7 @@ def content_at(path,sha):
 
 def commands_from_workflow(text):
     found=[]
-    for m in re.finditer(r"(?m)^\\s*run:\\s*(.+)$",text):
+    for m in re.finditer(r"(?m)^\s*run:\s*(.+)$",text):
         value=m.group(1).strip()
         if value not in {"|",">","|-",">-"}: found.append(value)
     for value in ("python -m compileall -q .","python -m unittest discover -v","python deployment_smoke_check.py"):
