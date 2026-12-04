@@ -14,9 +14,12 @@ def build_report(run_id: str, commit: str, decision: dict[str, Any], evidence: d
         "evidence": {
             "reports": evidence["reports"],
             "workstreams": evidence["workstreams"],
+            "active_workflows": evidence.get("active_workflows", []),
         },
+        "execution_mode": "deterministic_no_llm",
         "safety": {
-            "read_only": True,
+            "evidence_access": "read_only",
+            "reporting_writes": "GitHub Actions artifacts and tracking issue comment only",
             "provider_requests": 0,
             "database_writes": 0,
             "prediction_writes": 0,
