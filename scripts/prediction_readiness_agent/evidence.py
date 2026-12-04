@@ -93,20 +93,61 @@ def inspect_workstream_report(name: str, path: str, value: dict | None, error: s
                 "reason": "workstream_report_field_type_mismatch"}
     declared = str(value.get("status") or "").strip().upper()
     status["declared_status"] = declared
+    coverage = value.get("verified_coverage")
+    test_results = value.get("test_results")
+    if not coverage:
+        return {**status, "status": "invalid", "reason": "empty_verified_coverage"}
+
+    known_test_states = {
+        "PASS", "PASSED", "ALL_PASS", "SUCCESS", "SUCCEEDED",
+        "FAIL", "FAILED", "FAILURE", "ERROR", "ERRORED",
+        "SKIPPED", "PENDING", "NOT_RUN", "NOT_STARTED",
+    }
+
+    def collect_test_states(item):
+        states = []
+        if isinstance(item, dict):
+            for key, child in item.items():
+                if key == "status" and isinstance(child, str):
+                    states.append(child.strip().upper())
+                elif isinstance(child, str) and child.strip().upper() in known_test_states:
+                    states.append(child.strip().upper())
+                else:
+                    states.extend(collect_test_states(child))
+        elif isinstance(item, list):
+            for child in item:
+                states.extend(collect_test_states(child))
+        return states
+
+    test_states = collect_test_states(test_results)
+    failed_tests = [item for item in test_states if item in {"FAIL", "FAILED", "FAILURE", "ERROR", "ERRORED"}]
+    all_tests_passed = bool(test_states) and all(
+        item in {"PASS", "PASSED", "ALL_PASS", "SUCCESS", "SUCCEEDED"}
+        for item in test_states
+    )
     if declared in {"READY", "VERIFIED"}:
         if value["blockers"]:
             status["status"] = "blocked"
             status["reason"] = "verified_report_contains_blockers"
+        elif failed_tests or not all_tests_passed:
+            status["status"] = "blocked"
+            status["reason"] = "verified_report_tests_not_all_passed"
+            status["test_states"] = test_states
         else:
             status["status"] = "current"
     elif declared in {"PARTIAL", "PARTIALLY_READY"}:
-        status["status"] = "partial"
-        status["reason"] = "workstream_report_declares_partial"
+        if failed_tests:
+            status["status"] = "blocked"
+            status["reason"] = "partial_report_contains_failed_tests"
+            status["test_states"] = test_states
+        else:
+            status["status"] = "partial"
+            status["reason"] = "workstream_report_declares_partial"
     elif declared in {"BLOCKED", "PENDING", "FAIL", "FAILED"}:
         status["status"] = "blocked"
         status["reason"] = "workstream_report_declares_blocked"
     else:
-        status["status"] = "unverified"
+        status["status"] = "invalid"
         status["reason"] = "unknown_workstream_report_status"
     return status
 
