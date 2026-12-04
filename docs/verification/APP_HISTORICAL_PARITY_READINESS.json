@@ -1,14 +1,16 @@
 {
   "schema_version": 1,
   "workstream": "app_historical_parity_diagnostics",
-  "generated_at_utc": "2026-12-02T00:00:00+00:00",
-  "status": "verified",
+  "generated_at_utc": "2026-12-04T17:15:28Z",
+  "status": "BLOCKED",
   "verified_coverage": {
     "app_layer2_parity_audit": {
       "file": "layer2_real_history_parity_audit.py",
       "description": "Read-only comparison of sportmonks and provider-neutral profile builders",
       "verified": true,
-      "test_commands": ["python -m pytest tests/test_layer2_parity_audit_strictness.py -v"],
+      "test_commands": [
+        "python -m pytest tests/test_layer2_parity_audit_strictness.py -v"
+      ],
       "test_results": {
         "test_source_namespaces_are_not_stripped_from_identifiers": "PASS",
         "test_naive_timestamp_is_not_assumed_to_be_utc": "PASS",
@@ -30,13 +32,21 @@
       "file": "tests/test_data_layer2_timezone_history.py",
       "description": "Test for timezone-aware kickoff filtering in Layer 2 history",
       "verified": true,
-      "test_commands": ["python -m pytest tests/test_data_layer2_timezone_history.py -v"],
+      "test_commands": [
+        "python -m pytest tests/test_data_layer2_timezone_history.py -v"
+      ],
       "test_results": {
         "test_profile_excludes_naive_and_invalid_kickoffs_from_recent_history": "PASS"
       }
     }
   },
-  "blockers": [],
+  "blockers": [
+    "No fixture-specific evidence in this audit verifies the required last-10 match window and ordering.",
+    "The required latest-five 60% / previous-five 40% form weighting is not verified by these parity tests.",
+    "Tactical and lineup evidence has not been validated end-to-end against the Engine contract.",
+    "The audit compares provider profile builders and statistics lineage but does not independently validate every statistic against a canonical external source.",
+    "No live fixture-specific or complete-season evidence was collected in this offline run."
+  ],
   "test_commands": [
     "python -m pytest tests/test_layer2_parity_audit_strictness.py -v",
     "python -m pytest tests/test_data_layer2_timezone_history.py -v"
@@ -51,14 +61,12 @@
     "tests/test_data_layer2_timezone_history.py"
   ],
   "limitations": [
-    "Audit is read-only and does not modify production data or prediction routes.",
-    "Coverage is limited to the two profile builders (sportmonks and provider-neutral).",
-    "Fixture scope is unbounded per season; full-season coverage is not guaranteed.",
-    "Statistics lineage is compared but not validated against external canonical sources.",
-    "Tactical evidence and lineups are included in diagnostics but not verified against engine contract.",
-    "The report does not verify the 60/40 form weighting or the 10-match window.",
-    "No verification of duplicate quarantine or conflict resolution policies.",
-    "No verification of complete-season coverage or missing/conflict reporting without imputation.",
-    "The report is generated offline and does not reflect live data state."
+    "The audit is read-only and does not modify production data or prediction routes.",
+    "Coverage is limited to the Sportmonks and provider-neutral profile builders.",
+    "Unbounded per-season fixture reads and incomplete-report handling are tested, but live complete-season coverage is not proven.",
+    "Statistics lineage is compared between profiles but not independently certified against external canonical sources.",
+    "Tactical evidence and lineups are not yet verified against the full Engine prediction contract.",
+    "The 10-match history window and latest-five 60% / previous-five 40% weighting require separate fixture-level validation.",
+    "The report documents deterministic offline tests and does not represent live data readiness."
   ]
 }
