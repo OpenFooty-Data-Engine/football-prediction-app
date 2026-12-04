@@ -408,7 +408,11 @@ def _discover_nvidia_model(api_key: str, requested_model: str = "") -> str:
         raise ProviderConfigurationError("NVIDIA model catalogue returned no chat-capable model IDs")
     if requested_model and requested_model in available:
         return requested_model
+    # Prefer a currently documented hosted chat endpoint. The catalogue can
+    # retain retired/deprecated model IDs (for example StarCoder2 15B), so an
+    # arbitrary first row is not evidence that chat inference is still served.
     preferred = (
+        "nvidia/nemotron-3.5-bolt-e4b",
         NVIDIA_DEFAULT_MODEL,
         "deepseek-ai/deepseek-v4-flash",
         "meta/llama-3.1-70b-instruct",
@@ -417,7 +421,11 @@ def _discover_nvidia_model(api_key: str, requested_model: str = "") -> str:
     for candidate in preferred:
         if candidate in available:
             return candidate
-    return available[0]
+    raise ProviderConfigurationError(
+        "NVIDIA catalogue contains model IDs, but none match a supported "
+        "chat-completions candidate. Set NVIDIA_MODEL to an active model "
+        "listed in NVIDIA Build and verify its API Reference."
+    )
 
 
 def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
