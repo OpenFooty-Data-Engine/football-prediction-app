@@ -1,6 +1,6 @@
 """Bounded patch proposer. It has no GitHub token, shell, or repository-write API."""
 from __future__ import annotations
-import json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, urllib.error, urllib.request
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_targets
@@ -406,8 +406,8 @@ def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
 def _discover_gemini_model(api_key: str, requested_model: str = "") -> str:
     """Choose a generateContent model actually exposed by this Gemini API key."""
     envelope = _get_provider_json(
-        f"{GEMINI_ENDPOINT}?key={urllib.parse.quote(api_key)}",
-        {}, "Gemini")
+        GEMINI_ENDPOINT,
+        {"x-goog-api-key": api_key}, "Gemini")
     rows = envelope.get("models", [])
     available = []
     for row in rows if isinstance(rows, list) else []:
