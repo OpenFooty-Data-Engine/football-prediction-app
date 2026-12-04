@@ -266,6 +266,7 @@ jobs:
           import os
           import re
           import urllib.request
+          import urllib.parse
           import zipfile
           from datetime import datetime, timezone
           from zoneinfo import ZoneInfo
@@ -301,17 +302,38 @@ jobs:
               with tempfile.TemporaryDirectory() as temp_dir:
                   archive_path = os.path.join(temp_dir, "job-logs.zip")
                   headers_path = os.path.join(temp_dir, "response-headers.txt")
-                  command = [
-                      "curl", "--silent", "--show-error", "--location",
-                      "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "90",
+                  api_command = [
+                      "curl", "--silent", "--show-error", "--max-redirs", "0",
+                      "--connect-timeout", "15", "--max-time", "30",
                       "--dump-header", headers_path, "--output", archive_path,
-                      "--write-out", "%{http_code} %{content_type} %{url_effective}",
+                      "--write-out", "%{http_code}",
                       "--header", "Accept: application/vnd.github+json",
                       "--header", f"Authorization: Bearer {token}",
                       "--header", "X-GitHub-Api-Version: 2022-11-28",
                       logs_url,
                   ]
-                  result = subprocess.run(command, check=True, capture_output=True, text=True)
+                  api_result = subprocess.run(api_command, check=True, capture_output=True, text=True)
+                  api_status = int(api_result.stdout.strip())
+                  if 300 <= api_status < 400:
+                      with open(headers_path, "r", encoding="utf-8", errors="replace") as header_file:
+                          response_headers = header_file.read()
+                      locations = re.findall(r"(?im)^Location:\\s*(.+?)\\s*$", response_headers)
+                      if not locations:
+                          raise RuntimeError(f"GitHub returned HTTP {api_status} without a log-download Location header.")
+                      signed_url = urllib.parse.urljoin(logs_url, locations[-1])
+                      # Fetch signed storage URL separately, without GitHub credentials.
+                      storage_command = [
+                          "curl", "--silent", "--show-error", "--location", "--max-redirs", "5",
+                          "--connect-timeout", "15", "--max-time", "90",
+                          "--dump-header", headers_path, "--output", archive_path,
+                          "--write-out", "%{http_code} %{content_type} %{url_effective}",
+                          signed_url,
+                      ]
+                      result = subprocess.run(storage_command, check=True, capture_output=True, text=True)
+                  elif api_status == 200:
+                      result = api_result
+                  else:
+                      raise RuntimeError(f"GitHub log endpoint returned unexpected HTTP {api_status}.")
                   with open(archive_path, "rb") as archive_file:
                       archive_bytes = archive_file.read()
                   if not zipfile.is_zipfile(io.BytesIO(archive_bytes)):
