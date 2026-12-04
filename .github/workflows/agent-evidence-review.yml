@@ -56,28 +56,60 @@ jobs:
               "GET /repos/{owner}/{repo}/commits/{ref}/pulls",
               { owner, repo, ref: sha, headers: { accept: "application/vnd.github+json" } }
             );
-            const matches = associated.data.filter(pr =>
-              pr.state === "open" &&
+            const candidates = associated.data.filter(pr =>
               pr.head?.sha === sha &&
               pr.base?.repo?.full_name === owner + "/" + repo &&
               pr.head?.repo?.full_name === owner + "/" + repo
             );
-            if (matches.length !== 1) {
-              core.setFailed("Expected exactly one open same-repository PR for this SHA.");
+            if (candidates.length > 1) {
+              core.setFailed("Multiple same-repository PRs are associated with this exact SHA.");
               return;
             }
-            const pr = matches[0];
+            if (candidates.length === 0) {
+              core.setFailed("No same-repository PR is associated with this exact SHA.");
+              return;
+            }
+            const pr = candidates[0];
+            if (pr.state !== "open") {
+              core.notice("Evidence handoff skipped: PR #" + pr.number + " is already " +
+                (pr.merged_at ? "merged" : "closed") + "; no approval polling or merge dispatch.");
+              return;
+            }
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner, repo, issue_number: pr.number, per_page: 100
             });
             const packetMarker = "<!-- openfooty-evidence:" + sha + " -->";
             const finalMarker = "<!-- openfooty-evidence-final:" + sha + " -->";
             const packets = comments.filter(c => (c.body || "").includes(packetMarker));
-            if (packets.length !== 1 ||
-                !(packets[0].body || "").includes("Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization") ||
-                !(packets[0].body || "").includes("PR: #" + pr.number) ||
-                !(packets[0].body || "").includes("Exact head SHA: " + sha)) {
-              core.setFailed("The unique SHA-bound READY packet is missing or invalid.");
+            if (packets.length !== 1) {
+              core.setFailed("Expected exactly one SHA-bound evidence packet; found " + packets.length + ".");
+              return;
+            }
+            const packet = packets[0].body || "";
+            const markerCount = packet.split(packetMarker).length - 1;
+            const identityValid =
+              markerCount === 1 &&
+              packet.split("\n").filter(line => line === "PR: #" + pr.number).length === 1 &&
+              packet.split("\n").filter(line => line === "Exact head SHA: " + sha).length === 1;
+            if (!identityValid) {
+              core.setFailed("Evidence packet marker or PR/SHA identity is duplicated, malformed, or mismatched.");
+              return;
+            }
+            const readyStatus = "Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization";
+            const statusLines = packet.split("\n").filter(line => line.startsWith("Status: "));
+            if (statusLines.length !== 1) {
+              core.setFailed("Evidence packet must contain exactly one status line.");
+              return;
+            }
+            const packetStatus = statusLines[0];
+            const notReadyStatus = packetStatus.startsWith("Status: NOT READY —");
+            if (notReadyStatus) {
+              core.notice("Evidence handoff completed as NOT READY for PR #" + pr.number +
+                " at " + sha + "; final READY marker, auditor polling, and merge dispatch skipped.");
+              return;
+            }
+            if (packetStatus !== readyStatus) {
+              core.setFailed("Evidence packet has an unknown or malformed status; refusing handoff.");
               return;
             }
             const finals = comments.filter(c => (c.body || "").includes(finalMarker));
@@ -113,6 +145,15 @@ jobs:
             }
             if (!auditorApproved) {
               core.setFailed("Independent Auditor has not approved this exact SHA; merge gate was not dispatched.");
+              return;
+            }
+            const freshPr = await github.rest.pulls.get({ owner, repo, pull_number: pr.number });
+            if (freshPr.data.state !== "open") {
+              core.notice("Evidence handoff skipped: PR #" + pr.number + " closed during auditor polling; no merge dispatch.");
+              return;
+            }
+            if (freshPr.data.head?.sha !== sha) {
+              core.setFailed("PR head SHA changed during auditor polling; refusing stale merge dispatch.");
               return;
             }
             await github.rest.actions.createWorkflowDispatch({
