@@ -99,8 +99,7 @@
           "enum": [
             "SOURCE_REPORTED",
             "CROSS_SOURCE_COMPETITION_ASSUMPTION"
-          ],
-          "description": "The basis for the source_kickoff_timezone value. 'SOURCE_REPORTED' indicates the timezone was explicitly provided by the source. 'CROSS_SOURCE_COMPETITION_ASSUMPTION' indicates the timezone was inferred from the competition's standard timezone (e.g., Europe/London for the Premier League)."
+          ]
         }
       }
     },
