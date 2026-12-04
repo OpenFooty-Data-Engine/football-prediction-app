@@ -48,6 +48,14 @@ class AppProviderWorkflowRetirementTests(unittest.TestCase):
                         f"{workflow.name} must not receive direct football-provider credentials.",
                     )
 
+    def test_readme_documents_only_the_engine_transport_credential(self):
+        root = Path(__file__).resolve().parents[1]
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        for secret in DIRECT_PROVIDER_SECRETS:
+            self.assertNotIn(secret, readme)
+        self.assertIn("OPENFOOTY_GITHUB_TOKEN", readme)
+        self.assertTrue((root / "docs" / "OPENFOOTY_ONLY_DATA_ARCHITECTURE.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
