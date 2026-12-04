@@ -57,6 +57,24 @@ class ProviderRoutingTests(TestCase):
                 )
         gemini.assert_called_once()
 
+    def test_nvidia_prefers_active_documented_chat_model_over_retired_catalogue_entry(self):
+        catalogue = {"data": [
+            {"id": "bigcode/starcoder2-15b"},
+            {"id": "nvidia/nemotron-3.5-bolt-e4b"},
+        ]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
+            selected = patch_agent._discover_nvidia_model("nvidia-key")
+        self.assertEqual(selected, "nvidia/nemotron-3.5-bolt-e4b")
+
+    def test_nvidia_does_not_fall_back_to_arbitrary_catalogue_first_row(self):
+        catalogue = {"data": [{"id": "bigcode/starcoder2-15b"}]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
+            with self.assertRaisesRegex(
+                patch_agent.ProviderConfigurationError,
+                "none match a supported chat-completions candidate",
+            ):
+                patch_agent._discover_nvidia_model("nvidia-key")
+
     def test_nvidia_uses_bearer_auth_and_documented_chat_completions_endpoint(self):
         with (
             patch.object(patch_agent, "_discover_nvidia_model", return_value="meta/llama-3.3-70b-instruct"),
