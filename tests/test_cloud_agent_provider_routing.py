@@ -60,14 +60,14 @@ def test_invalid_gemini_json_is_not_retried_identically():
 
 def test_nvidia_uses_bearer_auth_and_documented_chat_completions_endpoint():
     with (
-        patch.object(patch_agent, "_discover_nvidia_model", return_value="deepseek-ai/deepseek-v4-flash"),
+        patch.object(patch_agent, "_discover_nvidia_model", return_value="meta/llama-3.3-70b-instruct"),
         patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post,
     ):
         patch_agent._request_nvidia("nvidia-key", {"messages": [], "max_completion_tokens": 32768})
     args = post.call_args.args
     assert args[0] == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert args[1]["Authorization"] == "Bearer nvidia-key"
-    assert args[2]["model"] == "deepseek-ai/deepseek-v4-flash"
+    assert args[2]["model"] == "meta/llama-3.3-70b-instruct"
 
 
 def test_gemini_uses_api_key_header_and_excludes_thought_parts_from_json():
