@@ -76,12 +76,10 @@ class PatchAgentFallbackTests(unittest.TestCase):
                 patch_agent._request_model("account", "token", patch_agent.MODEL, {})
 
     def test_4006_capacity_envelope_is_retryable(self):
-        response = MagicMock()
-        response.read.return_value = json.dumps({
+        response = BytesIO(json.dumps({
             "success": False,
             "errors": [{"code": 4006, "message": "Capacity temporarily exceeded, please try again."}],
-        }).encode()
-        response.__enter__.return_value = response
+        }).encode())
         with patch("urllib.request.urlopen", return_value=response):
             with self.assertRaisesRegex(patch_agent.InferenceUnavailable, "temporarily at capacity"):
                 patch_agent._request_model("account", "token", patch_agent.MODEL, {})
