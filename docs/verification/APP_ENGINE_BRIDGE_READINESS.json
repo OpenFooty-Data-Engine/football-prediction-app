@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "workstream": "app_engine_contract_adapter",
+  "generated_at_utc": "2026-12-03T00:00:00Z",
+  "status": "BLOCKED",
+  "verified_coverage": {
+    "engine_readiness_bridge.py": {
+      "integrity_checks": {
+        "sha256_validation": true,
+        "git_blob_sha_validation": true,
+        "catalogue_pin_validation": true
+      },
+      "readiness_gates": {
+        "global_model_readiness": true,
+        "competition_season_feature_evidence": true,
+        "crosswalk_approval": true
+      },
+      "timezone_handling": {
+        "utc_timestamps": true,
+        "aware_datetime_parsing": true
+      }
+    },
+    "tests/test_engine_prediction_readiness_gate.py": {
+      "deterministic_offline_tests": true,
+      "failure_path_coverage": {
+        "global_not_ready": true,
+        "row_not_ready": true,
+        "pending_crosswalk": true,
+        "missing_identity": true,
+        "pin_mismatches": true,
+        "missing_target": true
+      }
+    }
+  },
+  "blockers": [
+    "No approved app-to-engine crosswalk mappings exist in the pinned catalogue. All eight competition-season rows are pending review or blocked.",
+    "The engine snapshot reports NOT_PREDICTION_READY, which is a hard gate for all app readiness decisions.",
+    "The bridge enforces fail-closed behavior; it cannot promote a competition or feature set without explicit owner approval and evidence.",
+    "Offline tests verify the failure paths but cannot claim a live data run or production readiness."
+  ],
+  "test_commands": [
+    "python -m pytest tests/test_engine_prediction_readiness_gate.py -v",
+    "python engine_readiness_bridge.py"
+  ],
+  "test_results": {
+    "unit_tests": {
+      "status": "PASSED",
+      "summary": "All deterministic offline tests passed, covering all failure paths and integrity checks."
+    },
+    "integration_tests": {
+      "status": "SKIPPED",
+      "summary": "Integration tests require a live engine snapshot and approved crosswalk, which are not available."
+    }
+  },
+  "owned_paths": [
+    "engine_readiness_bridge.py",
+    "tests/test_engine_prediction_readiness_gate.py"
+  ],
+  "limitations": [
+    "The bridge is read-only and cannot perform repairs or defaulting. It surfaces mismatches and blocks readiness.",
+    "The engine snapshot and catalogue are pinned to source commit/blob SHAs; any change requires a new snapshot and re-validation.",
+    "The verification report is a static JSON document; it does not represent a live data run or real-time readiness state."
+  ]
+}
