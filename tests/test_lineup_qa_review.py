@@ -43,6 +43,27 @@ class LineupQAReviewTests(unittest.TestCase):
         with patch.object(core, "api", return_value=[pr]):
             self.assertIsNone(core.resolve_pr(sha))
 
+    def test_closed_merge_commit_association_is_skipped_without_head_match(self):
+        merge_sha = "d" * 40
+        closed_pr = {
+            "number": 903, "state": "closed",
+            "head": {"sha": "e" * 40, "repo": {"full_name": core.REPO}},
+            "base": {"repo": {"full_name": core.REPO}},
+        }
+        with patch.object(core, "api", return_value=[closed_pr]):
+            self.assertIsNone(core.resolve_pr(merge_sha))
+
+    def test_open_pr_with_nonmatching_sha_is_not_skipped(self):
+        tested_sha = "f" * 40
+        open_pr = {
+            "number": 904, "state": "open",
+            "head": {"sha": "a" * 40, "repo": {"full_name": core.REPO}},
+            "base": {"repo": {"full_name": core.REPO}},
+        }
+        with patch.object(core, "api", return_value=[open_pr]):
+            with self.assertRaises(core.ReviewError):
+                core.resolve_pr(tested_sha)
+
     def test_lineup_relevance_ignores_helper_bootstrap_but_detects_stage_changes(self):
         self.assertFalse(core.lineup_relevant([{
             "filename": "LINEUP_QA_REVIEW_CHECKLIST.md",
