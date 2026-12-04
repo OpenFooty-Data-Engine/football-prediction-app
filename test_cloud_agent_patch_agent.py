@@ -49,7 +49,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         ]) as request:
             result=patch_agent.call_model(
                 'primary-account','primary-token','task','app','project',['app.py'],[],
-                'secondary-account','secondary-token')
+                'secondary-account','secondary-token', enable_cloudflare=True)
         self.assertEqual(result['summary'],'secondary')
         self.assertEqual(request.call_args_list[0].args[:2],('primary-account','primary-token'))
         self.assertEqual(request.call_args_list[1].args[:2],('secondary-account','secondary-token'))
@@ -361,7 +361,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "All configured inference providers failed"):
                 patch_agent.call_model(
                     "primary", "token", "task", "app", "project", ["app.py"], [],
-                    "", "", "nvidia-key", "gemini-key")
+                    "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         gemini.assert_called_once()
 
 if __name__=='__main__': unittest.main()
