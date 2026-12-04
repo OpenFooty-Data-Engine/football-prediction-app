@@ -14,8 +14,11 @@ def assess(payloads: dict[str, Any], reports: dict[str, dict], workstreams: dict
         if report.get("status") != "current":
             blockers.append(f"report_{name}_{report.get('status', 'unverified')}")
     for name, status in workstreams.items():
-        if status.get("status") != "current":
-            partial.append(f"workstream_{name}_{status.get('status', 'unverified')}")
+        workstream_status = status.get("status", "unverified")
+        if workstream_status == "blocked":
+            blockers.append(f"workstream_{name}_blocked")
+        elif workstream_status != "current":
+            partial.append(f"workstream_{name}_{workstream_status}")
     comp = payloads.get("competition_readiness") or {}
     comp_rows = comp.get("competitions") or comp.get("rows") or []
     if not isinstance(comp_rows, list) or not comp_rows:
