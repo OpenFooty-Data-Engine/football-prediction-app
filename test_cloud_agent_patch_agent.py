@@ -27,6 +27,26 @@ def valid_patch_envelope(summary="safe", targets=("app.py",)):
 
 
 class PatchAgentFallbackTests(unittest.TestCase):
+
+    def test_failed_live_qualification_reports_candidate_diagnostics(self):
+        with patch(
+            "scripts.provider_model_qualification.qualify_provider",
+            return_value={
+                "provider": "NVIDIA",
+                "status": "FAIL",
+                "candidates": [{
+                    "model": "nvidia/example-model",
+                    "status": "FAIL",
+                    "diagnostic": "unsupported response format",
+                }],
+            },
+        ):
+            with self.assertRaisesRegex(
+                patch_agent.ProviderConfigurationError,
+                "nvidia/example-model: FAIL \(unsupported response format\)",
+            ):
+                patch_agent._qualified_runtime_model("NVIDIA", "secret-key")
+
     def test_free_fallback_is_used_after_transient_primary_failure(self):
         envelope=valid_patch_envelope('safe')
         with patch.object(patch_agent,'_request_model',side_effect=[
