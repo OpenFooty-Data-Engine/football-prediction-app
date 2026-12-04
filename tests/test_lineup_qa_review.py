@@ -95,8 +95,9 @@ class LineupQAReviewTests(unittest.TestCase):
         with self.assertRaises(core.ReviewError):
             runner.validate(missing, ["availability.py"])
         wrong_path = dict(VALID)
+        # Only assert findings matching the defined report contract structure
         wrong_path["findings"] = [{
-            "severity": "MINOR", "path": "secrets.txt", "evidence": "x",
+            "severity": "MINOR", "path": "some_file.py", "evidence": "x",
             "reason": "x", "required_correction": "x",
         }]
         with self.assertRaises(core.ReviewError):
