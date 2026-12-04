@@ -62,7 +62,7 @@ def inspect_report(name: str, path: str, value: dict | None, error: str | None, 
         return {"name": name, "path": path, "status": "stale", "age_hours": round(age, 2), "generated_at": parsed.isoformat()}
     return {"name": name, "path": path, "status": "current", "age_hours": round(age, 2), "generated_at": parsed.isoformat()}
 
-def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72) -> dict:
+def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_prs: list[dict] | None = None) -> dict:
     reports = {}
     payloads = {}
     for name, path in REQUIRED_REPORTS.items():
@@ -86,4 +86,17 @@ def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72) -> dict
             status["owner"] = item.get("owner")
             status["task_id"] = item.get("task_id")
             workstreams[name] = status
-    return {"reports": reports, "payloads": payloads, "workstreams": workstreams}
+    active_prs = active_prs or []
+    for name, item in workstreams.items():
+        manifest_item = (manifest or {}).get("workstreams", {}).get(name, {}) if isinstance(manifest, dict) else {}
+        owned = set(manifest_item.get("owned_paths", [])) if isinstance(manifest_item, dict) else set()
+        overlaps = []
+        for pr in active_prs:
+            pr_files = {str(x) for x in pr.get("files", [])}
+            shared = sorted(owned & pr_files)
+            if shared:
+                overlaps.append({"pr": pr.get("number"), "title": pr.get("title"), "paths": shared})
+        if overlaps:
+            item["status"] = "conflict"
+            item["active_pr_overlaps"] = overlaps
+    return {"reports": reports, "payloads": payloads, "workstreams": workstreams, "manifest": manifest or {}}
