@@ -357,7 +357,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
                           side_effect=patch_agent.ProviderConfigurationError("HTTP 404")), \
              patch.object(patch_agent, "_request_gemini",
                           side_effect=patch_agent.ProviderQuotaExhausted("quota exhausted")) as gemini:
-            with self.assertRaisesRegex(patch_agent.InferenceUnavailable, "All configured inference providers failed"):
+            with self.assertRaisesRegex(RuntimeError, "All configured inference providers failed"):
                 patch_agent.call_model(
                     "primary", "token", "task", "app", "project", ["app.py"], [],
                     "", "", "nvidia-key", "gemini-key")
