@@ -1,8 +1,9 @@
 """Discover and live-qualify a bounded shortlist of NVIDIA and Gemini models.
 
-Each candidate receives the same harmless deterministic JSON reasoning task.
-Only candidates that return the exact validated result are eligible; the fastest
-passing candidate is recommended for both the smoke workflow and agent runtime routing.
+Each candidate must return the same exact patch-agent envelope used at runtime.
+Only candidates that pass the structured patch-schema check are eligible. The
+curated capability order is preferred over raw latency so a tiny/fast model does
+not win when a more capable candidate also passes.
 """
 from __future__ import annotations
 
@@ -16,16 +17,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.cloud_agent import patch_agent
 
 MAX_CANDIDATES = 3
-MAX_OUTPUT_TOKENS = 1024
+MAX_OUTPUT_TOKENS = 2048
+EXPECTED_PATCH_RESPONSE = {
+    "summary": "qualification pass",
+    "changes": [{
+        "repo": patch_agent.REPO_NAMES["app"],
+        "path": "qualification_probe.py",
+        "content": "# qualification probe\\n",
+    }],
+}
 PROMPT = (
-    'Solve 19 multiplied by 23. Return only JSON with exactly two keys: '
-    '"answer" (the integer 437) and "checks" (the array ["multiplication","json"]). '
-    'Do not include markdown or additional text.'
+    'Return only one JSON object matching the patch-agent schema exactly. '
+    'Use summary="qualification pass" and one changes item with repo="football-prediction-app", '
+    'path="qualification_probe.py", and content="# qualification probe\\\\n". '
+    'The object must contain exactly the keys summary and changes; the change item must contain '
+    'exactly repo, path and content. Do not use markdown or add any other keys.'
 )
 NVIDIA_PREFERRED = (
-    "nvidia/nemotron-3.5-bolt-e4b",
     patch_agent.NVIDIA_DEFAULT_MODEL,
     "deepseek-ai/deepseek-v4-flash",
+    "nvidia/nemotron-3.5-bolt-e4b",
     "meta/llama-3.1-70b-instruct",
     "meta/llama-3.1-8b-instruct",
 )
@@ -110,7 +121,7 @@ def infer_candidate(provider: str, key: str, model: str) -> dict:
         payload = {
             "model": model,
             "messages": [
-                {"role": "system", "content": "You are being evaluated for exact arithmetic and strict JSON output."},
+                {"role": "system", "content": "You are being evaluated for exact patch-envelope JSON output. Follow the requested keys and values literally."},
                 {"role": "user", "content": PROMPT},
             ],
             "max_tokens": MAX_OUTPUT_TOKENS,
@@ -125,13 +136,24 @@ def infer_candidate(provider: str, key: str, model: str) -> dict:
         schema = {
             "type": "OBJECT",
             "properties": {
-                "answer": {"type": "INTEGER"},
-                "checks": {"type": "ARRAY", "items": {"type": "STRING"}},
+                "summary": {"type": "STRING"},
+                "changes": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "repo": {"type": "STRING"},
+                            "path": {"type": "STRING"},
+                            "content": {"type": "STRING"},
+                        },
+                        "required": ["repo", "path", "content"],
+                    },
+                },
             },
-            "required": ["answer", "checks"],
+            "required": ["summary", "changes"],
         }
         payload = {
-            "systemInstruction": {"parts": [{"text": "You are being evaluated for exact arithmetic and strict JSON output."}]},
+            "systemInstruction": {"parts": [{"text": "You are being evaluated for exact patch-envelope JSON output. Follow the requested keys and values literally."}]},
             "contents": [{"role": "user", "parts": [{"text": PROMPT}]}],
             "generationConfig": {
                 "maxOutputTokens": MAX_OUTPUT_TOKENS,
@@ -145,8 +167,8 @@ def infer_candidate(provider: str, key: str, model: str) -> dict:
         raw = _gemini_text(envelope)
 
     parsed = patch_agent.parse_json_object(raw)
-    if parsed != {"answer": 437, "checks": ["multiplication", "json"]}:
-        raise RuntimeError("Candidate failed the exact arithmetic/JSON qualification check")
+    if parsed != EXPECTED_PATCH_RESPONSE:
+        raise RuntimeError("Candidate failed the exact patch-envelope/schema qualification check")
     return {
         "model": model,
         "status": "PASS",
@@ -177,12 +199,16 @@ def qualify_provider(provider: str, key: str, configured: str = "") -> dict:
     passing = [item for item in results if item["status"] == "PASS"]
     if not passing:
         return {"provider": provider, "status": "FAIL", "candidates": results}
-    winner = min(passing, key=lambda item: item["latency_ms"])
+    # Candidate order is a curated capability preference. Latency is retained
+    # as evidence, but must not make a smaller/faster model outrank a more
+    # capable candidate when both pass the exact patch-envelope check.
+    priority = {model: index for index, model in enumerate(candidates)}
+    winner = min(passing, key=lambda item: priority[item["model"]])
     return {
         "provider": provider,
         "status": "PASS",
         "recommended_model": winner["model"],
-        "selection_basis": "exact qualification pass, then lowest measured latency",
+        "selection_basis": "preferred capability order among exact patch-schema passes; latency is diagnostic",
         "candidates": results,
     }
 
