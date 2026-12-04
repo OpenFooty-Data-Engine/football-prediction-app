@@ -62,7 +62,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED'):
                 patch_agent.call_model(
                     'primary-account','primary-token','task','app','project',['app.py'],[],
-                    'secondary-account','secondary-token')
+                    'secondary-account','secondary-token', enable_cloudflare=True)
         self.assertEqual(request.call_count,2)
         self.assertEqual(request.call_args_list[0].args[0],'primary-account')
         self.assertEqual(request.call_args_list[1].args[0],'secondary-account')
@@ -70,7 +70,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_daily_free_quota_error_stops_without_second_model_call(self):
         with patch.object(patch_agent,'_request_model',side_effect=RuntimeError('daily free allocation exhausted')) as request:
             with self.assertRaises(RuntimeError):
-                patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+                patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         request.assert_called_once()
 
 
@@ -128,7 +128,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         valid=valid_patch_envelope("fallback")
         invalid={'success':True,'result':{'response':'not json'}}
         with patch.object(patch_agent,'_request_model',side_effect=[invalid,valid]) as request:
-            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'fallback')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
@@ -149,7 +149,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_model_prompt_contains_exact_patch_schema_and_complete_target_rule(self):
         envelope = valid_patch_envelope()
         with patch.object(patch_agent,'_request_model',return_value=envelope) as request:
-            patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+            patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         payload = request.call_args.args[3]
         prompt = payload["messages"][0]["content"]
         self.assertIn('"summary":"brief explanation","changes":[', prompt)
@@ -266,7 +266,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
                           return_value=valid_patch_envelope("Gemini fallback")) as gemini:
             result = patch_agent.call_model(
                 "primary", "token", "task", "app", "project", ["app.py"], [],
-                "", "", "nvidia-key", "gemini-key")
+                "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         self.assertEqual(result["summary"], "Gemini fallback")
         gemini.assert_called_once()
 
@@ -281,7 +281,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
              patch("time.sleep") as sleep:
             result = patch_agent.call_model(
                 "primary", "token", "task", "app", "project", ["app.py"], [],
-                "", "", "nvidia-key", "gemini-key")
+                "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         self.assertEqual(result["summary"], "Gemini fallback")
         sleep.assert_called_once_with(patch_agent.MODEL_RETRY_DELAYS_SECONDS[0])
 
