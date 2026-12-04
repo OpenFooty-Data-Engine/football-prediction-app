@@ -23,7 +23,7 @@ def assess(payloads: dict[str, Any], reports: dict[str, dict], workstreams: dict
     summary = comp.get("summary") if isinstance(comp.get("summary"), dict) else {}
     if comp_rows and summary.get("prediction_ready", 0) == 0:
         blockers.append("no_competition_season_currently_prediction_ready")
-    if any(isinstance(row, dict) and row.get("readiness", {}).get("prediction_ready") is False for row in comp_rows):
+    if any(isinstance(row, dict) and isinstance(row.get("readiness"), dict) and row["readiness"].get("prediction_ready") is False for row in comp_rows):
         blockers.append("one_or_more_competition_seasons_not_prediction_ready")
     layer2 = payloads.get("layer2_history_parity") or {}
     if layer2.get("selection_errors"):
@@ -36,9 +36,10 @@ def assess(payloads: dict[str, Any], reports: dict[str, dict], workstreams: dict
     if isinstance(teams, list):
         if any(isinstance(row, dict) and row.get("canonical_history_diagnostics", {}).get("history_integrity_status") not in (None, "ok") for row in teams):
             blockers.append("layer2_history_integrity_failure")
-        if any(isinstance(row, dict) and (row.get("statistics_conflict_count", 0) or row.get("statistics_invalid_value_count", 0) or row.get("opponent_statistics_conflict_count", 0)) for row in teams):
+        diagnostics = [row.get("canonical_history_diagnostics", {}) for row in teams if isinstance(row, dict)]
+        if any(isinstance(diag, dict) and (diag.get("statistics_conflict_count", 0) or diag.get("statistics_invalid_value_count", 0) or diag.get("opponent_statistics_conflict_count", 0)) for diag in diagnostics):
             blockers.append("layer2_statistics_or_opponent_evidence_conflicts")
-        if any(isinstance(row, dict) and row.get("statistics_complete") is False for row in teams):
+        if any(isinstance(diag, dict) and diag.get("matches_with_complete_core_statistics", 0) < 10 for diag in diagnostics):
             blockers.append("layer2_core_statistics_incomplete")
     identity = payloads.get("provider_identity_parity") or {}
     providers = identity.get("providers") or []
