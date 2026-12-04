@@ -25,6 +25,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: main-report-archive
@@ -57,6 +58,7 @@ jobs:
           test -n "$PROVIDER_DATABASE_URL" || { echo "::error::PROVIDER_DATABASE_URL secret is missing."; exit 1; }
           test -f root.crt || { echo "::error::CockroachDB root.crt is missing."; exit 1; }
       - name: Sync current-season catalogue only
+        id: sync
         run: |
           set +e
           set -o pipefail
@@ -67,12 +69,32 @@ jobs:
           set -e
           python -m json.tool "reports/sportmonks_catalogue_sync/archive/${stamp}.json" >/dev/null
           cp "reports/sportmonks_catalogue_sync/archive/${stamp}.json" reports/sportmonks_catalogue_sync/latest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/sportmonks_catalogue_sync
-          if ! git diff --cached --quiet; then
-            git commit -m "Archive Sportmonks canonical catalogue sync ${stamp}"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
-          exit "$exit_code"
+          echo "exit_code=$exit_code" >> "$GITHUB_OUTPUT"
+      - name: Upload timestamped catalogue report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sportmonks-catalogue-sync-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/sportmonks_catalogue_sync/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Open pull request for report archive
+        if: steps.sync.outputs.exit_code != ''
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ github.token }}
+          branch: automation/sportmonks-catalogue-sync-reports
+          delete-branch: false
+          commit-message: "reports: archive Sportmonks canonical catalogue sync"
+          title: "reports: archive Sportmonks canonical catalogue sync"
+          body: |
+            Automated archive of timestamped, catalogue-only Sportmonks sync reports.
+            This PR contains reports only; it does not alter application logic, canonical approvals, fixtures, predictions or the ledger.
+            Review the report complete and errors fields before merging.
+          add-paths: |
+            reports/sportmonks_catalogue_sync/**
+      - name: Preserve incomplete catalogue status
+        if: always() && steps.sync.outputs.exit_code != '0'
+        run: |
+          echo "::error::Sportmonks catalogue sync produced an incomplete or failed report. The report was retained as an artifact and submitted for PR archival."
+          exit 1
