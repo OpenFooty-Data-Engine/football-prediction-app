@@ -156,4 +156,41 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertIn("Include exactly one change for every exact permitted path", prompt)
         self.assertIn("never return a partial patch", prompt)
 
+
+    def test_nvidia_is_used_after_both_cloudflare_accounts_exhaust(self):
+        envelope = valid_patch_envelope("NVIDIA backup")
+        with patch.object(patch_agent, "_request_model", side_effect=[
+            RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: primary"),
+            RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: secondary"),
+        ]), patch.object(patch_agent, "_request_nvidia", return_value=envelope) as nvidia:
+            result = patch_agent.call_model(
+                "primary", "token1", "task", "app", "project", ["app.py"], [],
+                "secondary", "token2", "nvidia-key", "")
+        self.assertEqual(result["summary"], "NVIDIA backup")
+        nvidia.assert_called_once()
+
+    def test_gemini_is_used_after_cloudflare_and_nvidia_fail(self):
+        envelope = valid_patch_envelope("Gemini backup")
+        with patch.object(patch_agent, "_request_model",
+                          side_effect=RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: quota")), \
+             patch.object(patch_agent, "_request_nvidia",
+                          side_effect=patch_agent.InferenceUnavailable("NVIDIA unavailable")), \
+             patch.object(patch_agent, "_request_gemini", return_value=envelope) as gemini:
+            result = patch_agent.call_model(
+                "primary", "token", "task", "app", "project", ["app.py"], [],
+                "", "", "nvidia-key", "gemini-key")
+        self.assertEqual(result["summary"], "Gemini backup")
+        gemini.assert_called_once()
+
+    def test_gemini_response_is_normalized_from_generate_content(self):
+        response = {"candidates": [{"content": {"parts": [
+            {"text": '{"summary":"ok","changes":[]}'}]}}]}
+        with patch.object(patch_agent, "_post_provider_json", return_value=response) as post:
+            result = patch_agent._request_gemini("secret-key", {"messages": [
+                {"role": "system", "content": "system"},
+                {"role": "user", "content": "user"},
+            ]})
+        self.assertIn('"summary":"ok"', result["response"])
+        self.assertEqual(post.call_args.args[1], {"x-goog-api-key": "secret-key"})
+
 if __name__=='__main__': unittest.main()
