@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "workstream": "end_to_end_readiness_integration",
+  "generated_at_utc": "2026-12-04T17:33:01.194Z",
+  "status": "BLOCKED",
+  "verified_coverage": {
+    "workstream_report_freshness": true,
+    "workstream_schema_and_identity_validation": true,
+    "declared_status_is_respected": true,
+    "blocked_workstreams_are_hard_blockers": true,
+    "partial_workstreams_are_not_counted_current": true
+  },
+  "blockers": [
+    "Specialist evidence reports are still being published and validated across the Engine and App repositories.",
+    "Fixture-specific evidence packet is not yet supplied to the coordinator.",
+    "Existing competition readiness, Layer 2 history parity, provider identity parity and Engine bridge reports still require current verified evidence."
+  ],
+  "test_commands": [
+    "python -m pytest tests/test_prediction_readiness_agent.py -q"
+  ],
+  "test_results": {
+    "status": "PENDING",
+    "note": "This report is authored with the implementation PR; the PR workflow must confirm the test result before merge."
+  },
+  "owned_paths": [
+    "scripts/prediction_readiness_agent/evidence.py",
+    "scripts/prediction_readiness_agent/readiness.py",
+    "tests/test_prediction_readiness_agent.py"
+  ],
+  "limitations": [
+    "Coordinator remains read-only and does not dispatch specialists, collect data, execute predictions, train, or write the production database or forecast ledger.",
+    "No model weights, TVD, or missing-value policy changed."
+  ]
+}
