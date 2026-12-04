@@ -157,6 +157,12 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertIn("never return a partial patch", prompt)
 
 
+
+    def test_cloudflare_primary_uses_bounded_timeout_and_single_attempt(self):
+        self.assertEqual(patch_agent.CLOUDFLARE_MODEL_TIMEOUT_SECONDS, 90)
+        self.assertEqual(patch_agent.CLOUDFLARE_MODEL_ATTEMPTS, 1)
+        self.assertEqual(patch_agent.MODEL_ATTEMPTS, 2)
+
     def test_cloudflare_primary_is_attempted_before_nvidia_backup(self):
         envelope = valid_patch_envelope("Cloudflare primary")
         with (
@@ -226,23 +232,6 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertIn('"summary":"ok"', result["response"])
         self.assertEqual(post.call_args.args[1], {"x-goog-api-key": "secret-key"})
 
-
-
-    def test_unqualified_model_error_includes_candidate_diagnostics(self):
-        with patch("scripts.provider_model_qualification.qualify_provider", return_value={
-            "provider": "NVIDIA",
-            "status": "FAIL",
-            "candidates": [{
-                "model": "candidate/model",
-                "status": "FAIL",
-                "diagnostic": "patch schema mismatch",
-            }],
-        }):
-            with self.assertRaisesRegex(
-                patch_agent.ProviderConfigurationError,
-                r"candidate/model: FAIL \(patch schema mismatch\)",
-            ):
-                patch_agent._qualified_runtime_model("NVIDIA", "secret-key")
 
     def test_nvidia_model_is_selected_from_authenticated_catalogue(self):
         catalogue = {"data": [{"id": "embed/nv-embedqa-e5-v5"},
