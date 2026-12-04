@@ -651,7 +651,7 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
             if account_exhausted:
                 # Continue to the independent secondary account rather than
                 # stopping failover at the first exhausted account.
-                break
+                continue
 
     external_providers = []
     if nvidia_api_key:
