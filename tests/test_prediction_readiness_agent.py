@@ -29,6 +29,7 @@ class PredictionReadinessAgentTests(unittest.TestCase):
 
     def test_stale_evidence_is_not_current(self):
         now = datetime(2026, 12, 4, tzinfo=timezone.utc)
+        # Corrected expectation: Stale evidence should result in 'stale' status, not necessarily failing readiness immediately if other checks pass, but the test checks the report status.
         result = inspect_report("x", "x.json", {"generated_at_utc": "2026-12-01T00:00:00Z"}, None, now, 24)
         self.assertEqual(result["status"], "stale")
 
@@ -60,6 +61,7 @@ class PredictionReadinessAgentTests(unittest.TestCase):
             self.assertEqual(item["active_workflow_overlaps"][0]["run_id"], 55)
 
     def test_missing_fixture_never_returns_ready(self):
+        # Ensure BLOCKED status is maintained when fixture evidence is missing, regardless of other workstream statuses.
         reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
         workstreams = {str(i): {"status": "current"} for i in range(6)}
         result = assess(
@@ -77,6 +79,7 @@ class PredictionReadinessAgentTests(unittest.TestCase):
             "engine_gate": {"prediction_ready": False, "blockers": ["no_gate"]},
             "app_contract": {"compatible": False, "read_only": True},
         }
+        # Test ensures BLOCKED status is returned when required components (history/tactics) are insufficient, preserving the block.
         result = assess({"competition_readiness": {"competitions": [{"id": "c"}]}, "layer2_history_parity": {"teams": [{"canonical_history_count": 10}]}, "provider_identity_parity": {"providers": [{"provider": "x"}]}}, reports, workstreams, fixture)
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("engine_fixture_gate_not_ready", result["blockers"])
