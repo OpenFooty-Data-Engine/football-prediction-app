@@ -28,9 +28,16 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
 
     def test_only_failed_or_timed_out_agent_runs_are_eligible(self):
         self.assertIn('retryable = ["failure", "timed_out"]', self.source)
-        self.assertIn('run.name !== "Cloud AI Agent - bounded PR proposal"', self.source)
-        self.assertIn('run.path !== expectedWorkflow', self.source)
+        self.assertIn('run.name === "Cloud AI Agent - bounded PR proposal"', self.source)
+        self.assertIn('run.name === "Agent Role - Lineup QA Helper"', self.source)
+        self.assertIn('run.path === ".github/workflows/agent-lineup-qa.yml"', self.source)
+        self.assertIn('run.event === "workflow_run"', self.source)
         self.assertIn('["issue_comment", "workflow_dispatch"].includes(run.event)', self.source)
+        self.assertIn('run.path !== expectedWorkflow', self.source)
+
+    def test_lineup_qa_helper_is_in_the_bounded_retry_allowlist(self):
+        self.assertIn('"Agent Role - Lineup QA Helper"', self.source)
+        self.assertIn('"Review exact tested PR SHA"', self.source)
 
     def test_revalidates_exact_run_identity_before_retry(self):
         for guard in (
