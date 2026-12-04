@@ -62,7 +62,7 @@ def inspect_report(name: str, path: str, value: dict | None, error: str | None, 
         return {"name": name, "path": path, "status": "stale", "age_hours": round(age, 2), "generated_at": parsed.isoformat()}
     return {"name": name, "path": path, "status": "current", "age_hours": round(age, 2), "generated_at": parsed.isoformat()}
 
-def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_prs: list[dict] | None = None) -> dict:
+def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_prs: list[dict] | None = None, active_runs: list[dict] | None = None) -> dict:
     reports = {}
     payloads = {}
     for name, path in REQUIRED_REPORTS.items():
@@ -86,7 +86,7 @@ def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_
             status["owner"] = item.get("owner")
             status["task_id"] = item.get("task_id")
             workstreams[name] = status
-    active_prs = active_prs or []
+    active_prs = active_prs or []\n    active_runs = active_runs or []
     for name, item in workstreams.items():
         manifest_item = (manifest or {}).get("workstreams", {}).get(name, {}) if isinstance(manifest, dict) else {}
         owned = set(manifest_item.get("owned_paths", [])) if isinstance(manifest_item, dict) else set()
@@ -96,7 +96,15 @@ def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_
             shared = sorted(owned & pr_files)
             if shared:
                 overlaps.append({"pr": pr.get("number"), "title": pr.get("title"), "paths": shared})
-        if overlaps:
+        expected_workflows = set(manifest_item.get("workflow_names", [])) if isinstance(manifest_item, dict) else set()
+        expected_branches = set(manifest_item.get("owned_branches", [])) if isinstance(manifest_item, dict) else set()
+        run_overlaps = [
+            {"run_id": run.get("databaseId") or run.get("id"), "workflow": run.get("workflowName") or run.get("name"), "branch": run.get("headBranch")}
+            for run in active_runs
+            if (run.get("workflowName") or run.get("name")) in expected_workflows or run.get("headBranch") in expected_branches
+        ]
+        if overlaps or run_overlaps:
             item["status"] = "conflict"
             item["active_pr_overlaps"] = overlaps
-    return {"reports": reports, "payloads": payloads, "workstreams": workstreams, "manifest": manifest or {}}
+            item["active_workflow_overlaps"] = run_overlaps
+    return {"reports": reports, "payloads": payloads, "workstreams": workstreams, "manifest": manifest or {}, "active_workflows": active_runs}
