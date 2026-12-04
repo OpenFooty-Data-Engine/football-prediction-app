@@ -151,7 +151,7 @@ class PredictionReadinessAgentTests(unittest.TestCase):
 
     def test_invalid_workstream_report_adds_readiness_blocker(self):
         reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
-        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(6)}
+        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(5)}
         workstreams["engine_identity_registry"] = {"status": "invalid"}
         result = assess(
             {"competition_readiness": {"competitions": [{"id": "c"}]},
@@ -176,7 +176,7 @@ class PredictionReadinessAgentTests(unittest.TestCase):
 
     def test_blocked_workstream_adds_readiness_blocker(self):
         reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
-        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(6)}
+        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(5)}
         workstreams["engine_identity_registry"] = {"status": "blocked"}
         result = assess(
             {"competition_readiness": {"competitions": [{"id": "c"}]},
@@ -188,7 +188,7 @@ class PredictionReadinessAgentTests(unittest.TestCase):
 
     def test_partial_workstream_remains_a_limitation_not_current(self):
         reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
-        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(6)}
+        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(5)}
         workstreams["engine_identity_registry"] = {"status": "partial"}
         result = assess(
             {"competition_readiness": {"competitions": [{"id": "c"}]},
