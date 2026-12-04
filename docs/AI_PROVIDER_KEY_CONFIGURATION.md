@@ -20,7 +20,7 @@ GitHub does not pass Actions secrets to workflows triggered from forks or Depend
 - Base URL: https://integrate.api.nvidia.com
 - Chat completion: POST /v1/chat/completions
 - Authentication: HTTP Bearer token
-- Model ID: account/model identifier, defaulting to documented deepseek-ai/deepseek-v4-flash; override with Actions variable NVIDIA_MODEL.
+- Model ID: account/model identifier, defaulting to documented meta/llama-3.3-70b-instruct; override with Actions variable NVIDIA_MODEL.
 
 The proposer sends the key in the Authorization header and does not put it in a URL or request body. It no longer depends on a preliminary GET /v1/models call: that catalogue request was returning 404 and is not required by the documented chat-completions contract. A 404 from the actual POST remains a provider configuration/access failure; check that the key belongs to NVIDIA NIM hosted inference, that public API endpoint access is enabled for the account, and that the selected model is available to that account. The workflow reports the provider's sanitized error message without exposing the key.
 
