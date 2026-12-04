@@ -614,43 +614,17 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
 
     failures = []
     last_quota_error = None
-    external_providers = []
-    if nvidia_api_key:
-        external_providers.append(("NVIDIA", lambda: _request_nvidia(nvidia_api_key, payload)))
-    if gemini_api_key:
-        external_providers.append(("Gemini", lambda: _request_gemini(gemini_api_key, payload)))
-
-    # Cloudflare Workers AI is opt-in and runs only after external providers.
-    for provider_name, invoke in external_providers:
-        for attempt in range(MODEL_ATTEMPTS):
-            try:
-                print(f"Calling {provider_name} inference (attempt {attempt + 1}/{MODEL_ATTEMPTS}).", flush=True)
-                envelope = invoke()
-                result = _accept_provider_response(envelope, repo, targets)
-                print(f"Patch proposal succeeded via {provider_name}.", flush=True)
-                return result
-            except ProviderConfigurationError as exc:
-                failures.append(f"{provider_name}: {exc}")
-                print(f"{provider_name} configuration/access problem; skipping: {exc}", file=sys.stderr, flush=True)
-                break
-            except InvalidModelResponse as exc:
-                failures.append(f"{provider_name}: invalid structured response: {exc}")
-                print(f"{provider_name} returned invalid structured output; not repeating the identical request.", file=sys.stderr, flush=True)
-                break
-            except InferenceUnavailable as exc:
-                failures.append(f"{provider_name} attempt {attempt + 1}/{MODEL_ATTEMPTS}: {exc}")
-                if attempt + 1 < MODEL_ATTEMPTS:
-                    import time
-                    time.sleep(MODEL_RETRY_DELAYS_SECONDS[min(attempt, len(MODEL_RETRY_DELAYS_SECONDS) - 1)])
-
     cloudflare_accounts = []
     if enable_cloudflare:
         if account and token:
             cloudflare_accounts.append((account, token, "primary"))
         if secondary_account and secondary_token and secondary_account != account:
             cloudflare_accounts.append((secondary_account, secondary_token, "secondary"))
+
+    # Cloudflare is the configured primary. Exhaust both Cloudflare accounts
+    # before falling back to independently qualified NVIDIA and Gemini models.
     for account_id, account_token, account_label in cloudflare_accounts:
-        print(f"Cloudflare {account_label} account enabled as final fallback.", flush=True)
+        print(f"Cloudflare {account_label} account enabled as primary.", flush=True)
         account_exhausted = False
         for model in (MODEL, FALLBACK_MODEL):
             for attempt in range(MODEL_ATTEMPTS):
@@ -675,12 +649,42 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
                         break
                     raise
             if account_exhausted:
+                # Continue to the independent secondary account rather than
+                # stopping failover at the first exhausted account.
                 break
+
+    external_providers = []
+    if nvidia_api_key:
+        external_providers.append(("NVIDIA", lambda: _request_nvidia(nvidia_api_key, payload)))
+    if gemini_api_key:
+        external_providers.append(("Gemini", lambda: _request_gemini(gemini_api_key, payload)))
+
+    for provider_name, invoke in external_providers:
+        for attempt in range(MODEL_ATTEMPTS):
+            try:
+                print(f"Calling {provider_name} inference (backup attempt {attempt + 1}/{MODEL_ATTEMPTS}).", flush=True)
+                envelope = invoke()
+                result = _accept_provider_response(envelope, repo, targets)
+                print(f"Patch proposal succeeded via {provider_name} backup.", flush=True)
+                return result
+            except ProviderConfigurationError as exc:
+                failures.append(f"{provider_name}: {exc}")
+                print(f"{provider_name} configuration/access problem; skipping: {exc}", file=sys.stderr, flush=True)
+                break
+            except InvalidModelResponse as exc:
+                failures.append(f"{provider_name}: invalid structured response: {exc}")
+                print(f"{provider_name} returned invalid structured output; not repeating the identical request.", file=sys.stderr, flush=True)
+                break
+            except InferenceUnavailable as exc:
+                failures.append(f"{provider_name} attempt {attempt + 1}/{MODEL_ATTEMPTS}: {exc}")
+                if attempt + 1 < MODEL_ATTEMPTS:
+                    import time
+                    time.sleep(MODEL_RETRY_DELAYS_SECONDS[min(attempt, len(MODEL_RETRY_DELAYS_SECONDS) - 1)])
 
     if last_quota_error is not None and not external_providers:
         raise last_quota_error
     if not (external_providers or cloudflare_accounts):
-        raise RuntimeError("No inference provider is enabled; configure NVIDIA/Gemini or explicitly enable Cloudflare.")
+        raise RuntimeError("No inference provider is enabled; configure NVIDIA/Gemini or Cloudflare credentials.")
     raise RuntimeError("All configured inference providers failed safely after bounded attempts: " + "; ".join(failures))
 
 def main() -> int:
@@ -693,7 +697,10 @@ def main() -> int:
     secondary_token = os.environ.get("CLOUDFLARE_API_TOKEN2", "").strip()
     nvidia_api_key = os.environ.get("NVIDIA_API_KEY", "").strip()
     gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    enable_cloudflare = os.environ.get("ENABLE_CLOUDFLARE_AI", "").strip().lower() in {"1", "true", "yes"}
+    cloudflare_setting = os.environ.get("ENABLE_CLOUDFLARE_AI", "").strip().lower()
+    cloudflare_credentials_present = bool(account and token) or bool(secondary_account and secondary_token)
+    enable_cloudflare = (cloudflare_credentials_present if not cloudflare_setting
+                         else cloudflare_setting in {"1", "true", "yes"})
     any_provider_configured = (bool(nvidia_api_key) or bool(gemini_api_key)
                                or (enable_cloudflare and (bool(account and token) or bool(secondary_account and secondary_token))))
     raw_targets = os.environ.get("AGENT_TARGET_FILES", "")
