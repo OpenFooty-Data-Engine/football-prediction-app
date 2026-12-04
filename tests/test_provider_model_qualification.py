@@ -60,6 +60,34 @@ class ProviderModelQualificationTests(TestCase):
         )
         self.assertEqual([x["status"] for x in result["candidates"]], ["PASS", "FAIL", "PASS"])
 
+
+    def test_prompt_matches_expected_repository_and_payload(self):
+        self.assertEqual(
+            qualification.EXPECTED_PATCH_RESPONSE["changes"][0]["repo"],
+            qualification.patch_agent.REPO_NAMES["app"],
+        )
+        self.assertIn(qualification.patch_agent.REPO_NAMES["app"], qualification.PROMPT)
+        self.assertIn('content="qualification-probe"', qualification.PROMPT)
+
+    def test_nvidia_discovery_filters_non_chat_task_families(self):
+        with patch.object(qualification.patch_agent, "_get_provider_json", return_value={
+            "data": [
+                {"id": "meta/llama-3.1-70b-instruct"},
+                {"id": "nvidia/nemotron-3.5-vision"},
+                {"id": "nvidia/gliner-2"},
+                {"id": "nvidia/audio-transcription"},
+                {"id": "nvidia/pii-classifier"},
+                {"id": "text-embedding-3-large"},
+            ]
+        }):
+            selected = qualification.discover_candidates("NVIDIA", "secret")
+        self.assertIn("meta/llama-3.1-70b-instruct", selected)
+        self.assertFalse(any(
+            term in model.lower()
+            for model in selected
+            for term in ("vision", "gliner", "audio", "pii", "embedding")
+        ))
+
     def test_exact_benchmark_output_is_required(self):
         with (
             patch.object(qualification.patch_agent, "_post_provider_json", return_value={
