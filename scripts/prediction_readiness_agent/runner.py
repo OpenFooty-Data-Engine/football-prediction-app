@@ -18,6 +18,7 @@ def main() -> int:
     parser.add_argument("--checkpoint", default="reports/prediction_readiness_agent/checkpoint.json")
     parser.add_argument("--max-age-hours", type=int, default=72)
     parser.add_argument("--active-prs", default="")
+    parser.add_argument("--active-runs", default="")
     args = parser.parse_args()
     root = Path(args.root).resolve()
     now = datetime.now(timezone.utc)
@@ -33,7 +34,14 @@ def main() -> int:
             active_prs = candidate if isinstance(candidate, list) else []
         except (OSError, json.JSONDecodeError):
             active_prs = []
-    evidence = collect_evidence(root, now, args.max_age_hours, active_prs)
+    active_runs = []
+    if args.active_runs:
+        try:
+            candidate = json.loads((root / args.active_runs).read_text(encoding="utf-8"))
+            active_runs = candidate if isinstance(candidate, list) else []
+        except (OSError, json.JSONDecodeError):
+            active_runs = []
+    evidence = collect_evidence(root, now, args.max_age_hours, active_prs, active_runs)
     decision = assess(evidence["payloads"], evidence["reports"], evidence["workstreams"], fixture)
     run_id = os.getenv("GITHUB_RUN_ID", "local")
     commit = os.getenv("GITHUB_SHA", "unknown")
