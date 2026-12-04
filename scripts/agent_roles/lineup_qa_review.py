@@ -43,11 +43,16 @@ def pages(path):
 def resolve_pr(sha):
     if not re.fullmatch(r"[0-9a-f]{40}",sha): raise ReviewError("Invalid tested SHA")
     prs=api("GET",f"/repos/{REPO}/commits/{sha}/pulls?per_page=100")
-    matches=[p for p in prs if (p.get("head") or {}).get("sha")==sha
-      and ((p.get("base") or {}).get("repo") or {}).get("full_name")==REPO
+    if not isinstance(prs,list): raise ReviewError("Malformed commit-to-PR association")
+    same_repo=[p for p in prs
+      if ((p.get("base") or {}).get("repo") or {}).get("full_name")==REPO
       and ((p.get("head") or {}).get("repo") or {}).get("full_name")==REPO]
+    matches=[p for p in same_repo if (p.get("head") or {}).get("sha")==sha]
     if len(matches)>1: raise ReviewError("Ambiguous exact-SHA PR association")
-    if not matches: raise ReviewError("No exact-SHA PR association")
+    if not matches:
+        closed=[p for p in same_repo if p.get("state")=="closed"]
+        if len(closed)==1: return None
+        raise ReviewError("No exact-SHA PR association")
     return matches[0] if matches[0].get("state")=="open" else None
 
 def content_at(path,sha):
