@@ -282,7 +282,7 @@ def _validate_requested_targets(result: dict, repo: str, targets: list[str]) -> 
 NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
 NVIDIA_DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
-GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 
 def _post_provider_json(url: str, headers: dict, payload: dict, provider: str) -> dict:
