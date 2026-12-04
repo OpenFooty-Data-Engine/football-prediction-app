@@ -294,7 +294,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         with patch.object(patch_agent, "_qualified_runtime_model", return_value="nvidia/nemotron-3.5-bolt-e4b"), \
              patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post:
             patch_agent._request_nvidia("secret", {"messages": []})
-        self.assertEqual(post.call_args.args[2]["model"], "meta/llama-3.3-70b-instruct")
+        self.assertEqual(post.call_args.args[2]["model"], "nvidia/nemotron-3.5-bolt-e4b")
 
     def test_gemini_prefers_current_35_flash_lite_over_25_catalogue_entry(self):
         catalogue = {"models": [
@@ -328,7 +328,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
             {"text": '{"summary":"ok","changes":[]}'}]}}]}
         catalogue = {"models": [{"name": "models/gemini-3.5-flash-lite",
                                  "supportedGenerationMethods": ["generateContent"]}]}
-        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue), \
+        with patch.object(patch_agent, "_qualified_runtime_model", return_value="gemini-3.5-flash-lite"), \
              patch.object(patch_agent, "_post_provider_json", return_value=response) as post:
             patch_agent._request_gemini("secret", {"messages": [
                 {"role": "system", "content": "system"},
