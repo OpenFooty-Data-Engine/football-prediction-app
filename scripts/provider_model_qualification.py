@@ -16,26 +16,27 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.cloud_agent import patch_agent
 
-MAX_CANDIDATES = 3
+MAX_CANDIDATES = 5
 MAX_OUTPUT_TOKENS = 2048
 EXPECTED_PATCH_RESPONSE = {
     "summary": "qualification pass",
     "changes": [{
         "repo": patch_agent.REPO_NAMES["app"],
         "path": "qualification_probe.py",
-        "content": "# qualification probe\\n",
+        "content": "qualification-probe",
     }],
 }
 PROMPT = (
     'Return only one JSON object matching the patch-agent schema exactly. '
-    'Use summary="qualification pass" and one changes item with repo="football-prediction-app", '
-    'path="qualification_probe.py", and content="# qualification probe\\\\n". '
+    'Use summary="qualification pass" and one changes item with repo="' + patch_agent.REPO_NAMES["app"] + '", '
+    'path="qualification_probe.py", and content="qualification-probe". '
     'The object must contain exactly the keys summary and changes; the change item must contain '
     'exactly repo, path and content. Do not use markdown or add any other keys.'
 )
 NVIDIA_PREFERRED = (
     patch_agent.NVIDIA_DEFAULT_MODEL,
     "deepseek-ai/deepseek-v4-flash",
+    "bigcode/starcoder2-15b",
     "nvidia/nemotron-3.5-bolt-e4b",
     "meta/llama-3.1-70b-instruct",
     "meta/llama-3.1-8b-instruct",
@@ -54,7 +55,7 @@ def _unique_limited(values: list[str], configured: str = "") -> list[str]:
 
 
 def discover_candidates(provider: str, key: str, configured: str = "") -> list[str]:
-    """Return at most three plausible models from the authenticated catalogue."""
+    """Return at most five plausible chat/coding models from the authenticated catalogue."""
     if provider == "NVIDIA":
         try:
             envelope = patch_agent._get_provider_json(
@@ -70,7 +71,7 @@ def discover_candidates(provider: str, key: str, configured: str = "") -> list[s
             if isinstance(row, dict) and isinstance(row.get("id"), str)
             and row["id"].strip()
             and not any(term in row["id"].lower()
-                        for term in ("embed", "embedding", "rerank", "reward", "guard"))
+                        for term in ("embed", "embedding", "rerank", "reward", "guard", "gliner", "pii", "vision", "image", "audio", "speech", "whisper", "tts", "moderation", "classif", "ocr", "segment", "clip", "diffusion", "video"))
         }) if isinstance(rows, list) else []
         if not available:
             raise patch_agent.ProviderConfigurationError(
