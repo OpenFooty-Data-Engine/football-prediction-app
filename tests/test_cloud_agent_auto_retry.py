@@ -79,7 +79,7 @@ class CloudAgentRetryLogRedirectTests(unittest.TestCase):
         from email.message import Message
         from urllib.request import Request
 
-        from scripts.cloud_agent.retry_run_logs import _StripCrossHostAuthorization
+        from scripts.retry_run_logs import _StripCrossHostAuthorization
 
         request = Request(
             "https://api.github.com/repos/example/repo/actions/jobs/1/logs",
@@ -110,7 +110,7 @@ class CloudAgentRetryLogRedirectTests(unittest.TestCase):
         from email.message import Message
         from urllib.request import Request
 
-        from scripts.cloud_agent.retry_run_logs import _StripCrossHostAuthorization
+        from scripts.retry_run_logs import _StripCrossHostAuthorization
 
         request = Request(
             "https://api.github.com/repos/example/repo/actions/jobs/1/logs",
@@ -131,7 +131,7 @@ class CloudAgentRetryLogRedirectTests(unittest.TestCase):
     def test_retry_workflow_uses_safe_redirect_handler_for_log_downloads(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(
-            "from scripts.cloud_agent.retry_run_logs import safe_urlopen",
+            "from scripts.retry_run_logs import safe_urlopen",
             workflow,
         )
         self.assertIn("with safe_urlopen(request, timeout=45) as response:", workflow)
