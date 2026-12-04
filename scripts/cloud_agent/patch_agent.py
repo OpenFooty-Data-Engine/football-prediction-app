@@ -24,6 +24,10 @@ class ProviderConfigurationError(RuntimeError):
     """A permanent provider, endpoint, credential, or model configuration failure."""
 
 
+class ProviderQuotaExhausted(ProviderConfigurationError):
+    """The provider's account quota is exhausted; do not retry unchanged requests."""
+
+
 
 def read_file(root: Path, relative: str) -> tuple[str, bool]:
     path = (root / relative).resolve()
@@ -257,7 +261,13 @@ def _parse_model_response(envelope: dict) -> dict:
     except RuntimeError as exc:
         raise InvalidModelResponse(str(exc)) from None
     if not isinstance(result, dict) or not isinstance(result.get('summary'), str) or not isinstance(result.get('changes'), list):
-        raise InvalidModelResponse('Model response did not match the patch schema')
+        keys = sorted(str(key) for key in result)[:12] if isinstance(result, dict) else []
+        summary_type = type(result.get("summary")).__name__ if isinstance(result, dict) else "not-object"
+        changes_type = type(result.get("changes")).__name__ if isinstance(result, dict) else "not-object"
+        raise InvalidModelResponse(
+            "Model response did not match the patch schema "
+            f"(keys={keys}, summary_type={summary_type}, changes_type={changes_type})"
+        )
     return result
 
 
@@ -303,6 +313,13 @@ def _provider_error_message(details: dict) -> str:
 def _provider_http_error(provider: str, exc: urllib.error.HTTPError, details: dict):
     message = _provider_error_message(details)
     diagnostic = f"; {message}" if message else ""
+    if provider == "Gemini" and exc.code == 429:
+        lowered = message.lower()
+        if any(term in lowered for term in ("exceeded your current quota", "quota exceeded", "billing details", "resource_exhausted")):
+            raise ProviderQuotaExhausted(
+                f"Gemini account quota exhausted (HTTP 429{diagnostic}); "
+                "do not retry until quota is restored"
+            ) from None
     if exc.code in {408, 425, 429, 500, 502, 503, 504}:
         raise InferenceUnavailable(
             f"{provider} temporarily unavailable (HTTP {exc.code}{diagnostic})"
@@ -438,8 +455,8 @@ def _discover_gemini_model(api_key: str, requested_model: str = "") -> str:
     if requested_model and requested_model in available:
         return requested_model
     preferred = (
-        "gemini-3.5-flash-lite",
         "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite",
         "gemini-2.5-flash",
     )
@@ -490,8 +507,8 @@ def _request_gemini(api_key: str, payload: dict, model: str = "") -> dict:
         "systemInstruction": {"parts": [{"text": system_text}]},
         "contents": [{"role": "user", "parts": [{"text": user_text}]}],
         "generationConfig": {
-            "temperature": payload.get("temperature", 0),
-            "maxOutputTokens": payload.get("max_completion_tokens", 12000),
+            "maxOutputTokens": min(payload.get("max_completion_tokens", 32768), 32768),
+            "thinkingConfig": {"thinkingLevel": "HIGH"},
             "responseMimeType": "application/json",
             "responseSchema": response_schema,
         },
