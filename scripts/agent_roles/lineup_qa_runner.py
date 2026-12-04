@@ -21,6 +21,8 @@ def infer(payload):
                         value=json.loads(raw)
                         if isinstance(value,dict): return value
                         raise core.ReviewError("Model response is not a JSON object")
+                    except core.QuotaError:
+                        raise
                     except core.TemporaryError:
                         if attempt==0:
                             import time
