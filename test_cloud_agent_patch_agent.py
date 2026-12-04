@@ -157,18 +157,50 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertIn("never return a partial patch", prompt)
 
 
-    def test_nvidia_is_attempted_before_opt_in_cloudflare(self):
-        envelope = valid_patch_envelope("NVIDIA primary")
+    def test_cloudflare_primary_is_attempted_before_nvidia_backup(self):
+        envelope = valid_patch_envelope("Cloudflare primary")
         with (
-            patch.object(patch_agent, "_request_model") as cloudflare,
-            patch.object(patch_agent, "_request_nvidia", return_value=envelope) as nvidia,
+            patch.object(patch_agent, "_request_model", return_value=envelope) as cloudflare,
+            patch.object(patch_agent, "_request_nvidia") as nvidia,
         ):
             result = patch_agent.call_model(
                 "primary", "token1", "task", "app", "project", ["app.py"], [],
                 "secondary", "token2", "nvidia-key", "", enable_cloudflare=True)
-        self.assertEqual(result["summary"], "NVIDIA primary")
+        self.assertEqual(result["summary"], "Cloudflare primary")
+        cloudflare.assert_called_once()
+        nvidia.assert_not_called()
+
+    def test_nvidia_is_used_as_backup_after_cloudflare_quota_exhaustion(self):
+        envelope = valid_patch_envelope("NVIDIA backup")
+        with (
+            patch.object(patch_agent, "_request_model",
+                         side_effect=RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: quota")),
+            patch.object(patch_agent, "_request_nvidia", return_value=envelope) as nvidia,
+        ):
+            result = patch_agent.call_model(
+                "primary", "token1", "task", "app", "project", ["app.py"], [],
+                "", "", "nvidia-key", "", enable_cloudflare=True)
+        self.assertEqual(result["summary"], "NVIDIA backup")
         nvidia.assert_called_once()
-        cloudflare.assert_not_called()
+
+    def test_secondary_cloudflare_account_is_tried_after_primary_quota_exhaustion(self):
+        envelope = valid_patch_envelope("secondary account")
+        with patch.object(patch_agent, "_request_model", side_effect=[
+            RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: primary"),
+            envelope,
+        ]) as request:
+            result = patch_agent.call_model(
+                "primary", "token1", "task", "app", "project", ["app.py"], [],
+                "secondary", "token2", "", "", enable_cloudflare=True)
+        self.assertEqual(result["summary"], "secondary account")
+        self.assertEqual(request.call_args_list[0].args[:2], ("primary", "token1"))
+        self.assertEqual(request.call_args_list[1].args[:2], ("secondary", "token2"))
+
+    def test_cloudflare_is_enabled_by_credentials_unless_explicitly_disabled(self):
+        self.assertTrue(patch_agent._cloudflare_enabled("", "id", "token", "", ""))
+        self.assertTrue(patch_agent._cloudflare_enabled("", "", "", "id2", "token2"))
+        self.assertFalse(patch_agent._cloudflare_enabled("", "", "", "", ""))
+        self.assertFalse(patch_agent._cloudflare_enabled("false", "id", "token", "", ""))
 
     def test_gemini_is_used_after_cloudflare_and_nvidia_fail(self):
         envelope = valid_patch_envelope("Gemini backup")
