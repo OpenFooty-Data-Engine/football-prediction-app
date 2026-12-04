@@ -62,6 +62,55 @@ def inspect_report(name: str, path: str, value: dict | None, error: str | None, 
         return {"name": name, "path": path, "status": "stale", "age_hours": round(age, 2), "generated_at": parsed.isoformat()}
     return {"name": name, "path": path, "status": "current", "age_hours": round(age, 2), "generated_at": parsed.isoformat()}
 
+def inspect_workstream_report(name: str, path: str, value: dict | None, error: str | None, now: datetime, max_age_hours: int) -> dict:
+    """Validate workstream identity/schema, freshness and declared completion status."""
+    status = inspect_report(name, path, value, error, now, max_age_hours)
+    if error or status.get("status") != "current":
+        return status
+    required = {
+        "schema_version", "workstream", "generated_at_utc", "status",
+        "verified_coverage", "blockers", "test_commands", "test_results",
+        "owned_paths", "limitations",
+    }
+    missing = sorted(required - set(value))
+    if missing:
+        return {"name": name, "path": path, "status": "invalid",
+                "reason": "missing_required_fields", "missing_fields": missing}
+    if value.get("schema_version") != 1:
+        return {"name": name, "path": path, "status": "invalid",
+                "reason": "unsupported_workstream_schema_version"}
+    if value.get("workstream") != name:
+        return {"name": name, "path": path, "status": "invalid",
+                "reason": "workstream_identity_mismatch",
+                "declared_workstream": value.get("workstream")}
+    if (not isinstance(value.get("blockers"), list)
+            or not isinstance(value.get("test_commands"), list)
+            or not isinstance(value.get("owned_paths"), list)
+            or not isinstance(value.get("limitations"), list)
+            or not isinstance(value.get("verified_coverage"), (dict, list))
+            or not isinstance(value.get("test_results"), (dict, list))):
+        return {"name": name, "path": path, "status": "invalid",
+                "reason": "workstream_report_field_type_mismatch"}
+    declared = str(value.get("status") or "").strip().upper()
+    status["declared_status"] = declared
+    if declared in {"READY", "VERIFIED"}:
+        if value["blockers"]:
+            status["status"] = "blocked"
+            status["reason"] = "verified_report_contains_blockers"
+        else:
+            status["status"] = "current"
+    elif declared in {"PARTIAL", "PARTIALLY_READY"}:
+        status["status"] = "partial"
+        status["reason"] = "workstream_report_declares_partial"
+    elif declared in {"BLOCKED", "PENDING", "FAIL", "FAILED"}:
+        status["status"] = "blocked"
+        status["reason"] = "workstream_report_declares_blocked"
+    else:
+        status["status"] = "unverified"
+        status["reason"] = "unknown_workstream_report_status"
+    return status
+
+
 def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_prs: list[dict] | None = None, active_runs: list[dict] | None = None) -> dict:
     reports = {}
     payloads = {}
@@ -82,7 +131,7 @@ def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_
                 workstreams[name] = {"status": "missing", "reason": "no_evidence_reference"}
                 continue
             payload, error = load_json(root, item["path"])
-            status = inspect_report(name, item["path"], payload, error, now, max_age_hours)
+            status = inspect_workstream_report(name, item["path"], payload, error, now, max_age_hours)
             status["owner"] = item.get("owner")
             status["task_id"] = item.get("task_id")
             workstreams[name] = status
