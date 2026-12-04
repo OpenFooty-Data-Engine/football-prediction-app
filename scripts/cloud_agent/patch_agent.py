@@ -295,7 +295,7 @@ def _validate_requested_targets(result: dict, repo: str, targets: list[str]) -> 
 
 NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
-NVIDIA_DEFAULT_MODEL = "deepseek-ai/deepseek-v4-flash"
+NVIDIA_DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
 GEMINI_DEFAULT_MODEL = "gemini-3.5-flash"
 
 
