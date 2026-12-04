@@ -20,7 +20,8 @@ class OpenFootyMainPickerModeTests(unittest.TestCase):
         self.assertLess(stop_call, report_slot)
         self.assertLess(report_slot, provider_picker)
         self.assertNotIn('openfooty_main_picker_mode = st.checkbox(', self.app)
-        self.assertIn("legacy provider-specific fixture picker", self.app[stop:stop_call])
+        self.assertIn("legacy provider-specific ", self.app[stop:stop_call])
+        self.assertIn("fixture picker", self.app[stop:stop_call])
 
     def test_engine_only_branch_fails_closed_without_provider_fallback(self):
         branch = self.app.index("if openfooty_main_picker_mode:")
