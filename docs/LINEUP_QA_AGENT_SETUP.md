@@ -37,4 +37,4 @@ A helper PASS is advisory evidence only. The generic Independent Auditor, Eviden
 
 ## Runtime
 
-The helper has a 240-minute workflow timeout, uses bounded model retries and the primary/secondary Cloudflare quota failover. Normal reviews should complete much sooner; the timeout is a ceiling, not a target runtime.
+The helper has a 240-minute workflow timeout, uses bounded model retries and primary/secondary Cloudflare quota failover. Infrastructure failures are eligible for the repository's automatic failed-job retry workflow, capped at three attempts; explicit daily-quota exhaustion suppresses futile retries. Normal reviews should complete much sooner; the timeout is a ceiling, not a target runtime.
