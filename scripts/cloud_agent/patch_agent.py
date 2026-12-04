@@ -648,6 +648,8 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
                         account_exhausted = True
                         break
                     raise
+            if account_exhausted:
+                break
         if account_exhausted:
             # Continue to the independent secondary account rather than
             # stopping failover at the first exhausted account.
