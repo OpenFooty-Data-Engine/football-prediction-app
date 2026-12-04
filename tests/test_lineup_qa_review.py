@@ -118,6 +118,7 @@ class LineupQAReviewTests(unittest.TestCase):
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("actions: write", workflow)
         self.assertIn("python -m scripts.agent_roles.lineup_qa_runner", workflow)
+        self.assertIn("timeout-minutes: 240", workflow)
 
     def test_report_publisher_only_creates_or_updates_issue_comments(self):
         import inspect
