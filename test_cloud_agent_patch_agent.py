@@ -225,7 +225,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         ]}
         with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
             selected = patch_agent._discover_gemini_model("secret", "retired-model")
-        self.assertEqual(selected, "gemini-2.5-flash-lite")
+        self.assertEqual(selected, "gemini-3.5-flash-lite")
 
     def test_gemini_request_includes_strict_response_schema(self):
         response = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
@@ -290,5 +290,30 @@ class PatchAgentFallbackTests(unittest.TestCase):
         with patch("urllib.request.urlopen", side_effect=error):
             with self.assertRaisesRegex(patch_agent.ProviderConfigurationError, "HTTP 410"):
                 patch_agent._post_provider_json("https://example.invalid", {}, {}, "NVIDIA")
+
+
+    def test_nvidia_uses_documented_chat_model_when_catalogue_endpoint_is_404(self):
+        with patch.object(patch_agent, "_get_provider_json",
+                          side_effect=patch_agent.ProviderConfigurationError("NVIDIA HTTP 404")), \
+             patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post:
+            patch_agent._request_nvidia("secret", {"messages": []})
+        self.assertEqual(post.call_args.args[2]["model"], "deepseek-ai/deepseek-v4-flash")
+
+    def test_gemini_prefers_current_35_flash_lite_over_25_catalogue_entry(self):
+        catalogue = {"models": [
+            {"name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-3.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+        ]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
+            selected = patch_agent._discover_gemini_model("secret", "retired-model")
+        self.assertEqual(selected, "gemini-3.5-flash-lite")
+
+    def test_gemini_uses_documented_35_model_when_catalogue_only_lists_retired_25(self):
+        catalogue = {"models": [
+            {"name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+        ]}
+        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue):
+            selected = patch_agent._discover_gemini_model("secret", "")
+        self.assertEqual(selected, "gemini-3.5-flash-lite")
 
 if __name__=='__main__': unittest.main()
