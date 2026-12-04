@@ -37,7 +37,7 @@ jobs:
 
       - name: Review exact tested PR SHA
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
           TEST_RUN_ID: ${{ github.event.workflow_run.id }}
