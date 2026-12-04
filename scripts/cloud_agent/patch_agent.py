@@ -320,6 +320,15 @@ def _provider_http_error(provider: str, exc: urllib.error.HTTPError, details: di
                 f"Gemini account quota exhausted (HTTP 429{diagnostic}); "
                 "do not retry until quota is restored"
             ) from None
+    if provider == "NVIDIA" and exc.code == 404:
+        lowered = message.lower()
+        if "function" in lowered and "not found for account" in lowered:
+            raise ProviderConfigurationError(
+                "NVIDIA hosted inference returned 404 Function not found for account. "
+                "This can indicate missing Public API Endpoints entitlement or hosted-function "
+                "routing on the NVIDIA account; verify the key was created for NVIDIA Build/NIM "
+                "public endpoints and contact NVIDIA support if the account entitlement is absent."
+            ) from None
     if exc.code in {408, 425, 429, 500, 502, 503, 504}:
         raise InferenceUnavailable(
             f"{provider} temporarily unavailable (HTTP {exc.code}{diagnostic})"
@@ -372,8 +381,43 @@ def _post_provider_json(url: str, headers: dict, payload: dict, provider: str) -
 
 
 def _discover_nvidia_model(api_key: str, requested_model: str = "") -> str:
-    """Use a documented hosted NIM model directly; do not depend on /v1/models."""
-    return requested_model.strip() if requested_model.strip() else NVIDIA_DEFAULT_MODEL
+    """Prefer a model actually advertised by the authenticated NVIDIA key."""
+    try:
+        envelope = _get_provider_json(
+            "https://integrate.api.nvidia.com/v1/models",
+            {"Authorization": f"Bearer {api_key}"}, "NVIDIA")
+    except ProviderConfigurationError as exc:
+        # Some accounts return 404 from discovery even though the hosted
+        # chat-completions route is documented. Permit one documented model
+        # probe; a failure from the actual POST is reported distinctly.
+        if "HTTP 404" not in str(exc):
+            raise
+        print("NVIDIA model discovery returned HTTP 404; probing one documented model.",
+              file=sys.stderr, flush=True)
+        return requested_model.strip() if requested_model.strip() else NVIDIA_DEFAULT_MODEL
+
+    rows = envelope.get("data", [])
+    available = [
+        row.get("id") for row in rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+        and row.get("id").strip()
+        and not any(term in row.get("id", "").lower()
+                    for term in ("embed", "embedding", "rerank", "reward", "guard"))
+    ] if isinstance(rows, list) else []
+    if not available:
+        raise ProviderConfigurationError("NVIDIA model catalogue returned no chat-capable model IDs")
+    if requested_model and requested_model in available:
+        return requested_model
+    preferred = (
+        NVIDIA_DEFAULT_MODEL,
+        "deepseek-ai/deepseek-v4-flash",
+        "meta/llama-3.1-70b-instruct",
+        "meta/llama-3.1-8b-instruct",
+    )
+    for candidate in preferred:
+        if candidate in available:
+            return candidate
+    return available[0]
 
 
 def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
