@@ -1,0 +1,96 @@
+from unittest.mock import patch
+
+import pytest
+
+from scripts.cloud_agent import patch_agent
+
+
+def _ok_envelope():
+    return {"choices": [{"message": {"content": '{"summary":"ok","changes":[{"repo":"OpenFooty-Data-Engine","path":"src/example.py","content":"pass\\n"}]}'}}]}
+
+
+def test_external_providers_run_before_cloudflare_and_cloudflare_is_opt_in():
+    accepted = {"summary": "ok", "changes": [{"repo": "OpenFooty-Data-Engine", "path": "src/example.py", "content": "pass\\n"}]}
+    with (
+        patch.object(patch_agent, "_request_nvidia", return_value=_ok_envelope()) as nvidia,
+        patch.object(patch_agent, "_request_gemini") as gemini,
+        patch.object(patch_agent, "_request_model") as cloudflare,
+        patch.object(patch_agent, "_accept_provider_response", return_value=accepted),
+    ):
+        result = patch_agent.call_model(
+            "cf-account", "cf-token", "task", "engine", "project",
+            ["src/example.py"], [], "cf-account-2", "cf-token-2",
+            "nvidia-key", "gemini-key",
+        )
+    assert result == accepted
+    nvidia.assert_called_once()
+    gemini.assert_not_called()
+    cloudflare.assert_not_called()
+
+
+def test_gemini_is_used_after_nvidia_configuration_failure():
+    accepted = {"summary": "ok", "changes": [{"repo": "OpenFooty-Data-Engine", "path": "src/example.py", "content": "pass\\n"}]}
+    with (
+        patch.object(patch_agent, "_request_nvidia", side_effect=patch_agent.ProviderConfigurationError("NVIDIA 404")) as nvidia,
+        patch.object(patch_agent, "_request_gemini", return_value=_ok_envelope()) as gemini,
+        patch.object(patch_agent, "_accept_provider_response", return_value=accepted),
+    ):
+        result = patch_agent.call_model(
+            "", "", "task", "engine", "project", ["src/example.py"], [],
+            nvidia_api_key="nvidia-key", gemini_api_key="gemini-key",
+        )
+    assert result == accepted
+    nvidia.assert_called_once()
+    gemini.assert_called_once()
+
+
+def test_invalid_gemini_json_is_not_retried_identically():
+    with (
+        patch.object(patch_agent, "_request_nvidia", side_effect=patch_agent.ProviderConfigurationError("NVIDIA 404")),
+        patch.object(patch_agent, "_request_gemini", return_value={"response": "not json"}) as gemini,
+        patch.object(patch_agent, "_accept_provider_response", side_effect=patch_agent.InvalidModelResponse("bad JSON")),
+    ):
+        with pytest.raises(RuntimeError, match="All enabled inference providers failed"):
+            patch_agent.call_model(
+                "", "", "task", "engine", "project", ["src/example.py"], [],
+                nvidia_api_key="nvidia-key", gemini_api_key="gemini-key",
+            )
+    gemini.assert_called_once()
+
+
+def test_nvidia_uses_bearer_auth_and_documented_chat_completions_endpoint():
+    with (
+        patch.object(patch_agent, "_discover_nvidia_model", return_value="deepseek-ai/deepseek-v4-flash"),
+        patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post,
+    ):
+        patch_agent._request_nvidia("nvidia-key", {"messages": [], "max_completion_tokens": 32768})
+    args = post.call_args.args
+    assert args[0] == "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert args[1]["Authorization"] == "Bearer nvidia-key"
+    assert args[2]["model"] == "deepseek-ai/deepseek-v4-flash"
+
+
+def test_gemini_uses_api_key_header_and_excludes_thought_parts_from_json():
+    response = {"candidates": [{
+        "finishReason": "STOP",
+        "content": {"parts": [
+            {"text": "internal reasoning should not be parsed", "thought": True},
+            {"text": '{"summary":"ok","changes":[]}'},
+        ]},
+    }]}
+    with (
+        patch.object(patch_agent, "_discover_gemini_model", return_value="gemini-3.5-flash"),
+        patch.object(patch_agent, "_post_provider_json", return_value=response) as post,
+    ):
+        result = patch_agent._request_gemini(
+            "gemini-key", {"messages": [
+                {"role": "system", "content": "system"},
+                {"role": "user", "content": "user"},
+            ], "max_completion_tokens": 32768},
+        )
+    assert result["response"] == '{"summary":"ok","changes":[]}'
+    args = post.call_args.args
+    assert args[1]["x-goog-api-key"] == "gemini-key"
+    assert args[2]["generationConfig"]["responseMimeType"] == "application/json"
+    assert "thinkingConfig" not in args[2]["generationConfig"]
+    assert args[2]["generationConfig"]["maxOutputTokens"] == 32768
