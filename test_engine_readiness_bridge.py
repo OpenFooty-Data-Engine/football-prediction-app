@@ -101,7 +101,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         pinned = json.loads(snapshot_path.read_text(encoding="utf-8"))
         self.assertEqual(
             pinned["source_commit_sha"],
-            "0397bedeea87e8aceb25d7237c9069cc5b14d769",
+            "1a1a11452e9ae9e319b1cb19e7aa65ad2ad0a00e",
         )
         expected_sources = {
             "readiness_report",
@@ -130,6 +130,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             "serie_a_identity_review",
             "serie_a_profile_evidence",
             "competition_season_scope_catalogue",
+            "foundation_integrity_baseline",
         }
         self.assertEqual(set(pinned["source_files"]), expected_sources)
         for key, source in pinned["source_files"].items():
@@ -151,15 +152,15 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         )
         identity = snapshot["readiness"]["team_identity_evidence"]
         self.assertEqual(identity["canonical_teams"], 156)
-        self.assertEqual(identity["evidence_reviewed_teams"], 97)
-        self.assertEqual(identity["source_seeded_unreviewed_teams"], 59)
-        self.assertEqual(identity["source_links"], 253)
-        self.assertEqual(identity["approved_source_links"], 194)
-        self.assertEqual(identity["accepted_aliases"], 97)
-        self.assertEqual(identity["missing_official_profile_references"], 59)
+        self.assertEqual(identity["evidence_reviewed_teams"], 138)
+        self.assertEqual(identity["source_seeded_unreviewed_teams"], 18)
+        self.assertEqual(identity["source_links"], 294)
+        self.assertEqual(identity["approved_source_links"], 276)
+        self.assertEqual(identity["accepted_aliases"], 138)
+        self.assertEqual(identity["missing_official_profile_references"], 20)
         self.assertEqual(identity["provider_api_links_approved"], 0)
-        self.assertEqual(catalogue["summary"]["identity_reviewed_teams"], 97)
-        self.assertEqual(catalogue["summary"]["identity_unreviewed_teams"], 59)
+        self.assertEqual(catalogue["summary"]["identity_reviewed_teams"], 138)
+        self.assertEqual(catalogue["summary"]["identity_unreviewed_teams"], 18)
         self.assertEqual(catalogue["summary"]["competition_seasons_prediction_ready"], 0)
         self.assertEqual(crosswalk["mappings"], [])
         self.assertTrue(all(
@@ -170,6 +171,22 @@ class EngineReadinessBridgeTests(unittest.TestCase):
             snapshot["readiness"]["decision"],
             "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
         )
+
+
+    def test_foundation_integrity_baseline_is_exposed_without_promotion(self):
+        engine = snapshot()
+        engine["readiness"]["foundation_integrity_baseline"] = {
+            "audit_date": "2026-12-02",
+            "overall_status": "BLOCKED",
+            "summary": {"cross_source_fixture_candidates": 380,
+                        "cross_source_fixture_candidates_with_canonical_id": 0},
+        }
+        report = self.build(engine=engine)
+        baseline = report["global_engine_readiness"]["foundation_integrity_baseline"]
+        self.assertEqual(baseline["audit_date"], "2026-12-02")
+        self.assertEqual(baseline["summary"]["cross_source_fixture_candidates"], 380)
+        self.assertEqual(report["decision"], "NOT_PREDICTION_READY")
+        self.assertEqual(report["summary"]["prediction_ready"], 0)
 
     def test_vendored_engine_catalogue_matches_pinned_git_blob(self):
         root = Path(__file__).resolve().parent
