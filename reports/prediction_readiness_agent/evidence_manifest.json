@@ -20,19 +20,38 @@
     },
     "app_engine_contract_adapter": {
       "owner": "app_engine_contract_adapter",
-      "task_id": null,
-      "path": null,
-      "owned_paths": [],
-      "workflow_names": [],
-      "owned_branches": []
+      "task_id": "7418671355",
+      "path": "docs/verification/APP_ENGINE_BRIDGE_READINESS.json",
+      "owned_paths": [
+        "engine_readiness_bridge.py",
+        "tests/test_engine_prediction_readiness_gate.py",
+        "docs/verification/APP_ENGINE_BRIDGE_READINESS.json"
+      ],
+      "workflow_names": [
+        "Cloud AI Agent - bounded PR proposal"
+      ],
+      "owned_branches": [
+        "agent/cloud-47385013176",
+        "agent/revised-app-engine-bridge-evidence"
+      ]
     },
     "app_historical_parity_diagnostics": {
       "owner": "app_historical_parity_diagnostics",
-      "task_id": null,
-      "path": null,
-      "owned_paths": [],
-      "workflow_names": [],
-      "owned_branches": []
+      "task_id": "7418672355",
+      "path": "docs/verification/APP_HISTORICAL_PARITY_READINESS.json",
+      "owned_paths": [
+        "layer2_real_history_parity_audit.py",
+        "tests/test_layer2_parity_audit_strictness.py",
+        "tests/test_data_layer2_timezone_history.py",
+        "docs/verification/APP_HISTORICAL_PARITY_READINESS.json"
+      ],
+      "workflow_names": [
+        "Cloud AI Agent - bounded PR proposal"
+      ],
+      "owned_branches": [
+        "agent/cloud-47385017175",
+        "agent/revised-app-historical-parity-evidence"
+      ]
     },
     "engine_competition_evaluation": {
       "owner": "engine_competition_evaluation",
