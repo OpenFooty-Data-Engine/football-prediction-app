@@ -60,9 +60,9 @@ class PredictionReadinessAgentTests(unittest.TestCase):
             self.assertEqual(item["active_workflow_overlaps"][0]["run_id"], 55)
 
     def test_missing_fixture_never_returns_ready(self):
-        # Five generic current entries + engine_identity_registry as the sixth entry with blocked status
+        # 5 generic current + 1 blocked/invalid/partial (engine_identity_registry)
         reports = {"competition_readiness": {"status": "current"}, "layer2_history_parity": {"status": "current"}, "learning_governance": {"status": "current"}, "provider_identity_parity": {"status": "current"}, "engine_bridge": {"status": "current"}}
-        workstreams = {"0": {"status": "current"}, "1": {"status": "current"}, "2": {"status": "current"}, "3": {"status": "current"}, "4": {"status": "current"}, "engine_identity_registry": {"status": "conflict"}}
+        workstreams = {"0": {"status": "current"}, "1": {"status": "current"}, "2": {"status": "current"}, "3": {"status": "current"}, "4": {"status": "current"}, "engine_identity_registry": {"status": "blocked"}}
         
         result = assess(
             {"competition_readiness": {"competitions": [{"id": "c"}]}, "layer2_history_parity": {"teams": [{"canonical_history_count": 10}]}, "provider_identity_parity": {"providers": [{"provider": "x"}]}},
@@ -71,7 +71,7 @@ class PredictionReadinessAgentTests(unittest.TestCase):
         self.assertIn("fixture_specific_evidence_not_supplied", result["blockers"])
 
     def test_missing_required_history_and_tactics_block(self):
-        # This test retains the original structure for the six-current case assertion
+        # This test remains unchanged as per instructions, asserting a blocked state based on fixture data
         reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
         workstreams = {str(i): {"status": "current"} for i in range(6)}
         fixture = {
