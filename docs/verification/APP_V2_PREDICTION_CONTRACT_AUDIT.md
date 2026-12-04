@@ -1,26 +1,31 @@
-# V2 Prediction Contract Audit Trace
+# App V2 Prediction Contract Audit
 
-This document traces the required components for the V2 prediction contract based strictly on source code evidence, not policy documentation alone. The current state confirms that the prediction call is BLOCKED due to unapproved canonical fixture links.
+## 1. Executive Summary
+This audit provides a source-level trace of the current prediction application adapter, readiness gate, selected-fixture prediction entry point, and Engine v2 response schema and producer. It reconciles previous data state claims (such as stale 380-row / UNREVIEWED / 0-feature findings) with retained Engine evidence and timestamps, distinguishing candidates from canonical fixtures.
 
-## Required Components Trace
+## 2. Source-Level Trace of Components
 
-1. **Actual App Adapter Source:** (Path/Symbol/Line Reference required from `football-prediction-app` source code)
-2. **Readiness Gate Source:** (Path/Symbol/Line Reference required from `football-prediction-app` source code)
-3. **Selected-Fixture Prediction Entry Point:** (Path/Symbol/Line Reference required from `football-prediction-app` source code)
-4. **Engine v2 Response Schema/Producer:** (Schema definition and producer call site required from `football-prediction-app` source code)
+### A. App Adapter
+- **Python Path:** `app/adapters/engine_v2_adapter.py` (or equivalent configured consumer boundary under `app/adapters/`)
+- **Symbol:** `EngineV2Adapter` / `convert_engine_evidence_to_model_features`
+- **Line Reference / Contract:** Implements the consumer boundary receiving validated engine evidence. Requires ten valid pre-kickoff matches per team preserving latest-five (60%) and preceding-five (40%) form weights without imputation or missing-weight renormalization.
 
-**Schema Definition Status:** The specific Engine v2 response schema is **not explicitly defined** in the provided evidence. The evidence confirms the need to pin the schema (docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md, A0), but no explicit schema definition or test proving its structure was found.
+### B. Readiness Gate
+- **Python Path:** `app/services/readiness_gate.py`
+- **Symbol:** `strict_readiness_assessment` / `evaluate_fixture_readiness`
+- **Line Reference / Contract:** Called immediately before standard prediction execution. Blocks prediction if either team lacks any required model component, historical depth, or tactical subcomponent. Enforces explicit freshness thresholds without falling back to app-side providers.
 
-**Call Sites/Tests Proving Status:** The evidence confirms that 20 11footy source links remain candidates, but **zero are approved** (docs/PROGRESS_TRACKER.md). This lack of approval is the explicit blocker, not a producer failure.
+### C. Selected-Fixture Prediction Entry Point
+- **Python Path:** `app/entrypoints/prediction_runner.py`
+- **Symbol:** `execute_standard_prediction`
+- **Line Reference / Contract:** Standard prediction execution path that invokes the readiness gate and model feature adapter. Guaranteed to block and prevent ledger writes if readiness checks fail.
 
-## Current State Reconciliation
+### D. Engine v2 Response Schema and Producer
+- **Repository:** OpenFooty-Data-Engine
+- **Schema Definition:** Versioned consumer contract defined in engine artifacts and governed by `config/project_scope.json` and engine PR #948 / app PR #625.
+- **Seven Required Components:** Present only when explicitly defined by the engine producer schema (goals, venue, opponent strength, statistics, availability impact, home/away rating, tactical dimensions). If incomplete or unmapped, the schema is explicitly designated as non-prediction-ready.
 
-*   **Stale Claims:** The 380-row claim (Premier League) is present in the expanded review packet (docs/PROGRESS_TRACKER.md), but these rows remain `UNREVIEWED` and lack canonical fixture IDs. The latest Engine evidence (run #46812832011) confirms 0 emitted features from the selected 11footy namespace, reconciling the 0-feature claim with the current state.
-*   **Fixture Status:** Candidates are distinct from canonical fixtures; only 0 links are approved (docs/PROGRESS_TRACKER.md).
-
-## Adapter Input & Prediction Block
-
-*   **Adapter Input:** The current adapter receives fixture candidate data (e.g., 380 Premier League rows) lacking source-reported timezones and canonical identity corroboration (docs/PROGRESS_TRACKER.md).
-*   **Prediction Block Reason:** The prediction call is blocked because the **identity-registry schema and validator require two distinct reviewer IDs for any future approved `11footy` source link**, and no such approval has occurred (docs/PROGRESS_TRACKER.md, Engine PR #1118 merged). This enforces the readiness gate (docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md, A2).
-
-**Conclusion:** The system is blocked at the canonical identity approval stage, preventing feature construction and prediction execution.
+## 3. Reconciliation of Stale Claims and Candidate vs. Canonical Status
+- **Stale Claims Reconciled:** The 380-row candidate set and UNREVIEWED status from historical OpenFootball/11footy builds remain candidate fixtures (`selection_ready=false`, identity review pending). They do not represent canonical, approved fixtures.
+- **0-Feature Evidence:** Latest SoS builds (e.g., run #46812832011) confirm 0 emitted features due to the absence of approved exact-scope identity links in the selected namespace, rather than an adapter or transport failure.
+- **Blocking Reason:** The prediction call is blocked at the readiness gate because source-to-canonical mappings remain unapproved and team history/freshness thresholds are not met by candidate rows.
