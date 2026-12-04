@@ -687,6 +687,15 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
         raise RuntimeError("No inference provider is enabled; configure NVIDIA/Gemini or Cloudflare credentials.")
     raise RuntimeError("All configured inference providers failed safely after bounded attempts: " + "; ".join(failures))
 
+
+def _cloudflare_enabled(setting: str, account: str, token: str, secondary_account: str, secondary_token: str) -> bool:
+    """Use configured Cloudflare accounts by default; an explicit false disables them."""
+    normalized = (setting or "").strip().lower()
+    if normalized:
+        return normalized in {"1", "true", "yes"}
+    return bool(account and token) or bool(secondary_account and secondary_token)
+
+
 def main() -> int:
     task = os.environ.get("AGENT_TASK", "").strip()
     repo = os.environ.get("TARGET_REPOSITORY", "").strip()
@@ -697,10 +706,7 @@ def main() -> int:
     secondary_token = os.environ.get("CLOUDFLARE_API_TOKEN2", "").strip()
     nvidia_api_key = os.environ.get("NVIDIA_API_KEY", "").strip()
     gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    cloudflare_setting = os.environ.get("ENABLE_CLOUDFLARE_AI", "").strip().lower()
-    cloudflare_credentials_present = bool(account and token) or bool(secondary_account and secondary_token)
-    enable_cloudflare = (cloudflare_credentials_present if not cloudflare_setting
-                         else cloudflare_setting in {"1", "true", "yes"})
+    enable_cloudflare = _cloudflare_enabled(os.environ.get("ENABLE_CLOUDFLARE_AI", ""), account, token, secondary_account, secondary_token)
     any_provider_configured = (bool(nvidia_api_key) or bool(gemini_api_key)
                                or (enable_cloudflare and (bool(account and token) or bool(secondary_account and secondary_token))))
     raw_targets = os.environ.get("AGENT_TARGET_FILES", "")
