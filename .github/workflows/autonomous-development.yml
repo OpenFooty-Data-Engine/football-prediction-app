@@ -317,7 +317,7 @@ jobs:
                   if 300 <= api_status < 400:
                       with open(headers_path, "r", encoding="utf-8", errors="replace") as header_file:
                           response_headers = header_file.read()
-                      locations = re.findall(r"(?im)^Location:\\s*(.+?)\\s*$", response_headers)
+                      locations = re.findall(r"(?im)^Location:\s*(.+?)\s*$", response_headers)
                       if not locations:
                           raise RuntimeError(f"GitHub returned HTTP {api_status} without a log-download Location header.")
                       signed_url = urllib.parse.urljoin(logs_url, locations[-1])
