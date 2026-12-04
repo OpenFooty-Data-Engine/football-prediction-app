@@ -1,0 +1,40 @@
+name: AI Providers - NVIDIA and Gemini live smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-provider-live-smoke
+  cancel-in-progress: false
+
+jobs:
+  provider-smoke:
+    name: Verify NVIDIA and Gemini credentials and inference independently
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile provider code and run offline routing tests
+        run: |
+          python -m compileall -q scripts/cloud_agent/patch_agent.py scripts/cloud_agent/provider_smoke_test.py
+          python -m unittest tests.test_cloud_agent_provider_routing -v
+
+      - name: Test NVIDIA and Gemini live endpoints
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python scripts/cloud_agent/provider_smoke_test.py
