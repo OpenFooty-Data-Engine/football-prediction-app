@@ -1,0 +1,52 @@
+"""Read-only agent entry point for scheduled/manual evidence assessments."""
+from __future__ import annotations
+import argparse
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from scripts.prediction_readiness_agent.checkpoints import CheckpointManager
+from scripts.prediction_readiness_agent.evidence import collect_evidence, load_json
+from scripts.prediction_readiness_agent.readiness import assess
+from scripts.prediction_readiness_agent.reporting import build_report
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--fixture-evidence", default="")
+    parser.add_argument("--output", default="reports/prediction_readiness_agent/latest.json")
+    parser.add_argument("--checkpoint", default="reports/prediction_readiness_agent/checkpoint.json")
+    parser.add_argument("--max-age-hours", type=int, default=72)
+    args = parser.parse_args()
+    root = Path(args.root).resolve()
+    now = datetime.now(timezone.utc)
+    fixture = None
+    if args.fixture_evidence:
+        fixture, error = load_json(root, args.fixture_evidence)
+        if error:
+            fixture = None
+    evidence = collect_evidence(root, now, args.max_age_hours)
+    decision = assess(evidence["payloads"], evidence["reports"], evidence["workstreams"], fixture)
+    run_id = os.getenv("GITHUB_RUN_ID", "local")
+    commit = os.getenv("GITHUB_SHA", "unknown")
+    report = build_report(run_id, commit, decision, evidence)
+    output = root / args.output
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    checkpoint = CheckpointManager(root / args.checkpoint)
+    previous = checkpoint.load()
+    checkpoint.save({
+        "schema_version": 1,
+        "last_run_id": run_id,
+        "last_commit": commit,
+        "last_status": decision["status"],
+        "last_successful_step": "evidence_assessment_and_report",
+        "retry_count": int(previous.get("retry_count", 0)),
+        "failure_history": previous.get("failure_history", []),
+        "updated_at_utc": report["generated_at_utc"],
+    })
+    print(json.dumps({"status": decision["status"], "blockers": decision["blockers"], "report": str(output)}, indent=2))
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
