@@ -12,6 +12,7 @@ RETIRED_APP_WORKFLOWS = (
     ".github/workflows/sportmonks-bundesliga-catalogue-audit.yml",
     ".github/workflows/crosswalk-after-catalogue-sync.yml",
     ".github/workflows/sportmonks-catalogue-sync.yml",
+    ".github/workflows/independent-data-provider-refresh.yml",
     ".github/workflows/lab-controller.yml",
 )
 
@@ -22,6 +23,9 @@ DIRECT_PROVIDER_SECRETS = (
     "API_FOOTBALL_KEY",
     "API_NINJAS_API_KEY",
     "HIGHLIGHTLY_API_KEY",
+    "FOOTBALL_DATA_API_KEY",
+    "FOOTBALL_DATA_ORG_API_TOKEN",
+    "BZZOIRO_API_TOKEN",
 )
 
 
