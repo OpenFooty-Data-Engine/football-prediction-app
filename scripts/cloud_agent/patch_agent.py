@@ -292,9 +292,11 @@ GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
 def _provider_error_message(details: dict) -> str:
     error = details.get("error", {}) if isinstance(details, dict) else {}
     if isinstance(error, dict):
-        value = error.get("message", "")
+        value = error.get("message") or error.get("detail") or error.get("title") or ""
     else:
         value = error
+    if not value and isinstance(details, dict):
+        value = details.get("message") or details.get("detail") or details.get("title") or ""
     return value[:300] if isinstance(value, str) else ""
 
 
@@ -354,9 +356,22 @@ def _post_provider_json(url: str, headers: dict, payload: dict, provider: str) -
 
 def _discover_nvidia_model(api_key: str, requested_model: str = "") -> str:
     """Choose only a model advertised by the authenticated NVIDIA account."""
-    envelope = _get_provider_json(
-        "https://integrate.api.nvidia.com/v1/models",
-        {"Authorization": f"Bearer {api_key}"}, "NVIDIA")
+    try:
+        envelope = _get_provider_json(
+            "https://integrate.api.nvidia.com/v1/models",
+            {"Authorization": f"Bearer {api_key}"}, "NVIDIA")
+    except ProviderConfigurationError as exc:
+        # NVIDIA's hosted inference API documents the chat-completions endpoint
+        # and DeepSeek-V4-Flash model. If model discovery itself is unavailable
+        # (HTTP 404), make one bounded inference attempt with that documented
+        # model; the actual completion response still decides qualification.
+        if "HTTP 404" not in str(exc):
+            raise
+        print(
+            "NVIDIA model catalogue returned HTTP 404; probing documented "
+            "deepseek-ai/deepseek-v4-flash via chat completions.",
+            file=sys.stderr, flush=True)
+        return requested_model or "deepseek-ai/deepseek-v4-flash"
     rows = envelope.get("data", [])
     available = [
         row.get("id") for row in rows
@@ -423,14 +438,21 @@ def _discover_gemini_model(api_key: str, requested_model: str = "") -> str:
     if requested_model and requested_model in available:
         return requested_model
     preferred = (
-        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite",
         "gemini-2.5-flash",
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-lite",
+        "gemini-2.5-flash-lite",
     )
     for candidate in preferred:
         if candidate in available:
             return candidate
+    # The current Gemini Developer API recommends 3.5 Flash-Lite as the
+    # replacement for 2.5 Flash-Lite. Some API keys receive stale catalogue
+    # entries, so use the documented current model as a single probe; the
+    # generateContent response still validates actual access.
+    if "gemini-2.5-flash-lite" in available:
+        return "gemini-3.5-flash-lite"
     return available[0]
 
 
