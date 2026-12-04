@@ -6,9 +6,29 @@ from unittest.mock import patch
 
 from scripts.cloud_agent import patch_agent
 
+
+def valid_patch_envelope(summary="safe", targets=("app.py",)):
+    return {
+        "success": True,
+        "result": {
+            "response": json.dumps({
+                "summary": summary,
+                "changes": [
+                    {
+                        "repo": patch_agent.REPO_NAMES["app"],
+                        "path": target,
+                        "content": "# generated test fixture\\n",
+                    }
+                    for target in targets
+                ],
+            })
+        },
+    }
+
+
 class PatchAgentFallbackTests(unittest.TestCase):
     def test_free_fallback_is_used_after_transient_primary_failure(self):
-        envelope={'success':True,'result':{'response':json.dumps({'summary':'safe','changes':[]})}}
+        envelope=valid_patch_envelope('safe')
         with patch.object(patch_agent,'_request_model',side_effect=[
             patch_agent.InferenceUnavailable('timeout'),
             patch_agent.InferenceUnavailable('timeout'),
@@ -22,7 +42,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         )
 
     def test_primary_daily_quota_switches_to_secondary_account(self):
-        envelope={'success':True,'result':{'response':json.dumps({'summary':'secondary','changes':[]})}}
+        envelope=valid_patch_envelope('secondary')
         with patch.object(patch_agent,'_request_model',side_effect=[
             RuntimeError('CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: primary exhausted'),
             envelope,
@@ -104,15 +124,36 @@ class PatchAgentFallbackTests(unittest.TestCase):
             with self.assertRaisesRegex(patch_agent.InferenceUnavailable, "3040"):
                 patch_agent._request_model("account", "token", patch_agent.MODEL, {})
 
-    def test_invalid_primary_output_falls_back(self):
-        valid={'success':True,'result':{'response':json.dumps({'summary':'fallback','changes':[]})}}
+    def test_invalid_primary_output_moves_to_fallback_without_identical_retries(self):
+        valid=valid_patch_envelope("fallback")
         invalid={'success':True,'result':{'response':'not json'}}
-        with patch.object(patch_agent,'_request_model',side_effect=[invalid] * patch_agent.MODEL_ATTEMPTS + [valid]) as request, patch('time.sleep'):
+        with patch.object(patch_agent,'_request_model',side_effect=[invalid,valid]) as request:
             result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
         self.assertEqual(result['summary'],'fallback')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
-            [patch_agent.MODEL] * patch_agent.MODEL_ATTEMPTS + [patch_agent.FALLBACK_MODEL],
+            [patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
         )
+
+    def test_incomplete_primary_target_set_moves_to_fallback_model(self):
+        incomplete = valid_patch_envelope("partial", targets=())
+        complete = valid_patch_envelope("complete", targets=("app.py",))
+        with patch.object(patch_agent,'_request_model',side_effect=[incomplete,complete]) as request:
+            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+        self.assertEqual(result['summary'],'complete')
+        self.assertEqual(
+            [call.args[2] for call in request.call_args_list],
+            [patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
+        )
+
+    def test_model_prompt_contains_exact_patch_schema_and_complete_target_rule(self):
+        envelope = valid_patch_envelope()
+        with patch.object(patch_agent,'_request_model',return_value=envelope) as request:
+            patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+        payload = request.call_args.args[3]
+        prompt = payload["messages"][0]["content"]
+        self.assertIn('"summary":"brief explanation","changes":[', prompt)
+        self.assertIn("Include exactly one change for every exact permitted path", prompt)
+        self.assertIn("never return a partial patch", prompt)
 
 if __name__=='__main__': unittest.main()
