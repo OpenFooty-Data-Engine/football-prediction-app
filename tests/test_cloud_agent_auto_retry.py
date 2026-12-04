@@ -129,9 +129,10 @@ class CloudAgentRetryLogRedirectTests(unittest.TestCase):
         self.assertEqual(redirected.get_header("Authorization"), "Bearer retained")
 
     def test_retry_workflow_uses_safe_redirect_handler_for_log_downloads(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(
             "from scripts.cloud_agent.retry_run_logs import safe_urlopen",
-            self.source,
+            workflow,
         )
-        self.assertIn("with safe_urlopen(request, timeout=45) as response:", self.source)
-        self.assertNotIn("with urllib.request.urlopen(request, timeout=45) as response:", self.source)
+        self.assertIn("with safe_urlopen(request, timeout=45) as response:", workflow)
+        self.assertNotIn("with urllib.request.urlopen(request, timeout=45) as response:", workflow)
