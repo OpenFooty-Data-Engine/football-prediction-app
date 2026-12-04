@@ -40,16 +40,32 @@ jobs:
           test -n "$PROVIDER_DATABASE_URL" || { echo "::error::PROVIDER_DATABASE_URL secret is missing."; exit 1; }
           test -f root.crt || { echo "::error::CockroachDB root.crt is missing."; exit 1; }
       - name: Run real-history parity comparison
+        id: audit
         run: |
-          set -euo pipefail
+          set +e
           python layer2_real_history_parity_audit.py
-          python -m json.tool reports/layer2_real_history_parity/latest.json >/dev/null
-          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-          cp reports/layer2_real_history_parity/latest.json "reports/layer2_real_history_parity/${stamp}.json"
+          exit_code=$?
+          set -e
+          report="reports/layer2_real_history_parity/latest.json"
+          report_exists=false
+          if [ -f "$report" ]; then
+            python -m json.tool "$report" >/dev/null
+            stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+            cp "$report" "reports/layer2_real_history_parity/${stamp}.json"
+            report_exists=true
+          fi
+          echo "exit_code=$exit_code" >> "$GITHUB_OUTPUT"
+          echo "report_exists=$report_exists" >> "$GITHUB_OUTPUT"
       - name: Preserve audit report as a workflow artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: layer2-real-history-parity-${{ github.run_id }}-${{ github.run_attempt }}
           path: reports/layer2_real_history_parity/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
+      - name: Preserve incomplete audit status
+        if: always() && (steps.audit.outputs.exit_code != '0' || steps.audit.outputs.report_exists != 'true')
+        run: |
+          echo "::error::Layer 2 parity audit is incomplete or did not produce a valid report. The available report was retained as an artifact."
+          exit 1
