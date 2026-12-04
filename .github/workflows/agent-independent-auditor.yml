@@ -24,7 +24,7 @@ jobs:
       - name: Check out trusted review code from the PR base
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          ref: main
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
