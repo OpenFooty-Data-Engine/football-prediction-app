@@ -1,6 +1,6 @@
 # Prediction Readiness Agent evidence contract
 
-The agent is a read-only coordinator. It evaluates timestamped reports and one selected fixture evidence packet. It never collects live data, predicts, trains, writes to a database, or changes model policy.
+The agent performs read-only evidence assessment. It writes only its timestamped GitHub Actions report/checkpoint artifacts and a summary comment on tracking issue #798. It never collects live data, predicts, trains, writes to a database, or changes model policy. Evidence aggregation is deterministic and deliberately makes no LLM/provider calls; therefore it cannot be stalled by model-provider quotas.
 
 ## Fixture evidence packet
 
