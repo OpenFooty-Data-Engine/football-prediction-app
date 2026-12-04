@@ -90,107 +90,11 @@ def _upload_startup_failure(trace_text, event_name="streamlit_application_error"
 
 
 try:
-    from api_football import APIFootballClient, APIFootballError
-    from api_ninjas import APINinjasClient, APINinjasError
-    from highlightly import HighlightlyClient, HighlightlyError
-    from sportmonks import SportmonksClient, SportmonksError
-    from data_layer2 import collect_team_profile
-    from sportmonks_layer2 import collect_sportmonks_team_profile, collect_repository_team_profiles, load_repository_season_snapshot, diagnose_upcoming_match_fixture, find_exact_match_fixture, extract_sportmonks_match_details
-    from sportmonks_candidate_verification import (
-        apply_verified_result_candidates_to_profiles,
-        verify_highlightly_candidate,
-        resolve_candidate_team_id,
-        fixtures_for_utc_date,
-    )
-    from provider_core import normalize_team_name
-    from engine import predict_match, build_prediction_feature_snapshot, build_prediction_component_readiness, WEIGHTS, most_likely_outcome
-    from tvd import run_tvd
     from openfooty_client import OpenFootyTriggerClient, catalogue_status_message
     from openfooty_readiness import assess_openfooty_readiness
     from openfooty_prediction_gate import assess_openfooty_prediction_action
     from openfooty_evidence_snapshot import build_openfooty_evidence_snapshot
     from openfooty_freshness_policy import load_openfooty_freshness_limits
-    from temporary_fixture_store import search_temporary_upcoming_fixtures
-    from provider_config import provider_readiness
-    from free_fixture_adapters import BzzoiroAdapter
-    from free_fixture_observation_pipeline import (
-        collect_openligadb_observations,
-        collect_openfootball_observations,
-        collect_openmatchday_observations,
-        collect_livescore_observations,
-        collect_bzzoiro_observations,
-    )
-    from provider_entity_crosswalk import save_explicit_provider_entity_links
-    from free_fixture_result_sync import sync_free_source_results
-    from free_fixture_canonical_promotion import review_and_promote_free_fixture_observations
-    from livescore_football import LiveScoreFootballClient, LiveScoreFootballError
-    from livescore_layer2 import (
-        apply_livescore_verified_result_fallback_to_profiles,
-        collect_livescore_verified_result_fallback,
-    )
-    from competition_crosswalk import build_competition_crosswalk
-    from competition_registry import build_discovered_competition_registry
-    from league_coverage import build_league_coverage_dashboard
-    from historical_coverage import (
-        build_historical_coverage_validation,
-        load_archived_performance_reports,
-    )
-    from provider_health import assess_api_football_status, assess_livescore_metadata
-    from provider_corroboration import collect_recent_result_corroboration
-    from source_reliability import build_source_reliability_report, build_rolling_source_reliability_report
-    from conflict_audit import build_conflict_resolution_audit
-    from highlightly_match_enrichment import (
-        apply_highlightly_lineups_fallback,
-        apply_highlightly_statistics_fallback,
-        collect_highlightly_match_enrichment,
-    )
-    from highlightly_player_enrichment import collect_highlightly_player_enrichment
-    from prediction_evaluation import (
-        build_availability_snapshot, build_prediction_record,
-        evaluate_prediction_ledger, evaluate_tipmaster_benchmark,
-        merge_prediction_records,
-    )
-    from prediction_storage import load_prediction_ledger, save_prediction_records
-    from tipmaster_benchmark import fetch_tipmaster_consensus, TipMasterError
-    from tipmaster_storage import (
-        load_tipmaster_benchmark_records, save_tipmaster_benchmark_records,
-    )
-    from prediction_results import verified_final_score, group_completed_fixture_candidates, automatic_result_check_due
-    from prediction_readiness import build_prediction_readiness
-    from standard_prediction_gate import assess_standard_prediction_action
-    from engine_prediction_readiness_gate import load_engine_competition_readiness
-    from prediction_input_quality import build_prediction_input_quality_report
-    from player_availability import (
-        assess_player_availability,
-        build_sportmonks_availability_evidence,
-        build_squad_fetch_diagnostics,
-    )
-    from statistics_coverage import build_statistics_coverage, build_counter_attack_source_diagnostics
-    from system_diagnostics import build_system_diagnostics
-    from openscores import OpenScoresClient, OpenScoresError
-    from provider_data_storage import (
-        check_provider_storage_connection,
-        verify_provider_storage_round_trip,
-        build_provider_cache_key,
-        load_provider_snapshot,
-        save_provider_snapshot,
-        save_provider_snapshot_and_record_run,
-        record_provider_collection_run,
-        save_provider_reliability_snapshot,
-        load_provider_reliability_history,
-        save_conflict_resolution_audit,
-        load_conflict_resolution_audit,
-        save_discovered_competition_registry,
-        load_competition_registry,
-    )
-    from football_repository import (
-        ensure_football_repository, repository_table_counts, import_sportmonks_season,
-        get_repository_leagues, get_repository_seasons, get_repository_teams,
-        get_repository_fixtures,
-        get_repository_team_history, diagnose_repository_fixture_history,
-        audit_all_repository_team_histories, audit_repository_fixture_statistics,
-        diagnose_fixture_statistics_coverage,
-    )
 except Exception:
     safe_trace = _redact_runtime_trace(traceback.format_exc())
     st.set_page_config(page_title="Football Prediction Lab — Startup error", page_icon="⚠️", layout="wide")
