@@ -4,21 +4,20 @@ from streamlit.testing.v1 import AppTest
 
 
 class AppDefaultSettingsTests(unittest.TestCase):
-    def test_optional_recent_result_corroboration_is_available_under_owner_authorization(self):
+    def test_legacy_provider_opt_in_controls_are_not_exposed(self):
         app = AppTest.from_file("app.py", default_timeout=90)
         app.run(timeout=90)
 
         self.assertFalse(app.exception)
-        checkbox = next(
-            (
-                item for item in app.checkbox
-                if item.label == "Cross-check recent results with Highlightly and API Ninjas"
-            ),
-            None,
+        labels = {item.label for item in app.checkbox}
+        self.assertNotIn(
+            "Cross-check recent results with Highlightly and API Ninjas",
+            labels,
+            "The app must not expose direct-provider fallback controls.",
         )
-        self.assertIsNotNone(
-            checkbox,
-            "Owner authorization removes the legacy acknowledgement gate; the user opt-in remains optional.",
+        self.assertTrue(
+            any("OPENFOOTY_GITHUB_TOKEN" in str(item.value) for item in app.info),
+            "When the engine token is absent, the app should explain the Engine-only configuration requirement.",
         )
 
 
