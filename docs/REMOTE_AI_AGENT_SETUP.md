@@ -250,3 +250,28 @@ exact repository owner account and only from a pull-request conversation.
   the owner explicitly changes those rules.
 - Natural collection, fixture discovery, prediction and training are not run
   by this agent workflow. A task must not turn these on implicitly.
+
+
+## NVIDIA and Gemini inference backups
+
+The cloud agent uses the same bounded repository checkout, source context, exact
+target-file allowlist, patch schema, and offline test gate for NVIDIA and Gemini
+as it does for both Cloudflare accounts. Provider credentials are injected only
+as GitHub Actions secrets and sent in authorization headers; they are never
+included in model prompts or logs.
+
+Configure these repository Actions secrets:
+
+- `NVIDIA_API_KEY` — NVIDIA hosted inference API key.
+- `GEMINI_API_KEY` — Google Gemini API key.
+
+Optional repository Actions variables may override the model IDs:
+
+- `NVIDIA_MODEL` (default: `meta/llama-3.3-70b-instruct`).
+- `GEMINI_MODEL` (default: `gemini-2.5-flash`).
+
+Fallback order is Cloudflare account 1 (GLM, then Gemma), Cloudflare account 2
+(GLM, then Gemma), NVIDIA, then Gemini. A Cloudflare daily-quota response moves
+to the next provider without waiting for the UTC reset. Each backup uses the
+same complete repository/task context and strict output validation. No paid
+overage or automatic billing is enabled by this integration.
