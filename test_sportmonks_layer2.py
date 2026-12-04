@@ -8,7 +8,7 @@ def fixture(fid, home_id, away_id, home_goals, away_goals, state="FT"):
     return {
         "id": fid,
         "season_id": 2026,
-        "starting_at": f"2026-10-{fid:02d} 15:00:00",
+        "starting_at": f"2026-10-{fid:02d}T15:00:00+00:00",
         "updated_at": "2026-10-20T10:00:00Z",
         "state": {"short_name": state, "name": "Finished"},
         "participants": [
@@ -203,7 +203,7 @@ class SportmonksLayer2Tests(unittest.TestCase):
         self.assertEqual(snapshot["fixtures"], fixtures)
         self.assertEqual(snapshot["statistics"], statistics)
         get_snapshot.assert_called_once_with(
-            "postgresql://example", "sportmonks:2026", fixture_limit=2000
+            "postgresql://example", "sportmonks:2026", fixture_limit=None
         )
 
     def test_shared_team_profiles_build_league_reference_only_once(self):
@@ -510,6 +510,26 @@ class SportmonksLayer2Tests(unittest.TestCase):
         self.assertEqual(diagnostics["history_collection_fetched_at"], "2026-11-07T12:00:00+00:00")
         self.assertEqual(diagnostics["history_latest_match_at"], "2026-10-02T10:00:00+00:00")
 
+
+    def test_naive_sportmonks_history_kickoff_is_rejected_but_explicit_epoch_is_accepted(self):
+        from sportmonks_layer2 import _kickoff_timestamp
+
+        self.assertIsNone(_kickoff_timestamp({
+            "starting_at": "2026-10-01T15:00:00"
+        }))
+        self.assertIsNotNone(_kickoff_timestamp({
+            "starting_at": "2026-10-01T15:00:00+02:00"
+        }))
+        self.assertEqual(_kickoff_timestamp({
+            "starting_at": "2026-10-01T15:00:00",
+            "starting_at_timestamp": 1790874000,
+        }), 1790874000)
+        self.assertIsNone(_kickoff_timestamp({
+            "starting_at_timestamp": True,
+            "starting_at": "2026-10-01T15:00:00+00:00",
+        }))
+
+
     def test_invalid_score_and_kickoff_are_excluded_and_reported(self):
         invalid_score = fixture(1, 10, 20, 1, 0)
         invalid_score["scores"][0]["score"]["goals"] = 1.5
@@ -595,9 +615,9 @@ class SportmonksLayer2Tests(unittest.TestCase):
             {"id": 10, "name": "Home FC"}, 2026, [first, duplicate], [],
         )
         diagnostics = profile["history_collection_diagnostics"]
-        self.assertEqual(profile["data_quality"]["matches_returned"], 1)
+        self.assertEqual(profile["data_quality"]["matches_returned"], 0)
         self.assertEqual(diagnostics["duplicate_fixture_id_count"], 1)
-        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 1)
+        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 2)
         self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
 
     def test_upcoming_fixture_diagnostics_accept_iso_kickoff_and_report_counts(self):
@@ -635,6 +655,35 @@ class SportmonksLayer2Tests(unittest.TestCase):
         self.assertEqual(diagnostic["exact_home_away"], 1)
         self.assertEqual(diagnostic["missing_kickoff"], 1)
         self.assertIn("kickoff timestamp could not be parsed", diagnostic["reason"])
+
+
+    def test_schedule_duplicate_marker_blocks_the_only_remaining_copy(self):
+        row = fixture(9, 10, 20, 2, 0)
+        row["_schedule_duplicate_fixture_ids"] = [9]
+        profile = collect_sportmonks_team_profile(
+            {"id": 10, "name": "Home FC"}, 2026, [row], [],
+        )
+        diagnostics = profile["history_collection_diagnostics"]
+        self.assertEqual(profile["data_quality"]["matches_returned"], 0)
+        self.assertEqual(diagnostics["duplicate_fixture_ids"], [9])
+        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 1)
+        self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
+
+    def test_invalid_sportmonks_fixture_ids_are_excluded_and_reported(self):
+        missing = fixture(10, 10, 20, 2, 0)
+        missing["id"] = None
+        boolean_id = fixture(11, 10, 20, 2, 0)
+        boolean_id["id"] = True
+        fractional_id = fixture(12, 10, 20, 2, 0)
+        fractional_id["id"] = 12.5
+        profile = collect_sportmonks_team_profile(
+            {"id": 10, "name": "Home FC"}, 2026,
+            [missing, boolean_id, fractional_id], [],
+        )
+        diagnostics = profile["history_collection_diagnostics"]
+        self.assertEqual(profile["data_quality"]["matches_returned"], 0)
+        self.assertEqual(diagnostics["excluded_invalid_fixture_id"], 3)
+        self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
 
 
 if __name__ == "__main__":

@@ -193,9 +193,11 @@ class ProviderNeutralProfileTests(unittest.TestCase):
             season_id="canonical:season",
         )
         diagnostics = profile["history_collection_diagnostics"]
-        self.assertEqual(len(profile["matches"]), 1)
+        self.assertEqual(profile["matches"], [])
         self.assertEqual(diagnostics["duplicate_fixture_id_count"], 1)
         self.assertEqual(diagnostics["duplicate_fixture_fingerprint_count"], 1)
+        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 2)
+        self.assertEqual(diagnostics["excluded_duplicate_fingerprint"], 1)
         self.assertTrue(diagnostics["duplicate_fixture_ids_checked"])
         self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
         self.assertEqual(diagnostics["team_fixture_accounting_status"], "balanced")
@@ -390,6 +392,69 @@ class ProviderNeutralProfileTests(unittest.TestCase):
         self.assertEqual(
             profile["data_quality"]["opponent_strength_source"],
             "supplied_canonical_strength_map_with_derived_fallback",
+        )
+
+
+    def test_naive_canonical_kickoffs_are_excluded_not_assumed_utc(self):
+        naive_string = _fixture("naive-string")
+        naive_string["starting_at"] = "2026-11-20T17:00:00"
+        naive_datetime = _fixture("naive-datetime")
+        naive_datetime["starting_at"] = datetime(2026, 11, 19, 17, 0, 0)
+        aware = _fixture("aware")
+        profile = build_provider_neutral_team_profile(
+            {"team_id": "canonical:home", "name": "Home FC"},
+            [naive_string, naive_datetime, aware],
+            season_id="canonical:season",
+        )
+        self.assertEqual([match["fixture_id"] for match in profile["matches"]], ["aware"])
+        diagnostics = profile["history_collection_diagnostics"]
+        self.assertEqual(diagnostics["excluded_invalid_kickoff"], 2)
+        self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
+
+
+
+    def test_all_rows_with_duplicate_canonical_fixture_id_are_excluded(self):
+        first = _fixture(
+            "duplicate-id", days_ago=3, home_goals=2, away_goals=0,
+        )
+        second = _fixture(
+            "duplicate-id", days_ago=2, home_goals=4, away_goals=0,
+        )
+        profile = build_provider_neutral_team_profile(
+            {"team_id": "canonical:home", "name": "Home FC"},
+            [first, second],
+            season_id="canonical:season",
+        )
+
+        diagnostics = profile["history_collection_diagnostics"]
+        self.assertEqual(profile["matches"], [])
+        self.assertEqual(diagnostics["duplicate_fixture_ids"], ["duplicate-id"])
+        self.assertEqual(diagnostics["duplicate_fixture_id_count"], 1)
+        self.assertEqual(diagnostics["excluded_duplicate_fixture_id"], 2)
+        self.assertEqual(diagnostics["history_integrity_status"], "issues_detected")
+        self.assertEqual(profile["data_quality"]["opponent_strength_teams_in_standings"], 0)
+
+
+    def test_repository_profile_loader_requests_unbounded_season_snapshot(self):
+        from unittest.mock import patch
+        from provider_neutral_profiles import load_repository_team_profiles
+
+        snapshot = {
+            "teams": [{"team_id": "canonical:home", "name": "Home FC"}],
+            "fixtures": [_fixture("fixture:1")],
+            "statistics": [],
+        }
+        with patch(
+            "football_repository.get_repository_season_snapshot",
+            return_value=snapshot,
+        ) as get_snapshot:
+            profiles = load_repository_team_profiles(
+                "postgresql://example", ["canonical:home"], "canonical:season"
+            )
+
+        self.assertIn("canonical:home", profiles)
+        get_snapshot.assert_called_once_with(
+            "postgresql://example", "canonical:season", fixture_limit=None
         )
 
 

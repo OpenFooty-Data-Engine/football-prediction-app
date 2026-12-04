@@ -6,6 +6,7 @@ scores, opponent mappings, or availability ratings are created.
 from __future__ import annotations
 
 from typing import Any
+from math import isfinite
 from datetime import datetime, timezone
 
 from form_analyzer import analyze_form, venue_rating
@@ -151,13 +152,17 @@ def _kickoff_timestamp(fixture: dict[str, Any]) -> int | None:
     """Parse fixture kickoff into UTC epoch seconds, including ISO offsets."""
     raw_timestamp = fixture.get("starting_at_timestamp")
     if raw_timestamp is not None:
+        if isinstance(raw_timestamp, bool):
+            return None
         try:
             value = float(raw_timestamp)
             if value > 100_000_000_000:
                 value /= 1000
+            if not value > 0 or not isfinite(value):
+                return None
             return int(value)
         except (TypeError, ValueError, OverflowError):
-            pass
+            return None
     raw_date = fixture.get("starting_at")
     if not raw_date:
         return None
@@ -165,8 +170,10 @@ def _kickoff_timestamp(fixture: dict[str, Any]) -> int | None:
         parsed = datetime.fromisoformat(
             str(raw_date).strip().replace("Z", "+00:00")
         )
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            # A naive provider timestamp has no verified timezone; do not
+            # silently reinterpret it as UTC.
+            return None
         return int(parsed.astimezone(timezone.utc).timestamp())
     except (TypeError, ValueError, OverflowError):
         return None
@@ -435,22 +442,22 @@ def collect_sportmonks_team_profile(
             id(fixture): _fixture_statistics_index(fixture) for fixture in fixtures
         }
     matches: list[dict[str, Any]] = []
-    fixture_ids = []
+    fixture_ids: list[int] = []
+    fixture_id_counts: dict[int, int] = {}
     for fixture in fixtures:
-        try:
-            if fixture.get("id") is not None:
-                fixture_ids.append(int(fixture["id"]))
-        except (TypeError, ValueError):
+        fixture_id = _provider_id(fixture.get("id"))
+        if fixture_id is None:
             continue
-    duplicate_input_ids = sorted({
-        fixture_id for fixture_id in set(fixture_ids)
-        if fixture_ids.count(fixture_id) > 1
-    })
+        fixture_ids.append(fixture_id)
+        fixture_id_counts[fixture_id] = fixture_id_counts.get(fixture_id, 0) + 1
+    duplicate_input_ids = sorted(
+        fixture_id for fixture_id, count in fixture_id_counts.items() if count > 1
+    )
     schedule_duplicate_ids = sorted({
-        int(value)
+        parsed_id
         for fixture in fixtures
         for value in (fixture.get("_schedule_duplicate_fixture_ids") or [])
-        if str(value).isdigit()
+        if (parsed_id := _provider_id(value)) is not None
     })
     duplicate_fixture_ids = sorted(set(duplicate_input_ids) | set(schedule_duplicate_ids))
     schedule_unique_count = next(
@@ -480,20 +487,16 @@ def collect_sportmonks_team_profile(
         "excluded_invalid_kickoff": 0,
         "excluded_invalid_scores": 0,
         "excluded_duplicate_fixture_id": 0,
+        "excluded_invalid_fixture_id": 0,
     }
-    seen_fixture_ids: set[int] = set()
-
     for fixture in fixtures:
-        try:
-            raw_fixture_id = fixture.get("id")
-            if raw_fixture_id is not None:
-                fixture_id = int(raw_fixture_id)
-                if fixture_id in seen_fixture_ids:
-                    history_diagnostics["excluded_duplicate_fixture_id"] += 1
-                    continue
-                seen_fixture_ids.add(fixture_id)
-        except (TypeError, ValueError):
-            pass
+        fixture_id = _provider_id(fixture.get("id"))
+        if fixture_id is None:
+            history_diagnostics["excluded_invalid_fixture_id"] += 1
+            continue
+        if fixture_id in duplicate_fixture_ids:
+            history_diagnostics["excluded_duplicate_fixture_id"] += 1
+            continue
         fixture_index = fixture_statistics_indexes.get(id(fixture), {})
         fixture_season_id = fixture.get("season_id")
         if fixture_season_id is not None:
@@ -682,6 +685,7 @@ def collect_sportmonks_team_profile(
             "issues_detected"
             if duplicate_fixture_ids
             or history_diagnostics["excluded_duplicate_fixture_id"]
+            or history_diagnostics["excluded_invalid_fixture_id"]
             or history_diagnostics["excluded_invalid_kickoff"]
             or history_diagnostics["excluded_invalid_scores"]
             or team_fixture_accounting_gap
@@ -992,7 +996,7 @@ def load_repository_season_snapshot(
 
     canonical_season_id = str(season_id)
     snapshot = get_repository_season_snapshot(
-        database_url, canonical_season_id, fixture_limit=2000
+        database_url, canonical_season_id, fixture_limit=None
     )
     return {
         "season_id": canonical_season_id,

@@ -259,5 +259,34 @@ class PredictionEngineTests(unittest.TestCase):
 
 
 
+    def test_rejects_fractional_goal_scores(self):
+        bad = dict(self.teams["Arsenal"])
+        bad["matches"] = [dict(match) for match in bad["matches"]]
+        bad["matches"][0]["goals_for"] = 1.5
+        with self.assertRaisesRegex(ValueError, "goals_for.*whole-number"):
+            predict_match(bad, self.teams["Chelsea"])
+
+    def test_rejects_boolean_goal_scores(self):
+        bad = dict(self.teams["Arsenal"])
+        bad["matches"] = [dict(match) for match in bad["matches"]]
+        bad["matches"][0]["goals_against"] = True
+        with self.assertRaisesRegex(ValueError, "goals_against.*boolean"):
+            predict_match(bad, self.teams["Chelsea"])
+
+    def test_feature_snapshot_does_not_treat_boolean_observations_as_numbers(self):
+        from engine import build_prediction_feature_snapshot
+
+        home = dict(self.teams["Arsenal"])
+        away = dict(self.teams["Chelsea"])
+        home["matches"] = [dict(match) for match in home["matches"]]
+        home["matches"][0]["opponent_strength"] = True
+        snapshot = build_prediction_feature_snapshot(home, away, {})
+        observation = snapshot["teams"]["home"]["recent_matches"][0]["observations"]["opponent_strength"]
+        self.assertEqual(observation["status"], "invalid")
+        self.assertIsNone(observation["value"])
+        self.assertIs(observation["raw_value"], True)
+
+
+
 if __name__ == "__main__":
     unittest.main()

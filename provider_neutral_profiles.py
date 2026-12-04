@@ -27,8 +27,10 @@ def _utc_datetime(value: Any) -> datetime | None:
             return None
     else:
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        # Canonical repository history must not assign UTC to a naive value.
+        # Without explicit timezone evidence its chronological position is unknown.
+        return None
     return parsed.astimezone(timezone.utc)
 
 
@@ -81,26 +83,51 @@ def _canonical_standings_strength(fixtures: list[dict[str, Any]], season_id: str
     """Derive rank-based strength from verified completed canonical season results."""
     now = datetime.now(timezone.utc)
     table: dict[str, dict[str, int]] = {}
-    seen_ids: set[str] = set()
-    seen_fingerprints: set[tuple[str, str, str, str]] = set()
+    fixture_id_counts: dict[str, int] = {}
+    for fixture in fixtures or []:
+        if str(fixture.get("season_id") or "").strip() != season_id:
+            continue
+        fixture_id = str(fixture.get("fixture_id") or "").strip()
+        if fixture_id:
+            fixture_id_counts[fixture_id] = fixture_id_counts.get(fixture_id, 0) + 1
+    duplicate_fixture_ids = {
+        fixture_id for fixture_id, count in fixture_id_counts.items() if count > 1
+    }
+    fingerprint_counts: dict[tuple[str, str, str, str], int] = {}
+    for fixture in fixtures or []:
+        if str(fixture.get("season_id") or "").strip() != season_id:
+            continue
+        if str(fixture.get("status") or "").strip().casefold() not in _COMPLETED:
+            continue
+        kickoff = _utc_datetime(fixture.get("starting_at"))
+        home_id = str(fixture.get("home_team_id") or "").strip()
+        away_id = str(fixture.get("away_team_id") or "").strip()
+        if kickoff is None or not home_id or not away_id or home_id == away_id:
+            continue
+        fingerprint = (season_id, kickoff.isoformat(), home_id, away_id)
+        fingerprint_counts[fingerprint] = fingerprint_counts.get(fingerprint, 0) + 1
+    duplicate_fingerprints = {
+        fingerprint for fingerprint, count in fingerprint_counts.items() if count > 1
+    }
     for fixture in fixtures or []:
         if str(fixture.get("season_id") or "").strip() != season_id:
             continue
         fixture_id = str(fixture.get("fixture_id") or "").strip()
         home_id = str(fixture.get("home_team_id") or "").strip()
         away_id = str(fixture.get("away_team_id") or "").strip()
-        if not fixture_id or not home_id or not away_id or home_id == away_id or fixture_id in seen_ids:
+        if (
+            not fixture_id or fixture_id in duplicate_fixture_ids
+            or not home_id or not away_id or home_id == away_id
+        ):
             continue
-        seen_ids.add(fixture_id)
         if str(fixture.get("status") or "").strip().casefold() not in _COMPLETED:
             continue
         kickoff = _utc_datetime(fixture.get("starting_at"))
         if kickoff is None or kickoff >= now:
             continue
         fingerprint = (season_id, kickoff.isoformat(), home_id, away_id)
-        if fingerprint in seen_fingerprints:
+        if fingerprint in duplicate_fingerprints:
             continue
-        seen_fingerprints.add(fingerprint)
         hg = _non_negative_score(fixture.get("home_goals"))
         ag = _non_negative_score(fixture.get("away_goals"))
         if hg is None or ag is None:
@@ -252,8 +279,46 @@ def build_provider_neutral_team_profile(
         "duplicate_fixture_ids": [], "duplicate_fixture_fingerprints": [],
         "excluded_duplicate_fixture_id": 0, "excluded_duplicate_fingerprint": 0,
     }
-    seen_fixture_ids: set[str] = set()
-    seen_fingerprints: set[tuple[str, str, str, str]] = set()
+    fixture_id_counts: dict[str, int] = {}
+    for fixture in fixtures or []:
+        if str(fixture.get("season_id") or "").strip() != canonical_season_id:
+            continue
+        fixture_id = str(fixture.get("fixture_id") or "").strip()
+        if fixture_id:
+            fixture_id_counts[fixture_id] = fixture_id_counts.get(fixture_id, 0) + 1
+    duplicate_fixture_ids = sorted(
+        fixture_id for fixture_id, count in fixture_id_counts.items() if count > 1
+    )
+    history["duplicate_fixture_ids"] = duplicate_fixture_ids
+    duplicate_fixture_id_set = set(duplicate_fixture_ids)
+    fingerprint_counts: dict[tuple[str, str, str, str], int] = {}
+    for fixture in fixtures or []:
+        if str(fixture.get("season_id") or "").strip() != canonical_season_id:
+            continue
+        if str(fixture.get("status") or "").strip().casefold() not in _COMPLETED:
+            continue
+        kickoff = _utc_datetime(fixture.get("starting_at"))
+        home_id = str(fixture.get("home_team_id") or "").strip()
+        away_id = str(fixture.get("away_team_id") or "").strip()
+        if (
+            kickoff is None or not home_id or not away_id or home_id == away_id
+            or team_id not in {home_id, away_id}
+        ):
+            continue
+        fingerprint = (canonical_season_id, kickoff.isoformat(), home_id, away_id)
+        fingerprint_counts[fingerprint] = fingerprint_counts.get(fingerprint, 0) + 1
+    duplicate_fingerprints = {
+        fingerprint for fingerprint, count in fingerprint_counts.items() if count > 1
+    }
+    history["duplicate_fixture_fingerprints"] = [
+        {
+            "season_id": fingerprint[0],
+            "starting_at": fingerprint[1],
+            "home_team_id": fingerprint[2],
+            "away_team_id": fingerprint[3],
+        }
+        for fingerprint in sorted(duplicate_fingerprints)
+    ]
     for fixture in fixtures or []:
         fixture_season_id = str(fixture.get("season_id") or "").strip()
         if fixture_season_id != canonical_season_id:
@@ -267,11 +332,9 @@ def build_provider_neutral_team_profile(
         if not fixture_id or not home_id or not away_id or home_id == away_id or team_id not in {home_id, away_id}:
             excluded["invalid_identity"] += 1
             continue
-        if fixture_id in seen_fixture_ids:
+        if fixture_id in duplicate_fixture_id_set:
             history["excluded_duplicate_fixture_id"] += 1
-            history["duplicate_fixture_ids"].append(fixture_id)
             continue
-        seen_fixture_ids.add(fixture_id)
         history["team_fixtures"] += 1
         status = str(fixture.get("status") or "").strip().casefold()
         if status not in _COMPLETED:
@@ -283,14 +346,9 @@ def build_provider_neutral_team_profile(
             excluded["invalid_kickoff"] += 1
             continue
         fingerprint = (canonical_season_id, kickoff.isoformat(), home_id, away_id)
-        if fingerprint in seen_fingerprints:
+        if fingerprint in duplicate_fingerprints:
             history["excluded_duplicate_fingerprint"] += 1
-            history["duplicate_fixture_fingerprints"].append({
-                "season_id": canonical_season_id, "starting_at": kickoff.isoformat(),
-                "home_team_id": home_id, "away_team_id": away_id,
-            })
             continue
-        seen_fingerprints.add(fingerprint)
         home_goals = _non_negative_score(fixture.get("home_goals"))
         away_goals = _non_negative_score(fixture.get("away_goals"))
         if home_goals is None or away_goals is None:
@@ -509,7 +567,7 @@ def load_repository_team_profiles(
     if snapshot is None:
         from football_repository import get_repository_season_snapshot
         snapshot = get_repository_season_snapshot(
-            database_url, str(season_id), fixture_limit=2000
+            database_url, str(season_id), fixture_limit=None
         )
         snapshot = {**snapshot, "season_id": str(season_id)}
     return build_repository_team_profiles(
