@@ -98,8 +98,13 @@ class CloudAgentRetryLogRedirectTests(unittest.TestCase):
         )
 
         self.assertIsNotNone(redirected)
-        self.assertIsNone(redirected.get_header("Authorization"))
-        self.assertIsNone(redirected.get_header("Proxy-Authorization"))
+        remaining_headers = {
+            key.casefold()
+            for collection in (redirected.headers, redirected.unredirected_hdrs)
+            for key in collection
+        }
+        self.assertNotIn("authorization", remaining_headers)
+        self.assertNotIn("proxy-authorization", remaining_headers)
 
     def test_same_host_redirect_keeps_api_authentication(self):
         from email.message import Message
