@@ -246,7 +246,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         response = {"candidates": [{"finishReason": "SAFETY", "content": {"parts": []}}]}
         catalogue = {"models": [{"name": "models/gemini-2.5-flash-lite",
                                  "supportedGenerationMethods": ["generateContent"]}]}
-        with patch.object(patch_agent, "_get_provider_json", return_value=catalogue), \
+        with patch.object(patch_agent, "_qualified_runtime_model", return_value="gemini-3.5-flash-lite"), \
              patch.object(patch_agent, "_post_provider_json", return_value=response):
             with self.assertRaisesRegex(patch_agent.InvalidModelResponse, "blocked"):
                 patch_agent._request_gemini("secret", {"messages": [
