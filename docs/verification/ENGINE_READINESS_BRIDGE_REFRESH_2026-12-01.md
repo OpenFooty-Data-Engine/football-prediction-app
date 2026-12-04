@@ -1,63 +1,75 @@
-# Engine readiness bridge refresh — 1 December 2026
+# Engine readiness bridge refresh — 4 December 2026
 
 ## Result
 
-The app's read-only engine bridge now pins OpenFooty-Data-Engine main commit `0397bedeea87e8aceb25d7237c9069cc5b14d769` and 26 source artifacts. The vendored competition-season catalogue is the engine's `2026-12-01` catalogue, verified by its Git blob SHA in the snapshot.
+The app's read-only Engine bridge evidence has been refreshed against OpenFooty-Data-Engine main commit `1a1a11452e9ae9e319b1cb19e7aa65ad2ad0a00e`.
 
-This is an evidence synchronization, not a prediction-readiness promotion.
+The compatibility filename `config/engine_readiness_snapshot_2026-12-01.json` is retained because the existing loader and tests reference it; its internal `snapshot_date` and `generated_at_utc` now identify the 4 December refresh. All 27 source artifacts are pinned by their current Engine Git blob SHAs. The vendored competition-season catalogue now matches the latest Engine catalogue byte-for-byte, and the 2 December prediction-foundation integrity baseline is included and exposed in the generated bridge report.
+
+This is an evidence refresh, **not** a readiness promotion. The full model feature-readiness review remains dated 30 November and is explicitly identified as historical evidence; it has not been recalculated by this refresh.
 
 ## Current identity and competition scope
 
-- Canonical sporting-club identities: 156.
-- Evidence-reviewed: 97.
-- Pending identity review: 59.
-- OpenFootball source links approved: 97.
-- Official club profile source links approved: 97.
-- Official display aliases accepted: 97.
-- Confirmed official competition memberships: 156.
+- Canonical teams: 156.
+- Evidence-reviewed: 138; pending: 18.
+- Approved OpenFootball source links: 138.
+- Approved official profile source links: 138.
+- Accepted official display aliases: 138.
+- Total approved source links: 276 of 294 retained links.
+- Confirmed official memberships: 156.
 - Provider API crosswalk links approved: **0**.
 - Association-scope values populated: 0.
-- Legal-entity identities created: 0.
-- Competition-season rows in the engine catalogue: 8.
-- Prediction-ready competition-season rows: **0**.
+- Official profile URLs discovered: 140; pages extracted: 122; 20 teams still lack a profile reference and one candidate remains unmatched or ambiguous.
+- Competition-season rows: 8; prediction-ready rows: **0**.
 
-The current identity progress report and both 2026/27 club-profile review batches are pinned separately from the last full model-readiness report.
+Official sporting-club identity review is not provider API identity approval. No provider API link, app-team mapping or app-to-Engine competition-season mapping is approved by this refresh.
 
-## Layer evidence refresh
+## 2 December prediction-foundation integrity baseline
+
+- Overall status: **BLOCKED**.
+- Cross-source fixture candidates: 380; exact-UTC candidate pairs: 329; kickoff conflicts: 51.
+- Canonical fixture IDs assigned: **0**.
+- All 380 candidate rows lack source-reported timezone metadata, even though their retained kickoff and retrieval timestamps are offset-aware and their raw record hashes validate.
+- Competition-season rows: 8; prediction-ready: 0.
+- Historical-form evidence was retrieved 24 November and its latest played match is dated 8 November; it is stale for current production use.
+- Ten-match history was present for 540/540 evaluated team sides in that retained sample; same-venue ten-match history was present for 459/540. Incomplete venue history remains missing, not imputed.
+
+The 329 exact-UTC matches are still candidates, not canonical fixture identities. The 51 kickoff conflicts remain blocked. No source is silently preferred.
+
+## Layer evidence
 
 ### Layer 6 — standings and competition rules
 
 - The 13 retained standings snapshots still have unresolved upstream publisher identity and official publisher as-of timestamps.
 - Canonical rule eligibility remains 0/13.
-- The separate RFEF Primera 2026/27 rule extract is partial; the two-club head-to-head completion condition and fair-play numeric direction remain unresolved.
-- DataSportsAPI position semantics are documented, but provider position/tie-break fields are not treated as official rule proof.
-- The current Premier League Handbook was located, but its PDF content was not retrieved; current-season clauses remain unverified.
+- Competition-specific rule gaps and provider-equivalence questions remain unresolved.
 
 ### Layer 7 — match statistics
 
-- A fail-closed metric comparison gate is pinned. It checks unit, period, competition/group, home/away side, denominator, value type and rounding.
-- The gate is diagnostic only: zero metric families have approved semantic equivalence or model eligibility.
+- The fail-closed metric comparison gate remains diagnostic only.
+- No metric family is approved for model use.
 - Eight comparison-record conflicts, thirteen scalar conflicts and 22 ambiguous raw-item links remain preserved.
 - No automatic unit conversion, ambiguous-item selection or xG methodology inference is enabled.
 
 ### Layer 8 — player availability
 
-The existing evidence remains limited to five Premier League availability snapshots. It does not establish multi-competition coverage or validated player-to-team impact.
+- Existing evidence remains limited and does not establish multi-competition coverage or validated player-to-team impact.
+- Missing news timestamps, null chance fields and unknown availability remain unknown.
+- The 5% player-availability component remains inactive.
 
-## Prediction gate
+### Tactical analysis
 
-The engine decision remains:
+- Historical tactical builders remain partial.
+- Tactical compatibility remains inconclusive and unapproved for production use.
+
+## Prediction gate and safeguards
+
+The Engine decision remains:
 
 `NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED`
 
-The app-to-engine competition-season crosswalk remains empty, and every review-queue candidate remains unapproved. The bridge does not create mappings, enable model features, run predictions or alter model weights.
+The app-to-Engine competition-season crosswalk and app-team identity bridge remain empty. The v2 fixture picker remains read-only, and the standard prediction action stays disabled until the Engine supplies approved evidence for the unchanged seven-component model.
 
-## Snapshot basis and safeguards
+The original weights remain unchanged: recent form 20%, goals scored 10%, goals conceded 10%, home/away 10%, strength of schedule 15%, player availability 5%, and tactical analysis 30% (6%/7%/7%/10% subweights). The ten-match form window remains latest five 60%, preceding five 40%.
 
-The full feature-readiness review remains the 30 November 2026 report. This 1 December refresh synchronizes current identity progress, the current competition-season catalogue, and supplemental Layer 6/7 evidence; it does not claim a new full model evaluation.
-
-No provider API, fixture or statistics collection was performed. No fixture, prediction, ledger, training or model-weight records were changed. The bridge remains read-only. Snapshot-only bridge refreshes do not trigger the live provider audit; that workflow remains manually dispatchable and auto-runs only for crosswalk or live-audit changes.
-
-## Offline report automation
-
-The separate `.github/workflows/engine-readiness-bridge.yml` workflow runs the local bridge only and archives its JSON/Markdown output to the `diagnostics-reports` branch. It has no provider/database credentials and does not invoke fixture collection or the live provider audit. It can be run manually or when the pinned snapshot, catalogue, app crosswalk/pin, app readiness report or bridge code changes. The live provider audit remains a separate workflow.
+No provider request, natural collection, database write, canonical identity approval, fixture identity assignment, prediction, training run, ledger write or model-weight change was performed by this refresh.

@@ -193,9 +193,33 @@
       "team_identity": {
         "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "reviewed": 0,
-        "reviewed_canonical_team_ids": [],
-        "unreviewed": 24
+        "reviewed": 23,
+        "reviewed_canonical_team_ids": [
+          "02e8e37a-f5eb-4a87-8845-f8f2621ff4dd",
+          "17b78c66-cec7-4e94-b02e-91bbb48bb128",
+          "1d62912d-614c-4d7e-8a62-810fa3764333",
+          "224f45fc-eecb-4671-92b4-6847ddda1415",
+          "38100433-c7f3-47e5-947b-b58eda7bff81",
+          "3b4ce79b-25ec-4e0c-b6c7-56ecb852542a",
+          "3bdecff5-9faa-4ece-b4e6-ccfac2f61470",
+          "43a06adc-ce8a-4da3-9e71-def40e356e47",
+          "4761be1a-c7bc-45f8-a190-6ec5a5ec2c59",
+          "54f4c917-95c6-4237-8944-fbd086298a46",
+          "5978881f-513f-475f-a404-14d900cbff6c",
+          "6030c7da-6de6-4472-b2ec-86384b947c70",
+          "6ad026e4-ca68-47df-ae59-d67c7e7cf918",
+          "79f5db19-afe2-4c0e-9460-cbebe63b7e83",
+          "a1252ff8-a91e-4ed1-a11d-3ecaa8233a03",
+          "a98fc755-4e2e-464e-818a-ca73537156a7",
+          "b84bf1bc-b462-4fe8-a0f1-c0424dd88f78",
+          "d109cf69-a508-4fbf-8a28-1b034445c795",
+          "d10a685e-481b-47f6-a9b7-4f85fc105dc6",
+          "d3a948b5-085d-4cd6-b0f1-f434f960744f",
+          "ddc8886e-7d4c-40d4-b373-83f395214a33",
+          "e66e7dc6-434d-4d0d-aa96-26063e89c68d",
+          "fd9a8eb2-0692-4b7b-b8f7-abf2c14ed19a"
+        ],
+        "unreviewed": 1
       }
     },
     {
@@ -721,9 +745,28 @@
       "team_identity": {
         "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
         "provider_api_links_approved": 0,
-        "reviewed": 0,
-        "reviewed_canonical_team_ids": [],
-        "unreviewed": 18
+        "reviewed": 18,
+        "reviewed_canonical_team_ids": [
+          "06ba13c9-24a9-4aa3-8534-8b2ca8d122c1",
+          "157b1e89-0eda-4fa8-9638-ff2a31565273",
+          "399e1241-75f3-453b-9b30-d2a48f2e1bea",
+          "39dbf8e0-c443-4609-8a52-1c268fb8bf7e",
+          "467df463-7cac-4fcd-831e-5c7e7361c221",
+          "5b45ca23-166c-4227-a202-6bc5b3d8ba7d",
+          "5e3fa7d3-52f9-4444-b47b-54cc9333baa7",
+          "64f6a05f-227d-44b0-9572-73cf9b78e630",
+          "68423afe-0b13-4e8f-aabe-09fc382ba7ae",
+          "8b9932e0-e29f-45fa-8eca-da76401503fc",
+          "96442635-ce51-43f3-913b-e3566126575f",
+          "9922a55a-e30d-48d1-8256-79d4e32956af",
+          "9fa2b0e8-5c48-4262-8289-25f3f1472436",
+          "b6bc01a4-37d4-427c-9dae-a4d38a4c1a1f",
+          "b9b06f97-250e-4c8d-a6e1-a0f87fa33db6",
+          "d1b22d57-2998-497d-a4ea-13de65291e06",
+          "ea4e3c75-791d-4a1d-b5ca-bd32465fa4f9",
+          "fc4110e1-e507-4d56-9b1d-7214672690e0"
+        ],
+        "unreviewed": 0
       }
     },
     {
@@ -819,7 +862,7 @@
     }
   ],
   "feature_evidence_scope": "GLOBAL_ONLY_NOT_COMPETITION_SEASON_SCOPED",
-  "generated_at_utc": "2026-12-01T14:41:48.813Z",
+  "generated_at_utc": "2026-12-01T16:05:00Z",
   "layer6_official_rules_adjudication": {
     "canonical_rule_eligible": 0,
     "competition_snapshots": 13,
@@ -838,7 +881,7 @@
   },
   "limitations": [
     "This catalogue confirms official 2026/27 team membership only; it does not approve canonical team identities or provider crosswalks.",
-    "97 official sporting-club profile decisions exist; 59 seeded team identities remain unreviewed.",
+    "138 official sporting-club profile decisions exist; 18 seeded team identities remain unreviewed.",
     "Layer 6, Layer 7, Layer 8 and tactical evidence is global or otherwise unscoped to these eight competition-season rows.",
     "Layer 6 official-rule adjudication covers 13 provider snapshots but is not joined to canonical competition-season rows; no rule scope is promoted by name or season-label similarity.",
     "Four current-season official rule scopes are verified and three are partial/final-classification only; Primera and Segunda RFEF rule extracts are retained separately, but provider equivalence and canonical rule eligibility remain unapproved for all 13 snapshots.",
@@ -857,7 +900,7 @@
   "schema_version": 1,
   "source_files": {
     "identity_registry": {
-      "git_blob_sha1": "22a1bf62e9b7c4fd34ce06b9bf7a7a42cb009028",
+      "git_blob_sha1": "0b847b8cb7563341463be10181219997c5c77e23",
       "path": "data/identity/openfootball_seed_2026-11-29/identity_registry.v1.snapshot.json"
     },
     "layer6_official_rules_adjudication": {
@@ -877,7 +920,7 @@
       "path": "data/identity/official_competition_source_catalog_2026-11-29.v1.json"
     },
     "official_identity_decisions": {
-      "git_blob_sha1": "62ce412467b55d5514438e137879413dadd1798d",
+      "git_blob_sha1": "77dd149c8e2e27aaa78d4da7737e5276423971da",
       "path": "data/identity/openfootball_seed_2026-11-29/official_club_profile_decisions.v1.json"
     },
     "layer6_rfef_primera_rule_extract": {
@@ -891,8 +934,8 @@
     "competition_season_rows": 8,
     "competition_seasons_prediction_ready": 0,
     "confirmed_memberships": 156,
-    "identity_reviewed_teams": 97,
-    "identity_unreviewed_teams": 59,
+    "identity_reviewed_teams": 138,
+    "identity_unreviewed_teams": 18,
     "official_team_memberships": 156
   }
 }

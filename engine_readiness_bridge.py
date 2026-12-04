@@ -298,6 +298,7 @@ def build_engine_readiness_bridge(
             "layer7": dict(readiness.get("layer7_evidence") or {}),
             "layer8": dict(readiness.get("layer8_evidence") or {}),
             "team_identity": dict(readiness.get("team_identity_evidence") or {}),
+            "foundation_integrity_baseline": dict(readiness.get("foundation_integrity_baseline") or {}),
             "next_gates": list(readiness.get("next_gates") or []),
         },
         "engine_competition_season_catalogue": {
