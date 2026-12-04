@@ -2,7 +2,7 @@
 import base64,json,os,re,sys,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from access_policy import MAX_FILE_CHARS,MAX_TOTAL_CHARS,REPO_NAMES,parse_targets,requires_owner_signoff
+from access_policy import MAX_FILE_CHARS,MAX_TARGETS,MAX_TOTAL_CHARS,REPO_NAMES,parse_targets,requires_owner_signoff
 API="https://api.github.com"
 
 def request(token,method,url,body=None):
