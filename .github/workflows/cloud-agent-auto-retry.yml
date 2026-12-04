@@ -24,7 +24,7 @@ jobs:
         run: |
           python - <<'PY'
           import io, json, os, urllib.request, zipfile
-          from scripts.cloud_agent.retry_run_logs import safe_urlopen
+          from scripts.retry_run_logs import safe_urlopen
           repo = os.environ["GITHUB_REPOSITORY"]
           run_id = os.environ["WORKFLOW_RUN_ID"]
           token = os.environ["GITHUB_TOKEN"]
