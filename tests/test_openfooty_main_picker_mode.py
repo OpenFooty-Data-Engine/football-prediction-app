@@ -40,6 +40,24 @@ class OpenFootyMainPickerModeTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, main_picker_branch)
 
+    def test_startup_imports_only_engine_consumer_modules(self):
+        start = self.app.index("try:\\n    from openfooty_client")
+        end = self.app.index("\\nexcept Exception:", start)
+        imports = self.app[start:end]
+        for forbidden in (
+            "from api_football ",
+            "from api_ninjas ",
+            "from highlightly ",
+            "from sportmonks ",
+            "from livescore_football ",
+            "from openscores ",
+            "from free_fixture_",
+            "from provider_config ",
+            "from football_repository ",
+        ):
+            self.assertNotIn(forbidden, imports)
+        self.assertIn("from openfooty_client import", imports)
+
 
 if __name__ == "__main__":
     unittest.main()
