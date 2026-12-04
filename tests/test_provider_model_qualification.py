@@ -1,3 +1,4 @@
+import json
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -33,7 +34,7 @@ class ProviderModelQualificationTests(TestCase):
             selected = qualification.discover_candidates("Gemini", "secret")
         self.assertEqual(selected, ["gemini-3.5-flash"])
 
-    def test_qualification_selects_fastest_passing_model_only(self):
+    def test_qualification_selects_first_preferred_passing_model_not_fastest(self):
         with (
             patch.object(qualification, "discover_candidates", return_value=["m1", "m2", "m3"]),
             patch.object(qualification, "infer_candidate", side_effect=[
@@ -44,13 +45,17 @@ class ProviderModelQualificationTests(TestCase):
         ):
             result = qualification.qualify_provider("NVIDIA", "secret")
         self.assertEqual(result["status"], "PASS")
-        self.assertEqual(result["recommended_model"], "m3")
+        self.assertEqual(result["recommended_model"], "m1")
+        self.assertEqual(
+            result["selection_basis"],
+            "preferred capability order among exact patch-schema passes; latency is diagnostic",
+        )
         self.assertEqual([x["status"] for x in result["candidates"]], ["PASS", "FAIL", "PASS"])
 
     def test_exact_benchmark_output_is_required(self):
         with (
             patch.object(qualification.patch_agent, "_post_provider_json", return_value={
-                "choices": [{"message": {"content": '{"answer":437,"checks":["multiplication","json"]}'}}]
+                "choices": [{"message": {"content": json.dumps(qualification.EXPECTED_PATCH_RESPONSE)}}]
             }),
         ):
             result = qualification.infer_candidate("NVIDIA", "secret", "candidate")
