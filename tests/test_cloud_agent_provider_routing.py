@@ -75,9 +75,28 @@ class ProviderRoutingTests(TestCase):
             ):
                 patch_agent._discover_nvidia_model("nvidia-key")
 
+    def test_runtime_model_selection_fails_closed_when_no_candidate_passes(self):
+        with patch("scripts.provider_model_qualification.qualify_provider", return_value={
+            "provider": "NVIDIA", "status": "FAIL", "candidates": [
+                {"model": "retired/model", "status": "FAIL"},
+            ],
+        }):
+            with self.assertRaisesRegex(patch_agent.ProviderConfigurationError, "no live-qualified model"):
+                patch_agent._qualified_runtime_model("NVIDIA", "nvidia-key")
+
+    def test_runtime_model_selection_uses_live_qualification_recommendation(self):
+        with patch("scripts.provider_model_qualification.qualify_provider", return_value={
+            "provider": "Gemini", "status": "PASS",
+            "recommended_model": "gemini-3.5-flash-lite",
+            "candidates": [{"model": "gemini-3.5-flash", "status": "PASS"},
+                           {"model": "gemini-3.5-flash-lite", "status": "PASS"}],
+        }) as qualify:
+            selected = patch_agent._qualified_runtime_model("Gemini", "gemini-key")
+        self.assertEqual(selected, "gemini-3.5-flash-lite")
+        qualify.assert_called_once_with("Gemini", "gemini-key", "")
     def test_nvidia_uses_bearer_auth_and_documented_chat_completions_endpoint(self):
         with (
-            patch.object(patch_agent, "_discover_nvidia_model", return_value="meta/llama-3.3-70b-instruct"),
+            patch.object(patch_agent, "_qualified_runtime_model", return_value="meta/llama-3.3-70b-instruct"),
             patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post,
         ):
             patch_agent._request_nvidia("nvidia-key", {"messages": [], "max_completion_tokens": 32768})
@@ -95,7 +114,7 @@ class ProviderRoutingTests(TestCase):
             ]},
         }]}
         with (
-            patch.object(patch_agent, "_discover_gemini_model", return_value="gemini-3.5-flash"),
+            patch.object(patch_agent, "_qualified_runtime_model", return_value="gemini-3.5-flash"),
             patch.object(patch_agent, "_post_provider_json", return_value=response) as post,
         ):
             result = patch_agent._request_gemini(
