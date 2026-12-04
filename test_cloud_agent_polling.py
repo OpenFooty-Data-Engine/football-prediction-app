@@ -325,11 +325,11 @@ class RunnerWorkflowTests(unittest.TestCase):
         self.assertEqual(self.workflow.count("publish_pr.py"), 1)
         self.assertEqual(self.workflow.count("auto_merge_pr.py"), 1)
 
-    def test_no_privileged_permissions_or_new_secrets(self):
+    def test_no_privileged_permissions_and_expected_provider_secrets(self):
         for scope in ("actions: write", "administration", "secrets: write", "deployments"):
             self.assertNotIn(scope, self.workflow)
         self.assertEqual(sorted(set(re.findall(r"secrets\.(\w+)", self.workflow))),
-                         ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID2", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_TOKEN2", "GH_AGENT_TOKEN"])
+                         ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID2", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_TOKEN2", "GEMINI_API_KEY", "GH_AGENT_TOKEN", "NVIDIA_API_KEY"])
         model_step = self.workflow.split("- name: Generate bounded patch proposal")[1].split("- name:")[0]
         self.assertNotIn("GITHUB_TOKEN", model_step)
         self.assertNotIn("GH_AGENT_TOKEN", model_step)
