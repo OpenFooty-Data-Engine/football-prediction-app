@@ -27,8 +27,10 @@ def main() -> int:
             fixture = None
     active_prs = []
     if args.active_prs:
-        active_prs, _ = load_json(root, args.active_prs)
-        if not isinstance(active_prs, list):
+        try:
+            candidate = json.loads((root / args.active_prs).read_text(encoding="utf-8"))
+            active_prs = candidate if isinstance(candidate, list) else []
+        except (OSError, json.JSONDecodeError):
             active_prs = []
     evidence = collect_evidence(root, now, args.max_age_hours, active_prs)
     decision = assess(evidence["payloads"], evidence["reports"], evidence["workstreams"], fixture)
