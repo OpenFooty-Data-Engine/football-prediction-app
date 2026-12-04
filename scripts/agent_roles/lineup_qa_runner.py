@@ -108,7 +108,7 @@ def main():
         path=item.get("filename",""); patch=item.get("patch") or ""
         if path in core.IGNORE or not patch:
             continue
-        for pattern in (r"\bgh[pousr]_[A-Za-z0-9]{20,}\b",r"\bgithub_pat_[A-Za-z0-9_]{20,}\b",r"\bBearer\s+[A-Za-z0-9._-]{24,}\b"):
+        for pattern in (r"\bgh[pousr]_[A-Za-z0-9]{20,}\b",r"\bgithub_pat_[A-Za-z0-9_]{20,}\b",r"\bBearer\s+[A-Za-z0-9._-]{24,}\b",r"(?i)(api[_-]?key|token|secret)\s*[:=]\s*['\"][^'\"]{16,}['\"]"):
             patch=re.sub(pattern,"[REDACTED]",patch,flags=re.I)
         patches.append("FILE "+path+" ("+str(item.get("status"))+")\n"+patch)
         paths.append(path)
