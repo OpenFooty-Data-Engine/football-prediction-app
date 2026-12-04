@@ -37,4 +37,4 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-        run: python scripts/cloud_agent/provider_smoke_test.py
+        run: python scripts/provider_smoke_test.py
