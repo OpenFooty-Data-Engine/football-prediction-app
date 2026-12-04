@@ -616,6 +616,7 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
             cloudflare_accounts.append((secondary_account, secondary_token, "secondary"))
     for account_id, account_token, account_label in cloudflare_accounts:
         print(f"Cloudflare {account_label} account enabled as final fallback.", flush=True)
+        account_exhausted = False
         for model in (MODEL, FALLBACK_MODEL):
             for attempt in range(MODEL_ATTEMPTS):
                 try:
@@ -635,8 +636,11 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
                     if "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED" in str(exc):
                         last_quota_error = exc
                         failures.append(f"CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: Cloudflare {account_label} quota exhausted")
+                        account_exhausted = True
                         break
                     raise
+            if account_exhausted:
+                break
 
     if last_quota_error is not None and not external_providers:
         raise last_quota_error
