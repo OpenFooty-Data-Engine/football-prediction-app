@@ -28,7 +28,7 @@ jobs:
 
       - name: Compile provider code and run offline routing tests
         run: |
-          python -m compileall -q scripts/cloud_agent/patch_agent.py scripts/cloud_agent/provider_smoke_test.py
+          python -m compileall -q scripts/cloud_agent/patch_agent.py scripts/provider_smoke_test.py
           python -m unittest discover -s tests -p 'test_cloud_agent_provider_routing.py' -v
 
       - name: Test NVIDIA and Gemini live endpoints
