@@ -86,7 +86,8 @@ def collect_evidence(root: Path, now: datetime, max_age_hours: int = 72, active_
             status["owner"] = item.get("owner")
             status["task_id"] = item.get("task_id")
             workstreams[name] = status
-    active_prs = active_prs or []\n    active_runs = active_runs or []
+    active_prs = active_prs or []
+    active_runs = active_runs or []
     for name, item in workstreams.items():
         manifest_item = (manifest or {}).get("workstreams", {}).get(name, {}) if isinstance(manifest, dict) else {}
         owned = set(manifest_item.get("owned_paths", [])) if isinstance(manifest_item, dict) else set()
