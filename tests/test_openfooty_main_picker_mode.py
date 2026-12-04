@@ -1,40 +1,45 @@
+"""Enforce the OpenFooty-only Streamlit runtime path."""
+
 from pathlib import Path
+import unittest
 
 
-def test_openfooty_main_picker_mode_stops_before_provider_picker_and_collection():
-    app = (Path(__file__).parents[1] / "app.py").read_text(encoding="utf-8")
-    mode = app.index('openfooty_main_picker_mode = st.checkbox(')
-    stop = app.index('if openfooty_main_picker_mode:', mode)
-    stop_call = app.index('    st.stop()', stop)
-    report_slot = app.index('report_download_slot = st.empty()', stop_call)
-    provider_picker = app.index('client = None', report_slot)
-    assert mode < stop < stop_call < report_slot < provider_picker
-    assert "legacy provider-specific fixture picker" in app[stop:stop_call]
+class OpenFootyMainPickerModeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = (Path(__file__).parents[1] / "app.py").read_text(encoding="utf-8")
+
+    def test_openfooty_mode_is_mandatory_and_stops_before_legacy_runtime(self):
+        mode = self.app.index("openfooty_main_picker_mode = True")
+        stop = self.app.index("if openfooty_main_picker_mode:", mode)
+        stop_call = self.app.index("    st.stop()", stop)
+        report_slot = self.app.index("report_download_slot = st.empty()", stop_call)
+        provider_picker = self.app.index("client = None", report_slot)
+        self.assertLess(mode, stop)
+        self.assertLess(stop, stop_call)
+        self.assertLess(stop_call, report_slot)
+        self.assertLess(report_slot, provider_picker)
+        self.assertNotIn('openfooty_main_picker_mode = st.checkbox(', self.app)
+        self.assertIn("legacy provider-specific ", self.app[stop:stop_call])
+        self.assertIn("fixture picker", self.app[stop:stop_call])
+
+    def test_engine_only_branch_fails_closed_without_provider_fallback(self):
+        branch = self.app.index("if openfooty_main_picker_mode:")
+        stop_call = self.app.index("    st.stop()", branch)
+        main_picker_branch = self.app[branch:stop_call + len("    st.stop()")]
+        self.assertIn("provider collection", main_picker_branch)
+        self.assertIn("model execution", main_picker_branch)
+        self.assertIn("ledger path", main_picker_branch)
+        for forbidden in (
+            "APIFootballClient(",
+            "SportmonksClient(",
+            "collect_team_profile(",
+            "collect_sportmonks_team_profile(",
+            "predict_match(",
+            "save_prediction_records(",
+        ):
+            self.assertNotIn(forbidden, main_picker_branch)
 
 
-def test_main_picker_mode_is_opt_in_and_fails_closed_without_legacy_fallback():
-    app = (Path(__file__).parents[1] / "app.py").read_text(encoding="utf-8")
-    mode = app.index('openfooty_main_picker_mode = st.checkbox(')
-    mode_end = app.index(")", mode)
-    assert "value=False" in app[mode:mode_end]
-
-    branch = app.index("if openfooty_main_picker_mode:", mode)
-    stop_call = app.index("    st.stop()", branch)
-    main_picker_branch = app[branch:stop_call + len("    st.stop()")]
-
-    assert "legacy provider-specific fixture picker" in main_picker_branch
-    assert "provider collection" in main_picker_branch
-    assert "model execution" in main_picker_branch
-    assert "ledger path" in main_picker_branch
-    assert "st.stop()" in main_picker_branch
-
-    forbidden_calls = (
-        "APIFootballClient(",
-        "SportmonksClient(",
-        "collect_team_profile(",
-        "collect_sportmonks_team_profile(",
-        "predict_match(",
-        "save_prediction_records(",
-    )
-    for call in forbidden_calls:
-        assert call not in main_picker_branch
+if __name__ == "__main__":
+    unittest.main()

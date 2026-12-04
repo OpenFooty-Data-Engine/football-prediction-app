@@ -240,13 +240,11 @@ if "github_runtime_log_upload_error" in st.session_state:
         "Automatic GitHub runtime-log upload failed: "
         + str(st.session_state.pop("github_runtime_log_upload_error"))
     )
-st.caption("Layer 2 • Sportmonks current-season / API-Football historical data collection + weighted prediction engine + TVD")
+st.caption("OpenFooty-Data-Engine is the sole football-data provider. The app consumes validated engine snapshots and fails closed when evidence is incomplete.")
 
-openfooty_main_picker_mode = st.checkbox(
-    "Use OpenFooty v2 as the main fixture source for this session",
-    value=False,
-    key="openfooty_main_picker_mode",
-)
+# OpenFooty-Data-Engine is the sole football-data provider for this app.
+# Keep the legacy provider-specific runtime path unreachable.
+openfooty_main_picker_mode = True
 
 with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded=True):
     st.caption(
