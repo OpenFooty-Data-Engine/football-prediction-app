@@ -1,7 +1,7 @@
 name: Retry failed cloud-agent runs
 on:
   workflow_run:
-    workflows: ["Cloud AI Agent - bounded PR proposal"]
+    workflows: ["Cloud AI Agent - bounded PR proposal", "Agent Role - Lineup QA Helper"]
     types: [completed]
 permissions:
   actions: write
@@ -36,11 +36,12 @@ jobs:
                   return response.read()
           jobs = json.loads(get(f"{base}/actions/runs/{run_id}/jobs?per_page=100"))
           for job in jobs.get("jobs", []):
-              failed_proposal = any(
-                  step.get("name") == "Generate bounded patch proposal" and step.get("conclusion") == "failure"
+              failed_agent_step = any(
+                  step.get("name") in {"Generate bounded patch proposal", "Review exact tested PR SHA"}
+                  and step.get("conclusion") == "failure"
                   for step in job.get("steps", [])
               )
-              if not failed_proposal:
+              if not failed_agent_step:
                   continue
               archive = get(f"{base}/actions/jobs/{job['id']}/logs")
               with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
@@ -61,15 +62,20 @@ jobs:
           script: |
             const run = context.payload.workflow_run;
             const expectedRepo = "OpenFooty-Data-Engine/football-prediction-app";
-            const expectedWorkflow = ".github/workflows/cloud-ai-agent-pr-only.yml";
             const retryable = ["failure", "timed_out"];
+            const cloudAgent = run.path === ".github/workflows/cloud-ai-agent-pr-only.yml" &&
+              run.name === "Cloud AI Agent - bounded PR proposal" &&
+              ["issue_comment", "workflow_dispatch"].includes(run.event);
+            const lineupQa = run.path === ".github/workflows/agent-lineup-qa.yml" &&
+              run.name === "Agent Role - Lineup QA Helper" && run.event === "workflow_run";
+            const expectedWorkflow = cloudAgent ? ".github/workflows/cloud-ai-agent-pr-only.yml" :
+              lineupQa ? ".github/workflows/agent-lineup-qa.yml" : "";
             if (context.repo.owner + "/" + context.repo.repo !== expectedRepo ||
                 run.repository?.full_name !== expectedRepo ||
+                !expectedWorkflow ||
                 run.path !== expectedWorkflow ||
-                run.name !== "Cloud AI Agent - bounded PR proposal" ||
                 run.head_branch !== "main" ||
                 run.actor?.login !== "jacksonader003-ship-it" ||
-                !["issue_comment", "workflow_dispatch"].includes(run.event) ||
                 run.run_attempt >= 3 ||
                 !retryable.includes(run.conclusion)) {
               core.notice("Run did not meet the strict automatic-retry policy; no retry requested.");
