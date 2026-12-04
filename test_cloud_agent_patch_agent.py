@@ -34,7 +34,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
             patch_agent.InferenceUnavailable('timeout'),
             envelope,
         ]) as request, patch('time.sleep'):
-            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'safe')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
@@ -49,7 +49,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         ]) as request:
             result=patch_agent.call_model(
                 'primary-account','primary-token','task','app','project',['app.py'],[],
-                'secondary-account','secondary-token')
+                'secondary-account','secondary-token', enable_cloudflare=True)
         self.assertEqual(result['summary'],'secondary')
         self.assertEqual(request.call_args_list[0].args[:2],('primary-account','primary-token'))
         self.assertEqual(request.call_args_list[1].args[:2],('secondary-account','secondary-token'))
@@ -62,7 +62,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED'):
                 patch_agent.call_model(
                     'primary-account','primary-token','task','app','project',['app.py'],[],
-                    'secondary-account','secondary-token')
+                    'secondary-account','secondary-token', enable_cloudflare=True)
         self.assertEqual(request.call_count,2)
         self.assertEqual(request.call_args_list[0].args[0],'primary-account')
         self.assertEqual(request.call_args_list[1].args[0],'secondary-account')
@@ -70,7 +70,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_daily_free_quota_error_stops_without_second_model_call(self):
         with patch.object(patch_agent,'_request_model',side_effect=RuntimeError('daily free allocation exhausted')) as request:
             with self.assertRaises(RuntimeError):
-                patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+                patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         request.assert_called_once()
 
 
@@ -128,7 +128,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         valid=valid_patch_envelope("fallback")
         invalid={'success':True,'result':{'response':'not json'}}
         with patch.object(patch_agent,'_request_model',side_effect=[invalid,valid]) as request:
-            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+            result=patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'fallback')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
@@ -139,7 +139,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
         incomplete = valid_patch_envelope("partial", targets=("app.py",))
         complete = valid_patch_envelope("complete", targets=("app.py", "engine.py"))
         with patch.object(patch_agent,'_request_model',side_effect=[incomplete,complete]) as request:
-            result=patch_agent.call_model('account','token','task','app','project',['app.py', 'engine.py'],[])
+            result=patch_agent.call_model('account','token','task','app','project',['app.py', 'engine.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'complete')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
@@ -149,7 +149,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_model_prompt_contains_exact_patch_schema_and_complete_target_rule(self):
         envelope = valid_patch_envelope()
         with patch.object(patch_agent,'_request_model',return_value=envelope) as request:
-            patch_agent.call_model('account','token','task','app','project',['app.py'],[])
+            patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         payload = request.call_args.args[3]
         prompt = payload["messages"][0]["content"]
         self.assertIn('"summary":"brief explanation","changes":[', prompt)
@@ -157,17 +157,18 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertIn("never return a partial patch", prompt)
 
 
-    def test_nvidia_is_used_after_both_cloudflare_accounts_exhaust(self):
-        envelope = valid_patch_envelope("NVIDIA backup")
-        with patch.object(patch_agent, "_request_model", side_effect=[
-            RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: primary"),
-            RuntimeError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: secondary"),
-        ]), patch.object(patch_agent, "_request_nvidia", return_value=envelope) as nvidia:
+    def test_nvidia_is_attempted_before_opt_in_cloudflare(self):
+        envelope = valid_patch_envelope("NVIDIA primary")
+        with (
+            patch.object(patch_agent, "_request_model") as cloudflare,
+            patch.object(patch_agent, "_request_nvidia", return_value=envelope) as nvidia,
+        ):
             result = patch_agent.call_model(
                 "primary", "token1", "task", "app", "project", ["app.py"], [],
-                "secondary", "token2", "nvidia-key", "")
-        self.assertEqual(result["summary"], "NVIDIA backup")
+                "secondary", "token2", "nvidia-key", "", enable_cloudflare=True)
+        self.assertEqual(result["summary"], "NVIDIA primary")
         nvidia.assert_called_once()
+        cloudflare.assert_not_called()
 
     def test_gemini_is_used_after_cloudflare_and_nvidia_fail(self):
         envelope = valid_patch_envelope("Gemini backup")
@@ -178,7 +179,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
              patch.object(patch_agent, "_request_gemini", return_value=envelope) as gemini:
             result = patch_agent.call_model(
                 "primary", "token", "task", "app", "project", ["app.py"], [],
-                "", "", "nvidia-key", "gemini-key")
+                "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         self.assertEqual(result["summary"], "Gemini backup")
         gemini.assert_called_once()
 
@@ -265,7 +266,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
                           return_value=valid_patch_envelope("Gemini fallback")) as gemini:
             result = patch_agent.call_model(
                 "primary", "token", "task", "app", "project", ["app.py"], [],
-                "", "", "nvidia-key", "gemini-key")
+                "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         self.assertEqual(result["summary"], "Gemini fallback")
         gemini.assert_called_once()
 
@@ -280,7 +281,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
              patch("time.sleep") as sleep:
             result = patch_agent.call_model(
                 "primary", "token", "task", "app", "project", ["app.py"], [],
-                "", "", "nvidia-key", "gemini-key")
+                "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         self.assertEqual(result["summary"], "Gemini fallback")
         sleep.assert_called_once_with(patch_agent.MODEL_RETRY_DELAYS_SECONDS[0])
 
@@ -297,7 +298,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
                           side_effect=patch_agent.ProviderConfigurationError("NVIDIA HTTP 404")), \
              patch.object(patch_agent, "_post_provider_json", return_value={"choices": []}) as post:
             patch_agent._request_nvidia("secret", {"messages": []})
-        self.assertEqual(post.call_args.args[2]["model"], "deepseek-ai/deepseek-v4-flash")
+        self.assertEqual(post.call_args.args[2]["model"], "meta/llama-3.3-70b-instruct")
 
     def test_gemini_prefers_current_35_flash_lite_over_25_catalogue_entry(self):
         catalogue = {"models": [
@@ -338,7 +339,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
                 {"role": "user", "content": "task"},
             ]})
         config = post.call_args.args[2]["generationConfig"]
-        self.assertEqual(config["thinkingConfig"], {"thinkingLevel": "HIGH"})
+        self.assertNotIn("thinkingConfig", config)
         self.assertEqual(config["maxOutputTokens"], 32768)
         self.assertNotIn("temperature", config)
 
@@ -360,7 +361,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "All configured inference providers failed"):
                 patch_agent.call_model(
                     "primary", "token", "task", "app", "project", ["app.py"], [],
-                    "", "", "nvidia-key", "gemini-key")
+                    "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         gemini.assert_called_once()
 
 if __name__=='__main__': unittest.main()
