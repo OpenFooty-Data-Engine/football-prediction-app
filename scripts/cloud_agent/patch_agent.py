@@ -318,7 +318,7 @@ def _post_provider_json(url: str, headers: dict, payload: dict, provider: str) -
 
 def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
     """Call NVIDIA's OpenAI-compatible hosted inference API."""
-    selected_model = model or os.environ.get("NVIDIA_MODEL", NVIDIA_DEFAULT_MODEL)
+    selected_model = model or os.environ.get("NVIDIA_MODEL") or NVIDIA_DEFAULT_MODEL
     request_payload = {
         "model": selected_model,
         "messages": payload["messages"],
@@ -333,7 +333,7 @@ def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
 
 def _request_gemini(api_key: str, payload: dict, model: str = "") -> dict:
     """Call Gemini generateContent; normalize its text into the common response shape."""
-    selected_model = model or os.environ.get("GEMINI_MODEL", GEMINI_DEFAULT_MODEL)
+    selected_model = model or os.environ.get("GEMINI_MODEL") or GEMINI_DEFAULT_MODEL
     messages = payload["messages"]
     system_text = "\n\n".join(
         item["content"] for item in messages if item.get("role") == "system")
