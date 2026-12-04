@@ -46,8 +46,6 @@ def _timestamp_evidence(value: Any) -> dict[str, Any]:
 def _same_number(left: Any, right: Any) -> bool:
     if left is None or right is None:
         return left is right
-    # Boolean flags are not numeric match/statistic observations, even though
-    # Python would coerce True/False to 1/0 during float conversion.
     if isinstance(left, bool) or isinstance(right, bool):
         return False
     try:
@@ -72,7 +70,6 @@ def _duplicate_fixture_ids(profile: dict[str, Any]) -> list[str]:
 
 
 def _match_index(profile: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    # Ambiguous duplicate identities must not be resolved by input ordering.
     duplicates = set(_duplicate_fixture_ids(profile))
     result = {}
     for match in profile.get("matches") or []:
@@ -156,9 +153,7 @@ def _compare_team(team_id: str, team_name: str, sport: dict, neutral: dict) -> d
     }
 
 
-
 def _audit_season(database_url: str, season: dict[str, Any]) -> dict[str, Any]:
-    """Audit one catalogue season; raise on incomplete or inconsistent processing."""
     season_id = str(season.get("season_id") or "").strip()
     if not season_id:
         raise ValueError("Catalogue season has no season_id.")
@@ -324,7 +319,7 @@ def main() -> int:
         output = Path("reports/layer2_real_history_parity")
         output.mkdir(parents=True, exist_ok=True)
         (output / "latest.json").write_text(
-            json.dumps(report, indent=2, sort_keys=True, default=str) + "\\n",
+            json.dumps(report, indent=2, sort_keys=True, default=str) + "\n",
             encoding="utf-8",
         )
         print(json.dumps({
@@ -363,7 +358,7 @@ def main() -> int:
         seen_season_ids.add(season_id)
         try:
             season_results.append(_audit_season(database_url, season))
-        except Exception as exc:  # retain safe type only; never expose DB credentials/details
+        except Exception as exc: 
             season_errors.append({
                 "season_id": season_id,
                 "error_type": type(exc).__name__,
@@ -427,7 +422,7 @@ def main() -> int:
     output = Path("reports/layer2_real_history_parity")
     output.mkdir(parents=True, exist_ok=True)
     (output / "latest.json").write_text(
-        json.dumps(report, indent=2, sort_keys=True, default=str) + "\\n",
+        json.dumps(report, indent=2, sort_keys=True, default=str) + "\n",
         encoding="utf-8",
     )
     print(json.dumps({
