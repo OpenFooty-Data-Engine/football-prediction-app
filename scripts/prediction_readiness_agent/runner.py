@@ -16,7 +16,7 @@ def main() -> int:
     parser.add_argument("--fixture-evidence", default="")
     parser.add_argument("--output", default="reports/prediction_readiness_agent/latest.json")
     parser.add_argument("--checkpoint", default="reports/prediction_readiness_agent/checkpoint.json")
-    parser.add_argument("--max-age-hours", type=int, default=72)
+    parser.add_argument("--max-age-hours", type=int, default=72)\n    parser.add_argument("--active-prs", default="")
     args = parser.parse_args()
     root = Path(args.root).resolve()
     now = datetime.now(timezone.utc)
@@ -25,7 +25,12 @@ def main() -> int:
         fixture, error = load_json(root, args.fixture_evidence)
         if error:
             fixture = None
-    evidence = collect_evidence(root, now, args.max_age_hours)
+    active_prs = []
+    if args.active_prs:
+        active_prs, _ = load_json(root, args.active_prs)
+        if not isinstance(active_prs, list):
+            active_prs = []
+    evidence = collect_evidence(root, now, args.max_age_hours, active_prs)
     decision = assess(evidence["payloads"], evidence["reports"], evidence["workstreams"], fixture)
     run_id = os.getenv("GITHUB_RUN_ID", "local")
     commit = os.getenv("GITHUB_SHA", "unknown")
