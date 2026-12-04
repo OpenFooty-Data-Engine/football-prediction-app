@@ -442,7 +442,6 @@ def _discover_gemini_model(api_key: str, requested_model: str = "") -> str:
         "gemini-3.5-flash",
         "gemini-3.1-flash-lite",
         "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
     )
     for candidate in preferred:
         if candidate in available:
