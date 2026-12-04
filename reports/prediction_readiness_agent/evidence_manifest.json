@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "description": "Read-only pointers to timestamped evidence outputs from the six independent workstreams. Populate only with verified report paths; null is intentionally not ready.",
+  "workstreams": {
+    "engine_identity_registry": {
+      "owner": "engine_identity_registry",
+      "task_id": null,
+      "path": null,
+      "owned_paths": [],
+      "workflow_names": [],
+      "owned_branches": []
+    },
+    "engine_layer6_8_evidence": {
+      "owner": "engine_layer6_8_evidence",
+      "task_id": null,
+      "path": null,
+      "owned_paths": [],
+      "workflow_names": [],
+      "owned_branches": []
+    },
+    "app_engine_contract_adapter": {
+      "owner": "app_engine_contract_adapter",
+      "task_id": null,
+      "path": null,
+      "owned_paths": [],
+      "workflow_names": [],
+      "owned_branches": []
+    },
+    "app_historical_parity_diagnostics": {
+      "owner": "app_historical_parity_diagnostics",
+      "task_id": null,
+      "path": null,
+      "owned_paths": [],
+      "workflow_names": [],
+      "owned_branches": []
+    },
+    "engine_competition_evaluation": {
+      "owner": "engine_competition_evaluation",
+      "task_id": null,
+      "path": null,
+      "owned_paths": [],
+      "workflow_names": [],
+      "owned_branches": []
+    },
+    "app_forecast_ledger_governance": {
+      "owner": "app_forecast_ledger_governance",
+      "task_id": null,
+      "path": null,
+      "owned_paths": [],
+      "workflow_names": [],
+      "owned_branches": []
+    }
+  }
+}
