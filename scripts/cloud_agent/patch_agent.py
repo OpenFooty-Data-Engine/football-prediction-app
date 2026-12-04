@@ -2,6 +2,10 @@
 from __future__ import annotations
 import json, os, re, sys, urllib.error, urllib.request
 from pathlib import Path
+# The workflow executes this file by path from the workspace root. Add both the
+# app repository root and cloud-agent directory so scripts.* imports resolve.
+_APP_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_APP_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_targets
 
