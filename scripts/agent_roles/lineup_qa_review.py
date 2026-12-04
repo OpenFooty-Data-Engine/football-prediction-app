@@ -104,3 +104,15 @@ def request_model(account,token,model,payload):
         if 3036 in codes or "daily free allocation" in messages: raise QuotaError("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED")
         raise TemporaryError("Cloudflare returned unsuccessful inference")
     return result
+
+
+def publish(number,sha,body):
+    comments=pages(f"/repos/{REPO}/issues/{number}/comments")
+    marker=MARKER+sha+" -->"
+    found=[item for item in comments if marker in (item.get("body") or "")]
+    if len(found)>1:
+        raise ReviewError("Duplicate exact-SHA QA reports")
+    if found:
+        api("PATCH",f"/repos/{REPO}/issues/comments/{found[0]['id']}",{"body":body})
+    else:
+        api("POST",f"/repos/{REPO}/issues/{number}/comments",{"body":body})
