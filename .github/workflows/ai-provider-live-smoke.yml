@@ -1,4 +1,4 @@
-name: AI Providers - NVIDIA and Gemini live smoke test
+name: AI Providers - NVIDIA and Gemini live model qualification
 
 on:
   workflow_dispatch:
@@ -11,10 +11,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  provider-smoke:
-    name: Verify NVIDIA and Gemini credentials and inference independently
+  provider-qualification:
+    name: Discover, test and rank provider models
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -26,15 +26,16 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Compile provider code and run offline routing tests
+      - name: Compile provider code and run offline qualification tests
         run: |
-          python -m compileall -q scripts/cloud_agent/patch_agent.py scripts/provider_smoke_test.py
+          python -m compileall -q scripts/cloud_agent/patch_agent.py scripts/provider_model_qualification.py
+          python -m unittest discover -s tests -p 'test_provider_model_qualification.py' -v
           python -m unittest discover -s tests -p 'test_cloud_agent_provider_routing.py' -v
 
-      - name: Test NVIDIA and Gemini live endpoints
+      - name: Discover and live-qualify NVIDIA and Gemini model shortlists
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-        run: python scripts/provider_smoke_test.py
+        run: python scripts/provider_model_qualification.py
