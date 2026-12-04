@@ -2,7 +2,7 @@
 
 Each candidate receives the same harmless deterministic JSON reasoning task.
 Only candidates that return the exact validated result are eligible; the fastest
-passing candidate is recommended. This does not change production routing.
+passing candidate is recommended for both the smoke workflow and agent runtime routing.
 """
 from __future__ import annotations
 
