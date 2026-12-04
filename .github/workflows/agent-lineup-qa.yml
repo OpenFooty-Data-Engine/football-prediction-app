@@ -1,0 +1,58 @@
+name: Agent Role - Lineup QA Helper
+
+on:
+  workflow_run:
+    workflows: ["Python tests"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lineup-qa-${ github.event.workflow_run.head_sha }
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: ${ github.event.workflow_run.event == 'pull_request' }
+    name: Read-only lineup QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+      actions: read
+    steps:
+      - name: Check out trusted review protocol
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Review exact tested PR SHA
+        env:
+          GITHUB_TOKEN: ${ secrets.GITHUB_TOKEN }
+          HEAD_SHA: ${ github.event.workflow_run.head_sha }
+          TESTED_SHA: ${ github.event.workflow_run.head_sha }
+          TEST_RUN_ID: ${ github.event.workflow_run.id }
+          TEST_RUN_URL: ${ github.event.workflow_run.html_url }
+          TEST_CONCLUSION: ${ github.event.workflow_run.conclusion }
+          CLOUDFLARE_ACCOUNT_ID: ${ secrets.CLOUDFLARE_ACCOUNT_ID }
+          CLOUDFLARE_API_TOKEN: ${ secrets.CLOUDFLARE_API_TOKEN }
+          CLOUDFLARE_ACCOUNT_ID2: ${ secrets.CLOUDFLARE_ACCOUNT_ID2 }
+          CLOUDFLARE_API_TOKEN2: ${ secrets.CLOUDFLARE_API_TOKEN2 }
+        run: python -m scripts.agent_roles.lineup_qa_runner
+
+      - name: Archive exact-SHA Lineup QA report
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineup-qa-${ github.event.workflow_run.head_sha }
+          path: lineup-qa-report.json
+          if-no-files-found: ignore
+          retention-days: 30
