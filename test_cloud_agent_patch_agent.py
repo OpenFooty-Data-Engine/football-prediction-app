@@ -31,14 +31,13 @@ class PatchAgentFallbackTests(unittest.TestCase):
         envelope=valid_patch_envelope('safe')
         with patch.object(patch_agent,'_request_model',side_effect=[
             patch_agent.InferenceUnavailable('timeout'),
-            patch_agent.InferenceUnavailable('timeout'),
             envelope,
         ]) as request, patch('time.sleep'):
             result=patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'safe')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
-            [patch_agent.MODEL] * patch_agent.MODEL_ATTEMPTS + [patch_agent.FALLBACK_MODEL],
+            [patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
         )
 
     def test_primary_daily_quota_switches_to_secondary_account(self):

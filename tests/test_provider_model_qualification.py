@@ -18,7 +18,7 @@ class ProviderModelQualificationTests(TestCase):
                   "meta/llama-3.1-70b-instruct", "extra/model"]
         selected = qualification._unique_limited(values, values[2])
         self.assertEqual(selected[0], values[2])
-        self.assertEqual(len(selected), qualification.MAX_CANDIDATES)
+        self.assertEqual(len(selected), min(len(values), qualification.MAX_CANDIDATES))
 
     def test_nvidia_discovery_filters_non_chat_catalogue_entries(self):
         with patch.object(qualification.patch_agent, "_get_provider_json", return_value={

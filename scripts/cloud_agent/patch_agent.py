@@ -12,6 +12,8 @@ from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_tar
 MODEL = "@cf/zai-org/glm-4.7-flash"
 FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 MODEL_TIMEOUT_SECONDS = 180
+CLOUDFLARE_MODEL_TIMEOUT_SECONDS = 90
+CLOUDFLARE_MODEL_ATTEMPTS = 1
 MODEL_ATTEMPTS = 2
 MODEL_RETRY_DELAYS_SECONDS = (10,)
 MAX_TASK, MAX_RESPONSE = 1800, 120000
@@ -199,7 +201,7 @@ def _request_model(account: str, token: str, model: str, payload: dict) -> dict:
     request = urllib.request.Request(url, data=json.dumps(payload).encode(),
         headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}, method='POST')
     try:
-        with urllib.request.urlopen(request, timeout=MODEL_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=CLOUDFLARE_MODEL_TIMEOUT_SECONDS) as response:
             envelope = json.loads(response.read().decode())
     except urllib.error.HTTPError as exc:
         raw = exc.read().decode('utf-8', errors='replace')
@@ -438,22 +440,23 @@ def _qualified_runtime_model(provider: str, api_key: str, configured: str = "") 
     from scripts import provider_model_qualification
 
     result = provider_model_qualification.qualify_provider(provider, api_key, configured)
+    candidate_summary = "; ".join(
+        f"{item.get('model')}: {item.get('status')}"
+        + (f" ({item.get('diagnostic')})" if item.get("diagnostic") else "")
+        for item in result.get("candidates", [])
+    )
     if result.get("status") != "PASS" or not result.get("recommended_model"):
-        details = result.get("diagnostic") or "no candidate passed live qualification"
+        details = result.get("diagnostic") or candidate_summary or "no candidate passed live qualification"
         raise ProviderConfigurationError(
             f"{provider} has no live-qualified model; refusing unverified inference: {details}"
         )
-    candidate_summary = ", ".join(
-        f"{item.get('model')}: {item.get('status')}"
-        for item in result.get("candidates", [])
-    )
+    selection_basis = result.get("selection_basis", "first exact patch-schema pass")
     print(
         f"{provider} live-qualified model: {result['recommended_model']} "
-        f"(fastest exact-output pass; {candidate_summary}).",
+        f"({selection_basis}; {candidate_summary}).",
         flush=True,
     )
     return result["recommended_model"]
-
 
 def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
     """Live-qualify account candidates, then call NVIDIA's OpenAI-compatible API."""
@@ -627,7 +630,7 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
         print(f"Cloudflare {account_label} account enabled as primary.", flush=True)
         account_exhausted = False
         for model in (MODEL, FALLBACK_MODEL):
-            for attempt in range(MODEL_ATTEMPTS):
+            for attempt in range(CLOUDFLARE_MODEL_ATTEMPTS):
                 try:
                     envelope = _request_model(account_id, account_token, model, payload)
                     result = _accept_provider_response(envelope, repo, targets)
