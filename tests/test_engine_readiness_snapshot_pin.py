@@ -9,7 +9,7 @@ def git_blob_sha(payload: bytes) -> str:
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "config/engine_readiness_snapshot_2026-12-01.json"
 CATALOGUE = ROOT / "config/engine_competition_season_scope_catalogue_2026-12-01.json"
-EXPECTED_ENGINE_COMMIT = "0397bedeea87e8aceb25d7237c9069cc5b14d769"
+EXPECTED_ENGINE_COMMIT = "1a1a11452e9ae9e319b1cb19e7aa65ad2ad0a00e"
 
 
 def test_engine_snapshot_pins_current_engine_commit_and_sources():
@@ -27,7 +27,7 @@ def test_engine_snapshot_pins_current_engine_commit_and_sources():
         "layer6_datasportsapi_position_semantics", "layer6_premier_league_rule_audit",
         "layer7_metric_comparison_gate", "layer7_metric_comparison_gate_docs",
         "laliga_identity_review", "serie_a_identity_review", "serie_a_profile_evidence",
-        "competition_season_scope_catalogue",
+        "competition_season_scope_catalogue", "foundation_integrity_baseline",
     }
     assert set(snapshot["source_files"]) == expected
     for source in snapshot["source_files"].values():
@@ -67,7 +67,7 @@ def test_layer6_rfef_rules_are_visible_but_not_prediction_eligible():
     assert evidence["official_publisher_as_of_verified"] is False
     assert evidence["integrated_into_prediction"] is False
     assert snapshot["source_files"]["layer6_rfef_circular84_rule_extract"]["git_blob_sha"] == "c9503660bcd0b2ed899d5e96e6310600deeb4b29"
-    assert snapshot["source_files"]["layer6_competition_rules_evaluator"]["git_blob_sha"] == "4962a126bc05db8a3089db28d1ce2e33fbef39a5"
+    assert snapshot["source_files"]["layer6_competition_rules_evaluator"]["git_blob_sha"] == "0e99bcd7e88956f263e3b1ab74a9c00d6b413268"
 
 
 def test_engine_catalogue_stays_not_prediction_ready():
@@ -80,11 +80,16 @@ def test_current_identity_progress_and_fail_closed_metric_gate_are_pinned():
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     identity = snapshot["readiness"]["team_identity_evidence"]
     gate = snapshot["readiness"]["layer7_evidence"]["comparison_gate"]
-    assert identity["evidence_reviewed_teams"] == 97
-    assert identity["source_seeded_unreviewed_teams"] == 59
+    assert identity["evidence_reviewed_teams"] == 138
+    assert identity["source_seeded_unreviewed_teams"] == 18
     assert identity["provider_api_links_approved"] == 0
     assert snapshot["source_files"]["identity_progress_report"]["path"] == "diagnostics/identity_review_progress_2026-12-01.json"
     assert gate["status"] == "IMPLEMENTED_FAIL_CLOSED_DIAGNOSTIC_ONLY"
     assert gate["semantic_equivalence_approved"] == 0
     assert gate["model_eligible"] is False
     assert snapshot["readiness"]["decision"].startswith("NOT_PREDICTION_READY")
+    baseline = snapshot["readiness"]["foundation_integrity_baseline"]
+    assert baseline["audit_date"] == "2026-12-02"
+    assert baseline["summary"]["cross_source_fixture_candidates"] == 380
+    assert baseline["summary"]["cross_source_fixture_candidates_with_canonical_id"] == 0
+    assert snapshot["source_files"]["foundation_integrity_baseline"]["path"] == "diagnostics/prediction_foundation_integrity_baseline_2026-12-02.json"
