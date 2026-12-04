@@ -227,6 +227,23 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertEqual(post.call_args.args[1], {"x-goog-api-key": "secret-key"})
 
 
+
+    def test_unqualified_model_error_includes_candidate_diagnostics(self):
+        with patch("scripts.provider_model_qualification.qualify_provider", return_value={
+            "provider": "NVIDIA",
+            "status": "FAIL",
+            "candidates": [{
+                "model": "candidate/model",
+                "status": "FAIL",
+                "diagnostic": "patch schema mismatch",
+            }],
+        }):
+            with self.assertRaisesRegex(
+                patch_agent.ProviderConfigurationError,
+                "candidate/model: FAIL \(patch schema mismatch\)",
+            ):
+                patch_agent._qualified_runtime_model("NVIDIA", "secret-key")
+
     def test_nvidia_model_is_selected_from_authenticated_catalogue(self):
         catalogue = {"data": [{"id": "embed/nv-embedqa-e5-v5"},
                               {"id": "meta/llama-3.3-70b-instruct"},
