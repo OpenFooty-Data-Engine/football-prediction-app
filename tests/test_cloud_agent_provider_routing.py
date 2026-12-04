@@ -94,3 +94,22 @@ def test_gemini_uses_api_key_header_and_excludes_thought_parts_from_json():
     assert args[2]["generationConfig"]["responseMimeType"] == "application/json"
     assert "thinkingConfig" not in args[2]["generationConfig"]
     assert args[2]["generationConfig"]["maxOutputTokens"] == 32768
+
+
+
+def test_nvidia_function_not_found_404_reports_account_entitlement_problem():
+    import io
+    import urllib.error
+
+    error = urllib.error.HTTPError(
+        "https://integrate.api.nvidia.com/v1/chat/completions",
+        404,
+        "Not Found",
+        {},
+        io.BytesIO(b'{"status":404,"title":"Not Found","detail":"Function \'abc\': Not found for account \'account-id\'"}'),
+    )
+    with pytest.raises(patch_agent.ProviderConfigurationError, match="Public API Endpoints entitlement"):
+        patch_agent._provider_http_error(
+            "NVIDIA", error,
+            {"detail": "Function abc: Not found for account account-id"},
+        )
