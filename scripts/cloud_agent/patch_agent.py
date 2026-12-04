@@ -428,10 +428,33 @@ def _discover_nvidia_model(api_key: str, requested_model: str = "") -> str:
     )
 
 
+def _qualified_runtime_model(provider: str, api_key: str, configured: str = "") -> str:
+    """Choose only a model that passes live structured-output qualification."""
+    # Import lazily: the qualification module reuses this module's HTTP helpers.
+    from scripts import provider_model_qualification
+
+    result = provider_model_qualification.qualify_provider(provider, api_key, configured)
+    if result.get("status") != "PASS" or not result.get("recommended_model"):
+        details = result.get("diagnostic") or "no candidate passed live qualification"
+        raise ProviderConfigurationError(
+            f"{provider} has no live-qualified model; refusing unverified inference: {details}"
+        )
+    candidate_summary = ", ".join(
+        f"{item.get('model')}: {item.get('status')}"
+        for item in result.get("candidates", [])
+    )
+    print(
+        f"{provider} live-qualified model: {result['recommended_model']} "
+        f"(fastest exact-output pass; {candidate_summary}).",
+        flush=True,
+    )
+    return result["recommended_model"]
+
+
 def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:
-    """Discover an account-enabled model, then call NVIDIA's OpenAI-compatible API."""
+    """Live-qualify account candidates, then call NVIDIA's OpenAI-compatible API."""
     configured = model or os.environ.get("NVIDIA_MODEL", "")
-    selected_model = _discover_nvidia_model(api_key, configured)
+    selected_model = _qualified_runtime_model("NVIDIA", api_key, configured)
     if configured and configured != selected_model:
         print(f"NVIDIA configured model is unavailable; using account-listed model {selected_model}.",
               file=sys.stderr, flush=True)
@@ -485,9 +508,9 @@ def _discover_gemini_model(api_key: str, requested_model: str = "") -> str:
 
 
 def _request_gemini(api_key: str, payload: dict, model: str = "") -> dict:
-    """Discover a supported Gemini model and request schema-constrained JSON."""
+    """Live-qualify account candidates, then request schema-constrained JSON."""
     configured = model or os.environ.get("GEMINI_MODEL", "")
-    selected_model = _discover_gemini_model(api_key, configured)
+    selected_model = _qualified_runtime_model("Gemini", api_key, configured)
     if configured and configured != selected_model:
         print(f"Gemini configured model is unavailable; using account-listed model {selected_model}.",
               file=sys.stderr, flush=True)
