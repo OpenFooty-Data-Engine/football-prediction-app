@@ -578,6 +578,7 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
         'chat_template_kwargs': {'enable_thinking': False}, 'temperature': 0}
 
     failures = []
+    last_quota_error = None
     external_providers = []
     if nvidia_api_key:
         external_providers.append(("NVIDIA", lambda: _request_nvidia(nvidia_api_key, payload)))
@@ -632,13 +633,16 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
                         time.sleep(MODEL_RETRY_DELAYS_SECONDS[min(attempt, len(MODEL_RETRY_DELAYS_SECONDS) - 1)])
                 except RuntimeError as exc:
                     if "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED" in str(exc):
-                        failures.append(f"Cloudflare {account_label}: daily quota exhausted")
+                        last_quota_error = exc
+                        failures.append(f"CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: Cloudflare {account_label} quota exhausted")
                         break
                     raise
 
+    if last_quota_error is not None and not external_providers:
+        raise last_quota_error
     if not (external_providers or cloudflare_accounts):
         raise RuntimeError("No inference provider is enabled; configure NVIDIA/Gemini or explicitly enable Cloudflare.")
-    raise RuntimeError("All enabled inference providers failed safely after bounded attempts: " + "; ".join(failures))
+    raise RuntimeError("All configured inference providers failed safely after bounded attempts: " + "; ".join(failures))
 
 def main() -> int:
     task = os.environ.get("AGENT_TASK", "").strip()
