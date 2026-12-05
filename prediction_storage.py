@@ -76,6 +76,7 @@ def save_prediction_records(
     database_url: str, records: Iterable[Mapping[str, Any]]
 ) -> int:
     """Batch ledger reads and writes while preserving stable-ID merge semantics."""
+    pathlib = None
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
 
