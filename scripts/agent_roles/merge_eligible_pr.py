@@ -94,6 +94,26 @@ def check_state(checks):
     if any(c.get("status")!="completed" for c in required): return "pending"
     if any(c.get("conclusion")!="success" for c in required): return "failed"
     return "passed"
+def select_latest_successful_auditor_run(runs,sha,repo):
+    """Select the newest successful Auditor run for one exact PR SHA.
+
+    Multiple runs are expected because the Auditor listens to both pull_request
+    events and successful Python-test workflow_run events. Only same-repository,
+    same-SHA pull_request runs with completed success are eligible.
+    """
+    good=[
+        r for r in runs
+        if isinstance(r,dict)
+        and r.get("event")=="pull_request"
+        and r.get("head_sha")==sha
+        and r.get("status")=="completed"
+        and r.get("conclusion")=="success"
+        and (r.get("head_repository") or {}).get("full_name")==repo
+        and isinstance(r.get("id"),int)
+    ]
+    need(bool(good),"Expected at least one successful same-SHA Auditor pull_request run")
+    return max(good,key=lambda r:(str(r.get("created_at") or ""),r["id"]))
+
 def main():
     repo=os.environ.get("GITHUB_REPOSITORY",""); need(repo==REPO,"Unexpected repository")
     sha=os.environ.get("HEAD_SHA",""); need(re.fullmatch(r"[0-9a-f]{40}",sha or "") is not None,"A full 40-character SHA is required")
@@ -128,11 +148,8 @@ def main():
     run_data=api("GET",run_path+"?"+urllib.parse.urlencode({"head_sha":sha,"event":"pull_request","per_page":100}))
     runs=run_data.get("workflow_runs") if isinstance(run_data,dict) else None
     need(isinstance(runs,list),"Auditor workflow response malformed")
-    good=[r for r in runs if r.get("event")=="pull_request" and r.get("head_sha")==sha
-          and r.get("status")=="completed" and r.get("conclusion")=="success"
-          and (r.get("head_repository") or {}).get("full_name")==repo]
-    need(len(good)==1,"Expected exactly one successful same-SHA Auditor pull_request run")
-    audit_report=download_auditor_report(repo,good[0]["id"],number,sha)
+    selected_auditor_run=select_latest_successful_auditor_run(runs,sha,repo)
+    audit_report=download_auditor_report(repo,selected_auditor_run["id"],number,sha)
     validate_auditor_report(audit_report,repo,number,sha,paths)
     data=api("GET",f"/repos/{repo}/commits/{sha}/check-runs?per_page=100")
     checks=data.get("check_runs") if isinstance(data,dict) else None
@@ -171,6 +188,32 @@ class GateTests(unittest.TestCase):
             with self.assertRaises(GateError): require_auditor_approval(REPO,752,self.SHA)
         with patch(__name__+'.pages',return_value=[{'user':{'login':'other[bot]'},'state':'APPROVED','commit_id':self.SHA}]):
             with self.assertRaises(GateError): require_auditor_approval(REPO,752,self.SHA)
+    def test_multiple_successful_same_sha_auditor_runs_select_latest(self):
+        runs=[
+            {"id":10,"event":"pull_request","head_sha":self.SHA,"status":"completed",
+             "conclusion":"success","head_repository":{"full_name":REPO},"created_at":"2026-12-05T10:00:00Z"},
+            {"id":11,"event":"pull_request","head_sha":self.SHA,"status":"completed",
+             "conclusion":"success","head_repository":{"full_name":REPO},"created_at":"2026-12-05T10:01:00Z"},
+            {"id":12,"event":"pull_request","head_sha":self.SHA,"status":"completed",
+             "conclusion":"failure","head_repository":{"full_name":REPO},"created_at":"2026-12-05T10:02:00Z"},
+            {"id":13,"event":"workflow_run","head_sha":self.SHA,"status":"completed",
+             "conclusion":"success","head_repository":{"full_name":REPO},"created_at":"2026-12-05T10:03:00Z"},
+        ]
+        selected=select_latest_successful_auditor_run(runs,self.SHA,REPO)
+        self.assertEqual(selected["id"],11)
+
+    def test_missing_successful_exact_sha_auditor_run_fails_closed(self):
+        runs=[
+            {"id":20,"event":"pull_request","head_sha":self.SHA,"status":"completed",
+             "conclusion":"failure","head_repository":{"full_name":REPO}},
+            {"id":21,"event":"pull_request","head_sha":"b"*40,"status":"completed",
+             "conclusion":"success","head_repository":{"full_name":REPO}},
+            {"id":22,"event":"pull_request","head_sha":self.SHA,"status":"completed",
+             "conclusion":"success","head_repository":{"full_name":"other/repo"}},
+        ]
+        with self.assertRaises(GateError):
+            select_latest_successful_auditor_run(runs,self.SHA,REPO)
+
     def test_checks_fail_closed(self):
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"success"}]),"passed")
         self.assertEqual(check_state([{"name":"Python","status":"queued"}]),"pending")
