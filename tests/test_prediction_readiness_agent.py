@@ -220,5 +220,48 @@ class PredictionReadinessAgentTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("engine_fixture_gate_not_ready", result["blockers"])
 
+    def test_six_workstreams_all_current(self):
+        now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
+        reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
+        # Six workstreams, all current
+        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(6)}
+        
+        result = assess(
+            {"competition_readiness": {"competitions": [{"id": "c"}]}, "layer2_history_parity": {"teams": [{"canonical_history_count": 10}]}, "provider_identity_parity": {"providers": [{"provider": "x"}]}},
+            reports, workstreams, None)
+        
+        self.assertEqual(result["workstreams_total"], 6)
+        self.assertEqual(result["workstreams_current"], 6)
+
+    def test_six_workstreams_with_mixed_status(self):
+        now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
+        reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
+        # Five current, one engine_identity_registry with BLOCKED status
+        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(5)}
+        workstreams["engine_identity_registry"] = {"status": "blocked"}
+        
+        result = assess(
+            {"competition_readiness": {"competitions": [{"id": "c"}]}, "layer2_history_parity": {"teams": [{"canonical_history_count": 10}]}, "provider_identity_parity": {"providers": [{"provider": "x"}]}},
+            reports, workstreams, None)
+        
+        self.assertEqual(result["workstreams_total"], 6)
+        self.assertEqual(result["workstreams_current"], 5)
+        self.assertIn("workstream_engine_identity_registry_blocked", result["blockers"])
+
+    def test_six_workstreams_with_partial_status(self):
+        now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
+        reports = {k: {"status": "current"} for k in ("competition_readiness", "layer2_history_parity", "learning_governance", "provider_identity_parity", "engine_bridge")}
+        # Five current, one engine_identity_registry with PARTIAL status
+        workstreams = {f"workstream_{i}": {"status": "current"} for i in range(5)}
+        workstreams["engine_identity_registry"] = {"status": "partial"}
+        
+        result = assess(
+            {"competition_readiness": {"competitions": [{"id": "c"}]}, "layer2_history_parity": {"teams": [{"canonical_history_count": 10}]}, "provider_identity_parity": {"providers": [{"provider": "x"}]}},
+            reports, workstreams, None)
+        
+        self.assertEqual(result["workstreams_total"], 6)
+        self.assertEqual(result["workstreams_current"], 5)
+        self.assertIn("workstream_engine_identity_registry_partial", result["limitations"])
+
 if __name__ == "__main__":
     unittest.main()
