@@ -116,8 +116,9 @@ def parse_json_object(raw: str) -> dict:
     Extraction is deliberately limited to a balanced object; the normal schema,
     exact-path and size checks below remain authoritative.
     """
-    cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL | re.IGNORECASE).strip()
-    cleaned = re.sub(r"```(?:json)?", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"", "", raw, flags=re.DOTALL | re.IGNORECASE).strip()
+    cleaned = re.sub(r"^(?:json)?\s*", "", cleaned, flags=re.IGNORECASE | re.MULTILINE)
+    cleaned = re.sub(r"\s*\s*$", "", cleaned, flags=re.IGNORECASE | re.MULTILINE).strip()
     try:
         value = json.loads(cleaned)
         if isinstance(value, dict):
