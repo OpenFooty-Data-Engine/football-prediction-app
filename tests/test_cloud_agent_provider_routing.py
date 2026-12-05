@@ -94,6 +94,7 @@ class ProviderRoutingTests(TestCase):
             selected = patch_agent._qualified_runtime_model("Gemini", "gemini-key")
         self.assertEqual(selected, "gemini-3.5-flash-lite")
         qualify.assert_called_once_with("Gemini", "gemini-key", "")
+
     def test_nvidia_uses_bearer_auth_and_documented_chat_completions_endpoint(self):
         with (
             patch.object(patch_agent, "_qualified_runtime_model", return_value="meta/llama-3.3-70b-instruct"),
