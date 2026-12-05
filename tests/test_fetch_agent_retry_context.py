@@ -27,6 +27,7 @@ def failed_job(step_name="Run fixed offline test profile"):
     return {
         "id": 42,
         "name": EXPECTED_JOB,
+        "conclusion": "failure",
         "steps": [{"name": step_name, "conclusion": "failure"}],
     }
 
