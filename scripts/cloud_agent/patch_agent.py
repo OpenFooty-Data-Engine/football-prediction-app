@@ -617,8 +617,12 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
                     f"Evidence excerpt does not match {cited_path}:{start}-{end}"
                 )
             if _is_test_evidence_path(cited_path):
+                if not cited_path.lower().endswith(".py"):
+                    raise InvalidModelResponse("Test evidence citation must point to a Python test file")
                 test_count += 1
             else:
+                if Path(cited_path).suffix.lower() not in {".py", ".yml", ".yaml", ".sql", ".json", ".toml"}:
+                    raise InvalidModelResponse("Source evidence citation is not an implementation-code file")
                 source_count += 1
 
         if source_count < 1:
