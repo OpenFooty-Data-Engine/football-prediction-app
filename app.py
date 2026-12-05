@@ -95,6 +95,7 @@ try:
     from openfooty_prediction_gate import assess_openfooty_prediction_action
     from openfooty_evidence_snapshot import build_openfooty_evidence_snapshot
     from openfooty_freshness_policy import load_openfooty_freshness_limits
+    from openfooty_picker_ui import render_openfooty_picker
 except Exception:
     safe_trace = _redact_runtime_trace(traceback.format_exc())
     st.set_page_config(page_title="Football Prediction Lab — Startup error", page_icon="⚠️", layout="wide")
