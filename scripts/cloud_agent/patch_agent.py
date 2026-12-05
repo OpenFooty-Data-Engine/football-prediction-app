@@ -529,6 +529,21 @@ def _parse_model_response(envelope: dict) -> dict:
         result = parse_json_object(raw)
     except RuntimeError as exc:
         raise InvalidModelResponse(str(exc)) from None
+    if (
+        isinstance(result, dict)
+        and set(result) == {"repo", "path", "content"}
+        and isinstance(result.get("repo"), str)
+        and isinstance(result.get("path"), str)
+        and isinstance(result.get("content"), str)
+    ):
+        # Some schema-qualified providers emit the one-file change object
+        # directly instead of the documented wrapper. Normalize only this
+        # exact three-key shape; requested-path validation still rejects any
+        # unrequested path and multi-target tasks cannot pass with one change.
+        result = {
+            "summary": "Normalized an exact single-file patch response",
+            "changes": [result],
+        }
     if not isinstance(result, dict) or not isinstance(result.get('summary'), str) or not isinstance(result.get('changes'), list):
         keys = sorted(str(key) for key in result)[:12] if isinstance(result, dict) else []
         summary_type = type(result.get("summary")).__name__ if isinstance(result, dict) else "not-object"
