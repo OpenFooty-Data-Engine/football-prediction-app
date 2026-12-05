@@ -1,16 +1,13 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
-import pytest
+import unittest
 
 from openfooty_model_component_evidence import (
     OpenFootyModelComponentEvidenceError,
     validate_openfooty_model_component_evidence,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+
 WEIGHTS = {
     "recent_form": 20,
     "goals_scored": 10,
@@ -73,57 +70,61 @@ def evidence_payload():
     }
 
 
-def test_validates_fixture_bound_blocked_component_evidence():
-    result = validate_openfooty_model_component_evidence(
-        evidence_payload(), expected_fixture_identity=fixture_identity()
-    )
-    assert result["scoring_enabled"] is False
-    assert len(result["components"]) == 10
-    assert sum(item["weight_percent"] for item in result["components"].values()) == 100
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("fixture_id", "different-fixture"),
-        ("home_team_id", "different-home"),
-        ("away_team_id", "different-away"),
-        ("competition_id", "different-competition"),
-        ("season_id", "different-season"),
-        ("kickoff_at_utc", "2026-11-30T20:00:00Z"),
-    ],
-)
-def test_rejects_fixture_identity_mismatch(field, value):
-    expected = fixture_identity()
-    expected[field] = value
-    with pytest.raises(OpenFootyModelComponentEvidenceError, match="identity mismatch"):
-        validate_openfooty_model_component_evidence(
-            evidence_payload(), expected_fixture_identity=expected
+class OpenFootyModelComponentEvidenceTests(unittest.TestCase):
+    def test_validates_fixture_bound_blocked_component_evidence(self):
+        result = validate_openfooty_model_component_evidence(
+            evidence_payload(), expected_fixture_identity=fixture_identity()
+        )
+        self.assertFalse(result["scoring_enabled"])
+        self.assertEqual(len(result["components"]), 10)
+        self.assertEqual(
+            sum(item["weight_percent"] for item in result["components"].values()),
+            100,
         )
 
+    def test_rejects_fixture_identity_mismatch(self):
+        for field, value in (
+            ("fixture_id", "different-fixture"),
+            ("home_team_id", "different-home"),
+            ("away_team_id", "different-away"),
+            ("competition_id", "different-competition"),
+            ("season_id", "different-season"),
+            ("kickoff_at_utc", "2026-11-30T20:00:00Z"),
+        ):
+            with self.subTest(field=field):
+                expected = fixture_identity()
+                expected[field] = value
+                with self.assertRaisesRegex(
+                    OpenFootyModelComponentEvidenceError, "identity mismatch"
+                ):
+                    validate_openfooty_model_component_evidence(
+                        evidence_payload(), expected_fixture_identity=expected
+                    )
 
-def test_rejects_changed_component_weight():
-    payload = evidence_payload()
-    payload["components"]["recent_form"]["weight_percent"] = 19
-    with pytest.raises(OpenFootyModelComponentEvidenceError):
-        validate_openfooty_model_component_evidence(
-            payload, expected_fixture_identity=fixture_identity()
-        )
+    def test_rejects_changed_component_weight(self):
+        payload = evidence_payload()
+        payload["components"]["recent_form"]["weight_percent"] = 19
+        with self.assertRaises(OpenFootyModelComponentEvidenceError):
+            validate_openfooty_model_component_evidence(
+                payload, expected_fixture_identity=fixture_identity()
+            )
+
+    def test_rejects_non_null_score_for_unapproved_component(self):
+        payload = evidence_payload()
+        payload["components"]["recent_form"]["score"] = 0
+        with self.assertRaises(OpenFootyModelComponentEvidenceError):
+            validate_openfooty_model_component_evidence(
+                payload, expected_fixture_identity=fixture_identity()
+            )
+
+    def test_rejects_missing_component(self):
+        payload = evidence_payload()
+        del payload["components"]["recent_form"]
+        with self.assertRaises(OpenFootyModelComponentEvidenceError):
+            validate_openfooty_model_component_evidence(
+                payload, expected_fixture_identity=fixture_identity()
+            )
 
 
-def test_rejects_non_null_score_for_unapproved_component():
-    payload = evidence_payload()
-    payload["components"]["recent_form"]["score"] = 0
-    with pytest.raises(OpenFootyModelComponentEvidenceError):
-        validate_openfooty_model_component_evidence(
-            payload, expected_fixture_identity=fixture_identity()
-        )
-
-
-def test_rejects_missing_component():
-    payload = evidence_payload()
-    del payload["components"]["recent_form"]
-    with pytest.raises(OpenFootyModelComponentEvidenceError):
-        validate_openfooty_model_component_evidence(
-            payload, expected_fixture_identity=fixture_identity()
-        )
+if __name__ == "__main__":
+    unittest.main()
