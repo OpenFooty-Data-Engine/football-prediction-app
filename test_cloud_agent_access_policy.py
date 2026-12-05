@@ -8,7 +8,7 @@ class AccessPolicyTests(unittest.TestCase):
     def test_project_mode_blocks_agent_security_and_generated_state(self):
         for path in (".github/workflows/cloud-ai-agent-pr-only.yml",".github/workflows/cloud-agent-owner-signoff.yml",".github/workflows/cloud-agent-owner-signoff.yaml","scripts/cloud_agent/access_policy.py","scripts/cloud_agent/poll_owner_commands.py",".env","config/provider_secret.json","data/fixtures.json","reports/run.json","requirements.txt","pyproject.toml","db/migrations/001.sql","output.csv"):
             self.assertFalse(safe_target("project",path),path)
-    def test_workflow_patch_proposer_and_owner_poller_changes_require_owner_signoff(self):
+    def test_workflow_and_patch_proposer_changes_require_owner_signoff(self):
         self.assertTrue(requires_owner_signoff(["app.py",".github/workflows/ci.yml"]))
         self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/patch_agent.py"]))
         self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/poll_owner_commands.py"]))
