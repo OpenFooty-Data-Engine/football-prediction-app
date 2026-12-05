@@ -106,7 +106,7 @@ def parse_pr_body_task_keys(pr_body: str) -> List[str]:
         if not match:
             if "-->" not in line:
                 raise MalformedMarkerError(
-                    f"Unclosed or malformed task-key comment marker found: '{line.strip()}'"
+                    f"Unclosed task-key comment marker or malformed syntax found: '{line.strip()}'"
                 )
             raise MalformedMarkerError(f"Malformed task-key marker syntax: '{line.strip()}'")
 
