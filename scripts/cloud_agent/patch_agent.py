@@ -120,6 +120,11 @@ def search_repository_context(
     ) <= 0:
         return []
     terms = _context_task_terms(task)
+    source_intent = bool(re.search(
+        r"\\b(source|code|implementation|functions?|tests?|line numbers?|call[- ]path|behavior|logic)\\b",
+        task,
+        re.IGNORECASE,
+    ))
     explicit_paths = _explicit_context_paths(task)
     excluded = {value.replace("\\", "/").strip("/").lower() for value in (excluded_paths or [])}
     repo_order = [REPO_NAMES[repo]] + [name for name in REPO_NAMES.values() if name != REPO_NAMES[repo]]
@@ -173,7 +178,21 @@ def search_repository_context(
                 if not windows:
                     continue
                 term_hits = sum(1 for term in terms if term in content.lower())
-                score = (1000 if explicit else 0) + term_hits * 10 + sum(end - begin for begin, end in windows)
+                suffix = Path(relative).suffix.lower()
+                is_test_file = (
+                    "/tests/" in "/" + lowered_path + "/"
+                    or Path(relative).name.lower().startswith("test_")
+                    or Path(relative).name.lower().endswith("_test.py")
+                )
+                source_bias = 100 if source_intent and suffix in {".py", ".yml", ".yaml"} else 0
+                test_bias = 60 if source_intent and is_test_file else 0
+                docs_penalty = -40 if source_intent and suffix == ".md" and not explicit else 0
+                score = (
+                    (1000 if explicit else 0)
+                    + term_hits * 10
+                    + sum(end - begin for begin, end in windows)
+                    + source_bias + test_bias + docs_penalty
+                )
                 snippets = []
                 for begin, end in windows:
                     numbered = "\n".join(
