@@ -152,9 +152,7 @@ def assess_openfooty_prediction_action(
     if not isinstance(workflow, Mapping) or workflow.get("conclusion") != "success":
         blockers.append("openfooty_workflow_run_not_confirmed_success")
     if not isinstance(selected_fixture_id, str) or not selected_fixture_id:
-        blockers.append(
-            "selected_openfooty_fixture_id_missing"
-        )
+        blockers.append("selected_openfooty_fixture_id_missing")
 
     if isinstance(payload, Mapping) and payload.get("contract_version") == "openfooty-prediction-data-v2":
         return _assess_openfooty_v2_prediction_action(
@@ -180,7 +178,9 @@ def assess_openfooty_prediction_action(
         fixture = readiness.get("fixture") or {}
         response_fixture_id = fixture.get("fixture_id")
         if str(response_fixture_id or "") != selected_fixture_id:
-            blockers.append("openfooty_fixture_identity_mismatch")
+            blockers.append(
+                "openfooty_fixture_identity_mismatch"
+            )
         if readiness.get("status") != "eligible":
             blockers.extend(
                 f"openfooty_readiness:{item}"
