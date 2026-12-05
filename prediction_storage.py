@@ -48,9 +48,7 @@ SET payload = EXCLUDED.payload,
 def _clean_record(record: Mapping[str, Any]) -> dict[str, Any]:
     """Convert pandas/numpy-compatible values to strict JSON-safe values."""
     cleaned = json.loads(json.dumps(dict(record), ensure_ascii=False, default=str, allow_nan=False))
-    record_id = str(cleaned.get(
-        "record_id"
-    ) or "").strip()
+    record_id = str(cleaned.get("record_id") or "").strip()
     if not record_id:
         raise ValueError("Every prediction ledger row must have a stable record_id.")
     cleaned["record_id"] = record_id
