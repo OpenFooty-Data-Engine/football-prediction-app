@@ -507,6 +507,17 @@ def _provider_error_message(details: dict) -> str:
 def _provider_http_error(provider: str, exc: urllib.error.HTTPError, details: dict):
     message = _provider_error_message(details)
     diagnostic = f"; {message}" if message else ""
+    lowered = message.casefold()
+    if provider == "NVIDIA" and exc.code in {402, 403, 429} and any(
+        marker in lowered for marker in (
+            "quota exceeded", "account quota", "insufficient_quota",
+            "out of credits", "billing limit", "credit balance",
+        )
+    ):
+        raise ProviderQuotaExhausted(
+            f"NVIDIA account quota exhausted (HTTP {exc.code}{diagnostic}); "
+            "do not retry until quota is restored"
+        ) from None
     if provider == "Gemini" and exc.code == 429:
         lowered = message.lower()
         if any(term in lowered for term in ("exceeded your current quota", "quota exceeded", "billing details", "resource_exhausted")):
@@ -533,10 +544,13 @@ def _provider_http_error(provider: str, exc: urllib.error.HTTPError, details: di
     ) from None
 
 
-def _get_provider_json(url: str, headers: dict, provider: str) -> dict:
+def _get_provider_json(
+    url: str, headers: dict, provider: str,
+    timeout_seconds: int = MODEL_TIMEOUT_SECONDS,
+) -> dict:
     request = urllib.request.Request(url, headers=headers, method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=MODEL_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
             envelope = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
@@ -551,12 +565,15 @@ def _get_provider_json(url: str, headers: dict, provider: str) -> dict:
     return envelope
 
 
-def _post_provider_json(url: str, headers: dict, payload: dict, provider: str) -> dict:
+def _post_provider_json(
+    url: str, headers: dict, payload: dict, provider: str,
+    timeout_seconds: int = MODEL_TIMEOUT_SECONDS,
+) -> dict:
     request = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"),
         headers={**headers, "Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=MODEL_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
             envelope = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
