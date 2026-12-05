@@ -7,7 +7,7 @@ from pathlib import Path
 _APP_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_APP_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, parse_targets
+from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, EXTENSIONS, parse_targets, safe_relative
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
 FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it"
@@ -48,7 +48,162 @@ def read_file(root: Path, relative: str) -> tuple[str, bool]:
         raise ValueError(f"Target too large: {relative}")
     return content, True
 
-def context_documents(workspace: Path, repo: str, targets: list[str]) -> list[dict]:
+CONTEXT_SEARCH_MAX_SCAN_FILES = 500
+CONTEXT_SEARCH_MAX_FILE_BYTES = 256 * 1024
+CONTEXT_SEARCH_MAX_FILES = 12
+CONTEXT_SEARCH_MAX_SNIPPETS = 18
+CONTEXT_SEARCH_MAX_CHARS = 25000
+CONTEXT_BLOCKED_PARTS = {
+    ".git", ".github", ".venv", "venv", "node_modules", "migrations", "migration",
+    "data", "datasets", "reports", "diagnostics", "artifacts", "secrets", "credentials",
+    "__pycache__", "dist", "build", "generated", "vendor", "third_party", "coverage", "htmlcov", ".cache", "tmp",
+}
+CONTEXT_STOP_WORDS = {
+    "the", "and", "with", "from", "into", "only", "exact", "files", "source", "tests",
+    "test", "report", "audit", "task", "line", "range", "current", "main", "project",
+    "for", "that", "this", "plus", "use", "all", "not", "are", "has", "have", "must",
+    "should", "can", "could", "will", "what", "where", "how", "please", "inspect",
+}
+
+
+def _context_task_terms(task: str) -> set[str]:
+    return {word for word in re.findall(r"[a-zA-Z0-9_]+", task.lower())
+            if len(word) >= 3 and word not in CONTEXT_STOP_WORDS}
+
+
+def _explicit_context_paths(task: str) -> set[str]:
+    pattern = r"(?<![a-zA-Z0-9_./-])(?:[a-zA-Z0-9_.-]+/)*[a-zA-Z0-9_.-]+\.(?:py|md|json|toml|yaml|yml|ini|cfg|txt|sql)"
+    paths = set()
+    for value in re.findall(pattern, task, flags=re.IGNORECASE):
+        candidate = value.strip(chr(96) + "'\".,;:()[]{} ").replace("\\", "/")
+        if safe_relative(candidate):
+            paths.add(candidate.lower())
+    return paths
+
+
+def _context_windows(lines: list[str], terms: set[str], explicit: bool) -> list[tuple[int, int]]:
+    scored = []
+    for index, line in enumerate(lines):
+        lowered = line.lower()
+        score = sum(1 for term in terms if term in lowered)
+        if score:
+            scored.append((score, index))
+    if not scored:
+        return [(0, min(len(lines), 20))] if explicit and lines else []
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    windows = []
+    for _, index in scored[:2]:
+        start, end = max(0, index - 2), min(len(lines), index + 3)
+        if windows and start <= windows[-1][1]:
+            windows[-1] = (windows[-1][0], max(windows[-1][1], end))
+        else:
+            windows.append((start, end))
+    return windows
+
+
+def search_repository_context(
+    workspace: Path, repo: str, task: str, *, excluded_paths: list[str] | None = None,
+    max_scan_files: int = CONTEXT_SEARCH_MAX_SCAN_FILES,
+    max_files: int = CONTEXT_SEARCH_MAX_FILES,
+    max_snippets: int = CONTEXT_SEARCH_MAX_SNIPPETS,
+    max_chars: int = CONTEXT_SEARCH_MAX_CHARS,
+    max_file_bytes: int = CONTEXT_SEARCH_MAX_FILE_BYTES,
+) -> list[dict]:
+    """Return bounded, read-only source excerpts ranked by task relevance."""
+    if repo not in REPO_NAMES or not task.strip() or min(max_scan_files, max_files, max_snippets, max_chars, max_file_bytes) <= 0:
+        return []
+    terms = _context_task_terms(task)
+    explicit_paths = _explicit_context_paths(task)
+    excluded = {value.replace("\\", "/").strip("/").lower() for value in (excluded_paths or [])}
+    repo_order = [REPO_NAMES[repo]] + [name for name in REPO_NAMES.values() if name != REPO_NAMES[repo]]
+    candidates, scanned, stop_scan = [], 0, False
+    for repo_name in repo_order:
+        repo_root = (workspace / repo_name).resolve()
+        if not repo_root.is_dir():
+            continue
+        for current, directories, filenames in os.walk(repo_root, topdown=True, followlinks=False):
+            directories[:] = sorted(
+                name for name in directories
+                if name.lower() not in CONTEXT_BLOCKED_PARTS
+                and not (Path(current) / name).is_symlink()
+            )
+            for filename in sorted(filenames):
+                scanned += 1
+                if scanned > max_scan_files:
+                    stop_scan = True
+                    break
+                candidate = Path(current) / filename
+                if candidate.is_symlink():
+                    continue
+                try:
+                    relative = candidate.relative_to(repo_root).as_posix()
+                except ValueError:
+                    continue
+                lowered_path = relative.lower()
+                parts = lowered_path.split("/")
+                if (lowered_path in excluded or not safe_relative(relative)
+                    or any(part in CONTEXT_BLOCKED_PARTS for part in parts)
+                    or lowered_path.startswith("scripts/cloud_agent/")
+                    or Path(relative).suffix.lower() not in EXTENSIONS):
+                    continue
+                try:
+                    resolved = candidate.resolve(strict=True)
+                    if repo_root not in resolved.parents or resolved.is_symlink() or not resolved.is_file():
+                        continue
+                    if resolved.stat().st_size > max_file_bytes:
+                        continue
+                    with resolved.open("rb") as stream:
+                        raw = stream.read(max_file_bytes + 1)
+                    if len(raw) > max_file_bytes:
+                        continue
+                    content = raw.decode("utf-8", errors="replace")
+                except (OSError, RuntimeError, ValueError):
+                    continue
+                lines = content.splitlines()
+                explicit = lowered_path in explicit_paths
+                windows = _context_windows(lines, terms, explicit)
+                if not windows:
+                    continue
+                term_hits = sum(1 for term in terms if term in content.lower())
+                score = (1000 if explicit else 0) + term_hits * 10 + sum(end - begin for begin, end in windows)
+                snippets = []
+                for begin, end in windows:
+                    numbered = "\n".join(
+                        f"{line_number + 1}: {lines[line_number][:500]}"
+                        for line_number in range(begin, end)
+                    )
+                    if numbered:
+                        snippets.append((begin + 1, end, numbered))
+                if snippets:
+                    candidates.append((score, repo_name, relative, snippets))
+            if stop_scan:
+                break
+        if stop_scan:
+            break
+    candidates.sort(key=lambda item: (-item[0], repo_order.index(item[1]), item[2].lower()))
+    documents, total_chars, returned_files, returned_snippets = [], 0, 0, 0
+    for _, repo_name, relative, snippets in candidates:
+        if returned_files >= max_files or returned_snippets >= max_snippets:
+            break
+        file_added = False
+        for line_start, line_end, numbered in snippets:
+            if returned_snippets >= max_snippets:
+                break
+            if total_chars + len(numbered) > max_chars:
+                continue
+            documents.append({
+                "repo": repo_name, "path": relative, "read_only": True,
+                "line_range": [line_start, line_end], "content": numbered,
+            })
+            total_chars += len(numbered)
+            returned_snippets += 1
+            file_added = True
+        if file_added:
+            returned_files += 1
+    return documents
+
+
+def context_documents(workspace: Path, repo: str, targets: list[str], task: str = "") -> list[dict]:
     if repo == "app":
         instructions = [
             ("football-prediction-app", "docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md"),
@@ -72,12 +227,15 @@ def context_documents(workspace: Path, repo: str, targets: list[str]) -> list[di
             continue
         value = p.read_text(encoding="utf-8", errors="replace")[:6000]
         total += len(value)
-        docs.append({"repo": repo_dir, "path": relative, "content": value})
+        docs.append({"repo": repo_dir, "path": relative, "content": value, "read_only": True})
+    for item in search_repository_context(workspace, repo, task, excluded_paths=targets):
+        total += len(item["content"])
+        docs.append(item)
     for relative in targets:
         value, exists = read_file(workspace / REPO_NAMES[repo], relative)
         total += len(value)
         docs.append({"repo": REPO_NAMES[repo], "path": relative,
-                     "status": "existing" if exists else "new file", "content": value})
+                     "status": "existing" if exists else "new file", "content": value, "writable_target": True})
     if total > MAX_TOTAL_CHARS:
         raise ValueError("Selected context exceeds the total context safety limit")
     return docs
@@ -594,7 +752,7 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
         'complete all requested files, return an empty changes array and explain why; never return a partial patch. '
         'Each change must contain exact repo, path and complete UTF-8 content. Preserve separate repository responsibilities, '
         'no artificial daily fixture cap, provenance, fail-closed identity/readiness gates, no fabricated/imputed data, TVD, prediction weights '
-        'and latest-five 60% / previous-five 40% form. Do not claim tests passed.')
+        'and latest-five 60% / previous-five 40% form. For source-inspection or audit tasks, cite exact repository/path and line ranges from read-only source-context records; never invent line numbers or use TBD placeholders. If relevant source evidence is missing, say so rather than guessing. Do not claim tests passed.')
     if mode == 'test_only':
         scope = ('Only supplied Python test files may change. Tests must be deterministic/offline, never weaken '
             'assertions, and must not make network requests or dispatch collection, predictions or training.')
@@ -726,7 +884,7 @@ def main() -> int:
         return 2
     try:
         targets = parse_targets(raw_targets, mode)
-        docs = context_documents(workspace, repo, targets)
+        docs = context_documents(workspace, repo, targets, task)
         result = call_model(account, token, task, repo, mode, targets, docs, secondary_account, secondary_token, nvidia_api_key, gemini_api_key, enable_cloudflare)
         changes = result["changes"]
         if not changes:

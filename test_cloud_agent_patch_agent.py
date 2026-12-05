@@ -2,6 +2,8 @@ import json
 from io import BytesIO
 import urllib.error
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.cloud_agent import patch_agent
@@ -391,4 +393,115 @@ class PatchAgentFallbackTests(unittest.TestCase):
                     "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         gemini.assert_called_once()
 
-if __name__=='__main__': unittest.main()
+class RepositoryContextSearchTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.temp.name)
+        (self.workspace / "football-prediction-app").mkdir()
+        (self.workspace / "OpenFooty-Data-Engine").mkdir()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write(self, repo, relative, content):
+        path = self.workspace / repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_explicit_path_returns_actual_later_matching_line_range(self):
+        lines = [f"# filler {index}" for index in range(80)]
+        lines[59] = "TEN_MATCH_HISTORY_WINDOW = 10"
+        self.write("football-prediction-app", "app.py", "\n".join(lines))
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "Inspect app.py for ten match history window",
+            max_scan_files=20, max_files=5, max_snippets=5, max_chars=5000)
+        doc = next(item for item in docs if item["path"] == "app.py")
+        self.assertTrue(doc["read_only"])
+        self.assertLessEqual(doc["line_range"][0], 60)
+        self.assertGreaterEqual(doc["line_range"][1], 60)
+        self.assertIn("60: TEN_MATCH_HISTORY_WINDOW = 10", doc["content"])
+
+    def test_searches_both_repositories_and_ranks_relevant_code(self):
+        self.write("football-prediction-app", "app.py", "ordinary display code\n")
+        self.write("OpenFooty-Data-Engine", "src/openfooty/history.py",
+                   "def calculate():\n    opponent_strength = 4\n")
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "opponent strength evidence",
+            max_scan_files=20, max_files=5, max_snippets=5, max_chars=5000)
+        self.assertEqual(docs[0]["repo"], "OpenFooty-Data-Engine")
+        self.assertIn("opponent_strength", docs[0]["content"])
+
+    def test_scan_file_snippet_and_character_limits_are_enforced(self):
+        for index in range(20):
+            self.write("football-prediction-app", f"src/item_{index:02}.py",
+                       "\n".join("fixture history evidence" for _ in range(30)))
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "fixture history evidence",
+            max_scan_files=4, max_files=10, max_snippets=2, max_chars=300)
+        self.assertGreater(len(docs), 0)
+        self.assertLessEqual(len({item["path"] for item in docs}), 4)
+        self.assertLessEqual(len(docs), 2)
+        self.assertLessEqual(sum(len(item["content"]) for item in docs), 300)
+        one_file = patch_agent.search_repository_context(
+            self.workspace, "app", "fixture history evidence",
+            max_scan_files=20, max_files=1, max_snippets=10, max_chars=5000)
+        self.assertLessEqual(len({item["path"] for item in one_file}), 1)
+
+    def test_sensitive_generated_and_agent_control_paths_are_excluded(self):
+        blocked = [
+            "secrets/private.py", "credentials/key.py", "data/notes.py",
+            "datasets/sample.py", "reports/audit.py", "diagnostics/state.py",
+            "artifacts/output.py", ".github/workflows/ci.py",
+            "scripts/cloud_agent/access_policy.py", "generated/cache.py",
+        ]
+        for relative in blocked:
+            self.write("football-prediction-app", relative, "sensitive_marker = True\n")
+        self.write("football-prediction-app", "src/valid.py", "sensitive_marker = True\n")
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "sensitive marker",
+            max_scan_files=100, max_files=20, max_snippets=20, max_chars=5000)
+        self.assertEqual([item["path"] for item in docs], ["src/valid.py"])
+
+    def test_symlink_escape_and_traversal_path_are_rejected(self):
+        outside = Path(self.temp.name).parent / (Path(self.temp.name).name + "_outside.py")
+        outside.write_text("escape_marker = True\n", encoding="utf-8")
+        link = self.workspace / "football-prediction-app" / "src" / "escape.py"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are not supported in this environment")
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "escape.py escape marker ../../outside.py",
+            max_scan_files=20, max_files=10, max_snippets=10, max_chars=5000)
+        self.assertFalse(any("escape.py" in item["path"] for item in docs))
+        self.assertFalse(any("outside.py" in item["path"] for item in docs))
+
+    def test_backtick_wrapped_explicit_paths_are_recognized(self):
+        self.write("football-prediction-app", "src/feature_gate.py",
+                   "def evaluate():\n    return readiness_gate\n")
+        task = "Inspect " + chr(96) + "src/feature_gate.py" + chr(96)
+        docs = patch_agent.search_repository_context(self.workspace, "app", task)
+        self.assertTrue(any(item["path"] == "src/feature_gate.py" for item in docs))
+
+    def test_oversized_files_are_not_read_or_returned(self):
+        self.write("football-prediction-app", "src/large.py", "needle " * 1000)
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "needle", max_file_bytes=100)
+        self.assertFalse(any(item["path"] == "src/large.py" for item in docs))
+
+    def test_context_documents_keeps_read_only_evidence_separate_from_write_targets(self):
+        self.write("football-prediction-app", "target.py", "target_value = 1\n")
+        self.write("football-prediction-app", "src/evidence.py", "feature_flag = True\n")
+        docs = patch_agent.context_documents(
+            self.workspace, "app", ["target.py"], "Inspect src/evidence.py feature flag")
+        evidence = next(item for item in docs if item.get("path") == "src/evidence.py")
+        target = next(item for item in docs if item.get("path") == "target.py")
+        self.assertTrue(evidence["read_only"])
+        self.assertTrue(target["writable_target"])
+        self.assertNotIn("src/evidence.py", [item["path"] for item in docs if item.get("writable_target")])
+
+
+if __name__ == "__main__":
+    unittest.main()
