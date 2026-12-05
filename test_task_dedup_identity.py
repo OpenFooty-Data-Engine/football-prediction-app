@@ -13,7 +13,7 @@ from scripts.task_dedup.task_identity import (
 )
 
 
-class TaskIdentityTests(unittest.TestCase):
+class TestTaskIdentity(unittest.TestCase):
     def test_deterministic_for_identical_inputs(self) -> None:
         args = ("org/repo", ["src/z.py", "src/a.py"], "  implement it\r\n carefully  ", "main")
         self.assertEqual(task_key(*args), task_key(*args))
@@ -154,6 +154,62 @@ class TaskIdentityTests(unittest.TestCase):
     def test_path_case_is_not_collapsed_for_duplicates(self) -> None:
         self.assertEqual(validate_target_paths(["Src/a.py", "src/a.py"]),
                          ["Src/a.py", "src/a.py"])
+
+
+    # Preserve the prior suite's named regression signals while adapting them
+    # to the version-1 validated task-key API.
+    def test_normalize_task_text(self) -> None:
+        self.assertEqual(normalize_task_text("  hello\\r\\nworld  "), "hello\\nworld")
+        self.assertEqual(normalize_task_text("\\r\\n  foo  \\r"), "foo")
+        with self.assertRaises(TypeError):
+            normalize_task_text(None)  # type: ignore[arg-type]
+
+    def test_validate_paths(self) -> None:
+        valid = ["scripts/foo.py", "bar/baz.py"]
+        self.assertEqual(validate_target_paths(valid), valid)
+        for invalid in ("", "/absolute/path.py", "path\\\\with\\\\backslash.py",
+                        "./dot/segment.py", "a/../b.py", "a//b.py", "trailing/"):
+            with self.assertRaises(ValueError):
+                validate_target_paths([invalid])
+        with self.assertRaises(ValueError):
+            validate_target_paths(["dup.py", "dup.py"])
+        with self.assertRaises(TypeError):
+            validate_target_paths(None)  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            validate_target_paths([None])  # type: ignore[list-item]
+
+    def test_build_task_identity_determinism(self) -> None:
+        paths_a = ["b.py", "a.py"]
+        paths_b = ["a.py", "b.py"]
+        identity_a = build_task_identity("repo1", paths_a, "  task text\\r\\n ", "main")
+        identity_b = build_task_identity("repo1", paths_b, "task text", "main")
+        self.assertEqual(identity_a, identity_b)
+        self.assertEqual(identity_a["target_paths"], ["a.py", "b.py"])
+        self.assertEqual(task_key("repo1", paths_a, "task text", "main"),
+                         task_key("repo1", paths_b, "task text", "main"))
+
+    def test_canonical_json_format(self) -> None:
+        identity = build_task_identity("repo", ["z.py", "a.py"], "task", "main")
+        expected = (
+            b'{"base_branch":"main","repository":"repo","schema_version":1,'
+            b'"target_paths":["a.py","z.py"],"task_text":"task"}'
+        )
+        self.assertEqual(canonical_json_bytes(identity), expected)
+
+    def test_transient_exclusion(self) -> None:
+        identity = build_task_identity("repo", ["a.py"], "task", "main")
+        serialized = canonical_json_bytes(identity)
+        self.assertNotIn(b"run_id", serialized)
+        self.assertNotIn(b"retry_count", serialized)
+        self.assertNotIn(b"timestamp", serialized)
+
+    def test_invalid_inputs(self) -> None:
+        with self.assertRaises(ValueError):
+            build_task_identity("", ["a.py"], "task", "main")
+        with self.assertRaises(ValueError):
+            build_task_identity("repo", ["a.py"], "task", " ")
+        with self.assertRaises(ValueError):
+            build_task_identity("repo", ["a.py"], "   ", "main")
 
 
 if __name__ == "__main__":
