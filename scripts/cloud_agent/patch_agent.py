@@ -203,6 +203,26 @@ def search_repository_context(
     return documents
 
 
+def retry_context_document() -> dict | None:
+    """Load only the workflow-created failure summary from RUNNER_TEMP."""
+    raw_path = os.environ.get("AGENT_RETRY_CONTEXT_PATH", "").strip()
+    if not raw_path:
+        return None
+    runner_temp = Path(os.environ.get("RUNNER_TEMP", "/tmp")).resolve()
+    path = Path(raw_path).resolve()
+    if runner_temp not in path.parents or not path.is_file():
+        return None
+    content = path.read_text(encoding="utf-8", errors="replace")[:16000]
+    if not content.strip():
+        return None
+    return {
+        "repo": "workflow",
+        "path": "previous_attempt_failure_context.txt",
+        "read_only": True,
+        "content": content,
+    }
+
+
 def context_documents(workspace: Path, repo: str, targets: list[str], task: str = "") -> list[dict]:
     if repo == "app":
         instructions = [
@@ -231,6 +251,10 @@ def context_documents(workspace: Path, repo: str, targets: list[str], task: str 
     for item in search_repository_context(workspace, repo, task, excluded_paths=targets):
         total += len(item["content"])
         docs.append(item)
+    retry_context = retry_context_document()
+    if retry_context:
+        total += len(retry_context["content"])
+        docs.append(retry_context)
     for relative in targets:
         value, exists = read_file(workspace / REPO_NAMES[repo], relative)
         total += len(value)
@@ -752,7 +776,7 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
         'complete all requested files, return an empty changes array and explain why; never return a partial patch. '
         'Each change must contain exact repo, path and complete UTF-8 content. Preserve separate repository responsibilities, '
         'no artificial daily fixture cap, provenance, fail-closed identity/readiness gates, no fabricated/imputed data, TVD, prediction weights '
-        'and latest-five 60% / previous-five 40% form. For source-inspection or audit tasks, cite exact repository/path and line ranges from read-only source-context records; never invent line numbers or use TBD placeholders. If relevant source evidence is missing, say so rather than guessing. Do not claim tests passed.')
+        'and latest-five 60% / previous-five 40% form. For source-inspection or audit tasks, cite exact repository/path and line ranges from read-only source-context records; never invent line numbers or use TBD placeholders. If relevant source evidence is missing, say so rather than guessing. When previous-attempt failure context is supplied, fix the reported root cause; never delete or weaken existing tests/assertions or change unrelated provider/model configuration. If the failure is external or quota-related, return no patch and explain. Do not claim tests passed.')
     if mode == 'test_only':
         scope = ('Only supplied Python test files may change. Tests must be deterministic/offline, never weaken '
             'assertions, and must not make network requests or dispatch collection, predictions or training.')
