@@ -108,14 +108,14 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
         existing["html_url"] = "https://github.com/OpenFooty-Data-Engine/football-prediction-app/pull/77"
         existing["base"]["repo"]["full_name"] = REPO
 
-        branch_content = {"value": b"old content\\n"}
+        branch_content = {"value": b"old content\n"}
         calls = []
 
         def fake_request(token, method, url, body=None):
             calls.append((method, url, body))
             if method == "GET" and "/contents/test_example.py?" in url:
                 if "ref=main" in url:
-                    value = b"old content\\n"
+                    value = b"old content\n"
                 else:
                     value = branch_content["value"]
                 return {
@@ -150,7 +150,7 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
                     "changes": [{
                         "repo": "football-prediction-app",
                         "path": "test_example.py",
-                        "content": "new content\\n",
+                        "content": "new content\n",
                     }],
                 }), encoding="utf-8")
                 for run_id in ("1001", "2002"):
@@ -169,11 +169,11 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
                     ), patch.object(publish_pr, "fetch_all_open_prs", return_value=[existing]):
                         with redirect_stdout(StringIO()):
                             publish_pr.main()
-                    self.assertEqual(output.read_text(encoding="utf-8"), "pr_number=77\\n")
+                    self.assertEqual(output.read_text(encoding="utf-8"), "pr_number=77\n")
             finally:
                 os.chdir(previous)
 
-        self.assertEqual(branch_content["value"], b"new content\\n")
+        self.assertEqual(branch_content["value"], b"new content\n")
         self.assertFalse(any(method == "POST" and ("/git/refs" in url or "/pulls" in url)
                              for method, url, _ in calls))
         self.assertTrue(any(method == "GET" and url.endswith("/pulls/77")
