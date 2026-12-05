@@ -150,8 +150,8 @@ class TestTaskDedupRegistry(unittest.TestCase):
             "<!-- task-key-v1: task-1  -->",
             "<!-- task-key-v1: task-1 --> ",
             "<!-- TASK-KEY-V1: task-1 -->",
-            "<!-- task-key-v1:\\ttask-1 -->",
-            "<!-- task-key-v1: task-1\\t-->",
+            "<!-- task-key-v1:\ttask-1 -->",
+            "<!-- task-key-v1: task-1\t-->",
         ]
         for body in malformed:
             with self.subTest(body=body):
