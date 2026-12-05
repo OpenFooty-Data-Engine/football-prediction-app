@@ -23,6 +23,30 @@ def valid_run(**overrides):
     return value
 
 
+def valid_lineup_run(**overrides):
+    value = {
+        "id": 123,
+        "name": "Agent Role - Lineup QA Helper",
+        "repository": {"full_name": "OpenFooty-Data-Engine/football-prediction-app"},
+        "actor": {"login": "jacksonader003-ship-it"},
+        "path": ".github/workflows/agent-lineup-qa.yml",
+        "head_branch": "main",
+        "event": "workflow_run",
+        "run_attempt": 2,
+    }
+    value.update(overrides)
+    return value
+
+
+def lineup_failed_job():
+    return {
+        "id": 43,
+        "name": "Read-only lineup QA",
+        "conclusion": "failure",
+        "steps": [{"name": "Review exact tested PR SHA", "conclusion": "failure"}],
+    }
+
+
 def failed_job(step_name="Run fixed offline test profile"):
     return {
         "id": 42,
@@ -42,6 +66,17 @@ class FetchAgentRetryContextTests(unittest.TestCase):
         self.assertIn("Previous attempt: 1", result)
         self.assertIn("Run fixed offline test profile", result)
         self.assertIn("AssertionError: expected 3, got 2", result)
+
+
+    def test_builds_context_for_read_only_lineup_qa_retry(self):
+        result = build_retry_context(
+            valid_lineup_run(), [lineup_failed_job()],
+            {43: "ModuleNotFoundError: No module named scripts.agent_roles"},
+            "OpenFooty-Data-Engine/football-prediction-app", 123, 2,
+        )
+        self.assertIn("Previous attempt: 1", result)
+        self.assertIn("Review exact tested PR SHA", result)
+        self.assertIn("ModuleNotFoundError", result)
 
     def test_rejects_wrong_actor_repository_workflow_or_branch(self):
         invalid_runs = [
