@@ -56,7 +56,7 @@ CONTEXT_SEARCH_MAX_CHARS = 25000
 CONTEXT_BLOCKED_PARTS = {
     ".git", ".github", ".venv", "venv", "node_modules", "migrations", "migration",
     "data", "datasets", "reports", "diagnostics", "artifacts", "secrets", "credentials",
-    "__pycache__", "dist", "build", "generated", "vendor", "third_party", "coverage", "htmlcov", ".cache", "tmp", "generated", "vendor", "third_party", "coverage", "htmlcov", ".cache", "tmp",
+    "__pycache__", "dist", "build", "generated", "vendor", "third_party", "coverage", "htmlcov", ".cache", "tmp",
 }
 CONTEXT_STOP_WORDS = {
     "the", "and", "with", "from", "into", "only", "exact", "files", "source", "tests",
