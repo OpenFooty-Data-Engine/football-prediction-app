@@ -46,6 +46,8 @@ def infer(payload):
             if index==0 and len(accounts)>1:
                 print("Primary daily quota exhausted; switching to secondary account.",file=sys.stderr)
                 continue
+            print("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", file=sys.stderr)
+            print("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", file=sys.stderr)
             raise
     print("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", file=sys.stderr)
     print("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", file=sys.stderr)
