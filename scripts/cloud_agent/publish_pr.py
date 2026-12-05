@@ -1,7 +1,11 @@
 """Publish exact validated agent changes as a pull request, safely and idempotently."""
 import base64,json,os,re,sys,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
+APP_ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(APP_ROOT))
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from scripts.task_dedup.publisher_registry import (DeduplicationStatus, PublisherRegistryError, resolve_task_pr, set_task_key_marker)
+from scripts.task_dedup.task_identity import build_task_identity
 from access_policy import MAX_FILE_CHARS,MAX_TARGETS,MAX_TOTAL_CHARS,REPO_NAMES,parse_targets,requires_owner_signoff
 API="https://api.github.com"
 
@@ -36,6 +40,29 @@ def read_content(token,repo,path,ref):
         return base64.b64decode(item["content"],validate=False),item.get("sha")
     except (ValueError,TypeError):
         raise RuntimeError(f"Could not decode current contents for {path}") from None
+
+MAX_OPEN_PR_SCAN_PAGES=20
+
+def fetch_all_open_prs(token,repo,base):
+    """Return a complete bounded scan of open PRs targeting base."""
+    collected=[]
+    for page in range(1,MAX_OPEN_PR_SCAN_PAGES+1):
+        url=(f"{API}/repos/{repo}/pulls?state=open&base="
+             f"{urllib.parse.quote(base,safe='')}&per_page=100&page={page}")
+        result=request(token,"GET",url)
+        if not isinstance(result,list):
+            raise RuntimeError("GitHub returned an invalid open-PR page; refusing task lookup")
+        collected.extend(result)
+        if len(result)<100:
+            return collected
+    raise RuntimeError(f"Open-PR scan exceeded {MAX_OPEN_PR_SCAN_PAGES} pages; refusing incomplete lookup")
+
+def update_pr_body(token,repo,number,old_body,new_body):
+    if old_body==new_body:
+        return
+    result=request(token,"PATCH",f"{API}/repos/{repo}/pulls/{number}",{"body":new_body})
+    if not isinstance(result,dict) or result.get("number")!=number or result.get("body")!=new_body:
+        raise RuntimeError("GitHub did not confirm preservation of the existing PR body")
 
 def write_output(number):
     output=os.environ.get("GITHUB_OUTPUT","")
@@ -73,6 +100,13 @@ def main():
     if not run_id.isdigit():
         raise SystemExit("Invalid workflow run ID")
 
+    task=os.environ.get("AGENT_TASK","")
+    if not task.strip():
+        raise SystemExit("Original owner task is missing; refusing task-level PR deduplication")
+    identity=build_task_identity(full,"main",task,targets)
+    from scripts.task_dedup.task_identity import compute_task_sha256
+    task_key=compute_task_sha256(identity)
+
     # Compare proposed bytes with main before creating any Git ref. Identical
     # proposals are a safe no-op, not an empty-PR/API-422 failure.
     changed=[]
@@ -90,20 +124,51 @@ def main():
     base_sha=base.get("object",{}).get("sha","") if base else ""
     if not re.fullmatch(r"[0-9a-f]{40}",base_sha):
         raise SystemExit("Could not resolve main")
-    branch=f"agent/cloud-{run_id}"
+    # Resolve task-level reuse from a complete repository/base-scoped scan
+    # BEFORE creating or updating any Git ref. Any ambiguous evidence aborts.
+    open_prs=fetch_all_open_prs(token,full,"main")
+    try:
+        decision=resolve_task_pr(identity,open_prs,scan_complete=True,
+                                 expected_repo=full,expected_base="main")
+    except PublisherRegistryError as exc:
+        raise RuntimeError(f"Task-level PR lookup failed closed: {exc}") from None
 
-    # Make retries idempotent. Reuse only this run's branch, and only if its
-    # current diff against main is confined to the exact approved target set.
+    matching_pr=decision.matched_pr if decision.status==DeduplicationStatus.MATCH else None
+    if matching_pr:
+        head=matching_pr.get("head")
+        if not isinstance(head,dict) or not isinstance(head.get("ref"),str) or not head["ref"]:
+            raise RuntimeError("Matching PR has no valid head branch; refusing reuse")
+        head_repo=head.get("repo")
+        if not isinstance(head_repo,dict) or not isinstance(head_repo.get("full_name"),str) or head_repo["full_name"].casefold()!=full.casefold():
+            raise RuntimeError("Matching PR head belongs to another repository; refusing reuse")
+        branch=head["ref"]
+        pr_number=matching_pr["number"]
+        original_pr_body=matching_pr.get("body") or ""
+    else:
+        branch=f"agent/cloud-{run_id}"
+        same_run=[p for p in open_prs if isinstance(p,dict) and isinstance(p.get("head"),dict)
+                  and p["head"].get("ref")==branch]
+        if same_run:
+            raise RuntimeError("An open PR already uses this run branch but has no matching task marker")
+        pr_number=None
+        original_pr_body=""
+
+    # Only reuse a matching PR branch or this run's new branch. Validate its
+    # complete diff against current main before writing any proposed content.
     existing_ref=request(token,"GET",f"{API}/repos/{full}/git/ref/heads/{branch}")
     if existing_ref is None:
+        if matching_pr:
+            raise RuntimeError("Matching open PR branch is missing; refusing to recreate it")
         request(token,"POST",f"{API}/repos/{full}/git/refs",{"ref":f"refs/heads/{branch}","sha":base_sha})
     else:
         comparison=request(token,"GET",f"{API}/repos/{full}/compare/{base_sha}...{branch}")
         if not comparison or comparison.get("status") not in {"ahead","identical"}:
-            raise RuntimeError("Existing run branch is not safely based on current main; refusing to overwrite it")
+            raise RuntimeError("Existing task branch is not safely based on current main; refusing to overwrite it")
         existing_files=comparison.get("files",[])
-        if len(existing_files)>MAX_TARGETS or any(f.get("filename") not in targets for f in existing_files):
-            raise RuntimeError("Existing run branch contains changes outside the approved target set")
+        if not isinstance(existing_files,list) or len(existing_files)>MAX_TARGETS or any(
+            not isinstance(item,dict) or item.get("filename") not in targets for item in existing_files
+        ):
+            raise RuntimeError("Existing task branch contains changes outside the approved target set")
 
     for item in changed:
         path=item["path"]
@@ -133,15 +198,12 @@ def main():
       +"\n\n### Validation\nThe fixed offline test profile passed before publication.\n"
       +f"\nWorkflow run: {run_id}\n")
 
-    # Reuse an existing open PR for this exact run branch rather than receiving
-    # HTTP 422 on duplicate publication.
-    head_filter=urllib.parse.quote("OpenFooty-Data-Engine:"+branch,safe=":")
-    prs=request(token,"GET",f"{API}/repos/{full}/pulls?state=all&head={head_filter}&base=main&per_page=20") or []
-    matching=[p for p in prs if p.get("head",{}).get("ref")==branch and p.get("base",{}).get("ref")=="main"]
-    if matching:
-        pr=matching[0]
-        if pr.get("state")!="open":
-            raise RuntimeError("A closed PR already exists for this run; refusing to create a duplicate")
+    body=set_task_key_marker(body,task_key)
+    if matching_pr:
+        preserved_body=set_task_key_marker(original_pr_body,task_key)
+        update_pr_body(token,full,pr_number,original_pr_body,preserved_body)
+        pr=matching_pr
+        pr["body"]=preserved_body
     else:
         pr=request(token,"POST",f"{API}/repos/{full}/pulls",{"title":title,"head":branch,"base":"main","body":body,"draft":False,"maintainer_can_modify":False})
     if not pr or not pr.get("html_url") or not pr.get("number"):
