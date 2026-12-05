@@ -44,7 +44,7 @@ class ProviderRoutingTests(TestCase):
         nvidia.assert_called_once()
         gemini.assert_called_once()
 
-    def test_invalid_gemini_json_is_not_retried_identically(self):
+    def test_invalid_gemini_json_gets_one_nonidentical_corrective_retry(self):
         with (
             patch.object(patch_agent, "_request_nvidia", side_effect=patch_agent.ProviderConfigurationError("NVIDIA 404")),
             patch.object(patch_agent, "_request_gemini", return_value={"response": "not json"}) as gemini,
@@ -55,7 +55,8 @@ class ProviderRoutingTests(TestCase):
                     "", "", "task", "engine", "project", ["src/example.py"], [],
                     nvidia_api_key="nvidia-key", gemini_api_key="gemini-key",
                 )
-        gemini.assert_called_once()
+        self.assertEqual(gemini.call_count, 2)
+        self.assertNotEqual(gemini.call_args_list[0].args[1], gemini.call_args_list[1].args[1])
 
     def test_nvidia_prefers_active_documented_chat_model_over_retired_catalogue_entry(self):
         catalogue = {"data": [
