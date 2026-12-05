@@ -2,7 +2,7 @@
 from __future__ import annotations
 import re
 MAX_TARGETS=15
-MAX_FILE_CHARS=50000
+MAX_FILE_CHARS=80000
 MAX_TOTAL_CHARS=200000
 REPO_NAMES={"app":"football-prediction-app","engine":"OpenFooty-Data-Engine"}
 EXTENSIONS={".py",".md",".json",".toml",".yaml",".yml",".ini",".cfg",".txt",".sql"}
