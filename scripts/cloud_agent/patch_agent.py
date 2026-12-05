@@ -145,7 +145,14 @@ def search_repository_context(
                 or Path(relative).suffix.lower() not in EXTENSIONS):
                 continue
             candidate = repo_root / relative
-            if candidate.is_symlink():
+            cursor = repo_root
+            has_symlink_component = False
+            for part in Path(relative).parts:
+                cursor = cursor / part
+                if cursor.is_symlink():
+                    has_symlink_component = True
+                    break
+            if has_symlink_component or candidate.is_symlink():
                 continue
             try:
                 resolved = candidate.resolve(strict=True)
