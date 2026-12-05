@@ -129,24 +129,26 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_invalid_primary_output_moves_to_fallback_without_identical_retries(self):
         valid=valid_patch_envelope("fallback")
         invalid={'success':True,'result':{'response':'not json'}}
-        with patch.object(patch_agent,'_request_model',side_effect=[invalid,valid]) as request:
+        with patch.object(patch_agent,'_request_model',side_effect=[invalid,invalid,valid]) as request:
             result=patch_agent.call_model('account','token','task','app','project',['app.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'fallback')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
-            [patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
+            [patch_agent.MODEL, patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
         )
+        self.assertNotEqual(request.call_args_list[0].args[3], request.call_args_list[1].args[3])
 
     def test_incomplete_primary_target_set_moves_to_fallback_model(self):
         incomplete = valid_patch_envelope("partial", targets=("app.py",))
         complete = valid_patch_envelope("complete", targets=("app.py", "engine.py"))
-        with patch.object(patch_agent,'_request_model',side_effect=[incomplete,complete]) as request:
+        with patch.object(patch_agent,'_request_model',side_effect=[incomplete,incomplete,complete]) as request:
             result=patch_agent.call_model('account','token','task','app','project',['app.py', 'engine.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'complete')
         self.assertEqual(
             [call.args[2] for call in request.call_args_list],
-            [patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
+            [patch_agent.MODEL, patch_agent.MODEL, patch_agent.FALLBACK_MODEL],
         )
+        self.assertNotEqual(request.call_args_list[0].args[3], request.call_args_list[1].args[3])
 
     def test_model_prompt_contains_exact_patch_schema_and_complete_target_rule(self):
         envelope = valid_patch_envelope()
