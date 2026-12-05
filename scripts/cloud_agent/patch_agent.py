@@ -692,7 +692,7 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
         test_count = 0
         verified_excerpts = []
 
-        if blocks:
+        if len(blocks) >= 2:
             citations = [
                 {
                     "path": block.group("path").strip(),
