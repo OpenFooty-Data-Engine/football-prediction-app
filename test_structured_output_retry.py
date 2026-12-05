@@ -7,7 +7,6 @@ from scripts.cloud_agent.structured_output_retry import recover_structured_outpu
 class InvalidResponse(ValueError):
     pass
 
-
 def valid_accept(envelope):
     if envelope.get("valid") is not True:
         raise InvalidResponse("invalid JSON/schema response")
@@ -34,6 +33,19 @@ class StructuredOutputRetryTests(unittest.TestCase):
             calls.append(request)
             return {"valid": False}
         with self.assertRaisesRegex(InvalidResponse, "invalid JSON"):
+            recover_structured_output(invoke, {"messages": [{"role": "user", "content": "JSON"}]},
+                                      valid_accept, InvalidResponse, "test")
+        self.assertEqual(len(calls), 2)
+
+    def test_second_invalid_response_causes_final_failure(self):
+        calls = []
+        def invoke(request):
+            calls.append(copy.deepcopy(request))
+            # First call fails validation, second call also fails validation
+            return {"valid": len(calls) == 3 and len(calls) > 1}
+        
+        # Expect failure after the second attempt (total 2 calls: initial + 1 retry)
+        with self.assertRaisesRegex(InvalidResponse, "invalid JSON/schema response"):
             recover_structured_output(invoke, {"messages": [{"role": "user", "content": "JSON"}]},
                                       valid_accept, InvalidResponse, "test")
         self.assertEqual(len(calls), 2)
