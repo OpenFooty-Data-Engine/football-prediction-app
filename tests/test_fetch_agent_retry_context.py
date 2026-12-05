@@ -11,6 +11,7 @@ from scripts.fetch_agent_retry_context import (
 def valid_run(**overrides):
     value = {
         "id": 123,
+        "name": "Cloud AI Agent - bounded PR proposal",
         "repository": {"full_name": "OpenFooty-Data-Engine/football-prediction-app"},
         "actor": {"login": "jacksonader003-ship-it"},
         "path": ".github/workflows/cloud-ai-agent-pr-only.yml",
@@ -46,6 +47,7 @@ class FetchAgentRetryContextTests(unittest.TestCase):
             valid_run(actor={"login": "someone-else"}),
             valid_run(repository={"full_name": "someone/else"}),
             valid_run(path=".github/workflows/other.yml"),
+            valid_run(name="Other workflow"),
             valid_run(head_branch="feature"),
             valid_run(run_attempt=1),
         ]
