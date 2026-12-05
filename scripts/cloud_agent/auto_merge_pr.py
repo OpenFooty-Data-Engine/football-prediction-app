@@ -54,13 +54,9 @@ def wait_for_runs(
 
         remaining = deadline - monotonic()
         if remaining <= 0:
-            if not saw_runs:
-                raise RuntimeError(
-                    "No pull-request workflow runs appeared within the wait window; PR left open"
-                )
-            raise RuntimeError(
-                "PR workflows did not pass within the wait window; PR left open"
-            )
+            # No checks yet, or checks still queued/in progress, is a pending
+            # GitHub state rather than an agent patch failure. Never merge it.
+            return runs
 
         print(
             f"Waiting for PR workflows ({len(runs)} discovered; "
@@ -108,7 +104,10 @@ def main():
     if not re.fullmatch(r"[0-9a-f]{40}",sha): raise RuntimeError("Invalid PR head SHA")
     files=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
     validate_changed_files(files, targets, mode)
-    wait_for_runs(token, repo, sha, int(number))
+    runs = wait_for_runs(token, repo, sha, int(number))
+    if not runs or not runs_pass(runs):
+        print("PENDING: PR checks are absent or still running after the wait window; PR remains open and no merge was requested.")
+        return 0
     latest=request(token,"GET",url)
     files2=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
     if latest.get("head",{}).get("sha")!=sha or latest.get("state")!="open": raise RuntimeError("PR changed during validation")
