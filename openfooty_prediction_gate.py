@@ -182,7 +182,9 @@ def assess_openfooty_prediction_action(
         if readiness.get("status") != "eligible":
             blockers.extend(
                 f"openfooty_readiness:{item}"
-                for item in readiness.get("blockers", [])
+                for item in readiness.get(
+                    "blockers", []
+                )
             )
 
     # The v1 response and its adapter do not supply the approved ratings needed
