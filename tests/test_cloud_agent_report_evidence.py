@@ -164,7 +164,7 @@ class ReportEvidenceValidationTests(unittest.TestCase):
             "## Focused test\n"
             "- Source-intent test is verified in tests/test_logic.py lines 20-21.\n"
         )
-        with self.assertRaisesRegex(InvalidModelResponse, "exceeds retrieved lines"):
+        with self.assertRaisesRegex(InvalidModelResponse, "does not overlap retrieved lines"):
             validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
 
     def test_accepts_broad_inline_range_when_retrieved_excerpt_supports_claim(self):
