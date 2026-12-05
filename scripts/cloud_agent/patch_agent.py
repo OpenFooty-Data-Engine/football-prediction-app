@@ -48,6 +48,88 @@ def read_file(root: Path, relative: str) -> tuple[str, bool]:
         raise ValueError(f"Target too large: {relative}")
     return content, True
 
+BLOCKED_SEARCH_PREFIXES = (
+    ".git", ".github", "scripts/cloud_agent/", "migrations/", "generated/",
+    "reports/", "diagnostics/", "node_modules/", "__pycache__"
+)
+BLOCKED_SEARCH_EXTENSIONS = (".pyc", ".pyo", ".lock", ".db", ".sqlite", ".csv", ".json", ".log")
+
+def _is_safe_search_path(relative_path: str) -> bool:
+    normalized = relative_path.replace("\\", "/").lstrip("/")
+    if any(normalized.startswith(prefix) or f"/{prefix}" in normalized for prefix in BLOCKED_SEARCH_PREFIXES):
+        if not (normalized.startswith("scripts/cloud_agent/") and normalized == "scripts/cloud_agent/patch_agent.py"):
+            return False
+    if any(normalized.endswith(ext) for ext in BLOCKED_SEARCH_EXTENSIONS):
+        if not normalized.endswith(".py"):
+            return False
+    return True
+
+def search_repository_context(workspace: Path, repo_name: str, task: str, max_files: int = 12, max_snippets: int = 20, max_chars: int = 25000) -> list[dict]:
+    repo_root = (workspace / repo_name).resolve()
+    if not repo_root.is_dir():
+        return []
+    
+    explicit_paths = set(re.findall(r"[a-zA-Z0-9_./-]+(?:\.[a-zA-Z0-9]+)+", task))
+    task_terms = {term.lower() for term in re.findall(r"[a-zA-Z_][a-zA-Z0-9_]{2,}", task)}
+    
+    candidates = []
+    for path in repo_root.rglob("*"):
+        if not path.is_file():
+            continue
+        try:
+            rel = path.relative_to(repo_root).as_posix()
+        except ValueError:
+            continue
+        if not _is_safe_search_path(rel):
+            continue
+        
+        score = 0
+        if rel in explicit_paths or any(rel.endswith(p) for p in explicit_paths):
+            score += 1000
+        
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            continue
+            
+        lowered_content = content.lower()
+        term_matches = sum(1 for term in task_terms if term in lowered_content)
+        score += term_matches * 10
+        
+        if score > 0:
+            candidates.append((score, rel, path, content))
+            
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    
+    snippets = []
+    total_len = 0
+    file_count = 0
+    
+    for score, rel, path, content in candidates:
+        if file_count >= max_files or len(snippets) >= max_snippets:
+            break
+        lines = content.splitlines()
+        if not lines:
+            continue
+            
+        file_count += 1
+        snippet_text = "\n".join(lines[:150])
+        if len(snippet_text) > 4000:
+            snippet_text = snippet_text[:4000]
+            
+        if total_len + len(snippet_text) > max_chars:
+            break
+            
+        total_len += len(snippet_text)
+        snippets.append({
+            "repo": repo_name,
+            "path": rel,
+            "line_range": [1, min(len(lines), 150)],
+            "content": snippet_text
+        })
+        
+    return snippets
+
 def context_documents(workspace: Path, repo: str, targets: list[str]) -> list[dict]:
     if repo == "app":
         instructions = [
@@ -73,6 +155,16 @@ def context_documents(workspace: Path, repo: str, targets: list[str]) -> list[di
         value = p.read_text(encoding="utf-8", errors="replace")[:6000]
         total += len(value)
         docs.append({"repo": repo_dir, "path": relative, "content": value})
+        
+    task = os.environ.get("AGENT_TASK", "")
+    for r_key, r_alias in REPO_NAMES.items():
+        retrieved = search_repository_context(workspace, r_alias, task)
+        for snip in retrieved:
+            if total + len(snip["content"]) > MAX_TOTAL_CHARS:
+                break
+            total += len(snip["content"])
+            docs.append(snip)
+
     for relative in targets:
         value, exists = read_file(workspace / REPO_NAMES[repo], relative)
         total += len(value)
@@ -116,8 +208,8 @@ def parse_json_object(raw: str) -> dict:
     Extraction is deliberately limited to a balanced object; the normal schema,
     exact-path and size checks below remain authoritative.
     """
-    cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL | re.IGNORECASE).strip()
-    cleaned = re.sub(r"```(?:json)?", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"", "", raw, flags=re.DOTALL | re.IGNORECASE).strip()
+    cleaned = re.sub(r"(?:json)?", "", cleaned, flags=re.IGNORECASE).strip()
     try:
         value = json.loads(cleaned)
         if isinstance(value, dict):
