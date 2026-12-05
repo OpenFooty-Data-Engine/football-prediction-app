@@ -48,7 +48,7 @@ def fetch_all_open_prs(token,repo,base):
     collected=[]
     for page in range(1,MAX_OPEN_PR_SCAN_PAGES+1):
         url=(f"{API}/repos/{repo}/pulls?state=open&base="
-             f"{urllib.parse.quote(base,safe='')}&per_page=100&page={page}")
+             f"{urllib.parse.quote(base,safe='')}&sort=created&direction=asc&per_page=100&page={page}")
         result=request(token,"GET",url)
         if not isinstance(result,list):
             raise RuntimeError("GitHub returned an invalid open-PR page; refusing task lookup")
@@ -68,6 +68,13 @@ def task_branch_name(task_key):
     if not re.fullmatch(r"[0-9a-f]{64}",task_key):
         raise ValueError("Invalid canonical task key")
     return "agent/task-"+task_key[:24]
+
+def build_publisher_task_identity(repo,base,mode,task,targets):
+    if mode not in {"test_only","project"}:
+        raise ValueError("Invalid publisher access mode")
+    if not isinstance(task,str) or not task.strip():
+        raise ValueError("Original owner task must be non-blank")
+    return build_task_identity(repo,base,f"[access_mode={mode}]::{task}",targets)
 
 def write_output(number):
     output=os.environ.get("GITHUB_OUTPUT","")
@@ -108,7 +115,7 @@ def main():
     task=os.environ.get("AGENT_TASK","")
     if not task.strip():
         raise SystemExit("Original owner task is missing; refusing task-level PR deduplication")
-    identity=build_task_identity(full,"main",f"[access_mode={mode}]::{task}",targets)
+    identity=build_publisher_task_identity(full,"main",mode,task,targets)
     from scripts.task_dedup.task_identity import compute_task_sha256
     task_key=compute_task_sha256(identity)
 
