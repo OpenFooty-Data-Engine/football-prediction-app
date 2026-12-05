@@ -143,14 +143,18 @@ def assess_openfooty_prediction_action(
         if (
             preflight.get("data_returned") is not False
             or preflight.get("prediction_ready") is not False
-            or preflight.get("provider_requests_attempted") != 0
+            or preflight.get(
+                "provider_requests_attempted"
+            ) != 0
         ):
             blockers.append("openfooty_preflight_indicates_unexpected_activity")
     workflow = data_result.get("workflow_run")
     if not isinstance(workflow, Mapping) or workflow.get("conclusion") != "success":
         blockers.append("openfooty_workflow_run_not_confirmed_success")
     if not isinstance(selected_fixture_id, str) or not selected_fixture_id:
-        blockers.append("selected_openfooty_fixture_id_missing")
+        blockers.append(
+            "selected_openfooty_fixture_id_missing"
+        )
 
     if isinstance(payload, Mapping) and payload.get("contract_version") == "openfooty-prediction-data-v2":
         return _assess_openfooty_v2_prediction_action(
