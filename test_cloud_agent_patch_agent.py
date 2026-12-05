@@ -493,6 +493,22 @@ class RepositoryContextSearchTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         return path
 
+    def test_explicit_path_returns_multiple_relevant_windows_for_multitopic_audit(self):
+        lines = [f"# filler {index}" for index in range(140)]
+        lines[9] = "source_intent = True"
+        lines[79] = "test_ranking = True"
+        self.write("football-prediction-app", "app.py", "\n".join(lines))
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app",
+            "Inspect app.py for source intent detection and test ranking",
+            max_scan_files=20, max_files=5, max_snippets=10, max_chars=5000,
+        )
+        excerpts = "\n".join(
+            item["content"] for item in docs if item["path"] == "app.py"
+        )
+        self.assertIn("10: source_intent = True", excerpts)
+        self.assertIn("80: test_ranking = True", excerpts)
+
     def test_explicit_path_returns_actual_later_matching_line_range(self):
         lines = [f"# filler {index}" for index in range(80)]
         lines[59] = "TEN_MATCH_HISTORY_WINDOW = 10"

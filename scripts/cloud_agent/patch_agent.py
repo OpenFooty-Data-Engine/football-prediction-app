@@ -95,7 +95,8 @@ def _context_windows(lines: list[str], terms: set[str], explicit: bool) -> list[
         return [(0, min(len(lines), 20))] if explicit and lines else []
     scored.sort(key=lambda item: (-item[0], item[1]))
     windows = []
-    for _, index in scored[:2]:
+    window_limit = 4 if explicit else 2
+    for _, index in scored[:window_limit]:
         start, end = max(0, index - 2), min(len(lines), index + 3)
         if windows and start <= windows[-1][1]:
             windows[-1] = (windows[-1][0], max(windows[-1][1], end))
@@ -738,19 +739,25 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
                     f"Evidence citation {cited_path}:{start_line}-{end_line} is not in retrieved source context"
                 )
             context_start, context_end = document["line_range"]
-            if start_line < context_start or end_line > context_end:
+            if end_line < context_start or start_line > context_end:
                 raise InvalidModelResponse(
-                    f"Evidence citation {cited_path}:{start_line}-{end_line} exceeds retrieved lines "
+                    f"Evidence citation {cited_path}:{start_line}-{end_line} does not overlap retrieved lines "
                     f"{context_start}-{context_end}"
                 )
-            selected_lines = [
-                document["lines"].get(number) for number in range(start_line, end_line + 1)
-            ]
-            if not selected_lines or any(line is None for line in selected_lines):
+            if end_line - start_line > 120:
                 raise InvalidModelResponse(
-                    f"Evidence citation {cited_path}:{start_line}-{end_line} is not a contiguous retrieved excerpt"
+                    f"Evidence citation {cited_path}:{start_line}-{end_line} is too broad; narrow it to 120 lines or fewer"
                 )
-            cited_text = _normalized_evidence_text(" ".join(selected_lines))
+            selected_lines = [
+                (number, text)
+                for number, text in sorted(document["lines"].items())
+                if start_line <= number <= end_line
+            ]
+            if not selected_lines:
+                raise InvalidModelResponse(
+                    f"Evidence citation {cited_path}:{start_line}-{end_line} contains no retrieved source lines"
+                )
+            cited_text = _normalized_evidence_text(" ".join(text for _, text in selected_lines))
             if citation["excerpt"] is not None:
                 excerpt = _normalized_evidence_text(citation["excerpt"])
                 if excerpt not in cited_text:
@@ -783,8 +790,14 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
         if verified_excerpts:
             appendix = "\n\n## Verified source excerpts\n"
             for cited_path, start_line, end_line, lines in verified_excerpts:
-                appendix += f"\n- {cited_path}:{start_line}-{end_line}\n" + chr(96) * 3 + "text\n"
-                appendix += "\n".join(lines)
+                excerpt_start = lines[0][0]
+                excerpt_end = lines[-1][0]
+                appendix += (
+                    f"\n- Citation: {cited_path}:{start_line}-{end_line} "
+                    f"(verified excerpt at lines {excerpt_start}-{excerpt_end})\n"
+                    + chr(96) * 3 + "text\n"
+                )
+                appendix += "\n".join(f"{number}: {line}" for number, line in lines)
                 appendix += "\n" + chr(96) * 3 + "\n"
             change["content"] = report.rstrip() + appendix
 

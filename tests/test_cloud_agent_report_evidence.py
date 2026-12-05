@@ -59,7 +59,7 @@ class ReportEvidenceValidationTests(unittest.TestCase):
 
     def test_rejects_citation_outside_retrieved_line_range(self):
         report = self.valid_report().replace("src/logic.py:10-11", "src/logic.py:12-13")
-        with self.assertRaisesRegex(InvalidModelResponse, "exceeds retrieved lines"):
+        with self.assertRaisesRegex(InvalidModelResponse, "does not overlap retrieved lines"):
             validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
 
     def test_rejects_excerpt_that_does_not_match_source(self):
@@ -164,7 +164,29 @@ class ReportEvidenceValidationTests(unittest.TestCase):
             "## Focused test\n"
             "- Source-intent test is verified in tests/test_logic.py lines 20-21.\n"
         )
-        with self.assertRaisesRegex(InvalidModelResponse, "exceeds retrieved lines"):
+        with self.assertRaisesRegex(InvalidModelResponse, "does not overlap retrieved lines"):
+            validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
+
+    def test_accepts_broad_inline_range_when_retrieved_excerpt_supports_claim(self):
+        report = (
+            "## Source intent detection\n"
+            "- Source-intent detection is implemented in src/logic.py lines 1-20.\n"
+            "## Focused test\n"
+            "- Source-intent test is verified in tests/test_logic.py lines 1-30.\n"
+        )
+        result = self.result(report)
+        validate_report_evidence(result, self.task, self.targets, self.docs)
+        self.assertIn("verified excerpt at lines 10-11", result["changes"][0]["content"])
+        self.assertIn("verified excerpt at lines 20-21", result["changes"][0]["content"])
+
+    def test_rejects_inline_range_wider_than_bounded_limit(self):
+        report = (
+            "## Source intent detection\n"
+            "- Source-intent detection is implemented in src/logic.py lines 1-200.\n"
+            "## Focused test\n"
+            "- Source-intent test is verified in tests/test_logic.py lines 1-30.\n"
+        )
+        with self.assertRaisesRegex(InvalidModelResponse, "too broad"):
             validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
 
     def test_rejects_inline_citation_that_does_not_support_claim(self):
