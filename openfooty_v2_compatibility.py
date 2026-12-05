@@ -101,7 +101,9 @@ def adapt_openfooty_v2_response_to_model_profiles(
             expected_home_team_id=fixture_context["home_team_id"],
             expected_away_team_id=fixture_context["away_team_id"],
         )
-    available = response["response_status"] == "DATA_AVAILABLE"
+    available = response[
+        "response_status"
+    ] == "DATA_AVAILABLE"
     source_profiles = response["team_profiles"]
     profiles = (
         {
