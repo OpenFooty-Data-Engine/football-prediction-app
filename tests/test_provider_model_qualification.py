@@ -49,7 +49,7 @@ class ProviderModelQualificationTests(TestCase):
                 {"model": "m1", "status": "PASS", "latency_ms": 300},
                 RuntimeError("model unavailable"),
                 {"model": "m3", "status": "PASS", "latency_ms": 120},
-            ]),
+            ]) as infer,
         ):
             result = qualification.qualify_provider("NVIDIA", "secret")
         self.assertEqual(result["status"], "PASS")
@@ -59,7 +59,7 @@ class ProviderModelQualificationTests(TestCase):
             "first preferred candidate passing exact patch-schema qualification",
         )
         self.assertEqual([x["status"] for x in result["candidates"]], ["PASS"])
-        self.assertEqual(qualification.infer_candidate.call_count, 1)
+        self.assertEqual(infer.call_count, 1)
 
     def test_quota_exhaustion_stops_candidate_probing_immediately(self):
         with (
