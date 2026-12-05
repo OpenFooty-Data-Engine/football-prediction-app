@@ -136,6 +136,13 @@ def _redact(text: str) -> str:
         r"\1\2[REDACTED]",
         text,
     )
+    text = re.sub(
+        r"(?i)\b([A-Z0-9_]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|SECRET|PASSWORD)[A-Z0-9_]*)"
+        r"(\s*[:=]\s*)[^\s,;]+",
+        r"\1\2[REDACTED]",
+        text,
+    )
+    text = re.sub(r"\bsk-[A-Za-z0-9_-]{20,}\b", "[REDACTED]", text)
     return text
 
 
