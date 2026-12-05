@@ -164,7 +164,7 @@ def search_repository_context(
             windows = _context_windows(lines, terms, True)
             snippets = []
             for begin, end in windows:
-                numbered = "\\n".join(
+                numbered = "\n".join(
                     f"{line_number + 1}: {lines[line_number][:500]}"
                     for line_number in range(begin, end)
                 )
