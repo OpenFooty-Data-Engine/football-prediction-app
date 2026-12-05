@@ -35,9 +35,9 @@ def validate_target_paths(target_paths: list[str]) -> list[str]:
             raise ValueError("target paths cannot be empty")
         if "\x00" in path:
             raise ValueError("target paths cannot contain NUL")
-        if path.startswith("/") or path.startswith("\\\\"):
+        if path.startswith("/"):
             raise ValueError(f"target path must be relative: {path!r}")
-        if "\\\\" in path:
+        if "\\" in path:
             raise ValueError(f"backslashes are not valid path separators: {path!r}")
 
         segments = path.split("/")
