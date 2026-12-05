@@ -41,8 +41,8 @@ class StructuredOutputRetryTests(unittest.TestCase):
         calls = []
         def invoke(request):
             calls.append(copy.deepcopy(request))
-            # First call fails validation, second call also fails validation
-            return {"valid": len(calls) == 3 and len(calls) > 1}
+            # Both initial and retry calls return invalid response
+            return {"valid": False}
         
         # Expect failure after the second attempt (total 2 calls: initial + 1 retry)
         with self.assertRaisesRegex(InvalidResponse, "invalid JSON/schema response"):
