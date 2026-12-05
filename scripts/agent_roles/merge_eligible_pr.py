@@ -178,6 +178,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(check_state([{"name":"Proof","status":"completed","conclusion":"skipped"}]),"unknown")
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"success"},{"name":"Proof","status":"completed","conclusion":"skipped"}]),"passed")
     def test_owner_signoff_paths_never_auto_merge(self):
+        self.assertTrue(requires_owner_signoff([".github/workflows/agent-evidence-review.yml"]))
         self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/access_policy.py"]))
         self.assertTrue(requires_owner_signoff(["scripts/agent_roles/merge_eligible_pr.py"]))
         self.assertFalse(requires_owner_signoff(["docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md"]))
