@@ -1,20 +1,24 @@
 # Agent Control Plane PR Check Race Audit (2026-12-05)
 
-## Confirmed Fact from Run 47492343170
+## Confirmed Fact (Run 47492343170)
 
-Offline checks passed, PR #861 was created, but the auto-merge step failed because no PR workflow runs were found immediately. This indicates a race condition where the merge check executes before the associated PR workflow has fully registered or completed its initial state.
+Offline checks passed, PR #861 was created, but the auto-merge step failed because no PR workflow runs were found immediately. This indicates a transient race condition where the merge agent checks for workflow completion before the workflow has fully registered its run state.
 
 ## Bounded Pending/Recheck Design (Recommendation)
 
-Instead of immediate failure, the agent must implement a bounded waiting/recheck loop (e.g., poll for workflow status for T seconds, with interval I). This prevents transient timing failures from blocking valid merges.
+Implement a bounded, exponential backoff recheck loop (e.g., max 5 attempts, 10s initial delay) within the auto-merge logic. This handles transient workflow registration delays without indefinite blocking.
 
 ## Required Tests (Recommendation)
 
-1. **Workflow Latency Test:** A synthetic test that creates a PR and verifies the agent correctly waits for the associated workflow run to transition to a terminal state (success/failure) before attempting merge.
-2. **Bounded Timeout Test:** A test confirming the agent fails gracefully after the defined maximum wait time T, rather than indefinitely blocking.
+1. **Workflow Unavailability Test:** Simulate the PR existing but the associated workflow run state being temporarily absent/unregistered. Verify the bounded recheck loop executes and eventually succeeds or times out gracefully.
+2. **Success Path Test:** Verify the bounded recheck loop correctly identifies a completed workflow run and proceeds to merge.
 
-## Smallest Owner Signoff/Access Policy Change (Recommendation)
+## Required Policy Change (Recommendation)
 
-Update the access policy to permit the agent to perform a bounded, time-limited polling/recheck operation on workflow status endpoints, rather than requiring immediate, synchronous workflow existence upon PR creation. This is a read-only, time-bound operation, not a write operation.
+Owner sign-off is required to permit the introduction of bounded retry logic into the auto-merge mechanism, as this modifies the failure-closed behavior from immediate failure to bounded waiting. This change must be explicitly documented in the owner-signoff workflow.
 
-**Note:** This document is a report; no code changes are implemented. The PR must remain open for review.
+## Status
+
+- **Confirmed:** Race condition exists in auto-merge timing.
+- **Recommended:** Bounded recheck implementation.
+- **Required Action:** Owner sign-off on bounded retry policy modification.
