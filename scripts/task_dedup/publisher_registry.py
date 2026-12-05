@@ -15,7 +15,7 @@ from scripts.task_dedup.pr_registry import (
     format_task_key_marker,
     parse_pr_body_task_keys,
 )
-from scripts.task_dedup.task_identity import compute_task_sha256
+from scripts.task_dedup.task_identity import build_task_identity, compute_task_sha256
 
 
 class PublisherRegistryError(ValueError):
@@ -51,8 +51,18 @@ def resolve_task_pr(
         raise PublisherRegistryError("expected_base must be non-blank")
     if not isinstance(identity, dict):
         raise PublisherRegistryError("task identity must be an object")
+    if set(identity) != {"version", "repo", "base", "task", "paths"} or identity.get("version") != 1:
+        raise PublisherRegistryError("task identity does not match the canonical v1 schema")
     if identity.get("repo") != expected_repo or identity.get("base") != expected_base:
         raise PublisherRegistryError("task identity repository/base does not match lookup scope")
+    try:
+        canonical_identity = build_task_identity(
+            identity["repo"], identity["base"], identity["task"], identity["paths"]
+        )
+    except (TypeError, ValueError) as exc:
+        raise PublisherRegistryError(f"invalid canonical task identity: {exc}") from None
+    if canonical_identity != identity:
+        raise PublisherRegistryError("task identity is not in canonical form")
     if not isinstance(candidate_prs, list):
         raise PublisherRegistryError("candidate_prs must be a list")
 
