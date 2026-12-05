@@ -1,6 +1,6 @@
 """Bounded patch proposer. It has no GitHub token, shell, or repository-write API."""
 from __future__ import annotations
-import json, os, re, sys, urllib.error, urllib.request
+import hashlib, json, os, re, sys, urllib.error, urllib.request
 from pathlib import Path
 # The workflow executes this file by path from the workspace root. Add both the
 # app repository root and cloud-agent directory so scripts.* imports resolve.
@@ -16,6 +16,8 @@ CLOUDFLARE_MODEL_TIMEOUT_SECONDS = 90
 CLOUDFLARE_MODEL_ATTEMPTS = 1
 MODEL_ATTEMPTS = 2
 MODEL_RETRY_DELAYS_SECONDS = (10,)
+_QUALIFIED_MODEL_CACHE = {}
+_QUALIFIED_MODEL_CACHE_MAX_ENTRIES = 8
 MAX_TASK, MAX_RESPONSE = 1800, 120000
 
 class InferenceUnavailable(RuntimeError):
@@ -641,6 +643,19 @@ def _discover_nvidia_model(api_key: str, requested_model: str = "") -> str:
 
 def _qualified_runtime_model(provider: str, api_key: str, configured: str = "") -> str:
     """Choose only a model that passes live structured-output qualification."""
+    # Cache successful qualification for this process so a transient inference
+    # retry does not repeat catalogue discovery and schema probes. The key
+    # stores only a one-way digest of the provider credential, never the key.
+    cache_key = (
+        provider.casefold(),
+        hashlib.sha256(api_key.encode("utf-8")).hexdigest(),
+        configured or "",
+    )
+    cached_model = _QUALIFIED_MODEL_CACHE.get(cache_key)
+    if cached_model:
+        print(f"{provider} reusing cached live-qualified model: {cached_model}.", flush=True)
+        return cached_model
+
     # Import lazily: the qualification module reuses this module's HTTP helpers.
     from scripts import provider_model_qualification
 
@@ -661,6 +676,9 @@ def _qualified_runtime_model(provider: str, api_key: str, configured: str = "") 
         f"({selection_basis}; {candidate_summary}).",
         flush=True,
     )
+    if len(_QUALIFIED_MODEL_CACHE) >= _QUALIFIED_MODEL_CACHE_MAX_ENTRIES:
+        _QUALIFIED_MODEL_CACHE.pop(next(iter(_QUALIFIED_MODEL_CACHE)))
+    _QUALIFIED_MODEL_CACHE[cache_key] = result["recommended_model"]
     return result["recommended_model"]
 
 def _request_nvidia(api_key: str, payload: dict, model: str = "") -> dict:

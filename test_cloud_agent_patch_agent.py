@@ -373,6 +373,43 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertEqual(config["maxOutputTokens"], 32768)
         self.assertNotIn("temperature", config)
 
+    def test_live_model_qualification_is_cached_without_storing_api_key(self):
+        patch_agent._QUALIFIED_MODEL_CACHE.clear()
+        qualification = {
+            "status": "PASS",
+            "recommended_model": "nvidia/nemotron-3.5-bolt-e4b",
+            "selection_basis": "test",
+            "candidates": [{"model": "nvidia/nemotron-3.5-bolt-e4b", "status": "PASS"}],
+        }
+        with patch(
+            "scripts.provider_model_qualification.qualify_provider",
+            return_value=qualification,
+        ) as qualify:
+            first = patch_agent._qualified_runtime_model("NVIDIA", "private-api-key", "configured-model")
+            second = patch_agent._qualified_runtime_model("NVIDIA", "private-api-key", "configured-model")
+        self.assertEqual(first, second)
+        self.assertEqual(qualify.call_count, 1)
+        self.assertNotIn("private-api-key", repr(patch_agent._QUALIFIED_MODEL_CACHE))
+
+    def test_live_model_qualification_cache_isolated_by_provider_credential(self):
+        patch_agent._QUALIFIED_MODEL_CACHE.clear()
+        first_result = {
+            "status": "PASS", "recommended_model": "model-one",
+            "selection_basis": "test", "candidates": [],
+        }
+        second_result = {
+            "status": "PASS", "recommended_model": "model-two",
+            "selection_basis": "test", "candidates": [],
+        }
+        with patch(
+            "scripts.provider_model_qualification.qualify_provider",
+            side_effect=[first_result, second_result],
+        ) as qualify:
+            first = patch_agent._qualified_runtime_model("NVIDIA", "key-one", "configured")
+            second = patch_agent._qualified_runtime_model("NVIDIA", "key-two", "configured")
+        self.assertEqual((first, second), ("model-one", "model-two"))
+        self.assertEqual(qualify.call_count, 2)
+
     def test_provider_http_helpers_accept_explicit_bounded_timeouts(self):
         with patch("urllib.request.urlopen") as urlopen:
             urlopen.return_value.__enter__.return_value.read.return_value = b'{"ok": true}'
