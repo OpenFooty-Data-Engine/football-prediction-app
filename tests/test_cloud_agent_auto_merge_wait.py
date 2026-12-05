@@ -38,17 +38,31 @@ class AutoMergeWorkflowWaitTests(unittest.TestCase):
         self.assertEqual(result[0]["conclusion"], "success")
         self.assertEqual(clock.now, 10)
 
-    def test_no_workflows_after_timeout_stops_safely(self):
+    def test_no_workflows_after_timeout_returns_pending_empty_list(self):
         clock = FakeClock()
-        with self.assertRaisesRegex(RuntimeError, "No pull-request workflow runs appeared"):
-            wait_for_runs(
-                "token", "owner/repo", "a" * 40, 12,
-                get_runs_fn=lambda: [],
-                monotonic_fn=clock.monotonic,
-                sleep_fn=clock.sleep,
-                max_wait_seconds=10,
-                poll_seconds=5,
-            )
+        result = wait_for_runs(
+            "token", "owner/repo", "a" * 40, 12,
+            get_runs_fn=lambda: [],
+            monotonic_fn=clock.monotonic,
+            sleep_fn=clock.sleep,
+            max_wait_seconds=10,
+            poll_seconds=5,
+        )
+        self.assertEqual(result, [])
+        self.assertEqual(clock.now, 10)
+
+    def test_queued_workflows_after_timeout_return_pending_runs(self):
+        clock = FakeClock()
+        queued = [{"status": "queued", "conclusion": None}]
+        result = wait_for_runs(
+            "token", "owner/repo", "a" * 40, 12,
+            get_runs_fn=lambda: queued,
+            monotonic_fn=clock.monotonic,
+            sleep_fn=clock.sleep,
+            max_wait_seconds=10,
+            poll_seconds=5,
+        )
+        self.assertEqual(result, queued)
         self.assertEqual(clock.now, 10)
 
     def test_failed_workflow_stops_immediately(self):
