@@ -1,32 +1,33 @@
-# Readiness Policy Reclassification and Narrow Evidence Audit — 5 December 2026
+# Readiness Policy Reclassification and Contract Mapping Report — 5 December 2026
 
 ## Scope and Authority
-This document provides an audit and reclassification mapping for the prediction readiness, contract translation, learning dataset export, and model governance subsystems. All actions are read-only and conform strictly to the constraints of Issue #626 and comments #7432409678 and #7432628003.
+This audit report maps the gate, adapter, learning, storage, and governance contracts in `football-prediction-app` to fixture qualification, full-model readiness, provisional mode, ledger acceptance, result verification, learning, and promotion based exclusively on the provided file evidence (issues #626, comments #7432409678 and #7432628003). `app.py` and `tests/test_prediction_readiness_agent.py` are excluded as per instructions.
 
-## Contract and Gate Mapping
+## Contract Mapping Summary
 
-### 1. Fixture Qualification & V2 Compatibility
-- **Gate / Adapter Contracts:** `openfooty_prediction_gate.py`, `openfooty_feature_adapter.py`, and `openfooty_v2_compatibility.py` implement strict fail-closed evaluations.
-- **Behavior:** OpenFooty v1 and v2 responses provide schema-validated structural observations and provenance metadata. However, because they lack approved seven-component score vectors (`home_rating`, `away_rating`, `player_availability`, `playing_style`, `defensive_structure`, `attacking_approach`, `tactical_compatibility`), standard prediction execution is blocked by default (`prediction_action_enabled: false`).
+### 1. Fixture Qualification & Gate
+- **Implemented Modules:** `openfooty_prediction_gate.py`, `openfooty_feature_adapter.py`, `openfooty_v2_compatibility.py`.
+- **Exact Symbols:** `assess_openfooty_prediction_action`, `_assess_openfooty_v2_prediction_action`, `adapt_openfooty_response_to_model_profiles`, `adapt_openfooty_v2_response_to_model_profiles`.
+- **Visible Conditions & Field Payloads:** Validates `request_id`, `contract_version` (`openfooty-prediction-data-v2`), `fixture_readiness` (`selection_ready`), `diagnostics` (no conflicts or invalid observations), and `model_readiness` blockers. Enforces strict fail-closed blocking if approved model component scores are absent (`openfooty_v2_model_component_scores_not_supplied`, `approved_model_component_scores_not_supplied_by_openfooty_v1`).
 
 ### 2. Full-Model Readiness & Provisional Mode
-- **Readiness Criteria:** Standard model execution requires all required components and subcomponents to be fully present without imputation or weight renormalization.
-- **Provisional Mode:** A future separately versioned provisional mode is conceptualized to handle partial observations, but remains strictly disabled in current source modules to maintain integrity bounds.
+- **Contract State:** Full model execution is gated behind explicit component score availability. A future separately versioned provisional mode is anticipated by v2 contracts but remains strictly un-promoted and disabled for standard prediction execution.
 
 ### 3. Ledger Acceptance & Result Verification
-- **Storage Contract:** `prediction_storage.py` and `learning_dataset.py` ensure immutable persistence and leakage-safe dataset extraction.
-- **Verification Criteria:** Records require valid pre-kickoff predictions, independent result verifications, and non-conflicting scoring data. Chronological partitioning (70% train, 15% validation, 15% test) preserves temporal separation.
+- **Implemented Modules:** `prediction_storage.py`, `learning_dataset.py`.
+- **Exact Symbols:** `save_prediction_records`, `load_prediction_ledger`, `build_learning_dataset`, `export_learning_dataset`.
+- **Visible Conditions & Field Payloads:** Uses stable `record_id` PKs, JSONB storage, idempotent merge via `merge_prediction_records`, explicit pre-kickoff checks (`predicted_at < kickoff_at`), mandatory 90-minute result verification timestamps, and strict exclusion of unverified or conflicting scores.
 
-### 4. Learning and Promotion
-- **Governance:** `learning_governance.py` enforces rigorous evaluation thresholds (e.g., minimum 200 total verified fixtures, minimum relative Brier improvement of 0.02, maximum log loss/calibration regressions) and requires explicit human approval, rollback plans, and monitoring plans before any candidate model release review.
+### 4. Learning Dataset Construction & Promotion Governance
+- **Implemented Modules:** `learning_dataset.py`, `learning_governance.py`.
+- **Exact Symbols:** `assess_promotion`, `evaluate_monitoring_window`.
+- **Visible Conditions & Field Payloads:** Chronological splitting (70% train, 15% validation, 15% test), sample gates (`minimum_fixtures_for_offline_experiment = 30`, total minimum fixtures = 200), relative Brier score improvement threshold ($≥ 0.02$), log loss regression limit ($≤ 0.01$), calibration delta limit ($≤ 0.01$), mandatory human approval timestamp and rollout/monitoring confirmations.
 
 ## Recommended Tests
-1. **Golden Contract Tests:** Validate exact responses against V1/V2 expected schemas under valid and adversarial conditions.
-2. **Gate Assertion Tests:** Verify that any missing or unapproved component score vectors immediately trigger fallback blockers and prevent model invocation and ledger writes.
-3. **Dataset Leakage Tests:** Ensure `learning_dataset.py` rejects any snapshots captured at or after kickoff.
+1. Negative assertion tests for missing component scores in v2 payloads.
+2. Idempotent batch upsert tests in `prediction_storage.py` with overlapping record IDs and partial updates.
+3. Chronological partition boundary tests in `learning_dataset.py` ensuring zero leakage.
 
 ## Unresolved Questions Requiring `app.py` Review
-*Note: `app.py` was excluded from this agent run due to size constraints. The following questions remain open for subsequent review:*:
-1. How does the primary entrypoint route incoming HTTP requests to `openfooty_prediction_gate.py`?
-2. What mechanism invokes `prediction_storage.py` during live request cycles?
-3. Are there unversioned fallback paths or cache layers bypassing the strict prediction gate?
+1. How `assess_openfooty_prediction_action` is wired into FastAPI/Flask endpoints inside `app.py`.
+2. Whether request context parameters and database session lifecycles are correctly injected into `prediction_storage.py` functions.
