@@ -18,6 +18,14 @@ class AccessPolicyTests(unittest.TestCase):
         self.assertFalse(safe_target("project","scripts/cloud_agent/access_policy.py"))
         self.assertTrue(safe_target("project","scripts/cloud_agent/auto_merge_pr.py"))
         self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/auto_merge_pr.py"]))
+    def test_agent_review_and_merge_control_plane_changes_require_owner_signoff(self):
+        for path in (
+            "scripts/agent_roles/pr_review.py",
+            "scripts/agent_roles/merge_eligible_pr.py",
+        ):
+            self.assertTrue(safe_target("project", path), path)
+            self.assertTrue(requires_owner_signoff([path]), path)
+
     def test_test_only_remains_narrow(self):
         self.assertTrue(safe_target("test_only","test_example.py"))
         self.assertFalse(safe_target("test_only","engine.py"))
