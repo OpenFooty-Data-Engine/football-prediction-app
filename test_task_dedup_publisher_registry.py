@@ -1,14 +1,12 @@
 import unittest
 
-from scripts.task_dedup.task_identity import build_task_identity, compute_task_sha256
-
 from scripts.task_dedup.pr_registry import DeduplicationStatus
 from scripts.task_dedup.publisher_registry import (
     PublisherRegistryError,
     resolve_task_pr,
     set_task_key_marker,
 )
-from scripts.task_dedup.task_identity import build_task_identity
+from scripts.task_dedup.task_identity import build_task_identity, compute_task_sha256
 
 
 REPO = "OpenFooty-Data-Engine/football-prediction-app"
@@ -45,7 +43,7 @@ class TestPublisherRegistry(unittest.TestCase):
         self.assertEqual(second_run.status, DeduplicationStatus.MATCH)
         self.assertEqual(first_run.matched_pr["number"], 17)
         self.assertEqual(second_run.matched_pr["number"], 17)
-        self.assertNotIn("100", first_run.task_key)
+        self.assertEqual(first_run.task_key, compute_task_sha256(task))
 
     def test_different_task_is_a_definitive_no_match_after_complete_scan(self):
         existing_identity = identity("Task A")
@@ -63,7 +61,6 @@ class TestPublisherRegistry(unittest.TestCase):
                             expected_repo=REPO, expected_base=BASE)
 
     def test_duplicate_open_matches_fail_closed(self):
-        from scripts.task_dedup.task_identity import compute_task_sha256
         marker = set_task_key_marker("", compute_task_sha256(identity()))
         with self.assertRaisesRegex(PublisherRegistryError, "Multiple open PRs"):
             resolve_task_pr(identity(), [pr(1, marker), pr(2, marker)],
