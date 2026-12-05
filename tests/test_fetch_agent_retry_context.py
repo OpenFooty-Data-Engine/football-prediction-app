@@ -75,21 +75,26 @@ class FetchAgentRetryContextTests(unittest.TestCase):
             )
 
     def test_failure_summary_redacts_credentials_and_stays_bounded(self):
+        bearer_secret = "bearer-" + ("x" * 24)
+        github_secret = "ghp_" + ("a" * 24)
+        api_secret = "dummy" + "-key-value"
+        model_secret = "sk-" + ("b" * 24)
         logs = (
-            "Authorization: Bearer super-secret-token\n"
-            "GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz012345\n"
+            f"Authorization: Bearer {bearer_secret}\n"
+            f"GITHUB_TOKEN={github_secret}\n"
+            f"THIRD_PARTY_API_KEY={api_secret}\n"
+            f"OPENAI_KEY={model_secret}\n"
             "Traceback (most recent call last):\n"
             "AssertionError: the test failed\n"
             + ("large-noise-line\n" * 500)
         )
         summary = summarize_failure(logs, ["Run fixed offline test profile"], 1)
         self.assertIn("AssertionError: the test failed", summary)
-        self.assertNotIn("super-secret-token", summary)
-        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz012345", summary)
-        self.assertNotIn("api-secret-value", summary)
-        self.assertNotIn("sk-abcdefghijklmnopqrstuvwxyz012345", summary)
+        self.assertNotIn(bearer_secret, summary)
+        self.assertNotIn(github_secret, summary)
+        self.assertNotIn(api_secret, summary)
+        self.assertNotIn(model_secret, summary)
         self.assertLessEqual(len(summary), 12000)
-
 
     def test_refuses_attempts_beyond_three(self):
         with self.assertRaisesRegex(RuntimeError, "retry cap reached"):
