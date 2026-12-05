@@ -98,6 +98,27 @@ class RetryQuotaDetectionTests(unittest.TestCase):
         self.assertTrue(result["exhausted"])
         self.assertFalse(result["retryable"])
 
+    def test_test_failure_remains_retryable_when_primary_quota_warning_preceded_fallback_success(self):
+        jobs = {"jobs": [{
+            "id": 42,
+            "conclusion": "failure",
+            "steps": [{
+                "name": "Run fixed offline test profile",
+                "conclusion": "failure",
+            }],
+        }]}
+        with patch(
+            "scripts.retry_quota_detection.safe_urlopen",
+            side_effect=[FakeResponse(json.dumps(jobs).encode())],
+        ) as opener:
+            result = inspect_run_details("owner/repo", "123", "test-token")
+        self.assertFalse(result["exhausted"])
+        self.assertTrue(result["retryable"])
+        self.assertEqual(result["failed_steps"], ["Run fixed offline test profile"])
+        # The quota marker from an earlier successful model fallback is not
+        # relevant to a later test failure, so no job-log download is needed.
+        self.assertEqual(opener.call_count, 1)
+
     def test_inspect_run_does_not_misclassify_unrelated_agent_failure_as_quota(self):
         jobs = {
             "jobs": [{
