@@ -88,6 +88,14 @@ class FetchAgentRetryContextTests(unittest.TestCase):
         self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz012345", summary)
         self.assertLessEqual(len(summary), 12000)
 
+
+    def test_refuses_attempts_beyond_three(self):
+        with self.assertRaisesRegex(RuntimeError, "retry cap reached"):
+            build_retry_context(
+                valid_run(run_attempt=4), [failed_job()], {42: "AssertionError"},
+                "OpenFooty-Data-Engine/football-prediction-app", 123, 4,
+            )
+
     def test_missing_previous_failure_logs_are_rejected(self):
         with self.assertRaisesRegex(RuntimeError, "logs are unavailable"):
             build_retry_context(
