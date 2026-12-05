@@ -1,6 +1,9 @@
 name: Streamlit deployment verification
 
 on:
+  schedule:
+    # Detect production drift even when no code is being pushed.
+    - cron: "0 */6 * * *"
   workflow_run:
     workflows:
       - Python tests
