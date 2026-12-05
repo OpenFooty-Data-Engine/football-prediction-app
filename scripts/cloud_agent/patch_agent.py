@@ -613,7 +613,7 @@ def _evidence_tokens(value: str) -> set[str]:
 
 def _claim_before_citation(report: str, position: int) -> str:
     lines = [line.strip() for line in report[:position].splitlines() if line.strip()]
-    return " ".join(lines[-3:])
+    return " ".join(lines[-2:])
 
 
 def _required_evidence_anchors(claim: str) -> set[str]:
