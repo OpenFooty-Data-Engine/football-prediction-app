@@ -500,6 +500,27 @@ class RepositoryContextSearchTests(unittest.TestCase):
             max_scan_files=20, max_files=1, max_snippets=10, max_chars=5000)
         self.assertLessEqual(len({item["path"] for item in one_file}), 1)
 
+    def test_explicit_patch_agent_source_is_read_only_but_protected_policy_stays_blocked(self):
+        self.write(
+            "football-prediction-app",
+            "scripts/cloud_agent/patch_agent.py",
+            "def search_repository_context():\n    return explicit_agent_source_marker",
+        )
+        self.write(
+            "football-prediction-app",
+            "scripts/cloud_agent/access_policy.py",
+            "protected_policy_marker = True",
+        )
+        docs = patch_agent.search_repository_context(
+            self.workspace,
+            "app",
+            "Inspect scripts/cloud_agent/patch_agent.py for explicit_agent_source_marker",
+        )
+        source = next(item for item in docs if item["path"] == "scripts/cloud_agent/patch_agent.py")
+        self.assertTrue(source["read_only"])
+        self.assertIn("explicit_agent_source_marker", source["content"])
+        self.assertFalse(any(item["path"] == "scripts/cloud_agent/access_policy.py" for item in docs))
+
     def test_sensitive_generated_and_agent_control_paths_are_excluded(self):
         blocked = [
             "secrets/private.py", "credentials/key.py", "data/notes.py",
