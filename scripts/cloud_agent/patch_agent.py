@@ -74,9 +74,9 @@ def _context_task_terms(task: str) -> set[str]:
         word for word in re.findall(r"[a-zA-Z0-9_]+", task.lower())
         if len(word) >= 3 and word not in CONTEXT_STOP_WORDS
     }
-    if re.search(r"\\bsource[- ]intent\\b", task, re.IGNORECASE):
+    if re.search(r"\bsource[- ]intent\b", task, re.IGNORECASE):
         terms.add("source_intent")
-    if re.search(r"\\b(?:rank|ranking|ranks|ranked)\\b", task, re.IGNORECASE):
+    if re.search(r"\b(?:rank|ranking|ranks|ranked)\b", task, re.IGNORECASE):
         terms.add("rank")
     return terms
 
