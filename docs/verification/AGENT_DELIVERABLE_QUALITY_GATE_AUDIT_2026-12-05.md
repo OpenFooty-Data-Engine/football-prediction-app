@@ -59,6 +59,8 @@ All source references below are to the current `main` branch as inspected for th
 - `scripts/cloud_agent/publish_pr.py`, blob `6cf0d64d98dfe178821a12ab13adfaebd6009d45`, lines 95–160, confirms deduplication is limited to the same run's branch/PR. A different run ID creates a different branch; no stable task fingerprint is checked across runs.
 - The pure task-key marker/PR-registry module was merged in PR #925 (merge commit `1abb3ef7b3867bd1fd209dbcf584e114b0690f65`). It is a preparatory helper only. The publisher source above does not import or call it, so **cross-run task-level deduplication is not integrated or operational yet**. A separate integration change and acceptance test are still required.
 - PR #921 remains a draft, open and unmerged task-key identity helper. It is not part of the publisher path.
+- **Observed duplicate submissions in this audit:** owner commands explicitly requested in-place corrections to existing PRs #914 and #907 and said not to create duplicates. The workflow nevertheless published new PRs #926 and #927 on separate `agent/cloud-<run_id>` branches. Both were inspected and closed unmerged as duplicates. This is direct evidence that the publisher does not enforce task-level in-place reuse across runs.
+- **Observed semantic gap:** PR #925's pure registry module passed the Python suite and auditor but was found after merge to mishandle conflicting task-key markers within a single PR body. PR #928 added that missing behavior and regression coverage; the full 1,828-test suite and auditor passed. This illustrates why broad green checks and static policy approval cannot substitute for checking the exact owner acceptance criteria.
 
 ## Prior auto-merge self-test failure and correction
 
