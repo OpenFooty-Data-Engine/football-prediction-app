@@ -1,5 +1,11 @@
+import base64
+import json
+import os
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -88,6 +94,90 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
         self.assertEqual(result.status, DeduplicationStatus.NO_MATCH)
         self.assertIsNone(result.matched_pr)
 
+
+    def test_publisher_main_reuses_same_pr_across_distinct_run_ids(self):
+        task = "Implement cross-run PR reuse"
+        targets = ["test_example.py"]
+        identity = publish_pr.build_publisher_task_identity(REPO, "main", "test_only", task, targets)
+        task_key = compute_task_sha256(identity)
+        branch = publish_pr.task_branch_name(task_key)
+        marker = set_task_key_marker("Existing PR description", task_key)
+        existing = make_pr(77, marker, run_id=999)
+        existing["head"]["ref"] = branch
+        existing["head"]["sha"] = "b" * 40
+        existing["html_url"] = "https://github.com/OpenFooty-Data-Engine/football-prediction-app/pull/77"
+        existing["base"]["repo"]["full_name"] = REPO
+
+        branch_content = {"value": b"old content\\n"}
+        calls = []
+
+        def fake_request(token, method, url, body=None):
+            calls.append((method, url, body))
+            if method == "GET" and "/contents/test_example.py?" in url:
+                if "ref=main" in url:
+                    value = b"old content\\n"
+                else:
+                    value = branch_content["value"]
+                return {
+                    "type": "file", "encoding": "base64",
+                    "content": base64.b64encode(value).decode("ascii"),
+                    "sha": "c" * 40,
+                }
+            if method == "GET" and url.endswith("/git/ref/heads/main"):
+                return {"object": {"sha": "a" * 40}}
+            if method == "GET" and url.endswith("/git/ref/heads/" + branch):
+                return {"object": {"sha": "d" * 40}}
+            if method == "GET" and "/compare/" in url:
+                return {"status": "ahead", "files": [{"filename": "test_example.py"}]}
+            if method == "PUT" and "/contents/test_example.py" in url:
+                branch_content["value"] = base64.b64decode(body["content"])
+                return {"content": {"sha": "e" * 40}}
+            if method == "GET" and url.endswith("/pulls/77"):
+                return {
+                    "number": 77, "html_url": existing["html_url"],
+                    "body": marker, "head": {"ref": branch, "sha": "f" * 40},
+                }
+            raise AssertionError(f"Unexpected GitHub request: {method} {url}")
+
+        with tempfile.TemporaryDirectory() as directory:
+            previous = Path.cwd()
+            try:
+                os.chdir(directory)
+                Path("agent-patch.json").write_text(json.dumps({
+                    "target_repository": "football-prediction-app",
+                    "access_mode": "test_only",
+                    "summary": "updated test",
+                    "changes": [{
+                        "repo": "football-prediction-app",
+                        "path": "test_example.py",
+                        "content": "new content\\n",
+                    }],
+                }), encoding="utf-8")
+                for run_id in ("1001", "2002"):
+                    output = Path(directory) / f"output-{run_id}.txt"
+                    env = {
+                        "GH_AGENT_TOKEN": "test-token",
+                        "TARGET_REPOSITORY": "app",
+                        "ACCESS_MODE": "test_only",
+                        "AGENT_TASK": task,
+                        "AGENT_TARGET_FILES": "test_example.py",
+                        "GITHUB_RUN_ID": run_id,
+                        "GITHUB_OUTPUT": str(output),
+                    }
+                    with patch.dict(os.environ, env, clear=False), patch.object(
+                        publish_pr, "request", side_effect=fake_request
+                    ), patch.object(publish_pr, "fetch_all_open_prs", return_value=[existing]):
+                        with redirect_stdout(StringIO()):
+                            publish_pr.main()
+                    self.assertEqual(output.read_text(encoding="utf-8"), "pr_number=77\\n")
+            finally:
+                os.chdir(previous)
+
+        self.assertEqual(branch_content["value"], b"new content\\n")
+        self.assertFalse(any(method == "POST" and ("/git/refs" in url or "/pulls" in url)
+                             for method, url, _ in calls))
+        self.assertTrue(any(method == "GET" and url.endswith("/pulls/77")
+                            for method, url, _ in calls))
 
 if __name__ == "__main__":
     unittest.main()
