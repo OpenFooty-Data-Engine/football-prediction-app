@@ -11,7 +11,7 @@ This audit report maps the gate, adapter, learning, storage, and governance cont
 - **Visible Conditions & Field Payloads:** Validates `request_id`, `contract_version` (`openfooty-prediction-data-v2`), `fixture_readiness` (`selection_ready`), `diagnostics` (no conflicts or invalid observations), and `model_readiness` blockers. Enforces strict fail-closed blocking if approved model component scores are absent (`openfooty_v2_model_component_scores_not_supplied`, `approved_model_component_scores_not_supplied_by_openfooty_v1`).
 
 ### 2. Full-Model Readiness & Provisional Mode
-- **Contract State:** Full model execution is gated behind explicit component score availability. A future separately versioned provisional mode is anticipated by v2 contracts but remains strictly un-promoted and disabled for standard prediction execution.
+- **Contract State:** Full model execution is gated behind explicit component score availability. No provisional scoring mode is implemented in the inspected v2 contract. Any future provisional mode must be separately versioned, have its own validated inputs/scoring/calibration, and remain excluded from full-model training and production promotion until independently approved.
 
 ### 3. Ledger Acceptance & Result Verification
 - **Implemented Modules:** `prediction_storage.py`, `learning_dataset.py`.
@@ -29,5 +29,5 @@ This audit report maps the gate, adapter, learning, storage, and governance cont
 3. Chronological partition boundary tests in `learning_dataset.py` ensuring zero leakage.
 
 ## Unresolved Questions Requiring `app.py` Review
-1. How `assess_openfooty_prediction_action` is wired into FastAPI/Flask endpoints inside `app.py`.
-2. Whether request context parameters and database session lifecycles are correctly injected into `prediction_storage.py` functions.
+1. How the Streamlit entry point in `app.py` invokes `assess_openfooty_prediction_action` and ensures the blocked decision precedes predictor and ledger operations.
+2. How the selected fixture's canonical and provider-native identifiers are passed into `build_prediction_record`, and whether OpenFooty provenance survives the persistence path.
