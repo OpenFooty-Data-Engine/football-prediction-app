@@ -8,6 +8,7 @@ _APP_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_APP_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, EXTENSIONS, parse_targets, safe_relative
+from structured_output_retry import recover_structured_output
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
 FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it"
@@ -1248,8 +1249,13 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
         for model in (MODEL, FALLBACK_MODEL):
             for attempt in range(CLOUDFLARE_MODEL_ATTEMPTS):
                 try:
-                    envelope = _request_model(account_id, account_token, model, payload)
-                    result = _accept_provider_response(envelope, repo, targets)
+                    result = recover_structured_output(
+                        lambda request_payload: _request_model(account_id, account_token, model, request_payload),
+                        payload,
+                        lambda envelope: _accept_provider_response(envelope, repo, targets),
+                        InvalidModelResponse,
+                        f"Cloudflare {account_label}/{model}",
+                    )
                     print(f"Patch proposal model: {model} via Cloudflare {account_label} account.", flush=True)
                     return result
                 except InvalidModelResponse as exc:
@@ -1276,16 +1282,21 @@ def call_model(account: str, token: str, task: str, repo: str, mode: str, target
 
     external_providers = []
     if nvidia_api_key:
-        external_providers.append(("NVIDIA", lambda: _request_nvidia(nvidia_api_key, payload)))
+        external_providers.append(("NVIDIA", lambda request_payload: _request_nvidia(nvidia_api_key, request_payload)))
     if gemini_api_key:
-        external_providers.append(("Gemini", lambda: _request_gemini(gemini_api_key, payload)))
+        external_providers.append(("Gemini", lambda request_payload: _request_gemini(gemini_api_key, request_payload)))
 
     for provider_name, invoke in external_providers:
         for attempt in range(MODEL_ATTEMPTS):
             try:
                 print(f"Calling {provider_name} inference (backup attempt {attempt + 1}/{MODEL_ATTEMPTS}).", flush=True)
-                envelope = invoke()
-                result = _accept_provider_response(envelope, repo, targets)
+                result = recover_structured_output(
+                    invoke,
+                    payload,
+                    lambda envelope: _accept_provider_response(envelope, repo, targets),
+                    InvalidModelResponse,
+                    provider_name,
+                )
                 print(f"Patch proposal succeeded via {provider_name} backup.", flush=True)
                 return result
             except ProviderConfigurationError as exc:
