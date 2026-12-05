@@ -373,6 +373,20 @@ class PatchAgentFallbackTests(unittest.TestCase):
         self.assertEqual(config["maxOutputTokens"], 32768)
         self.assertNotIn("temperature", config)
 
+    def test_provider_http_helpers_accept_explicit_bounded_timeouts(self):
+        with patch("urllib.request.urlopen") as urlopen:
+            urlopen.return_value.__enter__.return_value.read.return_value = b'{"ok": true}'
+            patch_agent._get_provider_json(
+                "https://example.test/models", {}, "NVIDIA", timeout_seconds=17,
+            )
+            self.assertEqual(urlopen.call_args.kwargs["timeout"], 17)
+        with patch("urllib.request.urlopen") as urlopen:
+            urlopen.return_value.__enter__.return_value.read.return_value = b'{"ok": true}'
+            patch_agent._post_provider_json(
+                "https://example.test/infer", {}, {}, "NVIDIA", timeout_seconds=23,
+            )
+            self.assertEqual(urlopen.call_args.kwargs["timeout"], 23)
+
     def test_gemini_quota_exhaustion_is_permanent_for_current_run(self):
         body = json.dumps({"error": {"message":
             "You exceeded your current quota, please check your plan and billing details."}}).encode()
