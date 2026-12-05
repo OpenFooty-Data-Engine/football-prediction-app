@@ -15,8 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # The quota inspector imports scripts.retry_run_logs. Check out the
-      # trusted default-branch implementation before running repository code.
       - name: Check out trusted retry inspection code
         uses: actions/checkout@v4
         with:
