@@ -28,6 +28,10 @@ from openfooty_feature_bundle import (
     feature_contract_payloads,
     validate_openfooty_feature_bundle,
 )
+from openfooty_model_component_evidence import (
+    OpenFootyModelComponentEvidenceError,
+    validate_openfooty_model_component_evidence,
+)
 from openfooty_v2_catalogue import (
     OpenFootyV2CatalogueError, validate_openfooty_fixture_selection_catalogue_v2,
 )
@@ -244,6 +248,28 @@ class OpenFootyTriggerClient:
                 feature_bundle_payload = read_json_file(
                     "prediction_feature_contract_bundle_v1.json"
                 )
+                evidence_names = [
+                    name for name in bundle.namelist()
+                    if name.endswith("model_component_evidence_v1.json")
+                ]
+                if len(evidence_names) > 1:
+                    raise OpenFootyTriggerError(
+                        "Response artifact contains multiple model component evidence files."
+                    )
+                model_component_evidence_payload = None
+                if evidence_names:
+                    evidence_info = bundle.getinfo(evidence_names[0])
+                    if evidence_info.file_size > 2_000_000:
+                        raise OpenFootyTriggerError(
+                            "Model component evidence artifact exceeds the allowed size."
+                        )
+                    model_component_evidence_payload = json.loads(
+                        bundle.read(evidence_names[0]).decode("utf-8")
+                    )
+                    if not isinstance(model_component_evidence_payload, dict):
+                        raise OpenFootyTriggerError(
+                            "Model component evidence artifact must contain a JSON object."
+                        )
         except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise OpenFootyTriggerError(
                 "OpenFooty response artifact is not valid JSON ZIP data."
@@ -293,10 +319,21 @@ class OpenFootyTriggerClient:
                 expected_request_id=request_id,
                 expected_fixture_identity=expected_fixture_identity,
             )
+            model_component_evidence = None
+            if model_component_evidence_payload is not None:
+                if expected_fixture_identity is None:
+                    raise OpenFootyModelComponentEvidenceError(
+                        "Component evidence cannot be attached to a blocked v2 response."
+                    )
+                model_component_evidence = validate_openfooty_model_component_evidence(
+                    model_component_evidence_payload,
+                    expected_fixture_identity=expected_fixture_identity,
+                )
         except (
             OpenFootyContractError,
             OpenFootyV2ContractError,
             OpenFootyFeatureBundleError,
+            OpenFootyModelComponentEvidenceError,
         ) as error:
             raise OpenFootyTriggerError(
                 f"OpenFooty data response failed contract validation: {error}"
@@ -307,6 +344,7 @@ class OpenFootyTriggerClient:
             "data_response_v1": data_response_v1,
             "feature_bundle": feature_bundle,
             "feature_contracts": feature_contract_payloads(feature_bundle),
+            "model_component_evidence": model_component_evidence,
             "workflow_run": {
                 "id": run_id,
                 "url": run.get("html_url"),
