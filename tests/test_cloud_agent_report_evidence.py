@@ -84,6 +84,21 @@ class ReportEvidenceValidationTests(unittest.TestCase):
                 self.task, self.targets, self.docs,
             )
 
+    def test_rejects_markdown_as_implementation_evidence(self):
+        report = self.valid_report().replace(
+            "src/logic.py:10-11", "docs/PROGRESS_TRACKER.md:30-30"
+        ).replace(
+            "source_intent = bool(task)", "760 fixture observations were recorded"
+        )
+        docs = self.docs + [{
+            "repo": "football-prediction-app",
+            "path": "docs/PROGRESS_TRACKER.md",
+            "line_range": [30, 30],
+            "content": "30: 760 fixture observations were recorded",
+        }]
+        with self.assertRaisesRegex(InvalidModelResponse, "not an implementation-code file"):
+            validate_report_evidence(self.result(report), self.task, self.targets, docs)
+
     def test_non_report_tasks_keep_existing_documentation_flexibility(self):
         validate_report_evidence(
             self.result("A general architecture note without source citations."),
