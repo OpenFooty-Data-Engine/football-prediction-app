@@ -64,7 +64,7 @@ def inspect_run_details(repo: str, run_id: str, token: str) -> dict:
     failed_steps = []
     exhausted = False
     for job in jobs["jobs"]:
-        if not isinstance(job, dict):
+        if not isinstance(job, dict) or job.get("conclusion") not in {"failure", "timed_out"}:
             continue
         names = [
             str(step.get("name"))
