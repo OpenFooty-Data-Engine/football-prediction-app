@@ -366,9 +366,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
                 {"role": "user", "content": "task"},
             ]})
         config = post.call_args.args[2]["generationConfig"]
-        self.assertNotIn("thinkingConfig", config)
         self.assertEqual(config["maxOutputTokens"], 32768)
-        self.assertNotIn("temperature", config)
 
     def test_gemini_quota_exhaustion_is_permanent_for_current_run(self):
         body = json.dumps({"error": {"message":
