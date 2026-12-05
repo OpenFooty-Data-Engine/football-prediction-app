@@ -159,15 +159,15 @@ class TestTaskIdentity(unittest.TestCase):
     # Preserve the prior suite's named regression signals while adapting them
     # to the version-1 validated task-key API.
     def test_normalize_task_text(self) -> None:
-        self.assertEqual(normalize_task_text("  hello\\r\\nworld  "), "hello\\nworld")
-        self.assertEqual(normalize_task_text("\\r\\n  foo  \\r"), "foo")
+        self.assertEqual(normalize_task_text("  hello\r\nworld  "), "hello\nworld")
+        self.assertEqual(normalize_task_text("\r\n  foo  \r"), "foo")
         with self.assertRaises(TypeError):
             normalize_task_text(None)  # type: ignore[arg-type]
 
     def test_validate_paths(self) -> None:
         valid = ["scripts/foo.py", "bar/baz.py"]
         self.assertEqual(validate_target_paths(valid), valid)
-        for invalid in ("", "/absolute/path.py", "path\\\\with\\\\backslash.py",
+        for invalid in ("", "/absolute/path.py", "path\\with\\backslash.py",
                         "./dot/segment.py", "a/../b.py", "a//b.py", "trailing/"):
             with self.assertRaises(ValueError):
                 validate_target_paths([invalid])
@@ -181,7 +181,7 @@ class TestTaskIdentity(unittest.TestCase):
     def test_build_task_identity_determinism(self) -> None:
         paths_a = ["b.py", "a.py"]
         paths_b = ["a.py", "b.py"]
-        identity_a = build_task_identity("repo1", paths_a, "  task text\\r\\n ", "main")
+        identity_a = build_task_identity("repo1", paths_a, "  task text\r\n ", "main")
         identity_b = build_task_identity("repo1", paths_b, "task text", "main")
         self.assertEqual(identity_a, identity_b)
         self.assertEqual(identity_a["target_paths"], ["a.py", "b.py"])
