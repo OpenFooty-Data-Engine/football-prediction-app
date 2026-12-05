@@ -64,6 +64,11 @@ def update_pr_body(token,repo,number,old_body,new_body):
     if not isinstance(result,dict) or result.get("number")!=number or result.get("body")!=new_body:
         raise RuntimeError("GitHub did not confirm preservation of the existing PR body")
 
+def task_branch_name(task_key):
+    if not re.fullmatch(r"[0-9a-f]{64}",task_key):
+        raise ValueError("Invalid canonical task key")
+    return "agent/task-"+task_key[:24]
+
 def write_output(number):
     output=os.environ.get("GITHUB_OUTPUT","")
     if not output:
@@ -145,11 +150,13 @@ def main():
         pr_number=matching_pr["number"]
         original_pr_body=matching_pr.get("body") or ""
     else:
-        branch=f"agent/cloud-{run_id}"
-        same_run=[p for p in open_prs if isinstance(p,dict) and isinstance(p.get("head"),dict)
-                  and p["head"].get("ref")==branch]
-        if same_run:
-            raise RuntimeError("An open PR already uses this run branch but has no matching task marker")
+        # A deterministic task-key branch is the concurrency backstop: two
+        # separate workflow runs cannot create separate branches for one task.
+        branch=task_branch_name(task_key)
+        same_branch=[p for p in open_prs if isinstance(p,dict) and isinstance(p.get("head"),dict)
+                     and p["head"].get("ref")==branch]
+        if same_branch:
+            raise RuntimeError("An open PR already uses this task branch but has no matching task marker")
         pr_number=None
         original_pr_body=""
 
@@ -170,6 +177,7 @@ def main():
         ):
             raise RuntimeError("Existing task branch contains changes outside the approved target set")
 
+    branch_updated=False
     for item in changed:
         path=item["path"]
         branch_bytes,branch_sha=read_content(token,full,path,branch)
@@ -180,6 +188,7 @@ def main():
         if branch_sha:
             body["sha"]=branch_sha
         request(token,"PUT",f"{API}/repos/{full}/contents/{urllib.parse.quote(path,safe='/')}",body)
+        branch_updated=True
 
     summary=re.sub(r"\\s+"," ",patch.get("summary","engineering change")).strip()
     title=("Cloud agent proposal: "+summary[:55] if mode=="test_only" else "Cloud agent [project]: "+summary[:50])
@@ -202,15 +211,18 @@ def main():
     if matching_pr:
         preserved_body=set_task_key_marker(original_pr_body,task_key)
         update_pr_body(token,full,pr_number,original_pr_body,preserved_body)
-        pr=matching_pr
-        pr["body"]=preserved_body
+        pr=request(token,"GET",f"{API}/repos/{full}/pulls/{pr_number}")
+        if not isinstance(pr,dict) or pr.get("number")!=pr_number:
+            raise RuntimeError("Could not refresh matching PR metadata after task-branch update")
+        if pr.get("body")!=preserved_body:
+            raise RuntimeError("Existing PR body did not retain the canonical task marker")
     else:
         pr=request(token,"POST",f"{API}/repos/{full}/pulls",{"title":title,"head":branch,"base":"main","body":body,"draft":False,"maintainer_can_modify":False})
     if not pr or not pr.get("html_url") or not pr.get("number"):
         raise SystemExit("GitHub did not confirm PR creation")
     write_output(pr["number"])
 
-    if requires_owner_signoff(targets):
+    if requires_owner_signoff(targets) and (not matching_pr or branch_updated):
         sha=pr.get("head",{}).get("sha","")
         if not re.fullmatch(r"[0-9a-f]{40}",sha):
             raise SystemExit("PR head SHA unavailable for owner sign-off request")
