@@ -440,6 +440,7 @@ class RepositoryContextSearchTests(unittest.TestCase):
             self.workspace, "app", "fixture history evidence",
             max_scan_files=4, max_files=10, max_snippets=2, max_chars=300)
         self.assertGreater(len(docs), 0)
+        self.assertGreater(len(docs), 0)
         self.assertLessEqual(len({item["path"] for item in docs}), 4)
         self.assertLessEqual(len(docs), 2)
         self.assertLessEqual(sum(len(item["content"]) for item in docs), 160)
@@ -473,6 +474,20 @@ class RepositoryContextSearchTests(unittest.TestCase):
             max_scan_files=20, max_files=10, max_snippets=10, max_chars=5000)
         self.assertFalse(any("escape.py" in item["path"] for item in docs))
         self.assertFalse(any("outside.py" in item["path"] for item in docs))
+
+
+    def test_backtick_wrapped_explicit_paths_are_recognized(self):
+        self.write("football-prediction-app", "src/feature_gate.py",
+                   "def evaluate():\n    return readiness_gate\n")
+        task = "Inspect " + chr(96) + "src/feature_gate.py" + chr(96)
+        docs = patch_agent.search_repository_context(self.workspace, "app", task)
+        self.assertTrue(any(item["path"] == "src/feature_gate.py" for item in docs))
+
+    def test_oversized_files_are_not_read_or_returned(self):
+        self.write("football-prediction-app", "src/large.py", "needle " * 1000)
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "needle", max_file_bytes=100)
+        self.assertFalse(any(item["path"] == "src/large.py" for item in docs))
 
 
     def test_backtick_wrapped_explicit_paths_are_recognized(self):
