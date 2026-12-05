@@ -110,6 +110,7 @@ jobs:
 
   propose-and-test:
     permissions:
+      actions: read
       contents: read
     needs: resolve-request
     if: ${{ needs.resolve-request.outputs.has_command == 'true' }}
@@ -150,12 +151,23 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Collect previous attempt failure context for corrective retries
+        id: retry_context
+        if: ${{ github.run_attempt > 1 }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: python football-prediction-app/scripts/fetch_agent_retry_context.py
       - name: Generate bounded patch proposal
         env:
           AGENT_TASK: ${{ needs.resolve-request.outputs.task }}
           ACCESS_MODE: ${{ needs.resolve-request.outputs.access_mode }}
           TARGET_REPOSITORY: ${{ needs.resolve-request.outputs.target_repository }}
           AGENT_TARGET_FILES: ${{ needs.resolve-request.outputs.target_files }}
+          AGENT_RETRY_CONTEXT_PATH: ${{ steps.retry_context.outputs.path }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID2: ${{ secrets.CLOUDFLARE_ACCOUNT_ID2 }}

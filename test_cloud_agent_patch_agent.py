@@ -2,6 +2,7 @@ import json
 from io import BytesIO
 import urllib.error
 import unittest
+import os
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -490,6 +491,37 @@ class RepositoryContextSearchTests(unittest.TestCase):
         docs = patch_agent.search_repository_context(
             self.workspace, "app", "needle", max_file_bytes=100)
         self.assertFalse(any(item["path"] == "src/large.py" for item in docs))
+
+
+    def test_previous_attempt_failure_context_is_read_only_and_runner_temp_scoped(self):
+        runner_temp = Path(self.temp.name) / "runner-temp"
+        runner_temp.mkdir()
+        context_path = runner_temp / "retry-context.txt"
+        context_path.write_text("Previous attempt failed: NameError: Path is not defined", encoding="utf-8")
+        with patch.dict(os.environ, {
+            "RUNNER_TEMP": str(runner_temp),
+            "AGENT_RETRY_CONTEXT_PATH": str(context_path),
+        }):
+            docs = patch_agent.context_documents(
+                self.workspace, "app", ["target.py"], "inspect retry failure")
+        retry_doc = next(item for item in docs if item.get("path") == "previous_attempt_failure_context.txt")
+        self.assertTrue(retry_doc["read_only"])
+        self.assertIn("NameError", retry_doc["content"])
+        self.assertNotIn("previous_attempt_failure_context.txt",
+                         [item["path"] for item in docs if item.get("writable_target")])
+
+    def test_previous_attempt_context_outside_runner_temp_is_ignored(self):
+        runner_temp = Path(self.temp.name) / "runner-temp"
+        runner_temp.mkdir()
+        outside = Path(self.temp.name) / "outside-context.txt"
+        outside.write_text("should not be loaded", encoding="utf-8")
+        with patch.dict(os.environ, {
+            "RUNNER_TEMP": str(runner_temp),
+            "AGENT_RETRY_CONTEXT_PATH": str(outside),
+        }):
+            docs = patch_agent.context_documents(
+                self.workspace, "app", ["target.py"], "inspect retry failure")
+        self.assertFalse(any(item.get("path") == "previous_attempt_failure_context.txt" for item in docs))
 
     def test_context_documents_keeps_read_only_evidence_separate_from_write_targets(self):
         self.write("football-prediction-app", "target.py", "target_value = 1\n")

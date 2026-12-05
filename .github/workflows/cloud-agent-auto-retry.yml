@@ -34,7 +34,7 @@ jobs:
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
         run: python -m scripts.retry_quota_detection
       - name: Validate origin and retry only failed agent jobs
-        if: steps.quota.outputs.exhausted != 'true'
+        if: steps.quota.outputs.exhausted != 'true' && steps.quota.outputs.retryable == 'true'
         uses: actions/github-script@v7
         with:
           script: |
