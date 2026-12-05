@@ -27,6 +27,12 @@ def make_pr(number, marker, *, run_id, body_prefix="Existing description"):
 
 
 class TestPublisherCrossRunDeduplication(unittest.TestCase):
+    def test_task_branch_name_is_deterministic_and_run_independent(self):
+        key = compute_task_sha256(build_task_identity(REPO, "main", "same task", ["scripts/a.py"]))
+        self.assertEqual(publish_pr.task_branch_name(key), publish_pr.task_branch_name(key))
+        self.assertEqual(publish_pr.task_branch_name(key), "agent/task-" + key[:24])
+        self.assertNotIn("run", publish_pr.task_branch_name(key))
+
     def test_pagination_collects_every_page_before_lookup(self):
         first = [{"number": n} for n in range(1, 101)]
         second = [{"number": 101}, {"number": 102}]
