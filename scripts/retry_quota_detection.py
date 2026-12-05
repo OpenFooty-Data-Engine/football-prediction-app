@@ -52,11 +52,18 @@ def inspect_run(repo: str, run_id: str, token: str) -> bool:
         if not failed_agent_step:
             continue
         archive = get(f"{base}/actions/jobs/{job['id']}/logs")
-        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-            logs = "\n".join(
-                bundle.read(name).decode("utf-8", "replace")
-                for name in bundle.namelist()
-            )
+        try:
+            with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+                logs = "\n".join(
+                    bundle.read(name).decode("utf-8", "replace")
+                    for name in bundle.namelist()
+                )
+        except zipfile.BadZipFile:
+            # GitHub log downloads can occasionally return a plain-text diagnostic
+            # or an intermediary response instead of the ZIP archive. Inspect
+            # readable text for an explicit quota marker; never fail the retry
+            # workflow merely because the transport body is not a ZIP.
+            logs = archive.decode("utf-8", "replace")
         if contains_quota_exhaustion(logs):
             return True
     return False
