@@ -5,7 +5,9 @@ from scripts.fetch_agent_retry_context import (
     EXPECTED_JOB,
     build_retry_context,
     summarize_failure,
+    collect_previous_attempt_context,
 )
+from unittest.mock import patch
 
 
 def valid_run(**overrides):
@@ -67,6 +69,44 @@ class FetchAgentRetryContextTests(unittest.TestCase):
         self.assertIn("Run fixed offline test profile", result)
         self.assertIn("AssertionError: expected 3, got 2", result)
 
+
+    def test_collect_previous_attempt_context_uses_run_profile_for_failed_jobs(self):
+        repo = "OpenFooty-Data-Engine/football-prediction-app"
+        run = valid_run()
+        jobs = {"jobs": [failed_job()]}
+        with patch(
+            "scripts.fetch_agent_retry_context._api_json",
+            side_effect=[run, jobs],
+        ) as api_json, patch(
+            "scripts.fetch_agent_retry_context._api_bytes",
+            return_value=b"bounded-log-archive",
+        ) as api_bytes, patch(
+            "scripts.fetch_agent_retry_context._decode_log_archive",
+            return_value="AssertionError: expected 4, got 3",
+        ):
+            result = collect_previous_attempt_context(repo, 123, 2, "test-token")
+        self.assertIn("AssertionError: expected 4, got 3", result)
+        self.assertEqual(api_json.call_count, 2)
+        api_bytes.assert_called_once_with(
+            "https://api.github.com/repos/" + repo + "/actions/jobs/42/logs",
+            "test-token",
+        )
+
+    def test_provider_specific_quota_messages_suppress_unchanged_retries(self):
+        quota_logs = [
+            "Gemini account quota exhausted (HTTP 429)",
+            "You exceeded your current quota, please check your plan",
+            "quota exceeded for metric: generativelanguage.googleapis.com",
+            "NVIDIA API quota exhausted",
+            "insufficient_quota",
+        ]
+        for log in quota_logs:
+            with self.subTest(log=log):
+                with self.assertRaisesRegex(RuntimeError, "quota/manual diagnosis"):
+                    build_retry_context(
+                        valid_run(), [failed_job()], {42: log},
+                        "OpenFooty-Data-Engine/football-prediction-app", 123, 2,
+                    )
 
     def test_builds_context_for_read_only_lineup_qa_retry(self):
         result = build_retry_context(
