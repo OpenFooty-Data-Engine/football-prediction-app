@@ -73,6 +73,15 @@ class ProviderModelQualificationTests(TestCase):
         self.assertEqual(result["status"], "QUOTA_EXHAUSTED")
         self.assertEqual(infer.call_count, 1)
 
+    def test_model_discovery_uses_bounded_timeout(self):
+        with patch.object(qualification.patch_agent, "_get_provider_json", return_value={
+            "data": [{"id": "meta/llama-3.3-70b-instruct"}],
+        }) as get_json:
+            qualification.discover_candidates(
+                "NVIDIA", "secret", timeout_seconds=19,
+            )
+        self.assertEqual(get_json.call_args.kwargs["timeout_seconds"], 19)
+
     def test_candidate_probe_uses_bounded_timeout(self):
         with (
             patch.object(qualification, "discover_candidates", return_value=["m1"]),
