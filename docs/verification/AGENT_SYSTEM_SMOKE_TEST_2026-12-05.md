@@ -37,7 +37,7 @@ This revision supersedes the first smoke note merged in PR #877. That note did n
 
 - `scripts/provider_model_qualification.py:20-24` sets a maximum of three preferred candidates, 30 seconds for model discovery, 60 seconds per qualification request, and a 180-second total qualification budget per provider.
 - `scripts/provider_model_qualification.py:193-258` enforces the budget, stops after the first preferred candidate passes the exact patch schema, and stops candidate probing on explicit quota exhaustion.
-- `scripts/cloud_agent/patch_agent.py:509-585` classifies explicit NVIDIA/Gemini quota errors separately from transient provider failures and allows bounded request timeouts to be passed to provider HTTP helpers.
+- `scripts/cloud_agent/patch_agent.py:509-585` classifies explicit NVIDIA quota/billing markers as quota exhaustion while a generic NVIDIA 429 without quota detail remains transient. Gemini HTTP 429 follows the existing quota classification. The same range also allows bounded request timeouts to be passed to provider HTTP helpers.
 - `scripts/cloud_agent/patch_agent.py:644-682` caches only successful model qualification for the lifetime of the agent process. The cache key uses provider, configured model, and a SHA-256 digest of the API key; the raw key is not stored in the cache.
 - Tests: `tests/test_provider_model_qualification.py:64-93` covers quota short-circuiting and bounded discovery/probe timeouts; `:100-127` distinguishes NVIDIA quota exhaustion from a transient 429. `test_cloud_agent_patch_agent.py:376-410` covers qualification-cache reuse, credential isolation, and the absence of raw API keys in the cache.
 
