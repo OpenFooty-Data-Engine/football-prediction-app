@@ -189,6 +189,27 @@ class ReportEvidenceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidModelResponse, "too broad"):
             validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
 
+    def test_accepts_ranking_claim_when_test_excerpt_contains_rank(self):
+        docs = [
+            self.docs[0],
+            {
+                "repo": "football-prediction-app",
+                "path": "tests/test_logic.py",
+                "line_range": [20, 21],
+                "content": (
+                    "20: def test_source_context_ranks_code_and_tests_above_markdown_docs():\n"
+                    "21:     self.assertTrue(source_files[0])"
+                ),
+            },
+        ]
+        report = (
+            "## Source intent detection\n"
+            "- Source-intent detection is implemented in src/logic.py lines 10-11.\n"
+            "## Ranking behavior\n"
+            "- Source and test files rank ahead of Markdown in tests/test_logic.py lines 20-21.\n"
+        )
+        validate_report_evidence(self.result(report), self.task, self.targets, docs)
+
     def test_rejects_test_only_scope_as_source_intent_detection(self):
         report = (
             "## Source-intent detection\n"
