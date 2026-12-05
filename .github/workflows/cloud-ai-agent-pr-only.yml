@@ -211,6 +211,7 @@ jobs:
           GH_AGENT_TOKEN: ${{ secrets.GH_AGENT_TOKEN }}
           TARGET_REPOSITORY: ${{ needs.resolve-request.outputs.target_repository }}
           ACCESS_MODE: ${{ needs.resolve-request.outputs.access_mode }}
+          AGENT_TASK: ${{ needs.resolve-request.outputs.task }}
           AGENT_TARGET_FILES: ${{ needs.resolve-request.outputs.target_files }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python football-prediction-app/scripts/cloud_agent/publish_pr.py
