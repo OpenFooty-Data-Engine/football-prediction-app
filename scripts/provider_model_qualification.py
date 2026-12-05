@@ -38,9 +38,8 @@ PROMPT = (
 )
 NVIDIA_PREFERRED = (
     patch_agent.NVIDIA_DEFAULT_MODEL,
-    "deepseek-ai/deepseek-v4-flash",
-    "bigcode/starcoder2-15b",
     "nvidia/nemotron-3.5-bolt-e4b",
+    "deepseek-ai/deepseek-v4-flash",
     "meta/llama-3.1-70b-instruct",
     "meta/llama-3.1-8b-instruct",
 )
@@ -66,7 +65,7 @@ def discover_candidates(
     provider: str, key: str, configured: str = "",
     timeout_seconds: int = DISCOVERY_TIMEOUT_SECONDS,
 ) -> list[str]:
-    """Return at most five plausible chat/coding models from the authenticated catalogue."""
+    """Return at most three plausible chat/coding models from the authenticated catalogue."""
     if provider == "NVIDIA":
         try:
             envelope = patch_agent._get_provider_json(
