@@ -47,6 +47,8 @@ def infer(payload):
                 print("Primary daily quota exhausted; switching to secondary account.",file=sys.stderr)
                 continue
             raise
+    print("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", file=sys.stderr)
+    print("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", file=sys.stderr)
     raise core.QuotaError("Both Cloudflare accounts exhausted free inference quota")
 
 
