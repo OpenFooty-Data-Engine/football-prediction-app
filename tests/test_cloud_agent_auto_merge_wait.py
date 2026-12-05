@@ -38,7 +38,7 @@ class AutoMergeWorkflowWaitTests(unittest.TestCase):
         self.assertEqual(result[0]["conclusion"], "success")
         self.assertEqual(clock.now, 10)
 
-    def test_no_workflows_after_timeout_returns_pending(self):
+    def test_no_workflows_after_timeout_stops_safely(self):
         clock = FakeClock()
         result = wait_for_runs(
             "token", "owner/repo", "a" * 40, 12,
