@@ -125,10 +125,62 @@ def search_repository_context(
         task,
         re.IGNORECASE,
     ))
-    explicit_paths = _explicit_context_paths(task)
+    explicit_paths = set(sorted(_explicit_context_paths(task))[:max_files])
     excluded = {value.replace("\\", "/").strip("/").lower() for value in (excluded_paths or [])}
     repo_order = [REPO_NAMES[repo]] + [name for name in REPO_NAMES.values() if name != REPO_NAMES[repo]]
     candidates, scanned, stop_scan = [], 0, False
+    # Read explicitly named safe files directly before the bounded repository
+    # walk. Otherwise a deep source path can be missed when max_scan_files is
+    # reached earlier in alphabetical traversal.
+    explicit_read_paths = set()
+    for repo_name in repo_order:
+        repo_root = (workspace / repo_name).resolve()
+        if not repo_root.is_dir():
+            continue
+        for relative in sorted(explicit_paths)[:max_files]:
+            lowered_path = relative.lower()
+            parts = lowered_path.split("/")
+            if (lowered_path in excluded or not safe_relative(relative)
+                or any(part in CONTEXT_BLOCKED_PARTS for part in parts)
+                or Path(relative).suffix.lower() not in EXTENSIONS):
+                continue
+            candidate = repo_root / relative
+            cursor = repo_root
+            has_symlink_component = False
+            for part in Path(relative).parts:
+                cursor = cursor / part
+                if cursor.is_symlink():
+                    has_symlink_component = True
+                    break
+            if has_symlink_component or candidate.is_symlink():
+                continue
+            try:
+                resolved = candidate.resolve(strict=True)
+                if repo_root not in resolved.parents or resolved.is_symlink() or not resolved.is_file():
+                    continue
+                if resolved.stat().st_size > max_explicit_file_bytes:
+                    continue
+                with resolved.open("rb") as stream:
+                    raw = stream.read(max_explicit_file_bytes + 1)
+                if len(raw) > max_explicit_file_bytes:
+                    continue
+                content = raw.decode("utf-8", errors="replace")
+            except (OSError, RuntimeError, ValueError):
+                continue
+            lines = content.splitlines()
+            windows = _context_windows(lines, terms, True)
+            snippets = []
+            for begin, end in windows:
+                numbered = "\n".join(
+                    f"{line_number + 1}: {lines[line_number][:500]}"
+                    for line_number in range(begin, end)
+                )
+                if numbered:
+                    snippets.append((begin + 1, end, numbered))
+            if snippets:
+                score = 1000 + sum(1 for term in terms if term in content.lower()) * 10
+                candidates.append((score, repo_name, relative, snippets))
+                explicit_read_paths.add((repo_name, lowered_path))
     for repo_name in repo_order:
         repo_root = (workspace / repo_name).resolve()
         if not repo_root.is_dir():
@@ -154,6 +206,8 @@ def search_repository_context(
                 lowered_path = relative.lower()
                 parts = lowered_path.split("/")
                 explicit = lowered_path in explicit_paths
+                if (repo_name, lowered_path) in explicit_read_paths:
+                    continue
                 if (lowered_path in excluded or not safe_relative(relative)
                     or any(part in CONTEXT_BLOCKED_PARTS for part in parts)
                     or (lowered_path.startswith("scripts/cloud_agent/") and not explicit)
