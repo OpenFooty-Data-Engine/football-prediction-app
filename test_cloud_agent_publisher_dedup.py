@@ -101,7 +101,7 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
         identity = publish_pr.build_publisher_task_identity(REPO, "main", "test_only", task, targets)
         task_key = compute_task_sha256(identity)
         branch = publish_pr.task_branch_name(task_key)
-        marker = set_task_key_marker("Existing PR description", task_key)
+        marker = set_task_key_marker("", task_key)
         existing = make_pr(77, marker, run_id=999)
         existing["head"]["ref"] = branch
         existing["head"]["sha"] = "b" * 40
@@ -135,7 +135,7 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
             if method == "GET" and url.endswith("/pulls/77"):
                 return {
                     "number": 77, "html_url": existing["html_url"],
-                    "body": marker, "head": {"ref": branch, "sha": "f" * 40},
+                    "body": existing["body"], "head": {"ref": branch, "sha": "f" * 40},
                 }
             raise AssertionError(f"Unexpected GitHub request: {method} {url}")
 
