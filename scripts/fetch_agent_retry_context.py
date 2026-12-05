@@ -69,6 +69,7 @@ def _authorized_run(run: dict, repo: str, run_id: int, attempt: int) -> bool:
     path = str(run.get("path") or "")
     return (
         run.get("id") == run_id
+        and run.get("name") == "Cloud AI Agent - bounded PR proposal"
         and repository.get("full_name") == repo
         and actor.get("login") == OWNER_LOGIN
         and (path == WORKFLOW_PATH or path.endswith("/" + WORKFLOW_PATH))
