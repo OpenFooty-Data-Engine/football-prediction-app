@@ -50,7 +50,10 @@ def _api_bytes(url: str, token: str) -> bytes:
         },
     )
     with safe_urlopen(request, timeout=45) as response:
-        return response.read()
+        data = response.read(MAX_LOG_ARCHIVE_BYTES + 1)
+    if len(data) > MAX_LOG_ARCHIVE_BYTES:
+        raise RuntimeError("GitHub API/log response exceeded the bounded download size")
+    return data
 
 
 def _api_json(url: str, token: str) -> dict:
@@ -167,6 +170,8 @@ def build_retry_context(
 ) -> str:
     if not _authorized_run(run, repo, run_id, attempt):
         raise RuntimeError("Current workflow run failed owner/repository/workflow identity checks")
+    if attempt > 3:
+        raise RuntimeError("Automatic corrective retry cap reached; refusing another model run")
     if attempt <= 1:
         return ""
     failed = _job_failed_steps(jobs)
@@ -184,6 +189,8 @@ def build_retry_context(
 
 
 def collect_previous_attempt_context(repo: str, run_id: int, attempt: int, token: str) -> str:
+    if attempt > 3:
+        raise RuntimeError("Automatic corrective retry cap reached; refusing another model run")
     if attempt <= 1:
         return ""
     base = f"https://api.github.com/repos/{repo}"
