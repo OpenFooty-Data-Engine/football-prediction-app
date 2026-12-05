@@ -9,7 +9,7 @@ EXTENSIONS={".py",".md",".json",".toml",".yaml",".yml",".ini",".cfg",".txt",".sq
 PROTECTED_WORKFLOWS={".github/workflows/cloud-ai-agent-pr-only.yml",".github/workflows/cloud-agent-owner-signoff.yml"}
 def is_workflow_target(path):
     return path.startswith(".github/workflows/") and path.lower().endswith((".yml",".yaml"))
-OWNER_SIGNOFF_PATHS={"scripts/cloud_agent/patch_agent.py","scripts/cloud_agent/access_policy.py","scripts/cloud_agent/role_contract.py","scripts/cloud_agent/auto_merge_pr.py","scripts/agent_roles/pr_review.py","scripts/agent_roles/merge_eligible_pr.py","scripts/retry_quota_detection.py","scripts/fetch_agent_retry_context.py","scripts/retry_run_logs.py"}
+OWNER_SIGNOFF_PATHS={"scripts/cloud_agent/patch_agent.py","scripts/cloud_agent/access_policy.py","scripts/cloud_agent/role_contract.py","scripts/cloud_agent/auto_merge_pr.py","scripts/cloud_agent/poll_owner_commands.py","scripts/agent_roles/pr_review.py","scripts/agent_roles/merge_eligible_pr.py","scripts/retry_quota_detection.py","scripts/fetch_agent_retry_context.py","scripts/retry_run_logs.py"}
 def requires_owner_signoff(paths):
     return any(
         is_workflow_target(path)
@@ -40,9 +40,9 @@ def safe_target(mode,path):
     if mode!="test_only": return False
     low=path.lower()
     denied=(".github/","scripts/cloud_agent/","tvd.py","engine.py","app.py","requirements","pyproject.toml","setup.py","lock","secret","credential","migration","database","provider","adapter","collector","collection","prediction","model","scoring","ledger","workflow","config/","data/","diagnostics/","reports/")
-    return safe_relative(path) and not any(x in low for x in denied) and path.endswith(".py") and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\.py",path) is not None)
+    return safe_relative(path) and not any(x in low for x in denied) and path.endswith(".py") and (path.startswith("tests/") or re.fullmatch(r"test_[A-Za-z0-9_]+\\.py",path) is not None)
 def parse_targets(raw,mode):
-    targets=[p.strip() for p in re.split(r"[,\n]+",raw) if p.strip()]
+    targets=[p.strip() for p in re.split(r"[,\\n]+",raw) if p.strip()]
     limit=5 if mode=="test_only" else MAX_TARGETS
     if not targets or len(targets)>limit: raise ValueError("Target count exceeds access-mode limit")
     if len(set(targets))!=len(targets) or not all(safe_target(mode,p) for p in targets):
