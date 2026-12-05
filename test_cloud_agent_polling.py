@@ -100,6 +100,15 @@ class PollerTests(unittest.TestCase):
         comments = [self.comment(100, "/cloud-agent run app test_x.py", created=future)]
         self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW, lambda c: False))
 
+    def test_default_pagination_bound_covers_three_page_active_pr_threads(self):
+        pages = {
+            "page1": ([1], "page2"),
+            "page2": ([2], "page3"),
+            "page3": ([3], None),
+        }
+        self.assertEqual(poller.MAX_PAGES, 4)
+        self.assertEqual(poller.paginate(lambda url: pages[url], "page1"), [1, 2, 3])
+
     def test_pagination_follows_next_links_and_stops_at_bound(self):
         pages = {
             "page1": ([1], "page2"),
