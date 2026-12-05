@@ -25,6 +25,24 @@ def runs_pass(runs):
     for r in runs:
         if r.get("status")=="completed" and r.get("conclusion")!="success": raise RuntimeError("A PR workflow failed or was cancelled; PR left open")
     return all(r.get("status")=="completed" and r.get("conclusion")=="success" for r in runs)
+def validate_changed_files(files, targets, mode="test_only"):
+    """Require a non-empty subset of approved paths; read-only context targets need not change."""
+    if not isinstance(files, list) or not files:
+        raise RuntimeError("PR has no changed files")
+    approved = set(targets)
+    names = [item.get("filename") if isinstance(item, dict) else None for item in files]
+    if any(not isinstance(name, str) or not name for name in names):
+        raise RuntimeError("PR contains a malformed changed-file entry")
+    if len(names) != len(set(names)) or not set(names).issubset(approved):
+        raise RuntimeError("PR contains duplicate or out-of-scope files")
+    if any(
+        item.get("status") not in {"added", "modified"}
+        or not safe_path(item.get("filename", ""), mode)
+        for item in files
+    ):
+        raise RuntimeError("PR contains deleted, renamed, protected or out-of-scope files")
+    return set(names)
+
 def main():
     token=os.environ.get("GH_AGENT_TOKEN","").strip(); key=os.environ.get("TARGET_REPOSITORY","").strip()
     repo=REPOS.get(key); run_id=os.environ.get("GITHUB_RUN_ID",""); number=os.environ.get("PR_NUMBER","")
@@ -46,10 +64,7 @@ def main():
     sha=pr.get("head",{}).get("sha","")
     if not re.fullmatch(r"[0-9a-f]{40}",sha): raise RuntimeError("Invalid PR head SHA")
     files=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
-    changed={f.get("filename") for f in files}
-    if changed!=set(targets) or len(files)!=len(targets): raise RuntimeError("PR files do not exactly match approved targets")
-    if any(f.get("status") not in {"added","modified"} or not safe_path(f.get("filename",""),mode) for f in files):
-        raise RuntimeError("PR contains deleted, renamed, protected or out-of-scope files")
+    validate_changed_files(files, targets, mode)
     deadline=time.monotonic()+MAX_WAIT_SECONDS
     while True:
         runs=get_runs(token,repo,sha,int(number))
@@ -59,8 +74,7 @@ def main():
     latest=request(token,"GET",url)
     files2=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
     if latest.get("head",{}).get("sha")!=sha or latest.get("state")!="open": raise RuntimeError("PR changed during validation")
-    if {f.get("filename") for f in files2}!=set(targets) or len(files2)!=len(targets) or any(f.get("status") not in {"added","modified"} or not safe_path(f.get("filename",""),mode) for f in files2):
-        raise RuntimeError("PR file set changed during validation")
+    validate_changed_files(files2, targets, mode)
     if not runs_pass(get_runs(token,repo,sha,int(number))): raise RuntimeError("PR workflow state changed")
     if requires_owner_signoff(targets):
         print(f"OWNER SIGN-OFF REQUIRED. Review PR #{number} and post this exact command:")
