@@ -1,4 +1,4 @@
-"""Detect explicit Workers AI quota exhaustion before retrying agent jobs."""
+"""Detect explicit provider quota exhaustion and retryable agent failures."""
 from __future__ import annotations
 
 import io
@@ -13,10 +13,16 @@ QUOTA_MARKERS = (
     "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED",
     "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED",
 )
-AGENT_STEPS = {
+RETRYABLE_STEPS = {
     "Generate bounded patch proposal",
+    "Apply only exact approved target paths",
+    "Run fixed offline test profile",
+    "Install fixed app test dependencies",
+    "Install fixed engine test dependencies",
     "Review exact tested PR SHA",
 }
+# Backward-compatible name used by earlier tests and callers.
+AGENT_STEPS = RETRYABLE_STEPS
 
 
 def contains_quota_exhaustion(logs: str) -> bool:
@@ -24,8 +30,22 @@ def contains_quota_exhaustion(logs: str) -> bool:
     return any(marker in logs for marker in QUOTA_MARKERS)
 
 
-def inspect_run(repo: str, run_id: str, token: str) -> bool:
-    """Inspect failed agent job logs; never infer quota exhaustion from HTTP errors."""
+def _decode_logs(archive: bytes) -> str:
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+            return "\n".join(
+                bundle.read(name).decode("utf-8", "replace")
+                for name in bundle.namelist()
+                if not name.endswith("/")
+            )
+    except zipfile.BadZipFile:
+        # GitHub log downloads can occasionally return readable diagnostics
+        # rather than a ZIP. Never infer quota exhaustion from transport errors.
+        return archive.decode("utf-8", "replace")
+
+
+def inspect_run_details(repo: str, run_id: str, token: str) -> dict:
+    """Inspect failed retryable stages and explicit quota markers."""
     base = f"https://api.github.com/repos/{repo}"
     headers = {
         "Authorization": f"Bearer {token}",
@@ -41,45 +61,52 @@ def inspect_run(repo: str, run_id: str, token: str) -> bool:
     jobs = json.loads(get(f"{base}/actions/runs/{run_id}/jobs?per_page=100"))
     if not isinstance(jobs, dict) or not isinstance(jobs.get("jobs"), list):
         raise RuntimeError("GitHub returned malformed workflow-job data")
+    failed_steps = []
+    exhausted = False
     for job in jobs["jobs"]:
         if not isinstance(job, dict):
             continue
-        failed_agent_step = any(
-            step.get("name") in AGENT_STEPS and step.get("conclusion") == "failure"
+        names = [
+            str(step.get("name"))
             for step in job.get("steps", [])
             if isinstance(step, dict)
-        )
-        if not failed_agent_step:
+            and step.get("name") in RETRYABLE_STEPS
+            and step.get("conclusion") in {"failure", "timed_out"}
+        ]
+        if not names:
             continue
+        failed_steps.extend(names)
         archive = get(f"{base}/actions/jobs/{job['id']}/logs")
-        try:
-            with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-                logs = "\n".join(
-                    bundle.read(name).decode("utf-8", "replace")
-                    for name in bundle.namelist()
-                )
-        except zipfile.BadZipFile:
-            # GitHub log downloads can occasionally return a plain-text diagnostic
-            # or an intermediary response instead of the ZIP archive. Inspect
-            # readable text for an explicit quota marker; never fail the retry
-            # workflow merely because the transport body is not a ZIP.
-            logs = archive.decode("utf-8", "replace")
-        if contains_quota_exhaustion(logs):
-            return True
-    return False
+        if contains_quota_exhaustion(_decode_logs(archive)):
+            exhausted = True
+    retryable = bool(failed_steps) and not exhausted
+    return {
+        "exhausted": exhausted,
+        "retryable": retryable,
+        "failed_steps": sorted(set(failed_steps)),
+    }
+
+
+def inspect_run(repo: str, run_id: str, token: str) -> bool:
+    """Backward-compatible quota-only inspection API."""
+    return bool(inspect_run_details(repo, run_id, token)["exhausted"])
 
 
 def main() -> int:
     repo = os.environ["GITHUB_REPOSITORY"]
     run_id = os.environ["WORKFLOW_RUN_ID"]
     token = os.environ["GITHUB_TOKEN"]
-    exhausted = inspect_run(repo, run_id, token)
+    result = inspect_run_details(repo, run_id, token)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.write(f"exhausted={'true' if exhausted else 'false'}\n")
-    if exhausted:
-        print("Workers AI account quota exhaustion confirmed; suppressing futile automatic retry.")
+        output.write(f"exhausted={'true' if result['exhausted'] else 'false'}\n")
+        output.write(f"retryable={'true' if result['retryable'] else 'false'}\n")
+        output.write(f"failed_steps={','.join(result['failed_steps'])}\n")
+    if result["exhausted"]:
+        print("Provider quota/manual-diagnosis marker confirmed; suppressing automatic retry.")
+    elif result["retryable"]:
+        print("A retryable agent stage failed; a bounded corrective rerun is eligible.")
     else:
-        print("No explicit Workers AI quota marker found; bounded automatic retry remains eligible.")
+        print("Failure occurred outside retryable agent stages; suppressing blind rerun.")
     return 0
 
 
