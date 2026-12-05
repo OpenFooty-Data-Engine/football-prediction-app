@@ -75,6 +75,7 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
         self.assertIn("Detect Workers AI daily quota exhaustion before retry", self.source)
         self.assertIn("python -m scripts.retry_quota_detection", self.source)
         self.assertIn("steps.quota.outputs.exhausted != 'true'", self.source)
+        self.assertIn("steps.quota.outputs.retryable == 'true'", self.source)
         inspector = (
             Path(__file__).resolve().parents[1]
             / "scripts"
@@ -88,6 +89,38 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
         inspector = self.source.index("run: python -m scripts.retry_quota_detection")
         self.assertLess(checkout, inspector)
         self.assertIn("persist-credentials: false", self.source)
+
+
+    def test_retries_only_correctable_pre_publication_stages(self):
+        inspector = (
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "retry_quota_detection.py"
+        ).read_text(encoding="utf-8")
+        for step in (
+            "Generate bounded patch proposal",
+            "Apply only exact approved target paths",
+            "Run fixed offline test profile",
+        ):
+            self.assertIn(step, inspector)
+        self.assertNotIn("Wait for PR checks and merge only eligible changes", inspector)
+        self.assertIn("steps.quota.outputs.retryable == 'true'", self.source)
+
+    def test_rerun_collects_previous_attempt_failure_context_before_model_call(self):
+        main_workflow = (
+            Path(__file__).resolve().parents[1]
+            / ".github"
+            / "workflows"
+            / "cloud-ai-agent-pr-only.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("actions: read", main_workflow)
+        self.assertIn("Collect previous attempt failure context for corrective retries", main_workflow)
+        self.assertIn("github.run_attempt > 1", main_workflow)
+        self.assertIn("AGENT_RETRY_CONTEXT_PATH", main_workflow)
+        self.assertLess(
+            main_workflow.index("Collect previous attempt failure context for corrective retries"),
+            main_workflow.index("Generate bounded patch proposal"),
+        )
 
     def test_confirms_github_created_the_retry(self):
         self.assertIn("retryResult.status !== 201", self.source)
