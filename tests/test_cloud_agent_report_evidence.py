@@ -189,6 +189,23 @@ class ReportEvidenceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidModelResponse, "too broad"):
             validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
 
+    def test_rejects_test_only_scope_as_source_intent_detection(self):
+        report = (
+            "## Source-intent detection\n"
+            "- Source-intent detection is implemented via test_only scope restriction "
+            "in src/logic.py lines 1181-1182.\n"
+            "## Focused test\n"
+            "- Source-intent test is verified in tests/test_logic.py lines 20-21.\n"
+        )
+        docs = self.docs + [{
+            "repo": "football-prediction-app",
+            "path": "src/logic.py",
+            "line_range": [1181, 1182],
+            "content": "1181: if mode == 'test_only':\n1182:     scope = ('Only supplied Python test files may change.')",
+        }]
+        with self.assertRaisesRegex(InvalidModelResponse, "does not substantiate"):
+            validate_report_evidence(self.result(report), self.task, self.targets, docs)
+
     def test_rejects_inline_citation_that_does_not_support_claim(self):
         report = (
             "## Defensive structure\n"
