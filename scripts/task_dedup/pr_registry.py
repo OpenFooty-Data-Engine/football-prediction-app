@@ -9,8 +9,8 @@ Marker Format Specification (v1):
 
 Specification Rules:
 1. Version Tag: Must be 'v1'. Unrecognized or future version tags (e.g. v2) trigger fail-closed error.
-2. Canonical Task Key: Stripped of leading/trailing whitespace and normalized to lowercase.
-3. Syntax: Must strictly match `<!-- task-key-v1: <key> -->` (single line comment marker with non-empty key).
+2. Canonical Task Key: The non-empty key contains no whitespace or angle brackets and is normalized to lowercase for comparison.
+3. Syntax: Must strictly match `<!-- task-key-v1: <key> -->` with exactly one ASCII space after `<!--`, after the colon, and before `-->`; the lowercase marker label is case-sensitive.
 4. Malformed / Conflicting Markers:
    - Malformed markers (empty key, invalid payload syntax, unclosed comments matching task-key prefix) trigger validation errors (fail closed).
    - Conflicting duplicate matches across multiple open PRs or conflicting task keys within a single PR trigger fail-closed errors.
@@ -28,11 +28,7 @@ from typing import Any, Dict, List, Optional
 
 MARKER_VERSION = "v1"
 
-_COMMENT_REGEX = re.compile(r"<!--(.*?)-->", re.DOTALL)
-_MARKER_CONTENT_REGEX = re.compile(
-    r"^\s*task-key-v([a-zA-Z0-9_.-]+)\s*:\s*(.*?)\s*$",
-    re.IGNORECASE,
-)
+_MARKER_LINE_REGEX = re.compile(r"^<!-- task-key-v([0-9]+): ([^\\s<>]+) -->")
 
 
 class DeduplicationStatus(str, Enum):
@@ -93,57 +89,38 @@ def format_task_key_marker(task_key: str) -> str:
 
 
 def parse_pr_body_task_keys(pr_body: str) -> List[str]:
-    """Parses a PR body text for task key markers.
+    """Parse exact v1 marker lines; fail closed on malformed/conflicting markers.
 
-    Fails closed by raising MalformedMarkerError, UnsupportedVersionError,
-    or ConflictingTaskKeysError if unclosed, malformed, unsupported version,
-    or conflicting task-key markers are found in the PR body.
+    The marker label and spacing are case-sensitive and exact. Only the task
+    key value is canonicalized (trimmed/lowercased) for comparison.
     """
     if not pr_body:
         return []
 
     canonical_keys: List[str] = []
-
     for line in pr_body.splitlines():
         if "task-key-v" not in line.lower():
             continue
 
-        if "-->" not in line:
-            raise MalformedMarkerError(f"Unclosed task-key comment marker found: '{line.strip()}'")
-
-        comments = _COMMENT_REGEX.findall(line)
-        marker_comments = [c for c in comments if "task-key-v" in c.lower()]
-
-        if not marker_comments:
+        match = _MARKER_LINE_REGEX.fullmatch(line)
+        if not match:
+            if "-->" not in line:
+                raise MalformedMarkerError(
+                    f"Unclosed or malformed task-key comment marker found: '{line.strip()}'"
+                )
             raise MalformedMarkerError(f"Malformed task-key marker syntax: '{line.strip()}'")
 
-        for comment_text in marker_comments:
-            match = _MARKER_CONTENT_REGEX.match(comment_text)
-            if not match:
-                raise MalformedMarkerError(f"Malformed task-key marker syntax: '{line.strip()}'")
+        version, raw_key = match.groups()
+        if version != "1":
+            raise UnsupportedVersionError(f"Unsupported task-key marker version: v{version}")
 
-            ver_str, raw_key = match.groups()
-            if ver_str.lower() != "1":
-                raise UnsupportedVersionError(f"Unsupported task-key marker version: v{ver_str}")
-
-            raw_key_clean = raw_key.strip()
-            if (
-                not raw_key_clean
-                or re.search(r"\s", raw_key_clean)
-                or ">" in raw_key_clean
-                or "<" in raw_key_clean
-            ):
-                raise MalformedMarkerError(f"Malformed task key payload in marker: '{raw_key}'")
-
-            key = canonicalize_task_key(raw_key_clean)
-            canonical_keys.append(key)
+        canonical_keys.append(canonicalize_task_key(raw_key))
 
     unique_keys = list(dict.fromkeys(canonical_keys))
     if len(unique_keys) > 1:
         raise ConflictingTaskKeysError(
             f"PR body contains conflicting task keys: {unique_keys}"
         )
-
     return unique_keys
 
 
