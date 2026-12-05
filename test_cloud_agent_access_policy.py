@@ -18,6 +18,15 @@ class AccessPolicyTests(unittest.TestCase):
         self.assertFalse(safe_target("project","scripts/cloud_agent/access_policy.py"))
         self.assertTrue(safe_target("project","scripts/cloud_agent/auto_merge_pr.py"))
         self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/auto_merge_pr.py"]))
+    def test_retry_supervisor_and_context_helpers_require_owner_signoff(self):
+        for path in (
+            "scripts/retry_quota_detection.py",
+            "scripts/fetch_agent_retry_context.py",
+            "scripts/retry_run_logs.py",
+        ):
+            self.assertTrue(safe_target("project", path), path)
+            self.assertTrue(requires_owner_signoff([path]), path)
+
     def test_verification_reports_require_owner_signoff_but_general_docs_do_not(self):
         self.assertTrue(requires_owner_signoff(["docs/verification/audit.md"]))
         self.assertTrue(safe_target("project", "docs/verification/audit.md"))
