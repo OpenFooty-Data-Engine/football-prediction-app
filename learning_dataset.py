@@ -184,13 +184,12 @@ def build_learning_dataset(
     selected: list[dict[str, Any]] = []
     for identity, candidates in by_fixture.items():
         scores = {
-            (candidate["target"]["home_goals"], candidate["target"]["away_goals"])
+            (candidate["target"].get("home_goals"), candidate["target"].get("away_goals"))
             for candidate in candidates
         }
         if len(scores) != 1:
             audit["conflicting_verified_fixtures_excluded"] += 1
             continue
-        # Deterministic tie-break: latest forecast, then lexicographically smallest ID.
         latest_timestamps = max(
             (item["predicted_at"], item["feature_snapshot_at"])
             for item in candidates
@@ -206,8 +205,6 @@ def build_learning_dataset(
     count = len(selected)
     audit["unique_verified_fixtures"] = count
 
-    # Chronological partitioning; tiny datasets are retained for inspection but
-    # naturally have empty holdout partitions and cannot pass the sample gate.
     if count == 0:
         train_end = validation_end = 0
     elif count == 1:
