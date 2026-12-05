@@ -80,7 +80,7 @@ class PredictionIntegrityMonitorTests(unittest.TestCase):
         normalized = READ_LEDGER_SQL.strip().upper()
         self.assertTrue(normalized.startswith("SELECT "))
         for statement in ("CREATE", "INSERT", "UPDATE", "DELETE", "ALTER", "DROP"):
-            self.assertIsNone(re.search(rf"\\b{statement}\\b", normalized))
+            self.assertNotIn(statement, re.findall(r"[A-Z_]+", normalized))
 
 
 if __name__ == "__main__":
