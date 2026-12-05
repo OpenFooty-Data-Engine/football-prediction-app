@@ -1,4 +1,5 @@
 import json, os, re, sys, time, urllib.error, urllib.request
+from collections import Counter
 from pathlib import Path
 
 # Running this file directly sets sys.path[0] to scripts/agent_roles.
@@ -23,6 +24,115 @@ def changed_path_findings(paths):
 
 def secret_findings(patches):
     return ['Possible hard-coded credential pattern in patch #'+str(i+1) for i,p in enumerate(patches) if any(x.search(p or '') for x in SECRETS)]
+
+TEST_SIGNAL_RE = re.compile(
+    r"^\s*(?:"
+    r"def\s+test_[A-Za-z0-9_]*\s*\("
+    r"|class\s+Test[A-Za-z0-9_]*\b"
+    r"|class\s+[A-Za-z0-9_]+\s*\([^)]*unittest\.TestCase\b"
+    r"|assert\b"
+    r"|self\.assert[A-Za-z0-9_]*\s*\("
+    r"|(?:with\s+)?pytest\.raises\s*\("
+    r"|@pytest\.mark\.parametrize\b"
+    r")"
+)
+
+
+def is_test_path(path):
+    normalized = str(path or "").replace("\\", "/").lower()
+    name = normalized.rsplit("/", 1)[-1]
+    return "/tests/" in "/" + normalized + "/" or name.startswith("test_") or name.endswith("_test.py")
+
+
+def _normalized_test_signal(line):
+    return " ".join(line.strip().split())
+
+
+def test_integrity_findings(files):
+    """Fail closed on test-signal deletions, discovery-breaking renames, or missing test diffs."""
+    test_files = [
+        item for item in files
+        if is_test_path(item.get("filename"))
+        or is_test_path(item.get("previous_filename"))
+    ]
+    if not test_files:
+        return []
+
+    removed_signals = []
+    added_signals = []
+    deleted_lines = added_lines = 0
+    removed_files = []
+    renamed_out_of_discovery = []
+    unavailable_patches = []
+
+    for item in test_files:
+        filename = item.get("filename") or "unknown test file"
+        previous_filename = item.get("previous_filename")
+        status = item.get("status")
+
+        if status == "removed" and is_test_path(filename):
+            removed_files.append(filename)
+        if (
+            status == "renamed"
+            and is_test_path(previous_filename)
+            and not is_test_path(filename)
+        ):
+            renamed_out_of_discovery.append(f"{previous_filename} -> {filename}")
+
+        deleted_lines += int(item.get("deletions") or 0)
+        added_lines += int(item.get("additions") or 0)
+        patch = item.get("patch")
+        if patch is None:
+            unavailable_patches.append(filename)
+            continue
+
+        for line in patch.splitlines():
+            if line.startswith("---") or line.startswith("+++"):
+                continue
+            if line.startswith("-") and TEST_SIGNAL_RE.search(line[1:]):
+                removed_signals.append(_normalized_test_signal(line[1:]))
+            elif line.startswith("+") and TEST_SIGNAL_RE.search(line[1:]):
+                added_signals.append(_normalized_test_signal(line[1:]))
+
+    findings = []
+    unmatched_removed = Counter(removed_signals) - Counter(added_signals)
+    if unmatched_removed:
+        samples = sorted(unmatched_removed.elements())[:5]
+        detail = "; ".join(samples)
+        findings.append(
+            "Test functions/assertions were removed without exact equivalent "
+            f"replacement signals ({sum(unmatched_removed.values())} unmatched): {detail}"
+        )
+
+    if removed_files and not removed_signals:
+        findings.append(
+            "Test file removal has no inspectable test signals: "
+            + ", ".join(removed_files)
+        )
+    elif removed_files and unmatched_removed:
+        findings.append(
+            "Test file removal without exact equivalent replacement: "
+            + ", ".join(removed_files)
+        )
+
+    if renamed_out_of_discovery:
+        findings.append(
+            "Test file renamed out of test discovery paths: "
+            + ", ".join(renamed_out_of_discovery)
+        )
+
+    if unavailable_patches:
+        findings.append(
+            "Test file diff unavailable; test integrity cannot be established: "
+            + ", ".join(unavailable_patches)
+        )
+
+    if deleted_lines - added_lines >= 40 and added_lines < deleted_lines:
+        findings.append(
+            f"Test files have a large net deletion ({deleted_lines} removed, "
+            f"{added_lines} added lines); owner review is required."
+        )
+    return findings
 
 def check_state(checks):
     labels=[]; pending=[]; failed=[]
@@ -91,7 +201,7 @@ def snapshot(number,sha):
     return pr,files,checks
 
 def file_fingerprint(files):
-    return tuple((x.get('filename'),x.get('status'),x.get('patch')) for x in files)
+    return tuple((x.get('filename'),x.get('previous_filename'),x.get('status'),x.get('patch')) for x in files)
 
 def approval_eligibility_findings(pr,app_slug):
     findings=[]
@@ -129,6 +239,7 @@ def audit(number,sha):
     if any(not x.get('patch') for x in files):
         findings.append('One or more changed-file patches are unavailable; complete review cannot be established.')
     findings+=secret_findings([x.get('patch','') for x in files])
+    findings+=test_integrity_findings(files)
     state,labels=check_state(checks)
     if state!='passed': findings.append('GitHub check state is '+state+'.')
     approval_status='not-approved'
@@ -185,7 +296,9 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
         if state not in {'pending','unknown'} or time.monotonic()>=deadline: break
         time.sleep(20)
     paths=[x.get('filename','') for x in files]
-    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])
+    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])+test_integrity_findings(files)
+    if any(not x.get('patch') for x in files):
+        findings.append('One or more changed-file patches are unavailable; complete review cannot be established.')
     if audit_conclusion!='success': status='NOT READY — auditor workflow did not succeed'
     elif findings or state!='passed': status='NOT READY — findings or incomplete/failed checks remain'
     else: status='READY FOR HUMAN REVIEW ONLY — not approval or merge authorization'
