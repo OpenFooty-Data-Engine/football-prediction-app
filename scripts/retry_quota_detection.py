@@ -12,6 +12,12 @@ from scripts.retry_run_logs import safe_urlopen
 QUOTA_MARKERS = (
     "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED",
     "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED",
+    "Gemini account quota exhausted",
+    "You exceeded your current quota",
+    "quota exceeded for metric: generativelanguage.googleapis.com",
+    "NVIDIA account quota exhausted",
+    "NVIDIA API quota exhausted",
+    "insufficient_quota",
 )
 RETRYABLE_STEPS = {
     "Generate bounded patch proposal",
@@ -27,7 +33,7 @@ AGENT_STEPS = RETRYABLE_STEPS
 
 def contains_quota_exhaustion(logs: str) -> bool:
     """Return true only for explicit quota/manual-diagnosis markers."""
-    return any(marker in logs for marker in QUOTA_MARKERS)
+    return any(marker.casefold() in logs.casefold() for marker in QUOTA_MARKERS)
 
 
 def _decode_logs(archive: bytes) -> str:
