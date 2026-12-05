@@ -1,5 +1,7 @@
 import unittest
 
+from scripts.task_dedup.task_identity import build_task_identity, compute_task_sha256
+
 from scripts.task_dedup.pr_registry import DeduplicationStatus
 from scripts.task_dedup.publisher_registry import (
     PublisherRegistryError,
@@ -31,9 +33,7 @@ def pr(number, body, *, state="open", merged_at=None, repo=REPO, base=BASE, run_
 class TestPublisherRegistry(unittest.TestCase):
     def test_same_task_across_distinct_run_ids_reuses_one_open_pr(self):
         task = identity()
-        body = set_task_key_marker("Original PR description", __import__(
-            "scripts.task_dedup.task_identity", fromlist=["compute_task_sha256"]
-        ).compute_task_sha256(task))
+        body = set_task_key_marker("Original PR description", compute_task_sha256(task))
         existing = pr(17, body, run_id=100)
 
         first_run = resolve_task_pr(task, [existing], scan_complete=True,
@@ -50,7 +50,6 @@ class TestPublisherRegistry(unittest.TestCase):
     def test_different_task_is_a_definitive_no_match_after_complete_scan(self):
         existing_identity = identity("Task A")
         target_identity = identity("Task B")
-        from scripts.task_dedup.task_identity import compute_task_sha256
         existing = pr(18, set_task_key_marker("Existing", compute_task_sha256(existing_identity)))
 
         result = resolve_task_pr(target_identity, [existing], scan_complete=True,
