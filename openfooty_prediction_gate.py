@@ -193,7 +193,9 @@ def assess_openfooty_prediction_action(
         "prediction_action_enabled": False,
         "selected_fixture_id": selected_fixture_id,
         "response_fixture_id": (
-            (readiness.get("fixture") or {}).get("fixture_id")
+            (readiness.get("fixture") or {}).get(
+                "fixture_id"
+            )
             if readiness else None
         ),
         "readiness_status": readiness.get("status") if readiness else "unavailable",
