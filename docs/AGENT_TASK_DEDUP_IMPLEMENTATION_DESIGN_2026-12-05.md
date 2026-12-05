@@ -11,9 +11,9 @@ This document outlines a source-grounded implementation design for cross-run clo
 
 ## 2. Context and Problem Statement
 
-The cloud-agent system is designed to be a three-role system: Engineering, Independent Auditor, and Evidence and Owner-Review. The current workflow is a single engineering pipeline. The goal is to introduce deduplication to prevent the same task from being executed multiple times across different runs or by different roles, which could lead to wasted resources, inconsistent state, and potential race conditions.
+The repository has a cloud-agent engineering execution/publishing workflow and separate auditor and evidence-review workflows. `scripts/cloud_agent/role_contract.py` defines Engineering, Auditor, and Evidence Review policy roles, but its module docstring says it defines policy primitives and does not claim all roles are deployed end-to-end (`role_contract.py:1-4,14-47`). Deduplication should first cover engineering publication; cross-role deduplication is a separate future decision. The goal is to introduce deduplication to prevent the same task from being executed multiple times across different runs or by different roles, which could lead to wasted resources, inconsistent state, and potential race conditions.
 
-A previous implementation request targeted `scripts/cloud_agent/parse_trigger.py` and `publish_pr.py`. This request was rejected by the fail-closed access policy. The policy, as defined in `scripts/agent_roles/pr_review.py` (lines 11-15), explicitly protects the following paths:
+A previous implementation request targeted `scripts/cloud_agent/parse_trigger.py` and `publish_pr.py`. This request was rejected by the fail-closed access policy. `scripts/agent_roles/pr_review.py:13-23` contains the auditor's changed-path findings list; it flags `scripts/cloud_agent/` changes and named protected files. Separately, `scripts/cloud_agent/access_policy.py:9-18,20-37` defines protected workflow targets, owner-sign-off paths, and safe-path restrictions. These are distinct controls. `parse_trigger.py` and `publish_pr.py` are not in the auditor's named `PROTECTED` set, but the shared path policy restricts `scripts/cloud_agent/` targets (`access_policy.py:30`). The failed command was rejected by command access-policy validation, not by the auditor's `PROTECTED` list. The auditor's list includes:
 - `.github/workflows/cloud-ai-agent-pr-only.yml`
 - `.github/workflows/cloud-agent-owner-signoff.yml`
 - `.github/workflows/agent-independent-auditor.yml`
@@ -25,7 +25,7 @@ A previous implementation request targeted `scripts/cloud_agent/parse_trigger.py
 - `scripts/agent_roles/pr_review.py`
 - `scripts/agent_roles/merge_eligible_pr.py`
 
-The request to edit `parse_trigger.py` and `publish_pr.py` was rejected because these files are part of the agent control-plane and their modification requires explicit owner sign-off. The design below respects this policy and proposes a solution that does not require weakening it.
+The request to edit `parse_trigger.py` and `publish_pr.py` was rejected by the shared target-path policy. Any future owner-side changes to protected control-plane files must follow explicit review/sign-off rules. The design below respects this policy and proposes a solution that does not require weakening it.
 
 ## 3. Deterministic Task-Key Canonicalization and Hashing
 
@@ -33,11 +33,11 @@ To enable deduplication, we need a deterministic way to generate a unique key fo
 
 ### 3.1 Task-Key Components
 
-The task key is composed of the following components:
+Before key generation, reject duplicate target paths and validate each path using the repository's path policy. The task key is composed of the following components:
 
 1.  **Project:** The name of the project (e.g., `football-prediction-app`).
 2.  **Exact Target Paths:** A list of the exact, case-sensitive file paths that the task intends to modify. Paths are not lowercased or stripped.
-3.  **Normalized Task Text:** The normalized text of the task description or command. Normalization includes lowercasing, removing extra whitespace, and stripping leading/trailing whitespace.
+3.  **Task Text:** Preserve case and meaningful whitespace. Normalize only line endings (`CRLF`/`CR` to `LF`) and remove leading/trailing whitespace; do not lowercase instructions or collapse internal whitespace.
 4.  **Base Branch:** The name of the base branch for the PR (e.g., `main`).
 
 ### 3.2 Hashing Format
@@ -51,20 +51,21 @@ import json
 
 def generate_task_key(project, target_paths, task_text, base_branch):
     """Generates a deterministic task key for deduplication."""
-    # Normalize task text
-    normalized_text = task_text.strip().lower()
+    # Normalize line endings only; preserve case and internal whitespace.
+    normalized_text = task_text.replace("\r\n", "\n").replace("\r", "\n").strip()
     
     # Create a dictionary of components
     components = {
+        "schema_version": 1,
         "project": project,
-        "target_paths": target_paths,  # Exact, case-sensitive paths
+        "target_paths": sorted(target_paths),  # Exact, case-sensitive paths
         "task_text": normalized_text,
         "base_branch": base_branch
     }
     
     # Serialize to JSON for a stable string representation
     # Use sort_keys=True to ensure deterministic ordering
-    components_str = json.dumps(components, sort_keys=True, separators=(',', ':'))
+    components_str = json.dumps(components, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     
     # Hash the string using SHA-256
     return hashlib.sha256(components_str.encode('utf-8')).hexdigest()
@@ -76,7 +77,7 @@ The system must be able to discover existing open PRs that may represent a dupli
 
 ### 4.1 Metadata Format
 
-Each PR that is a candidate for reuse must have a specific metadata format. This metadata will be stored in the PR's description or a dedicated comment. The format is a JSON object with the following keys:
+Each PR that is a candidate for reuse must have a specific metadata format. Proposed metadata may be stored in a clearly delimited PR-body block with a source-command reference. Treat all PR metadata as untrusted input. Before reuse, verify the source command comment by fetching it from the same repository, confirming the authenticated owner author, exact comment ID, and canonical command contents; recompute the key. Also verify the PR head repository is expected, branch has the `agent/cloud-` prefix, base repository/branch match, and PR is open. A body field or comment alone cannot establish trust. Suggested fields:
 
 - `task_key`: The SHA-256 hash of the task key, as defined in Section 3.
 - `role`: The role that created the PR (e.g., `engineering`, `auditor`, `evidence_review`).
@@ -92,23 +93,23 @@ A PR is considered a duplicate of the current task if:
 
 ### 4.3 Cloud-Agent Branch Ownership
 
-Each role must have its own dedicated branch for PRs. The branch naming convention is `agent/cloud-<run_id>`. For example, an engineering PR for run `abc123` would be on the branch `agent/cloud-abc123`. This ensures branches are not mixed up and that the run ID is the only identifier used for deduplication within a run. No role/issue branch convention is used.
+The current publisher creates `agent/cloud-<GITHUB_RUN_ID>` (`scripts/cloud_agent/publish_pr.py:72-74,89-99`). This is a run-scoped branch name, not a task key and not evidence of role-specific branch isolation. For cross-run reuse, retain the existing PR's validated branch name; do not create a new run branch for a task already represented by one verified open PR. When there is no match, normal creation may use the existing run-scoped naming convention.
 
 ### 4.4 Base Ancestry Validation
 
-The base branch for a PR must be a direct ancestor of the current branch. This is validated by checking the Git history of the base branch. If the base branch is not an ancestor, the PR creation is rejected.
+The expected base branch and base repository must match exactly. Resolve the current base tip and verify it is an ancestor of the candidate head (the existing publisher uses a comparison against current `main` and accepts only `ahead` or `identical`, `publish_pr.py:89-106`). If the candidate branch is behind, diverged, or has an unexpected base, do not update it automatically; fail closed and request a controlled rebase/review.
 
 ### 4.5 Target-Scope Validation
 
-The target paths in the task must be within the scope of the role. For example, an engineering role can only modify source code, tests, and documentation. An auditor role can only read code and generate reports. The target-scope validation is performed by the `access_policy.py` module.
+The requested target paths must pass the shared `access_policy.py` checks (`access_policy.py:20-49`), and the candidate PR's complete changed-file list must remain within the exact task target set. Auditor and evidence-review workflows are read-only review roles; they must not reuse or update engineering PR branches. Do not infer role-specific capabilities from the task key alone.
 
-### 4.6 Duplicate-Match Fail-Closed Behavior
+### 4.6 Verified Match Reuse and Fail-Closed Behavior
 
-If a duplicate PR is found, the system must fail-closed. This means that the current task execution is aborted, and a clear error message is returned to the user. The error message should indicate that a duplicate PR with the same task key and role already exists and is open.
+If exactly one open PR matches the task key and passes every trust, repository, branch, base-ancestry, metadata, and changed-file-scope check, safely reuse and update that PR in place on its existing branch. Do not create a second PR. If multiple matches exist, or any candidate fails a required validation, stop fail-closed with an actionable diagnostic; do not guess, rewrite unrelated branches, or silently fall back to creating another PR. A metadata match alone is never sufficient.
 
 ### 4.7 Zero-Match Behavior
 
-If no matching open PR is found, the system proceeds to create a new PR. The new PR is created with the `agent/cloud-<run_id>` branch name and the `task_key` metadata is added to the PR description or a dedicated comment.
+If no matching open PR is found, the system proceeds to create a new PR. Create one new PR on the existing `agent/cloud-<run_id>` branch convention and attach task metadata plus a verifiable source-command reference.
 
 ### 4.8 Legacy PR Handling
 
@@ -121,9 +122,9 @@ The following API permissions are required for the deduplication system:
 - **Read-only access to PRs:** To discover existing open PRs and check their metadata.
 - **Read-only access to Git history:** To validate base ancestry.
 - **Write access to PRs:** To create new PRs (only for the engineering role).
-- **Write access to PR comments:** To add or update the `task_key` metadata.
+- **Write access to PRs:** To update an existing PR body with task metadata; comment-write permission is unnecessary if metadata stays in the body.
 
-The permissions are managed by the `access_policy.py` module, which enforces the fail-closed policy.
+`access_policy.py` is a repository-side path/target authorization policy, not a GitHub API token-scope grant (`access_policy.py:1-18,20-37`). Actual API access comes from workflow `permissions` for `GITHUB_TOKEN` and separately configured GitHub App/PAT token permissions. Proposed least privilege: contents read for source/base inspection; pull-requests read for listing/getting PRs; issues read for verifying source owner comments; contents write only where branch commits or atomic claim refs are required; pull-requests write for creating/updating PRs; avoid issue-comment write unless metadata is stored in comments. Confirm actual fine-grained token permissions before implementation.
 
 ## 6. Race and Concurrency Risks
 
@@ -133,7 +134,7 @@ There are several race and concurrency risks associated with the deduplication s
 2.  **Race Condition on Metadata Update:** Two different instances of the cloud-agent could attempt to update the metadata of an existing PR at the same time. This could lead to inconsistent metadata.
 3.  **Race Condition on Branch Creation:** Two different instances of the cloud-agent could attempt to create a branch at the same time. This could lead to a conflict.
 
-To mitigate these risks, the system uses a coordination mechanism based on the workflow's grouping and polling. The `cloud-ai-agent-pr-only.yml` workflow groups jobs by `comment_id` and `run_id` (lines 40-45). This ensures that for a given run, only one instance of the deduplication logic can execute. The `lineup_qa_runner.py` script (lines 6-15) reads retry context from a runner-local `RUNNER_TEMP` file, which is not a distributed lock but provides per-runner state. The system relies on the workflow's grouping to prevent concurrent execution of the same task within a run. For cross-run deduplication, the `task_key` serves as the primary identifier, and the system fails closed if a matching open PR is found, preventing the creation of a new one.
+Current behavior: `.github/workflows/cloud-ai-agent-pr-only.yml:40-45` groups workflow runs by comment ID/run ID or a shared scheduled-poll key; it does not group by the task fingerprint and therefore does not serialize identical commands submitted in different runs. `scripts/agent_roles/lineup_qa_runner.py:6-15` only reads bounded retry context from runner-local `RUNNER_TEMP`; it is not a lock. Proposed mitigation: compute the task key during command resolution and apply a downstream job-level concurrency group keyed by repository plus task key, with `cancel-in-progress: false`; re-scan open PRs after acquiring the slot and immediately before publication. GitHub Actions concurrency permits one running and one pending job per group; a newer pending run can replace an older pending run, so this is coalescing, not a durable queue. For stronger atomicity, use a durable task-claim record with conditional create/compare-and-swap and lease expiry; document crash recovery, stale-lease handling, and safe release. Never claim current workflow grouping or RUNNER_TEMP provides cross-run locking.
 
 ## 7. Migration and Backward Compatibility Plan
 
@@ -176,13 +177,19 @@ The test matrix for the deduplication system is as follows:
 | Test Case | Description | Expected Result |
 |-----------|-------------|-----------------|
 | `test_generate_task_key` | Test the `generate_task_key` function with various inputs. | The function should return a consistent SHA-256 hash for the same inputs. |
-| `test_duplicate_pr_discovery` | Test the discovery of a duplicate PR. | The system should find the duplicate PR and fail-closed. |
+| `test_duplicate_pr_discovery` | Test discovery of one fully verified matching PR. | Reuse/update that PR in place; do not create another PR. |
 | `test_non_duplicate_pr_discovery` | Test the discovery of a non-duplicate PR. | The system should not find a duplicate PR. |
 | `test_base_ancestry_validation` | Test the base ancestry validation. | The system should reject a PR if the base branch is not an ancestor. |
 | `test_target_scope_validation` | Test the target scope validation. | The system should reject a PR if the target paths are out of scope. |
-| `test_race_condition_handling` | Test the handling of race conditions. | The system should use workflow grouping to prevent concurrent execution of the same task within a run. |
+| `test_race_condition_handling` | Test identical submissions racing across different run IDs. | At most one task claim/PR is created; a second execution re-scans and reuses the verified PR. Document pending-job coalescing limitations. |
 | `test_legacy_pr_handling` | Test the handling of legacy PRs. | The system should not consider legacy PRs for deduplication. |
-| `test_zero_match_behavior` | Test the behavior when no matching open PR is found. | The system should create a new PR. |
+| `test_zero_match_behavior` | Test the behavior when no matching open PR is found. | Create one new PR only after a fresh scan and successful task claim. |
+| `test_task_key_variants` | Change task text, exact target paths, or base branch independently. | Each material change produces a different task key; path case is preserved. |
+| `test_ambiguous_matches` | Return two open PRs with the same verified task key. | Fail closed and modify neither PR. |
+| `test_untrusted_candidate` | Candidate has wrong head repository, branch prefix, base repository/branch, or out-of-scope diff. | Fail closed; never reuse or create a fallback duplicate. |
+| `test_owner_command_provenance` | Source comment is absent, edited, or not authored by the authenticated owner. | Reject metadata and fail closed. |
+| `test_existing_pr_update_scope` | A verified existing PR has a diff containing an unrequested path. | Do not update the branch; fail closed. |
+| `test_base_branch_divergence` | Candidate base tip is not an ancestor of the PR head. | Do not reuse or silently rebase; fail closed. |
 
 ## 9. Staged Implementation Plan
 
@@ -213,6 +220,19 @@ The implementation is staged to ensure that each stage is thoroughly tested and 
 -   **Owner-Side Changes Required:** None. This stage is deployment and monitoring.
 -   **Exact-SHA Review Required:** None.
 
-## 10. Conclusion
+## 10. Source Evidence and Conclusion
+
+Current implementation references reviewed:
+
+- `scripts/cloud_agent/publish_pr.py:72-74` — reads and validates `GITHUB_RUN_ID`.
+- `scripts/cloud_agent/publish_pr.py:89-106` — resolves `main`, names the branch `agent/cloud-<run_id>`, reuses only that run's branch, and checks diff scope.
+- `scripts/cloud_agent/publish_pr.py:136-149` — looks up a PR by the same run branch and creates one if none exists.
+- `scripts/cloud_agent/role_contract.py:1-4,14-47` — defines role/action policy primitives and disclaims deployment claims.
+- `.github/workflows/cloud-ai-agent-pr-only.yml:40-45` — current concurrency grouping uses comment ID/run ID or scheduled polling.
+- `scripts/agent_roles/lineup_qa_runner.py:6-15` — reads retry context from runner-local `RUNNER_TEMP`; no lock is implemented there.
+- `scripts/agent_roles/pr_review.py:13-23` — auditor protected-path findings.
+- `scripts/cloud_agent/access_policy.py:9-18,20-37` — shared workflow/path restrictions and owner-signoff policy.
+
+All proposals are design recommendations, not implemented behavior. Protected implementation requires separate exact-SHA review.
 
 This design document provides a source-grounded implementation plan for cross-run cloud-agent task deduplication. It respects the fail-closed access policy and the three-role agent system architecture. The design specifies a deterministic task-key canonicalization and hashing format, safe open-PR discovery and reuse rules, and a staged implementation plan that explicitly identifies which protected files need owner-side changes and exact-SHA review. The design is ready for review and implementation.
