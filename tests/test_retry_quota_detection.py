@@ -39,6 +39,17 @@ class RetryQuotaDetectionTests(unittest.TestCase):
     def test_manual_diagnosis_marker_suppresses_retry(self):
         self.assertTrue(contains_quota_exhaustion("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED"))
 
+    def test_detects_gemini_and_nvidia_account_quota_messages_case_insensitively(self):
+        for message in (
+            "Gemini account quota exhausted (HTTP 429)",
+            "You exceeded your current quota",
+            "quota exceeded for metric: generativelanguage.googleapis.com",
+            "NVIDIA API quota exhausted",
+            "INSUFFICIENT_QUOTA",
+        ):
+            with self.subTest(message=message):
+                self.assertTrue(contains_quota_exhaustion(message))
+
     def test_unrelated_failure_does_not_get_misclassified_as_quota(self):
         self.assertFalse(contains_quota_exhaustion("ModuleNotFoundError: No module named 'scripts'"))
 
@@ -64,6 +75,28 @@ class RetryQuotaDetectionTests(unittest.TestCase):
             ],
         ):
             self.assertTrue(inspect_run("owner/repo", "123", "test-token"))
+
+    def test_inspect_run_suppresses_retry_for_gemini_quota_exhaustion(self):
+        jobs = {"jobs": [{
+            "id": 42,
+            "conclusion": "failure",
+            "steps": [{
+                "name": "Generate bounded patch proposal",
+                "conclusion": "failure",
+            }],
+        }]}
+        with patch(
+            "scripts.retry_quota_detection.safe_urlopen",
+            side_effect=[
+                FakeResponse(json.dumps(jobs).encode()),
+                FakeResponse(log_archive(
+                    "Gemini account quota exhausted: You exceeded your current quota"
+                )),
+            ],
+        ):
+            result = inspect_run_details("owner/repo", "123", "test-token")
+        self.assertTrue(result["exhausted"])
+        self.assertFalse(result["retryable"])
 
     def test_inspect_run_does_not_misclassify_unrelated_agent_failure_as_quota(self):
         jobs = {
