@@ -158,7 +158,7 @@ class TestTaskIdentity(unittest.TestCase):
 
     # Preserve the prior suite's named regression signals while adapting them
     # to the version-1 validated task-key API.
-    def test_normalize_task_text(self) -> None:
+    def test_normalize_task_text(self):
         self.assertEqual(normalize_task_text("  hello\r\nworld  "), "hello\nworld")
         self.assertEqual(normalize_task_text("\r\n  foo  \r"), "foo")
         with self.assertRaises(TypeError):
@@ -178,7 +178,7 @@ class TestTaskIdentity(unittest.TestCase):
         with self.assertRaises(TypeError):
             validate_target_paths([None])  # type: ignore[list-item]
 
-    def test_build_task_identity_determinism(self) -> None:
+    def test_build_task_identity_determinism(self):
         paths_a = ["b.py", "a.py"]
         paths_b = ["a.py", "b.py"]
         identity_a = build_task_identity("repo1", paths_a, "  task text\r\n ", "main")
@@ -188,7 +188,7 @@ class TestTaskIdentity(unittest.TestCase):
         self.assertEqual(task_key("repo1", paths_a, "task text", "main"),
                          task_key("repo1", paths_b, "task text", "main"))
 
-    def test_canonical_json_format(self) -> None:
+    def test_canonical_json_format(self):
         identity = build_task_identity("repo", ["z.py", "a.py"], "task", "main")
         expected = (
             b'{"base_branch":"main","repository":"repo","schema_version":1,'
@@ -196,14 +196,14 @@ class TestTaskIdentity(unittest.TestCase):
         )
         self.assertEqual(canonical_json_bytes(identity), expected)
 
-    def test_transient_exclusion(self) -> None:
+    def test_transient_exclusion(self):
         identity = build_task_identity("repo", ["a.py"], "task", "main")
         serialized = canonical_json_bytes(identity)
         self.assertNotIn(b"run_id", serialized)
         self.assertNotIn(b"retry_count", serialized)
         self.assertNotIn(b"timestamp", serialized)
 
-    def test_invalid_inputs(self) -> None:
+    def test_invalid_inputs(self):
         with self.assertRaises(ValueError):
             build_task_identity("", ["a.py"], "task", "main")
         with self.assertRaises(ValueError):
