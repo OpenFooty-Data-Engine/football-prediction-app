@@ -126,6 +126,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
     def test_offline_test_profile_failure_is_retryable(self):
         jobs = {"jobs": [{
             "id": 42,
+            "conclusion": "failure",
             "steps": [{"name": "Run fixed offline test profile", "conclusion": "failure"}],
         }]}
         with patch(
