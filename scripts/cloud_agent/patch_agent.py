@@ -56,7 +56,7 @@ CONTEXT_SEARCH_MAX_CHARS = 25000
 CONTEXT_BLOCKED_PARTS = {
     ".git", ".github", ".venv", "venv", "node_modules", "migrations", "migration",
     "data", "datasets", "reports", "diagnostics", "artifacts", "secrets", "credentials",
-    "__pycache__", "dist", "build",
+    "__pycache__", "dist", "build", "generated", "vendor", "third_party", "coverage", "htmlcov", ".cache", "tmp",
 }
 CONTEXT_STOP_WORDS = {
     "the", "and", "with", "from", "into", "only", "exact", "files", "source", "tests",
@@ -75,7 +75,7 @@ def _explicit_context_paths(task: str) -> set[str]:
     pattern = r"(?<![a-zA-Z0-9_./-])(?:[a-zA-Z0-9_.-]+/)*[a-zA-Z0-9_.-]+\.(?:py|md|json|toml|yaml|yml|ini|cfg|txt|sql)"
     paths = set()
     for value in re.findall(pattern, task, flags=re.IGNORECASE):
-        candidate = value.strip("'\".,;:()[]{} ").replace("\\", "/")
+        candidate = value.strip(chr(96) + "'\".,;:()[]{} ").replace("\\", "/")
         if safe_relative(candidate):
             paths.add(candidate.lower())
     return paths
