@@ -9,7 +9,7 @@ EXTENSIONS={".py",".md",".json",".toml",".yaml",".yml",".ini",".cfg",".txt",".sq
 PROTECTED_WORKFLOWS={".github/workflows/cloud-ai-agent-pr-only.yml",".github/workflows/cloud-agent-owner-signoff.yml"}
 def is_workflow_target(path):
     return path.startswith(".github/workflows/") and path.lower().endswith((".yml",".yaml"))
-OWNER_SIGNOFF_PATHS={"scripts/cloud_agent/patch_agent.py","scripts/cloud_agent/access_policy.py","scripts/cloud_agent/role_contract.py"}
+OWNER_SIGNOFF_PATHS={"scripts/cloud_agent/patch_agent.py","scripts/cloud_agent/access_policy.py","scripts/cloud_agent/role_contract.py","scripts/cloud_agent/auto_merge_pr.py"}
 def requires_owner_signoff(paths):
     return any(is_workflow_target(path) or path in OWNER_SIGNOFF_PATHS for path in paths)
 def safe_relative(path):
@@ -22,7 +22,7 @@ def safe_relative(path):
         if path.lower() in PROTECTED_WORKFLOWS or parts[-1].startswith(("cloud-ai-agent-","cloud-agent-owner-signoff")): return False
     elif any(p in {".git",".circleci",".venv","venv","node_modules","migrations","migration","data","datasets","reports","diagnostics","artifacts","secrets","credentials"} for p in parts):
         return False
-    if path.lower().startswith("scripts/cloud_agent/") and path.lower() not in {"scripts/cloud_agent/patch_agent.py","scripts/cloud_agent/role_contract.py"}: return False
+    if path.lower().startswith("scripts/cloud_agent/") and path.lower() not in {"scripts/cloud_agent/patch_agent.py","scripts/cloud_agent/role_contract.py","scripts/cloud_agent/auto_merge_pr.py"}: return False
     name=parts[-1]
     if any(x in name for x in (".env","secret","credential","token","private_key","id_rsa")): return False
     if name.startswith("requirements") and name.endswith(".txt"): return False
