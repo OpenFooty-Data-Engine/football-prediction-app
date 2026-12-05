@@ -48,6 +48,10 @@ def wait_for_runs(
 
     while True:
         runs = get_current_runs()
+        if not isinstance(runs, list):
+            raise RuntimeError(
+                "No pull-request workflow runs appeared: GitHub returned a malformed run list"
+            )
         saw_runs = saw_runs or bool(runs)
         if runs_pass(runs):
             return runs
