@@ -20,7 +20,7 @@ from mark_owner_command import CLAIM_AUTHOR, CLAIM_REACTION
 API = "https://api.github.com"
 REPOSITORY = "OpenFooty-Data-Engine/football-prediction-app"
 OWNER = "jacksonader003-ship-it"
-MAX_PAGES = 2
+MAX_PAGES = 4
 # Commands older than this are never replayed: they predate claim reactions or
 # outlived an outage, and the owner must re-post them deliberately.
 MAX_COMMAND_AGE = timedelta(hours=2)
