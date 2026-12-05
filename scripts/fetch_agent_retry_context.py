@@ -15,15 +15,28 @@ sys.path.insert(0, str(APP_ROOT))
 from scripts.retry_run_logs import safe_urlopen
 
 OWNER_LOGIN = "jacksonader003-ship-it"
-WORKFLOW_PATH = ".github/workflows/cloud-ai-agent-pr-only.yml"
-EXPECTED_JOB = "Propose, validate, check and conditionally merge a bounded PR"
-RETRYABLE_STEPS = {
-    "Generate bounded patch proposal",
-    "Apply only exact approved target paths",
-    "Run fixed offline test profile",
-    "Install fixed app test dependencies",
-    "Install fixed engine test dependencies",
+WORKFLOW_PROFILES = {
+    ".github/workflows/cloud-ai-agent-pr-only.yml": {
+        "name": "Cloud AI Agent - bounded PR proposal",
+        "job": "Propose, validate, check and conditionally merge a bounded PR",
+        "events": {"issue_comment", "workflow_dispatch", "schedule"},
+        "steps": {
+            "Generate bounded patch proposal",
+            "Apply only exact approved target paths",
+            "Run fixed offline test profile",
+            "Install fixed app test dependencies",
+            "Install fixed engine test dependencies",
+        },
+    },
+    ".github/workflows/agent-lineup-qa.yml": {
+        "name": "Agent Role - Lineup QA Helper",
+        "job": "Read-only lineup QA",
+        "events": {"workflow_run"},
+        "steps": {"Review exact tested PR SHA"},
+    },
 }
+EXPECTED_JOB = WORKFLOW_PROFILES[".github/workflows/cloud-ai-agent-pr-only.yml"]["job"]
+RETRYABLE_STEPS = WORKFLOW_PROFILES[".github/workflows/cloud-ai-agent-pr-only.yml"]["steps"]
 QUOTA_MARKERS = (
     "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED",
     "CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED",
@@ -67,29 +80,33 @@ def _authorized_run(run: dict, repo: str, run_id: int, attempt: int) -> bool:
     actor = run.get("actor") or {}
     repository = run.get("repository") or {}
     path = str(run.get("path") or "")
-    return (
-        run.get("id") == run_id
-        and run.get("name") == "Cloud AI Agent - bounded PR proposal"
+    profile = WORKFLOW_PROFILES.get(path)
+    return bool(
+        profile
+        and run.get("id") == run_id
+        and run.get("name") == profile["name"]
         and repository.get("full_name") == repo
         and actor.get("login") == OWNER_LOGIN
-        and (path == WORKFLOW_PATH or path.endswith("/" + WORKFLOW_PATH))
         and run.get("head_branch") == "main"
-        and run.get("event") in {"issue_comment", "workflow_dispatch", "schedule"}
+        and run.get("event") in profile["events"]
         and run.get("run_attempt") == attempt
     )
 
 
-def _job_failed_steps(jobs: list[dict]) -> list[tuple[dict, list[str]]]:
+def _job_failed_steps(jobs: list[dict], run: dict) -> list[tuple[dict, list[str]]]:
+    profile = WORKFLOW_PROFILES.get(str(run.get("path") or ""))
+    if not profile:
+        return []
     result = []
     for job in jobs:
-        if (not isinstance(job, dict) or job.get("name") != EXPECTED_JOB
+        if (not isinstance(job, dict) or job.get("name") != profile["job"]
             or job.get("conclusion") not in {"failure", "timed_out"}):
             continue
         names = [
             str(step.get("name"))
             for step in job.get("steps", [])
             if isinstance(step, dict)
-            and step.get("name") in RETRYABLE_STEPS
+            and step.get("name") in profile["steps"]
             and step.get("conclusion") in {"failure", "timed_out"}
         ]
         if names:
@@ -183,7 +200,7 @@ def build_retry_context(
         raise RuntimeError("Automatic corrective retry cap reached; refusing another model run")
     if attempt <= 1:
         return ""
-    failed = _job_failed_steps(jobs)
+    failed = _job_failed_steps(jobs, run)
     if not failed:
         raise RuntimeError("Previous attempt has no failed retryable agent step; refusing a blind retry")
     summaries = []
