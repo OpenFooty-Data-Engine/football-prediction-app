@@ -537,6 +537,27 @@ class RepositoryContextSearchTests(unittest.TestCase):
         docs = patch_agent.search_repository_context(self.workspace, "app", task)
         self.assertTrue(any(item["path"] == "src/feature_gate.py" for item in docs))
 
+    def test_source_intent_ranks_code_and_tests_above_markdown_docs(self):
+        self.write(
+            "football-prediction-app", "README.md",
+            "implementation source functions tests retry behavior line numbers call path",
+        )
+        self.write(
+            "football-prediction-app", "retry_context.py",
+            "def collect_retry_context():\n    return True  # implementation source behavior",
+        )
+        self.write(
+            "football-prediction-app", "tests/test_retry_context.py",
+            "def test_retry_context():\n    assert collect_retry_context()",
+        )
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app",
+            "Inspect implementation source functions and tests for retry behavior and exact line numbers",
+        )
+        paths = [item["path"] for item in docs]
+        self.assertLess(paths.index("retry_context.py"), paths.index("README.md"))
+        self.assertLess(paths.index("tests/test_retry_context.py"), paths.index("README.md"))
+
     def test_explicit_oversized_source_file_uses_a_separate_bounded_limit(self):
         lines = [
             f"# filler {index} " + ("x" * 80)
