@@ -81,6 +81,45 @@ class RetryQuotaDetectionTests(unittest.TestCase):
         ):
             self.assertFalse(inspect_run("owner/repo", "123", "test-token"))
 
+
+    def test_inspect_run_scans_plain_text_log_response_without_crashing(self):
+        jobs = {
+            "jobs": [{
+                "id": 42,
+                "steps": [{
+                    "name": "Generate bounded patch proposal",
+                    "conclusion": "failure",
+                }],
+            }]
+        }
+        with patch(
+            "scripts.retry_quota_detection.safe_urlopen",
+            side_effect=[
+                FakeResponse(json.dumps(jobs).encode()),
+                FakeResponse(b"GitHub log transport diagnostic: no quota marker"),
+            ],
+        ):
+            self.assertFalse(inspect_run("owner/repo", "123", "test-token"))
+
+    def test_inspect_run_detects_quota_marker_in_plain_text_log_response(self):
+        jobs = {
+            "jobs": [{
+                "id": 42,
+                "steps": [{
+                    "name": "Generate bounded patch proposal",
+                    "conclusion": "failure",
+                }],
+            }]
+        }
+        with patch(
+            "scripts.retry_quota_detection.safe_urlopen",
+            side_effect=[
+                FakeResponse(json.dumps(jobs).encode()),
+                FakeResponse(b"CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED"),
+            ],
+        ):
+            self.assertTrue(inspect_run("owner/repo", "123", "test-token"))
+
     def test_inspect_run_ignores_quota_marker_in_non_agent_job(self):
         jobs = {
             "jobs": [{
