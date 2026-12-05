@@ -62,3 +62,12 @@ Own the end-to-end engineering and evidence-validation path that determines whet
 
 ## Completion definition
 The agent is operational only when its isolated execution path, coordination ledger, conflict checks, checkpoint/resume behavior, retry/fallback behavior, readiness report, offline tests, and independent audit are implemented and verified. Merely creating this policy file or an issue does not count as activation.
+
+
+## Provider qualification and diagnostics
+- Before using a provider, verify its configured endpoint, authenticated model catalogue (where supported), selected model, and a minimal non-mutating generation request.
+- Classify HTTP 408/425/429/5xx and network timeouts as transient; retry only within a bounded exponential-backoff budget.
+- Treat HTTP 400/401/403/404/410 as request, credential, entitlement, endpoint, or model-availability failures; record the provider's safe error message and continue to the next provider without repeating an unchanged request.
+- Require the same normalized patch schema from every provider. Reject malformed JSON, missing required fields, unexpected repositories/paths, empty patches, and truncated or blocked responses before applying any patch.
+- Never log API keys, authorization headers, full secret-bearing URLs, or unredacted provider payloads. Diagnostic reports must include provider, model identifier, endpoint host, HTTP status, retry count, failure class, and timestamp only.
+- A provider is not qualified merely because its API responds. Qualification requires a successful schema-valid response using the repository's actual configured credential in a dedicated connectivity test.
