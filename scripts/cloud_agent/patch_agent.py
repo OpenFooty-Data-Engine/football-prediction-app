@@ -597,6 +597,15 @@ def _is_test_evidence_path(path: str) -> bool:
     )
 
 
+def _requires_report_evidence(task: str, targets: list[str]) -> bool:
+    task_lower = task.casefold()
+    return bool(
+        any(isinstance(path, str) and path.lower().endswith(".md") for path in targets)
+        and re.search(r"\breport[- ]only\b", task_lower)
+        and re.search(r"\b(audit|source|implementation|line ranges?|call[- ]path)\b", task_lower)
+    )
+
+
 def validate_report_evidence(result: dict, task: str, targets: list[str], docs: list[dict]) -> None:
     """Require verifiable source and test excerpts in source-oriented report-only tasks."""
     task_lower = task.casefold()
@@ -604,11 +613,7 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
         path for path in targets
         if isinstance(path, str) and path.lower().endswith(".md")
     ]
-    if (
-        not report_targets
-        or not re.search(r"\breport[- ]only\b", task_lower)
-        or not re.search(r"\b(audit|source|implementation|line ranges?|call[- ]path)\b", task_lower)
-    ):
+    if not _requires_report_evidence(task, targets):
         return
 
     context_by_path = {}
@@ -698,6 +703,53 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
             raise InvalidModelResponse("Source audit report lacks a verified implementation-code citation")
         if re.search(r"\btests?\b", task_lower) and test_count < 1:
             raise InvalidModelResponse("Source audit report lacks a verified test-code citation")
+
+
+def call_model_with_report_evidence_retry(
+    account: str,
+    token: str,
+    task: str,
+    repo: str,
+    mode: str,
+    targets: list[str],
+    docs: list[dict],
+    secondary_account: str = "",
+    secondary_token: str = "",
+    nvidia_api_key: str = "",
+    gemini_api_key: str = "",
+    enable_cloudflare: bool = False,
+) -> dict:
+    """Allow one feedback-driven correction when a source audit fails evidence validation."""
+    result = call_model(
+        account, token, task, repo, mode, targets, docs,
+        secondary_account, secondary_token, nvidia_api_key, gemini_api_key,
+        enable_cloudflare,
+    )
+    try:
+        validate_report_evidence(result, task, targets, docs)
+        return result
+    except InvalidModelResponse as first_error:
+        if not _requires_report_evidence(task, targets):
+            raise
+        corrective_task = (
+            task
+            + "\n\nDETERMINISTIC EVIDENCE VALIDATION REJECTED YOUR PREVIOUS RESPONSE "
+            + "(one correction attempt only): "
+            + str(first_error)
+            + ". Return the complete corrected report now. Use at least two adjacent "
+            "Evidence/Excerpt bullet pairs. Every cited path and line range must exist "
+            "in the supplied numbered source context, and each excerpt must be copied "
+            "verbatim from those exact lines. Include implementation-code evidence and "
+            "Python test evidence. Do not invent or infer missing context; if the required "
+            "evidence is absent, return an empty changes array and explain why."
+        )
+        corrected = call_model(
+            account, token, corrective_task, repo, mode, targets, docs,
+            secondary_account, secondary_token, nvidia_api_key, gemini_api_key,
+            enable_cloudflare,
+        )
+        validate_report_evidence(corrected, task, targets, docs)
+        return corrected
 
 
 NVIDIA_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
@@ -1161,8 +1213,7 @@ def main() -> int:
     try:
         targets = parse_targets(raw_targets, mode)
         docs = context_documents(workspace, repo, targets, task)
-        result = call_model(account, token, task, repo, mode, targets, docs, secondary_account, secondary_token, nvidia_api_key, gemini_api_key, enable_cloudflare)
-        validate_report_evidence(result, task, targets, docs)
+        result = call_model_with_report_evidence_retry(account, token, task, repo, mode, targets, docs, secondary_account, secondary_token, nvidia_api_key, gemini_api_key, enable_cloudflare)
         changes = result["changes"]
         if not changes:
             print("Agent declined to propose a safe patch.")
