@@ -2,6 +2,8 @@
 import unittest
 from unittest.mock import patch
 
+from scripts.cloud_agent import patch_agent
+
 from scripts.cloud_agent.patch_agent import (
     InvalidModelResponse,
     validate_report_evidence,
