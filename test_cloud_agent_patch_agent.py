@@ -511,10 +511,12 @@ class RepositoryContextSearchTests(unittest.TestCase):
             "scripts/cloud_agent/access_policy.py",
             "protected_policy_marker = True",
         )
+        self.write("football-prediction-app", "aaa_first.py", "earlier scan file")
         docs = patch_agent.search_repository_context(
             self.workspace,
             "app",
             "Inspect scripts/cloud_agent/patch_agent.py for explicit_agent_source_marker",
+            max_scan_files=1,
         )
         source = next(item for item in docs if item["path"] == "scripts/cloud_agent/patch_agent.py")
         self.assertTrue(source["read_only"])
@@ -557,6 +559,20 @@ class RepositoryContextSearchTests(unittest.TestCase):
         task = "Inspect " + chr(96) + "src/feature_gate.py" + chr(96)
         docs = patch_agent.search_repository_context(self.workspace, "app", task)
         self.assertTrue(any(item["path"] == "src/feature_gate.py" for item in docs))
+
+    def test_agent_source_is_not_discovered_without_an_explicit_path(self):
+        self.write(
+            "football-prediction-app",
+            "scripts/cloud_agent/patch_agent.py",
+            "automatic_discovery_should_not_read_this",
+        )
+        docs = patch_agent.search_repository_context(
+            self.workspace,
+            "app",
+            "Inspect the agent implementation source",
+            max_scan_files=500,
+        )
+        self.assertFalse(any(item["path"] == "scripts/cloud_agent/patch_agent.py" for item in docs))
 
     def test_source_intent_ranks_code_and_tests_above_markdown_docs(self):
         self.write(
