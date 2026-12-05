@@ -81,6 +81,29 @@ class StructuredOutputRetryTests(unittest.TestCase):
         self.assertEqual(len(requests), 2)
         self.assertNotEqual(requests[0], requests[1])
 
+    def test_malformed_payload_no_messages_list_is_not_retried(self):
+        calls = []
+        def invoke(request):
+            calls.append(copy.deepcopy(request))
+            return {"valid": False}
+        
+        # Initial call fails validation, should not retry as structure is fundamentally wrong for retry logic
+        with self.assertRaises(InvalidResponse):
+            recover_structured_output(invoke, {}, valid_accept, InvalidResponse, "test")
+        self.assertEqual(len(calls), 1)
+
+    def test_malformed_payload_no_user_message_is_not_retried(self):
+        calls = []
+        def invoke(request):
+            calls.append(copy.deepcopy(request))
+            return {"valid": False}
+        
+        # Initial call fails validation because messages list exists but lacks a user message with string content
+        payload = {"messages": [{"role": "system", "content": "system"}]}
+        with self.assertRaises(InvalidResponse):
+            recover_structured_output(invoke, payload, valid_accept, InvalidResponse, "test")
+        self.assertEqual(len(calls), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
