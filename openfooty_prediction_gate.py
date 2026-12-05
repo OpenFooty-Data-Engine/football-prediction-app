@@ -129,9 +129,7 @@ def assess_openfooty_prediction_action(
         }
 
     preflight = data_result.get("preflight_response")
-    payload = data_result.get(
-        "data_response"
-    )  # Note: preserved original layout without reformatting
+    payload = data_result.get("data_response")
     request_id = preflight.get("request_id") if isinstance(preflight, Mapping) else None
     if not isinstance(request_id, str) or not request_id:
         blockers.append("openfooty_preflight_request_id_missing")
@@ -145,7 +143,9 @@ def assess_openfooty_prediction_action(
         if (
             preflight.get("data_returned") is not False
             or preflight.get("prediction_ready") is not False
-            or preflight.get("provider_requests_attempted") != 0
+            or preflight.get(
+                "provider_requests_attempted"
+            ) != 0
         ):
             blockers.append("openfooty_preflight_indicates_unexpected_activity")
     workflow = data_result.get("workflow_run")
@@ -176,7 +176,9 @@ def assess_openfooty_prediction_action(
 
     if readiness is not None:
         fixture = readiness.get("fixture") or {}
-        response_fixture_id = fixture.get("fixture_id")
+        response_fixture_id = fixture.get(
+            "fixture_id"
+        )
         if str(response_fixture_id or "") != selected_fixture_id:
             blockers.append("openfooty_fixture_identity_mismatch")
         if readiness.get("status") != "eligible":
@@ -195,7 +197,9 @@ def assess_openfooty_prediction_action(
         "prediction_action_enabled": False,
         "selected_fixture_id": selected_fixture_id,
         "response_fixture_id": (
-            (readiness.get("fixture") or {}).get("fixture_id")
+            (readiness.get(
+                "fixture"
+            ) or {}).get("fixture_id")
             if readiness else None
         ),
         "readiness_status": readiness.get("status") if readiness else "unavailable",
