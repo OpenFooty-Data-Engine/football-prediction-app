@@ -1,0 +1,49 @@
+name: Prediction ledger integrity monitor
+
+on:
+  schedule:
+    - cron: "25 23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prediction-ledger-integrity-monitor
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Read-only prediction ledger audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install database driver
+        run: python -m pip install "psycopg[binary]>=3.2,<4.0"
+
+      - name: Audit prediction ledger without writes
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL secret is not configured; refusing to report an empty or healthy ledger."
+            exit 1
+          fi
+          python prediction_ledger_integrity_monitor.py
+
+      - name: Publish integrity report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prediction-ledger-integrity-${{ github.run_id }}
+          path: reports/prediction_ledger_integrity/latest.json
+          if-no-files-found: warn
+          retention-days: 30
