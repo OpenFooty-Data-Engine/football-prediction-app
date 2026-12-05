@@ -104,7 +104,7 @@ class FetchAgentRetryContextTests(unittest.TestCase):
             with self.subTest(log=log):
                 with self.assertRaisesRegex(RuntimeError, "quota/manual diagnosis"):
                     build_retry_context(
-                        valid_run(), [failed_job()], {42: log},
+                        valid_run(), [failed_job("Generate bounded patch proposal")], {42: log},
                         "OpenFooty-Data-Engine/football-prediction-app", 123, 2,
                     )
 
