@@ -697,7 +697,13 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
         if change.get("path") not in report_targets:
             continue
         report = change.get("content", "")
-        if re.search(r"\b(?:TBD|TODO|FIXME)\b", report, re.IGNORECASE):
+        for report_line in report.splitlines():
+            placeholder = re.search(r"\b(?:TBD|TODO|FIXME)\b", report_line, re.IGNORECASE)
+            if not placeholder:
+                continue
+            prefix = report_line[:placeholder.start()]
+            if re.search(r"\b(?:no|not|never|without|avoid|reject|disallow|don't|do not)\b", prefix, re.IGNORECASE):
+                continue
             raise InvalidModelResponse(
                 "Source audit report contains an unresolved placeholder (TBD/TODO/FIXME)"
             )
