@@ -24,6 +24,59 @@ def changed_path_findings(paths):
 def secret_findings(patches):
     return ['Possible hard-coded credential pattern in patch #'+str(i+1) for i,p in enumerate(patches) if any(x.search(p or '') for x in SECRETS)]
 
+TEST_SIGNAL_RE = re.compile(
+    r"^\s*(?:def\s+test_[A-Za-z0-9_]*\s*\(|class\s+Test[A-Za-z0-9_]*\b|"
+    r"assert\b|self\.assert[A-Za-z0-9_]*\s*\(|pytest\.raises\s*\(|"
+    r"unittest\.TestCase\b|@pytest\.mark\.parametrize)"
+)
+
+
+def is_test_path(path):
+    normalized = str(path or "").replace("\\", "/").lower()
+    name = normalized.rsplit("/", 1)[-1]
+    return "/tests/" in "/" + normalized + "/" or name.startswith("test_") or name.endswith("_test.py")
+
+
+def test_integrity_findings(files):
+    """Block approval when a PR removes test coverage without replacement."""
+    test_files = [item for item in files if is_test_path(item.get("filename"))]
+    if not test_files:
+        return []
+    deleted_signals = added_signals = deleted_lines = added_lines = 0
+    removed_files = []
+    for item in test_files:
+        if item.get("status") == "removed":
+            removed_files.append(item.get("filename", "unknown test file"))
+        deleted_lines += int(item.get("deletions") or 0)
+        added_lines += int(item.get("additions") or 0)
+        patch = item.get("patch") or ""
+        for line in patch.splitlines():
+            if line.startswith(("---", "+++")):
+                continue
+            if line.startswith("-") and TEST_SIGNAL_RE.search(line[1:]):
+                deleted_signals += 1
+            elif line.startswith("+") and TEST_SIGNAL_RE.search(line[1:]):
+                added_signals += 1
+    findings = []
+    if removed_files and added_signals < deleted_signals:
+        findings.append(
+            "Test file removal without equivalent replacement: "
+            + ", ".join(removed_files)
+            + f" (removed test signals {deleted_signals}, added {added_signals})."
+        )
+    elif deleted_signals > added_signals:
+        findings.append(
+            f"Test assertions/cases decreased without equivalent replacement "
+            f"(removed test signals {deleted_signals}, added {added_signals})."
+        )
+    elif deleted_lines - added_lines >= 40 and added_lines < deleted_lines:
+        findings.append(
+            f"Test files have a large net deletion ({deleted_lines} removed, "
+            f"{added_lines} added lines); owner review is required."
+        )
+    return findings
+
+
 def check_state(checks):
     labels=[]; pending=[]; failed=[]
     for item in checks:
@@ -129,6 +182,7 @@ def audit(number,sha):
     if any(not x.get('patch') for x in files):
         findings.append('One or more changed-file patches are unavailable; complete review cannot be established.')
     findings+=secret_findings([x.get('patch','') for x in files])
+    findings+=test_integrity_findings(files)
     state,labels=check_state(checks)
     if state!='passed': findings.append('GitHub check state is '+state+'.')
     approval_status='not-approved'
@@ -185,7 +239,7 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
         if state not in {'pending','unknown'} or time.monotonic()>=deadline: break
         time.sleep(20)
     paths=[x.get('filename','') for x in files]
-    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])
+    findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])+test_integrity_findings(files)
     if audit_conclusion!='success': status='NOT READY — auditor workflow did not succeed'
     elif findings or state!='passed': status='NOT READY — findings or incomplete/failed checks remain'
     else: status='READY FOR HUMAN REVIEW ONLY — not approval or merge authorization'
