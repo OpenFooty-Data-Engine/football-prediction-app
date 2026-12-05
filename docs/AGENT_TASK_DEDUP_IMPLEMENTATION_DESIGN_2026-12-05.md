@@ -52,7 +52,7 @@ import json
 def generate_task_key(project, target_paths, task_text, base_branch):
     """Generates a deterministic task key for deduplication."""
     # Normalize line endings only; preserve case and internal whitespace.
-    normalized_text = task_text.replace("\\r\\n", "\\n").replace("\\r", "\\n").strip()
+    normalized_text = task_text.replace("\r\n", "\n").replace("\r", "\n").strip()
     
     # Create a dictionary of components
     components = {
@@ -184,6 +184,10 @@ The test matrix for the deduplication system is as follows:
 | `test_race_condition_handling` | Test identical submissions racing across different run IDs. | At most one task claim/PR is created; a second execution re-scans and reuses the verified PR. Document pending-job coalescing limitations. |
 | `test_legacy_pr_handling` | Test the handling of legacy PRs. | The system should not consider legacy PRs for deduplication. |
 | `test_zero_match_behavior` | Test the behavior when no matching open PR is found. | Create one new PR only after a fresh scan and successful task claim. |
+| `test_task_key_variants` | Change task text, exact target paths, or base branch independently. | Each material change produces a different task key; path case is preserved. |
+| `test_ambiguous_matches` | Return two open PRs with the same verified task key. | Fail closed and modify neither PR. |
+| `test_untrusted_candidate` | Candidate has wrong head repository, branch prefix, base repository/branch, or out-of-scope diff. | Fail closed; never reuse or create a fallback duplicate. |
+| `test_owner_command_provenance` | Source comment is absent, edited, or not authored by the authenticated owner. | Reject metadata and fail closed. |
 
 ## 9. Staged Implementation Plan
 
