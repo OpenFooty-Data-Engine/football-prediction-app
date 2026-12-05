@@ -592,7 +592,7 @@ EVIDENCE_STOP_WORDS = {
     "mode", "only", "scope", "logic", "implemented", "via", "restriction",
     "restrictions", "python", "must", "never", "supplied", "deterministic",
     "offline", "weaken", "change", "changes", "task", "tasks", "allow",
-    "allowed", "allows", "provide", "provided", "using",
+    "allowed", "allows", "provide", "provided",
 }
 
 
@@ -618,9 +618,9 @@ def _claim_before_citation(report: str, position: int) -> str:
 
 def _required_evidence_anchors(claim: str) -> set[str]:
     anchors = set()
-    if re.search(r"\\bsource[- ]intent\\b", claim, re.IGNORECASE):
+    if re.search(r"\bsource[- ]intent\b", claim, re.IGNORECASE):
         anchors.add("intent")
-    if re.search(r"\\b(?:rank|ranking|ranks|ranked)\\b", claim, re.IGNORECASE):
+    if re.search(r"\b(?:rank|ranking|ranks|ranked)\b", claim, re.IGNORECASE):
         anchors.add("rank")
     return anchors
 
