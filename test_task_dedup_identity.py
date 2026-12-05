@@ -16,10 +16,10 @@ from scripts.task_dedup.task_identity import (
 
 class TestTaskIdentity(unittest.TestCase):
     def test_normalize_task_text(self):
-        self.assertEqual(normalize_task_text(" hello\\r\\nworld "), "hello\\nworld")
-        self.assertEqual(normalize_task_text("\\r\\n foo \\r"), "foo")
-        self.assertEqual(normalize_task_text("  hello\\r\\nworld  "), "hello\\nworld")
-        self.assertEqual(normalize_task_text("\\r\\n  foo  \\r"), "foo")
+        self.assertEqual(normalize_task_text(" hello\r\nworld "), "hello\nworld")
+        self.assertEqual(normalize_task_text("\r\n foo \r"), "foo")
+        self.assertEqual(normalize_task_text("  hello\r\nworld  "), "hello\nworld")
+        self.assertEqual(normalize_task_text("\r\n  foo  \r"), "foo")
         with self.assertRaises(TypeError):
             normalize_task_text(None)  # type: ignore[arg-type]
 
@@ -40,7 +40,7 @@ class TestTaskIdentity(unittest.TestCase):
     def test_build_task_identity_determinism(self):
         paths_a = ["b.py", "a.py"]
         paths_b = ["a.py", "b.py"]
-        id_a = build_task_identity("repo1", "main", "  task text\\r\\n ", paths_a)
+        id_a = build_task_identity("repo1", "main", "  task text\r\n ", paths_a)
         id_b = build_task_identity("repo1", "main", "task text", paths_b)
         self.assertEqual(id_a, id_b)
         self.assertEqual(id_a["paths"], ["a.py", "b.py"])
@@ -71,7 +71,7 @@ class TestTaskIdentity(unittest.TestCase):
             build_task_identity("repo", "main", "   ", ["a.py"])
 
     def test_deterministic_for_identical_inputs(self):
-        args = ("org/repo", ["src/z.py", "src/a.py"], "  implement it\\r\\n carefully  ", "main")
+        args = ("org/repo", ["src/z.py", "src/a.py"], "  implement it\r\n carefully  ", "main")
         self.assertEqual(task_key(*args), task_key(*args))
 
     def test_target_path_order_does_not_change_payload_or_key(self):
@@ -92,14 +92,14 @@ class TestTaskIdentity(unittest.TestCase):
     def test_task_internal_whitespace_changes_key(self):
         self.assertNotEqual(task_key("repo", ["a.py"], "fix  bug", "main"),
                             task_key("repo", ["a.py"], "fix bug", "main"))
-        self.assertNotEqual(task_key("repo", ["a.py"], "fix\\n bug", "main"),
+        self.assertNotEqual(task_key("repo", ["a.py"], "fix\n bug", "main"),
                             task_key("repo", ["a.py"], "fix bug", "main"))
 
     def test_line_ending_variants_are_equivalent(self):
-        self.assertEqual(normalize_task_text("first\\r\\nsecond\\rthird"),
-                         "first\\nsecond\\nthird")
-        self.assertEqual(task_key("repo", ["a.py"], " first\\r\\nsecond\\r ", "main"),
-                         task_key("repo", ["a.py"], "first\\nsecond\\n", "main"))
+        self.assertEqual(normalize_task_text("first\r\nsecond\rthird"),
+                         "first\nsecond\nthird")
+        self.assertEqual(task_key("repo", ["a.py"], " first\r\nsecond\r ", "main"),
+                         task_key("repo", ["a.py"], "first\nsecond\n", "main"))
 
     def test_each_identity_dimension_changes_key(self):
         baseline = task_key("repo", ["a.py"], "task", "main")
@@ -156,7 +156,7 @@ class TestTaskIdentity(unittest.TestCase):
         invalid_paths = (
             "", "/absolute/file.py", "//server/share.py", "a//b.py", "a/", "/",
             "./file.py", "a/./b.py", "../file.py", "a/../b.py", "a\\\\b.py",
-            "\\\\server\\\\share.py", "a\\x00b.py",
+            "\\\\server\\\\share.py", "a\x00b.py",
         )
         for path in invalid_paths:
             with self.subTest(path=path), self.assertRaises(ValueError):
