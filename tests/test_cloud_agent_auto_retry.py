@@ -122,6 +122,22 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
             main_workflow.index("Generate bounded patch proposal"),
         )
 
+
+    def test_lineup_qa_rerun_collects_failure_context_before_review(self):
+        lineup_workflow = (
+            Path(__file__).resolve().parents[1]
+            / ".github"
+            / "workflows"
+            / "agent-lineup-qa.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("actions: read", lineup_workflow)
+        self.assertIn("Collect previous attempt failure context for corrective retries", lineup_workflow)
+        self.assertIn("AGENT_RETRY_CONTEXT_PATH", lineup_workflow)
+        self.assertLess(
+            lineup_workflow.index("Collect previous attempt failure context for corrective retries"),
+            lineup_workflow.index("Review exact tested PR SHA"),
+        )
+
     def test_confirms_github_created_the_retry(self):
         self.assertIn("retryResult.status !== 201", self.source)
         self.assertIn("rerun-failed-jobs", self.source)
