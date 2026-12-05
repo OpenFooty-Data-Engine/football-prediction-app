@@ -153,12 +153,12 @@ def search_repository_context(
                     continue
                 lowered_path = relative.lower()
                 parts = lowered_path.split("/")
+                explicit = lowered_path in explicit_paths
                 if (lowered_path in excluded or not safe_relative(relative)
                     or any(part in CONTEXT_BLOCKED_PARTS for part in parts)
-                    or lowered_path.startswith("scripts/cloud_agent/")
+                    or (lowered_path.startswith("scripts/cloud_agent/") and not explicit)
                     or Path(relative).suffix.lower() not in EXTENSIONS):
                     continue
-                explicit = lowered_path in explicit_paths
                 file_byte_limit = max_explicit_file_bytes if explicit else max_file_bytes
                 try:
                     resolved = candidate.resolve(strict=True)
