@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional
 
 MARKER_VERSION = "v1"
 
-_MARKER_LINE_REGEX = re.compile(r"^<!-- task-key-v([0-9]+): ([^\\s<>]+) -->")
+_MARKER_LINE_REGEX = re.compile(r"^<!-- task-key-v([0-9]+): ([^\s<>]+) -->")
 
 
 class DeduplicationStatus(str, Enum):
