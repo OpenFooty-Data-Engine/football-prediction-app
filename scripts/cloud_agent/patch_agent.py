@@ -125,7 +125,7 @@ def search_repository_context(
         task,
         re.IGNORECASE,
     ))
-    explicit_paths = _explicit_context_paths(task)
+    explicit_paths = set(sorted(_explicit_context_paths(task))[:max_files])
     excluded = {value.replace("\\", "/").strip("/").lower() for value in (excluded_paths or [])}
     repo_order = [REPO_NAMES[repo]] + [name for name in REPO_NAMES.values() if name != REPO_NAMES[repo]]
     candidates, scanned, stop_scan = [], 0, False
@@ -180,7 +180,7 @@ def search_repository_context(
             if snippets:
                 score = 1000 + sum(1 for term in terms if term in content.lower()) * 10
                 candidates.append((score, repo_name, relative, snippets))
-                explicit_read_paths.add(lowered_path)
+                explicit_read_paths.add((repo_name, lowered_path))
     for repo_name in repo_order:
         repo_root = (workspace / repo_name).resolve()
         if not repo_root.is_dir():
@@ -206,7 +206,7 @@ def search_repository_context(
                 lowered_path = relative.lower()
                 parts = lowered_path.split("/")
                 explicit = lowered_path in explicit_paths
-                if lowered_path in explicit_read_paths:
+                if (repo_name, lowered_path) in explicit_read_paths:
                     continue
                 if (lowered_path in excluded or not safe_relative(relative)
                     or any(part in CONTEXT_BLOCKED_PARTS for part in parts)
