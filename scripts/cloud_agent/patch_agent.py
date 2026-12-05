@@ -70,8 +70,15 @@ CONTEXT_STOP_WORDS = {
 
 
 def _context_task_terms(task: str) -> set[str]:
-    return {word for word in re.findall(r"[a-zA-Z0-9_]+", task.lower())
-            if len(word) >= 3 and word not in CONTEXT_STOP_WORDS}
+    terms = {
+        word for word in re.findall(r"[a-zA-Z0-9_]+", task.lower())
+        if len(word) >= 3 and word not in CONTEXT_STOP_WORDS
+    }
+    if re.search(r"\\bsource[- ]intent\\b", task, re.IGNORECASE):
+        terms.add("source_intent")
+    if re.search(r"\\b(?:rank|ranking|ranks|ranked)\\b", task, re.IGNORECASE):
+        terms.add("rank")
+    return terms
 
 
 def _explicit_context_paths(task: str) -> set[str]:
@@ -88,7 +95,10 @@ def _context_windows(lines: list[str], terms: set[str], explicit: bool) -> list[
     scored = []
     for index, line in enumerate(lines):
         lowered = line.lower()
-        score = sum(1 for term in terms if term in lowered)
+        score = sum(
+            8 if term == "source_intent" else 5 if term == "rank" else 1
+            for term in terms if term in lowered
+        )
         if score:
             scored.append((score, index))
     if not scored:
