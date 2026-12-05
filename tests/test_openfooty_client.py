@@ -79,6 +79,46 @@ def feature_bundle_payload(data_response, request_id):
     return payload
 
 
+def model_component_evidence_payload(data_response):
+    fixture = data_response["fixture"]
+    canonical = fixture["canonical_identity"]
+    kickoff = fixture["kickoff"]
+    weights = {
+        "recent_form": 20, "goals_scored": 10, "goals_conceded": 10,
+        "home_away": 10, "strength_of_schedule": 15, "player_availability": 5,
+        "playing_style": 6, "defensive_structure": 7, "attacking_approach": 7,
+        "tactical_compatibility": 10,
+    }
+    return {
+        "contract_version": "openfooty-model-component-evidence-v1",
+        "weight_config_id": "openfooty-original-model-weights-v1",
+        "generated_at_utc": data_response["generated_at_utc"],
+        "scoring_enabled": False,
+        "target_fixture": {
+            "canonical_fixture_id": canonical["fixture_id"],
+            "canonical_home_team_id": canonical["home_team_id"],
+            "canonical_away_team_id": canonical["away_team_id"],
+            "competition_id": fixture["competition_id"],
+            "season_id": fixture["season_id"],
+            "kickoff_at_utc": kickoff["kickoff_at_utc"],
+        },
+        "components": {
+            name: {
+                "weight_percent": weight, "status": "not_supplied",
+                "score": None, "score_unit": None, "algorithm_version": None,
+                "evidence_refs": [],
+                "blockers": ["fixture_specific_feature_record_not_available"],
+            }
+            for name, weight in weights.items()
+        },
+        "blockers": [
+            "fixture_specific_feature_record_not_available",
+            "weighted_scoring_not_implemented",
+            "prediction_and_training_use_disabled",
+        ],
+    }
+
+
 def request():
     return {
         "request_id": "prediction-req-0001",
@@ -210,6 +250,10 @@ class OpenFootyClientTests(unittest.TestCase):
                 "prediction_feature_contract_bundle_v1.json",
                 json.dumps(feature_bundle_payload(v2_payload, request_id)),
             )
+            bundle.writestr(
+                "model_component_evidence_v1.json",
+                json.dumps(model_component_evidence_payload(v2_payload)),
+            )
 
         class Response:
             def __init__(self, body=None, content=b""):
@@ -248,6 +292,11 @@ class OpenFootyClientTests(unittest.TestCase):
         self.assertEqual(result["data_response_v1"]["contract_version"], "openfooty-prediction-data-v1")
         self.assertEqual(result["data_response_v1"]["request_id"], request_id)
         self.assertEqual(result["feature_bundle"]["request_correlation_id"], request_id)
+        self.assertEqual(
+            result["model_component_evidence"]["contract_version"],
+            "openfooty-model-component-evidence-v1",
+        )
+        self.assertFalse(result["model_component_evidence"]["scoring_enabled"])
         self.assertEqual(
             result["feature_bundle"]["bundle_status"], "BUNDLE_AVAILABLE"
         )
