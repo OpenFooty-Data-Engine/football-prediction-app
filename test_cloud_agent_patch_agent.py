@@ -3,6 +3,7 @@ from io import BytesIO
 import urllib.error
 import unittest
 from unittest.mock import patch
+from pathlib import Path
 
 from scripts.cloud_agent import patch_agent
 
@@ -136,7 +137,9 @@ class PatchAgentFallbackTests(unittest.TestCase):
 
     def test_incomplete_primary_target_set_moves_to_fallback_model(self):
         incomplete = valid_patch_envelope("partial", targets=("app.py",))
-        complete = valid_patch_envelope("complete", targets=("app.py", "engine.py"))
+        complete = valid_patch_envelope(
+            "complete", targets=("app.py", "engine.py")
+        )
         with patch.object(patch_agent,'_request_model',side_effect=[incomplete,complete]) as request:
             result=patch_agent.call_model('account','token','task','app','project',['app.py', 'engine.py'],[], enable_cloudflare=True)
         self.assertEqual(result['summary'],'complete')
@@ -357,7 +360,7 @@ class PatchAgentFallbackTests(unittest.TestCase):
     def test_gemini_uses_high_thinking_and_larger_output_budget(self):
         response = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
             {"text": '{"summary":"ok","changes":[]}'}]}}]}
-        catalogue = {"models": [{"name": "models/gemini-3.5-flash-lite",
+        catalogue = {"models": [{"name": "models/gemini-2.5-flash-lite",
                                  "supportedGenerationMethods": ["generateContent"]}]}
         with patch.object(patch_agent, "_qualified_runtime_model", return_value="gemini-3.5-flash-lite"), \
              patch.object(patch_agent, "_post_provider_json", return_value=response) as post:
@@ -390,5 +393,51 @@ class PatchAgentFallbackTests(unittest.TestCase):
                     "primary", "token", "task", "app", "project", ["app.py"], [],
                     "", "", "nvidia-key", "gemini-key", enable_cloudflare=True)
         gemini.assert_called_once()
+
+
+class RepositoryContextSearchTests(unittest.TestCase):
+    def test_repository_context_search_offline(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            workspace = Path(tmpdir)
+            repo_dir = workspace / "OpenFooty-Data-Engine"
+            repo_dir.mkdir()
+            (repo_dir / "src").mkdir()
+            target_file = repo_dir / "src" / "engine_module.py"
+            target_file.write_text("def evaluate_match():\n    pass\n", encoding="utf-8")
+
+            blocked_dir = repo_dir / "migrations"
+            blocked_dir.mkdir()
+            (blocked_dir / "001_init.sql").write_text("SELECT 1;", encoding="utf-8")
+
+            snippets = patch_agent.search_repository_context(
+                workspace, "OpenFooty-Data-Engine", "Evaluate match using src/engine_module.py"
+            )
+            self.assertTrue(any(s["path"] == "src/engine_module.py" for s in snippets))
+            for s in snippets:
+                self.assertIn("line_range", s)
+                self.assertEqual(s["line_range"], [1, 2])
+                self.assertNotIn("migrations", s["path"])
+
+    def test_explicit_path_lookup_and_rejection(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            workspace = Path(tmpdir)
+            repo_dir = workspace / "football-prediction-app"
+            repo_dir.mkdir()
+            
+            (repo_dir / ".github").mkdir()
+            (repo_dir / ".github" / "secret.yml").write_text("secret_key: 123", encoding="utf-8")
+            
+            valid_f = repo_dir / "model.py"
+            valid_f.write_text("class Model:\n    pass\n", encoding="utf-8")
+            
+            snippets = patch_agent.search_repository_context(
+                workspace, "football-prediction-app", "Check model.py and .github/secret.yml"
+            )
+            paths = [s["path"] for s in snippets]
+            self.assertIn("model.py", paths)
+            self.assertNotIn(".github/secret.yml", paths)
+
 
 if __name__=='__main__': unittest.main()
