@@ -30,10 +30,9 @@ class TestIntegrityGuardTests(unittest.TestCase):
             ),
         }]
         findings = check_test_integrity(files)
-        self.assertEqual(len(findings), 1)
-        self.assertIn("decreased without equivalent replacement", findings[0])
+        self.assertTrue(any("exact equivalent" in item for item in findings))
 
-    def test_allows_equivalent_test_replacement_across_test_files(self):
+    def test_allows_exact_test_move_across_test_files(self):
         files = [
             {
                 "filename": "tests/test_old.py",
@@ -47,7 +46,7 @@ class TestIntegrityGuardTests(unittest.TestCase):
                 "status": "added",
                 "additions": 2,
                 "deletions": 0,
-                "patch": "+def test_new():\n+    assert new_value\n",
+                "patch": "+def test_old():\n+    assert old_value\n",
             },
         ]
         self.assertEqual(check_test_integrity(files), [])
@@ -61,8 +60,7 @@ class TestIntegrityGuardTests(unittest.TestCase):
             "patch": "-def test_removed_case():\n-    assert expected\n",
         }]
         findings = check_test_integrity(files)
-        self.assertEqual(len(findings), 1)
-        self.assertIn("Test file removal", findings[0])
+        self.assertTrue(any("Test file removal" in item for item in findings))
 
     def test_flags_large_net_test_shrink_when_patch_is_unavailable(self):
         files = [{
@@ -73,8 +71,8 @@ class TestIntegrityGuardTests(unittest.TestCase):
             "patch": None,
         }]
         findings = check_test_integrity(files)
-        self.assertEqual(len(findings), 1)
-        self.assertIn("large net deletion", findings[0])
+        self.assertTrue(any("large net deletion" in item for item in findings))
+        self.assertTrue(any("diff unavailable" in item for item in findings))
 
     def test_flags_same_count_but_different_assertion_replacement(self):
         files = [{
@@ -83,10 +81,10 @@ class TestIntegrityGuardTests(unittest.TestCase):
             "additions": 2,
             "deletions": 2,
             "patch": (
-                "-def test_result():\\n"
-                "-    assert result == expected\\n"
-                "+def test_result():\\n"
-                "+    assert result is not None\\n"
+                "-def test_result():\n"
+                "-    assert result == expected\n"
+                "+def test_result():\n"
+                "+    assert result is not None\n"
             ),
         }]
         findings = check_test_integrity(files)
@@ -98,29 +96,10 @@ class TestIntegrityGuardTests(unittest.TestCase):
             "status": "modified",
             "additions": 1,
             "deletions": 1,
-            "patch": "-def test_old_behavior():\\n+def test_new_behavior():\\n",
+            "patch": "-def test_old_behavior():\n+def test_new_behavior():\n",
         }]
         findings = check_test_integrity(files)
         self.assertTrue(any("exact equivalent" in item for item in findings))
-
-    def test_allows_exact_cross_file_test_move(self):
-        files = [
-            {
-                "filename": "tests/test_old.py",
-                "status": "modified",
-                "additions": 0,
-                "deletions": 2,
-                "patch": "-def test_moved_case():\\n-    assert value == 1\\n",
-            },
-            {
-                "filename": "tests/test_new.py",
-                "status": "added",
-                "additions": 2,
-                "deletions": 0,
-                "patch": "+def test_moved_case():\\n+    assert value == 1\\n",
-            },
-        ]
-        self.assertEqual(check_test_integrity(files), [])
 
     def test_flags_test_file_renamed_out_of_discovery_path(self):
         files = [{
