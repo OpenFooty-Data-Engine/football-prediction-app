@@ -86,6 +86,8 @@ class FetchAgentRetryContextTests(unittest.TestCase):
         self.assertIn("AssertionError: the test failed", summary)
         self.assertNotIn("super-secret-token", summary)
         self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz012345", summary)
+        self.assertNotIn("api-secret-value", summary)
+        self.assertNotIn("sk-abcdefghijklmnopqrstuvwxyz012345", summary)
         self.assertLessEqual(len(summary), 12000)
 
 
