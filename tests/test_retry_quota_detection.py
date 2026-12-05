@@ -1,11 +1,13 @@
 """Regression tests for bounded cloud-agent retry quota detection."""
 import io
 import json
+import os
+import tempfile
 import unittest
 import zipfile
 from unittest.mock import patch
 
-from scripts.retry_quota_detection import contains_quota_exhaustion, inspect_run
+from scripts.retry_quota_detection import contains_quota_exhaustion, inspect_run, inspect_run_details, main
 
 
 class FakeResponse:
@@ -119,6 +121,73 @@ class RetryQuotaDetectionTests(unittest.TestCase):
             ],
         ):
             self.assertTrue(inspect_run("owner/repo", "123", "test-token"))
+
+
+    def test_offline_test_profile_failure_is_retryable(self):
+        jobs = {"jobs": [{
+            "id": 42,
+            "steps": [{"name": "Run fixed offline test profile", "conclusion": "failure"}],
+        }]}
+        with patch(
+            "scripts.retry_quota_detection.safe_urlopen",
+            side_effect=[
+                FakeResponse(json.dumps(jobs).encode()),
+                FakeResponse(log_archive("AssertionError: expected value did not match")),
+            ],
+        ):
+            result = inspect_run_details("owner/repo", "123", "test-token")
+        self.assertFalse(result["exhausted"])
+        self.assertTrue(result["retryable"])
+        self.assertIn("Run fixed offline test profile", result["failed_steps"])
+
+    def test_post_publication_merge_failure_is_not_retryable(self):
+        jobs = {"jobs": [{
+            "id": 42,
+            "steps": [{"name": "Wait for PR checks and merge only eligible changes", "conclusion": "failure"}],
+        }]}
+        with patch(
+            "scripts.retry_quota_detection.safe_urlopen",
+            side_effect=[FakeResponse(json.dumps(jobs).encode())],
+        ):
+            result = inspect_run_details("owner/repo", "123", "test-token")
+        self.assertFalse(result["exhausted"])
+        self.assertFalse(result["retryable"])
+        self.assertEqual(result["failed_steps"], [])
+
+    def test_quota_marker_suppresses_retryable_flag(self):
+        jobs = {"jobs": [{
+            "id": 42,
+            "steps": [{"name": "Generate bounded patch proposal", "conclusion": "failure"}],
+        }]}
+        with patch(
+            "scripts.retry_quota_detection.safe_urlopen",
+            side_effect=[
+                FakeResponse(json.dumps(jobs).encode()),
+                FakeResponse(log_archive("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED")),
+            ],
+        ):
+            result = inspect_run_details("owner/repo", "123", "test-token")
+        self.assertTrue(result["exhausted"])
+        self.assertFalse(result["retryable"])
+
+    def test_main_writes_retryable_and_exhausted_outputs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = os.path.join(temp, "github-output.txt")
+            with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": "owner/repo",
+                "WORKFLOW_RUN_ID": "123",
+                "GITHUB_TOKEN": "test-token",
+                "GITHUB_OUTPUT": output,
+            }), patch(
+                "scripts.retry_quota_detection.inspect_run_details",
+                return_value={"exhausted": False, "retryable": True,
+                              "failed_steps": ["Run fixed offline test profile"]},
+            ):
+                self.assertEqual(main(), 0)
+            value = open(output, encoding="utf-8").read()
+        self.assertIn("exhausted=false", value)
+        self.assertIn("retryable=true", value)
+        self.assertIn("Run fixed offline test profile", value)
 
     def test_inspect_run_ignores_quota_marker_in_non_agent_job(self):
         jobs = {
