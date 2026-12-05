@@ -33,7 +33,7 @@ To enable deduplication, we need a deterministic way to generate a unique key fo
 
 ### 3.1 Task-Key Components
 
-The task key is composed of the following components:
+Before key generation, reject duplicate target paths and validate each path using the repository's path policy. The task key is composed of the following components:
 
 1.  **Project:** The name of the project (e.g., `football-prediction-app`).
 2.  **Exact Target Paths:** A list of the exact, case-sensitive file paths that the task intends to modify. Paths are not lowercased or stripped.
@@ -97,15 +97,15 @@ The current publisher creates `agent/cloud-<GITHUB_RUN_ID>` (`scripts/cloud_agen
 
 ### 4.4 Base Ancestry Validation
 
-The base branch for a PR must be a direct ancestor of the current branch. This is validated by checking the Git history of the base branch. If the base branch is not an ancestor, the PR creation is rejected.
+The expected base branch and base repository must match exactly. Resolve the current base tip and verify it is an ancestor of the candidate head (the existing publisher uses a comparison against current `main` and accepts only `ahead` or `identical`, `publish_pr.py:89-106`). If the candidate branch is behind, diverged, or has an unexpected base, do not update it automatically; fail closed and request a controlled rebase/review.
 
 ### 4.5 Target-Scope Validation
 
-The target paths in the task must be within the scope of the role. For example, an engineering role can only modify source code, tests, and documentation. An auditor role can only read code and generate reports. The target-scope validation is performed by the `access_policy.py` module.
+The requested target paths must pass the shared `access_policy.py` checks (`access_policy.py:20-49`), and the candidate PR's complete changed-file list must remain within the exact task target set. Auditor and evidence-review workflows are read-only review roles; they must not reuse or update engineering PR branches. Do not infer role-specific capabilities from the task key alone.
 
 ### 4.6 Verified Match Reuse and Fail-Closed Behavior
 
-If exactly one open PR matches the task key and passes every trust, repository, branch, base-ancestry, metadata, and changed-file-scope check, safely reuse and update that PR in place on its existing branch. Do not create a second PR. If multiple matches exist, or any candidate fails a required validation, stop fail-closed with an actionable diagnostic; do not guess, rewrite unrelated branches, or silently fall back to creating another PR. A metadata match alone is never sufficient. The error message should indicate that a duplicate PR with the same task key and role already exists and is open.
+If exactly one open PR matches the task key and passes every trust, repository, branch, base-ancestry, metadata, and changed-file-scope check, safely reuse and update that PR in place on its existing branch. Do not create a second PR. If multiple matches exist, or any candidate fails a required validation, stop fail-closed with an actionable diagnostic; do not guess, rewrite unrelated branches, or silently fall back to creating another PR. A metadata match alone is never sufficient.
 
 ### 4.7 Zero-Match Behavior
 
@@ -188,6 +188,8 @@ The test matrix for the deduplication system is as follows:
 | `test_ambiguous_matches` | Return two open PRs with the same verified task key. | Fail closed and modify neither PR. |
 | `test_untrusted_candidate` | Candidate has wrong head repository, branch prefix, base repository/branch, or out-of-scope diff. | Fail closed; never reuse or create a fallback duplicate. |
 | `test_owner_command_provenance` | Source comment is absent, edited, or not authored by the authenticated owner. | Reject metadata and fail closed. |
+| `test_existing_pr_update_scope` | A verified existing PR has a diff containing an unrequested path. | Do not update the branch; fail closed. |
+| `test_base_branch_divergence` | Candidate base tip is not an ancestor of the PR head. | Do not reuse or silently rebase; fail closed. |
 
 ## 9. Staged Implementation Plan
 
