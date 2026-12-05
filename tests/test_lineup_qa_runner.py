@@ -1,4 +1,5 @@
 """Tests for safe retry-context ingestion by the read-only Lineup QA runner."""
+import io
 import os
 import tempfile
 import unittest
@@ -34,6 +35,24 @@ class LineupQARetryContextTests(unittest.TestCase):
             }):
                 value = lineup_qa_runner.read_retry_context()
         self.assertEqual(value, "")
+
+
+    def test_all_provider_quotas_emit_markers_for_retry_suppression(self):
+        stderr = io.StringIO()
+        with patch.dict(os.environ, {
+            "CLOUDFLARE_ACCOUNT_ID": "account-one",
+            "CLOUDFLARE_API_TOKEN": "token-one",
+            "CLOUDFLARE_ACCOUNT_ID2": "account-two",
+            "CLOUDFLARE_API_TOKEN2": "token-two",
+        }), patch.object(lineup_qa_runner.core, "MODELS", ["test-model"]), patch.object(
+            lineup_qa_runner.core, "request_model",
+            side_effect=[lineup_qa_runner.core.QuotaError("quota"),
+                         lineup_qa_runner.core.QuotaError("quota")],
+        ), patch("sys.stderr", stderr):
+            with self.assertRaises(lineup_qa_runner.core.QuotaError):
+                lineup_qa_runner.infer({"messages": []})
+        self.assertIn("CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED", stderr.getvalue())
+        self.assertIn("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", stderr.getvalue())
 
     def test_empty_path_returns_empty_context(self):
         with patch.dict(os.environ, {"AGENT_RETRY_CONTEXT_PATH": ""}, clear=False):
