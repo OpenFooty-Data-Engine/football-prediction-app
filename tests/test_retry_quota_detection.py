@@ -49,6 +49,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
         jobs = {
             "jobs": [{
                 "id": 42,
+                "conclusion": "failure",
                 "steps": [{
                     "name": "Generate bounded patch proposal",
                     "conclusion": "failure",
@@ -68,6 +69,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
         jobs = {
             "jobs": [{
                 "id": 42,
+                "conclusion": "failure",
                 "steps": [{
                     "name": "Review exact tested PR SHA",
                     "conclusion": "failure",
@@ -88,6 +90,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
         jobs = {
             "jobs": [{
                 "id": 42,
+                "conclusion": "failure",
                 "steps": [{
                     "name": "Generate bounded patch proposal",
                     "conclusion": "failure",
@@ -107,6 +110,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
         jobs = {
             "jobs": [{
                 "id": 42,
+                "conclusion": "failure",
                 "steps": [{
                     "name": "Generate bounded patch proposal",
                     "conclusion": "failure",
@@ -144,6 +148,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
     def test_post_publication_merge_failure_is_not_retryable(self):
         jobs = {"jobs": [{
             "id": 42,
+            "conclusion": "failure",
             "steps": [{"name": "Wait for PR checks and merge only eligible changes", "conclusion": "failure"}],
         }]}
         with patch(
@@ -158,6 +163,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
     def test_quota_marker_suppresses_retryable_flag(self):
         jobs = {"jobs": [{
             "id": 42,
+            "conclusion": "failure",
             "steps": [{"name": "Generate bounded patch proposal", "conclusion": "failure"}],
         }]}
         with patch(
@@ -194,6 +200,7 @@ class RetryQuotaDetectionTests(unittest.TestCase):
         jobs = {
             "jobs": [{
                 "id": 42,
+                "conclusion": "failure",
                 "steps": [{
                     "name": "Run tests",
                     "conclusion": "failure",
