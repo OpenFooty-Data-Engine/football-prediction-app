@@ -237,6 +237,10 @@ class ReportEvidenceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidModelResponse, "does not substantiate"):
             validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
 
+    def test_allows_explicit_statement_that_no_placeholders_are_used(self):
+        report = self.valid_report() + "\nNo TBD/TODO/FIXME placeholders are used in this report.\n"
+        validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
+
     def test_non_report_tasks_keep_existing_documentation_flexibility(self):
         validate_report_evidence(
             self.result("A general architecture note without source citations."),
