@@ -124,7 +124,7 @@ class ReportEvidenceValidationTests(unittest.TestCase):
             "scripts.cloud_agent.patch_agent.call_model",
             return_value=invalid,
         ) as model:
-            with self.assertRaisesRegex(InvalidModelResponse, "at least two evidence blocks"):
+            with self.assertRaisesRegex(InvalidModelResponse, "at least two exact code citations"):
                 patch_agent.call_model_with_report_evidence_retry(
                     "account", "token", self.task, "app", "project",
                     self.targets, self.docs,
