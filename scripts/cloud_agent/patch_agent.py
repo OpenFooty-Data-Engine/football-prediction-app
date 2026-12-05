@@ -50,6 +50,7 @@ def read_file(root: Path, relative: str) -> tuple[str, bool]:
 
 CONTEXT_SEARCH_MAX_SCAN_FILES = 500
 CONTEXT_SEARCH_MAX_FILE_BYTES = 256 * 1024
+CONTEXT_SEARCH_MAX_EXPLICIT_FILE_BYTES = 512 * 1024
 CONTEXT_SEARCH_MAX_FILES = 12
 CONTEXT_SEARCH_MAX_SNIPPETS = 18
 CONTEXT_SEARCH_MAX_CHARS = 25000
@@ -108,9 +109,13 @@ def search_repository_context(
     max_snippets: int = CONTEXT_SEARCH_MAX_SNIPPETS,
     max_chars: int = CONTEXT_SEARCH_MAX_CHARS,
     max_file_bytes: int = CONTEXT_SEARCH_MAX_FILE_BYTES,
+    max_explicit_file_bytes: int = CONTEXT_SEARCH_MAX_EXPLICIT_FILE_BYTES,
 ) -> list[dict]:
     """Return bounded, read-only source excerpts ranked by task relevance."""
-    if repo not in REPO_NAMES or not task.strip() or min(max_scan_files, max_files, max_snippets, max_chars, max_file_bytes) <= 0:
+    if repo not in REPO_NAMES or not task.strip() or min(
+        max_scan_files, max_files, max_snippets, max_chars,
+        max_file_bytes, max_explicit_file_bytes,
+    ) <= 0:
         return []
     terms = _context_task_terms(task)
     explicit_paths = _explicit_context_paths(task)
@@ -146,21 +151,22 @@ def search_repository_context(
                     or lowered_path.startswith("scripts/cloud_agent/")
                     or Path(relative).suffix.lower() not in EXTENSIONS):
                     continue
+                explicit = lowered_path in explicit_paths
+                file_byte_limit = max_explicit_file_bytes if explicit else max_file_bytes
                 try:
                     resolved = candidate.resolve(strict=True)
                     if repo_root not in resolved.parents or resolved.is_symlink() or not resolved.is_file():
                         continue
-                    if resolved.stat().st_size > max_file_bytes:
+                    if resolved.stat().st_size > file_byte_limit:
                         continue
                     with resolved.open("rb") as stream:
-                        raw = stream.read(max_file_bytes + 1)
-                    if len(raw) > max_file_bytes:
+                        raw = stream.read(file_byte_limit + 1)
+                    if len(raw) > file_byte_limit:
                         continue
                     content = raw.decode("utf-8", errors="replace")
                 except (OSError, RuntimeError, ValueError):
                     continue
                 lines = content.splitlines()
-                explicit = lowered_path in explicit_paths
                 windows = _context_windows(lines, terms, explicit)
                 if not windows:
                     continue
