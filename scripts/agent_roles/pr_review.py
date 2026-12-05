@@ -26,20 +26,20 @@ def secret_findings(patches):
     return ['Possible hard-coded credential pattern in patch #'+str(i+1) for i,p in enumerate(patches) if any(x.search(p or '') for x in SECRETS)]
 
 TEST_SIGNAL_RE = re.compile(
-    r"^\\s*(?:"
-    r"def\\s+test_[A-Za-z0-9_]*\\s*\\("
-    r"|class\\s+Test[A-Za-z0-9_]*\\b"
-    r"|class\\s+[A-Za-z0-9_]+\\s*\\([^)]*unittest\\.TestCase\\b"
-    r"|assert\\b"
-    r"|self\\.assert[A-Za-z0-9_]*\\s*\\("
-    r"|(?:with\\s+)?pytest\\.raises\\s*\\("
-    r"|@pytest\\.mark\\.parametrize\\b"
+    r"^\s*(?:"
+    r"def\s+test_[A-Za-z0-9_]*\s*\("
+    r"|class\s+Test[A-Za-z0-9_]*\b"
+    r"|class\s+[A-Za-z0-9_]+\s*\([^)]*unittest\.TestCase\b"
+    r"|assert\b"
+    r"|self\.assert[A-Za-z0-9_]*\s*\("
+    r"|(?:with\s+)?pytest\.raises\s*\("
+    r"|@pytest\.mark\.parametrize\b"
     r")"
 )
 
 
 def is_test_path(path):
-    normalized = str(path or "").replace("\\\\", "/").lower()
+    normalized = str(path or "").replace("\\", "/").lower()
     name = normalized.rsplit("/", 1)[-1]
     return "/tests/" in "/" + normalized + "/" or name.startswith("test_") or name.endswith("_test.py")
 
@@ -77,9 +77,7 @@ def test_integrity_findings(files):
             and is_test_path(previous_filename)
             and not is_test_path(filename)
         ):
-            renamed_out_of_discovery.append(
-                f"{previous_filename} -> {filename}"
-            )
+            renamed_out_of_discovery.append(f"{previous_filename} -> {filename}")
 
         deleted_lines += int(item.get("deletions") or 0)
         added_lines += int(item.get("additions") or 0)
@@ -135,7 +133,6 @@ def test_integrity_findings(files):
             f"{added_lines} added lines); owner review is required."
         )
     return findings
-
 
 def check_state(checks):
     labels=[]; pending=[]; failed=[]
