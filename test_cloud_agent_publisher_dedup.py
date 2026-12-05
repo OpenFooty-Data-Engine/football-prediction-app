@@ -33,6 +33,13 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
         self.assertEqual(publish_pr.task_branch_name(key), "agent/task-" + key[:24])
         self.assertNotIn("run", publish_pr.task_branch_name(key))
 
+    def test_access_mode_is_part_of_canonical_publisher_identity(self):
+        project = publish_pr.build_publisher_task_identity(REPO, "main", "project", "same task", ["scripts/a.py"])
+        test_only = publish_pr.build_publisher_task_identity(REPO, "main", "test_only", "same task", ["scripts/a.py"])
+        self.assertNotEqual(compute_task_sha256(project), compute_task_sha256(test_only))
+        with self.assertRaisesRegex(ValueError, "access mode"):
+            publish_pr.build_publisher_task_identity(REPO, "main", "unknown", "same task", ["scripts/a.py"])
+
     def test_pagination_collects_every_page_before_lookup(self):
         first = [{"number": n} for n in range(1, 101)]
         second = [{"number": 101}, {"number": 102}]
@@ -42,6 +49,7 @@ class TestPublisherCrossRunDeduplication(unittest.TestCase):
         self.assertEqual(mocked.call_count, 2)
         self.assertIn("page=1", mocked.call_args_list[0].args[2])
         self.assertIn("page=2", mocked.call_args_list[1].args[2])
+        self.assertIn("sort=created&direction=asc", mocked.call_args_list[0].args[2])
 
     def test_full_final_page_at_safety_bound_fails_closed(self):
         page = [{"number": n} for n in range(100)]
