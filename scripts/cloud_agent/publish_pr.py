@@ -108,7 +108,7 @@ def main():
     task=os.environ.get("AGENT_TASK","")
     if not task.strip():
         raise SystemExit("Original owner task is missing; refusing task-level PR deduplication")
-    identity=build_task_identity(full,"main",f"[access_mode={mode}]\\n{task}",targets)
+    identity=build_task_identity(full,"main",f"[access_mode={mode}]::{task}",targets)
     from scripts.task_dedup.task_identity import compute_task_sha256
     task_key=compute_task_sha256(identity)
 
@@ -147,6 +147,8 @@ def main():
         if not isinstance(head_repo,dict) or not isinstance(head_repo.get("full_name"),str) or head_repo["full_name"].casefold()!=full.casefold():
             raise RuntimeError("Matching PR head belongs to another repository; refusing reuse")
         branch=head["ref"]
+        if branch!=task_branch_name(task_key):
+            raise RuntimeError("Matching task marker is attached to an unexpected branch; refusing reuse")
         pr_number=matching_pr["number"]
         original_pr_body=matching_pr.get("body") or ""
     else:
@@ -188,6 +190,9 @@ def main():
         if branch_sha:
             body["sha"]=branch_sha
         request(token,"PUT",f"{API}/repos/{full}/contents/{urllib.parse.quote(path,safe='/')}",body)
+        verified_bytes,_=read_content(token,full,path,branch)
+        if verified_bytes!=proposed:
+            raise RuntimeError(f"GitHub did not confirm the proposed bytes on task branch for {path}")
         branch_updated=True
 
     summary=re.sub(r"\\s+"," ",patch.get("summary","engineering change")).strip()
