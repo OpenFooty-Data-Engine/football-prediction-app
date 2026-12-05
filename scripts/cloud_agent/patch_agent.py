@@ -589,6 +589,10 @@ EVIDENCE_STOP_WORDS = {
     "functions", "report", "reports", "exact", "from", "with", "that",
     "this", "which", "where", "when", "into", "used", "uses", "using",
     "verified", "shown", "check", "checks", "checked", "include", "includes",
+    "mode", "only", "scope", "logic", "implemented", "via", "restriction",
+    "restrictions", "python", "must", "never", "supplied", "deterministic",
+    "offline", "weaken", "change", "changes", "task", "tasks", "allow",
+    "allowed", "allows", "provide", "provided",
 }
 
 
@@ -609,7 +613,16 @@ def _evidence_tokens(value: str) -> set[str]:
 
 def _claim_before_citation(report: str, position: int) -> str:
     lines = [line.strip() for line in report[:position].splitlines() if line.strip()]
-    return " ".join(lines[-3:])
+    return " ".join(lines[-2:])
+
+
+def _required_evidence_anchors(claim: str) -> set[str]:
+    anchors = set()
+    if re.search(r"\bsource[- ]intent\b", claim, re.IGNORECASE):
+        anchors.add("intent")
+    if re.search(r"\b(?:rank|ranking|ranks|ranked)\b", claim, re.IGNORECASE):
+        anchors.add("rank")
+    return anchors
 
 
 REPORT_EVIDENCE_BLOCK_RE = re.compile(
@@ -767,7 +780,11 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
             else:
                 claim_tokens = _evidence_tokens(citation["claim"])
                 code_tokens = _evidence_tokens(cited_text)
-                if not claim_tokens.intersection(code_tokens):
+                required_anchors = _required_evidence_anchors(citation["claim"])
+                if (
+                    not claim_tokens.intersection(code_tokens)
+                    or (required_anchors and not required_anchors.issubset(code_tokens))
+                ):
                     raise InvalidModelResponse(
                         f"Code at {cited_path}:{start_line}-{end_line} does not substantiate its nearby claim"
                     )
