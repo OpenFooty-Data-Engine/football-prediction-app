@@ -6,11 +6,12 @@ class AccessPolicyTests(unittest.TestCase):
         for path in ("app.py","src/providers/feed_adapter.py","tests/test_feed.py","docs/architecture.md","config/project_scope.json",".github/workflows/ci.yml"):
             self.assertTrue(safe_target("project",path),path)
     def test_project_mode_blocks_agent_security_and_generated_state(self):
-        for path in (".github/workflows/cloud-ai-agent-pr-only.yml",".github/workflows/cloud-agent-owner-signoff.yml",".github/workflows/cloud-agent-owner-signoff.yaml","scripts/cloud_agent/access_policy.py",".env","config/provider_secret.json","data/fixtures.json","reports/run.json","requirements.txt","pyproject.toml","db/migrations/001.sql","output.csv"):
+        for path in (".github/workflows/cloud-ai-agent-pr-only.yml",".github/workflows/cloud-agent-owner-signoff.yml",".github/workflows/cloud-agent-owner-signoff.yaml","scripts/cloud_agent/access_policy.py","scripts/cloud_agent/poll_owner_commands.py",".env","config/provider_secret.json","data/fixtures.json","reports/run.json","requirements.txt","pyproject.toml","db/migrations/001.sql","output.csv"):
             self.assertFalse(safe_target("project",path),path)
     def test_workflow_and_patch_proposer_changes_require_owner_signoff(self):
         self.assertTrue(requires_owner_signoff(["app.py",".github/workflows/ci.yml"]))
         self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/patch_agent.py"]))
+        self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/poll_owner_commands.py"]))
         self.assertFalse(requires_owner_signoff(["app.py","tests/test_app.py"]))
     def test_patch_proposer_is_the_only_agent_script_project_mode_can_target(self):
         self.assertTrue(safe_target("project","scripts/cloud_agent/patch_agent.py"))
@@ -26,12 +27,10 @@ class AccessPolicyTests(unittest.TestCase):
         ):
             self.assertTrue(safe_target("project", path), path)
             self.assertTrue(requires_owner_signoff([path]), path)
-
     def test_verification_reports_require_owner_signoff_but_general_docs_do_not(self):
         self.assertTrue(requires_owner_signoff(["docs/verification/audit.md"]))
         self.assertTrue(safe_target("project", "docs/verification/audit.md"))
         self.assertFalse(requires_owner_signoff(["docs/architecture.md"]))
-
     def test_agent_review_and_merge_control_plane_changes_require_owner_signoff(self):
         for path in (
             "scripts/agent_roles/pr_review.py",
@@ -39,7 +38,6 @@ class AccessPolicyTests(unittest.TestCase):
         ):
             self.assertTrue(safe_target("project", path), path)
             self.assertTrue(requires_owner_signoff([path]), path)
-
     def test_test_only_remains_narrow(self):
         self.assertTrue(safe_target("test_only","test_example.py"))
         self.assertFalse(safe_target("test_only","engine.py"))
