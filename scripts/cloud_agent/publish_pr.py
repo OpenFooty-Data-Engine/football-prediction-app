@@ -108,7 +108,7 @@ def main():
     task=os.environ.get("AGENT_TASK","")
     if not task.strip():
         raise SystemExit("Original owner task is missing; refusing task-level PR deduplication")
-    identity=build_task_identity(full,"main",task,targets)
+    identity=build_task_identity(full,"main",f"[access_mode={mode}]\\n{task}",targets)
     from scripts.task_dedup.task_identity import compute_task_sha256
     task_key=compute_task_sha256(identity)
 
