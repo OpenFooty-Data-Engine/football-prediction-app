@@ -22,8 +22,8 @@ The following exact source blob SHAs were fetched from `main` at the audit base 
 - Lines 51–135: test-path discovery and diff inspection; checks removed test functions/assertion signals, missing patches, test-file removal/renames and large net deletions. These are structural signals, not execution or semantic equivalence proofs.
 - Lines 137–154: evaluates GitHub check-run completion/conclusions.
 - Lines 195–201: fetches the PR at the exact head SHA, paginates changed files, and retrieves check runs.
-- Lines 206–214 and 226–252: checks PR eligibility, re-fetches the snapshot before approval, and records a report containing repository, PR number, SHA, paths, findings and check labels. The report does not contain the originating owner command, correction history, task-specific acceptance criteria or a semantic comparison result.
-- Lines 256–280: evidence review republishes the same changed-path, credential, test-integrity and check-state findings. It is not an independent task-acceptance evaluator.
+- Lines 206–217: checks PR eligibility and prevents the Auditor App from approving its own PR. Lines 235–277: runs the structural findings, re-fetches the snapshot before approval, submits an exact-SHA Auditor approval when eligible, and records repository, PR number, SHA, paths, findings and check labels. The report does not contain the originating owner command, correction history, task-specific acceptance criteria or a semantic comparison result.
+- Lines 290–327: Evidence Review republishes the same changed-path, credential, test-integrity and check-state findings in an owner-review packet. It is not an independent task-acceptance evaluator.
 
 The auditor can approve a PR at an exact SHA when its automated findings are empty and eligibility/check predicates pass; it has no merge authority. An approval therefore must not be interpreted as confirmation that the agent satisfied the owner's full task.
 
@@ -55,8 +55,8 @@ The auditor can approve a PR at an exact SHA when its automated findings are emp
 
 - Lines 18–34 define the specific workflow profiles, jobs and retryable step names.
 - Lines 35–44 enumerate provider quota/manual-diagnosis markers.
-- Lines 190–230 authorize the previous run, reject attempt numbers greater than 3, require an eligible failed step and available logs, and refuse an unchanged retry after provider quota/manual-diagnosis failure.
-- Lines 233–252 collect only the previous attempt's configured failed-step logs and construct sanitized failure context; empty context is rejected rather than blindly rerunning.
+- Lines 195–223 authorize the previous run, reject attempt numbers greater than 3, require an eligible failed step and available logs, and refuse an unchanged retry after provider quota/manual-diagnosis failure.
+- Lines 226–245 collect only the previous attempt's configured failed-step logs and construct sanitized failure context; empty context is rejected rather than blindly rerunning.
 - `.github/workflows/cloud-ai-agent-pr-only.yml`, blob `bc561e8629aec8c3683232f2791fdc52d12cd937`, lines 154–163 invoke the context collector only when `github.run_attempt > 1`; lines 164 onward then invoke the patch generator. This is a bounded corrective retry mechanism, not an agent that continuously retries every failure until success.
 
 ## 3. Merge controls are distinct from semantic verification
