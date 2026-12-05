@@ -21,10 +21,53 @@ def get_runs(token,repo,sha,number):
     if data.get("total_count",0)>100: raise RuntimeError("More than 100 workflow runs exist; refusing incomplete validation")
     return [r for r in data.get("workflow_runs",[]) if r.get("event")=="pull_request" and any(p.get("number")==number for p in r.get("pull_requests",[]))]
 def runs_pass(runs):
-    if not runs: raise RuntimeError("No pull-request workflow runs found for this PR head SHA")
-    for r in runs:
-        if r.get("status")=="completed" and r.get("conclusion")!="success": raise RuntimeError("A PR workflow failed or was cancelled; PR left open")
-    return all(r.get("status")=="completed" and r.get("conclusion")=="success" for r in runs)
+    """Return False while checks are absent or pending; reject any completed failure."""
+    if not runs:
+        return False
+    for run in runs:
+        if run.get("status") == "completed" and run.get("conclusion") != "success":
+            raise RuntimeError("A PR workflow failed or was cancelled; PR left open")
+    return all(
+        run.get("status") == "completed" and run.get("conclusion") == "success"
+        for run in runs
+    )
+
+
+def wait_for_runs(
+    token, repo, sha, number, *, get_runs_fn=None, monotonic_fn=None,
+    sleep_fn=None, max_wait_seconds=MAX_WAIT_SECONDS, poll_seconds=POLL_SECONDS,
+):
+    """Wait boundedly for PR checks to appear and pass; never merge on timeout."""
+    get_current_runs = get_runs_fn or (
+        lambda: get_runs(token, repo, sha, number)
+    )
+    monotonic = monotonic_fn or time.monotonic
+    sleep = sleep_fn or time.sleep
+    deadline = monotonic() + max_wait_seconds
+    saw_runs = False
+
+    while True:
+        runs = get_current_runs()
+        saw_runs = saw_runs or bool(runs)
+        if runs_pass(runs):
+            return runs
+
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            if not saw_runs:
+                raise RuntimeError(
+                    "No pull-request workflow runs appeared within the wait window; PR left open"
+                )
+            raise RuntimeError(
+                "PR workflows did not pass within the wait window; PR left open"
+            )
+
+        print(
+            f"Waiting for PR workflows ({len(runs)} discovered; "
+            f"{int(remaining)}s remaining).",
+            flush=True,
+        )
+        sleep(min(poll_seconds, remaining))
 def validate_changed_files(files, targets, mode="test_only"):
     """Require a non-empty subset of approved paths; read-only context targets need not change."""
     if not isinstance(files, list) or not files:
@@ -65,12 +108,7 @@ def main():
     if not re.fullmatch(r"[0-9a-f]{40}",sha): raise RuntimeError("Invalid PR head SHA")
     files=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
     validate_changed_files(files, targets, mode)
-    deadline=time.monotonic()+MAX_WAIT_SECONDS
-    while True:
-        runs=get_runs(token,repo,sha,int(number))
-        if runs_pass(runs): break
-        if time.monotonic()>=deadline: raise RuntimeError("PR workflows did not pass within 20 minutes")
-        print(f"Waiting for {len(runs)} PR workflow run(s).",flush=True); time.sleep(POLL_SECONDS)
+    wait_for_runs(token, repo, sha, int(number))
     latest=request(token,"GET",url)
     files2=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
     if latest.get("head",{}).get("sha")!=sha or latest.get("state")!="open": raise RuntimeError("PR changed during validation")
