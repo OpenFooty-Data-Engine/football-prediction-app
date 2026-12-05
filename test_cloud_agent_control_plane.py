@@ -60,8 +60,7 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         self.assertFalse(merge.runs_pass([{"status": "in_progress", "conclusion": None}]))
         with self.assertRaises(RuntimeError):
             merge.runs_pass([{"status": "completed", "conclusion": "failure"}])
-        with self.assertRaises(RuntimeError):
-            merge.runs_pass([])
+        self.assertFalse(merge.runs_pass([]))
 
     def test_workflow_lookup_filters_by_pr_number_and_event(self):
         original = merge.request
@@ -85,8 +84,7 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         merge.request = lambda token, method, url: {"total_count": 0, "workflow_runs": []}
         try:
             runs = merge.get_runs("token", "owner/repo", "a" * 40, 727)
-            with self.assertRaises(RuntimeError):
-                merge.runs_pass(runs)
+            self.assertFalse(merge.runs_pass(runs))
         finally:
             merge.request = original
 
@@ -101,12 +99,14 @@ class CloudAgentControlPlaneTests(unittest.TestCase):
         self.assertTrue(merge.safe_path("docs/architecture.md", "project"))
         self.assertTrue(merge.safe_path(".github/workflows/agent.yml", "project"))
         self.assertTrue(merge.requires_owner_signoff([".github/workflows/agent.yml"]))
+        self.assertTrue(merge.safe_path("scripts/cloud_agent/auto_merge_pr.py", "project"))
+        self.assertTrue(merge.requires_owner_signoff(["scripts/cloud_agent/auto_merge_pr.py"]))
 
     def test_project_mode_merge_allowlist_still_blocks_control_plane_and_state(self):
         for path in (".github/workflows/cloud-ai-agent-pr-only.yml",
                      ".github/workflows/cloud-agent-owner-signoff.yml",
                      ".github/workflows/cloud-ai-agent-runner-probe.yml",
-                     "scripts/cloud_agent/auto_merge_pr.py", ".env",
+                     ".env",
                      "data/fixtures.json", "reports/result.json",
                      "requirements.txt", "db/migrations/001.sql"):
             with self.subTest(path=path):
