@@ -126,7 +126,7 @@ class TestTaskDedupRegistry(unittest.TestCase):
         self.assertTrue(res.is_match)
 
     def test_explicit_case_sensitivity_and_normalization(self):
-        body = "<!-- task-key-v1:   TASK-XYZ-999   -->"
+        body = "<!-- task-key-v1: TASK-XYZ-999 -->"
         keys = parse_pr_body_task_keys(body)
         self.assertEqual(keys, ["task-xyz-999"])
 
@@ -136,6 +136,27 @@ class TestTaskDedupRegistry(unittest.TestCase):
         )
         self.assertEqual(res.status, DeduplicationStatus.MATCH)
         self.assertEqual(res.canonical_task_key, "task-xyz-999")
+
+    def test_marker_grammar_requires_exact_lowercase_label_and_spacing(self):
+        valid = "<!-- task-key-v1: TASK-XYZ-999 -->"
+        self.assertEqual(parse_pr_body_task_keys(valid), ["task-xyz-999"])
+
+        malformed = [
+            "<!--task-key-v1: task-1 -->",
+            "<!-- task-key-v1:task-1 -->",
+            "<!-- task-key-v1 : task-1 -->",
+            "<!--  task-key-v1: task-1 -->",
+            "<!-- task-key-v1:  task-1 -->",
+            "<!-- task-key-v1: task-1  -->",
+            "<!-- task-key-v1: task-1 --> ",
+            "<!-- TASK-KEY-V1: task-1 -->",
+            "<!-- task-key-v1:\\ttask-1 -->",
+            "<!-- task-key-v1: task-1\\t-->",
+        ]
+        for body in malformed:
+            with self.subTest(body=body):
+                with self.assertRaises(MalformedMarkerError):
+                    parse_pr_body_task_keys(body)
 
     def test_malformed_marker_like_strings_fail_closed(self):
         bad_bodies = [
