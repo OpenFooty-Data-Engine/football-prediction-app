@@ -1,7 +1,9 @@
 """Regression tests for independent auditor test-integrity checks."""
 import unittest
+from unittest.mock import patch
 
 from scripts.agent_roles.pr_review import (
+    evidence,
     is_test_path,
     test_integrity_findings as check_test_integrity,
 )
@@ -36,7 +38,7 @@ class TestIntegrityGuardTests(unittest.TestCase):
         files = [
             {
                 "filename": "tests/test_old.py",
-                "status": "modified",
+                "status": "removed",
                 "additions": 0,
                 "deletions": 2,
                 "patch": "-def test_old():\n-    assert old_value\n",
@@ -123,6 +125,27 @@ class TestIntegrityGuardTests(unittest.TestCase):
         }]
         findings = check_test_integrity(files)
         self.assertTrue(any("diff unavailable" in item for item in findings))
+
+    def test_evidence_fails_closed_when_test_patch_is_unavailable(self):
+        sha = "a" * 40
+        files = [{
+            "filename": "tests/test_unavailable.py",
+            "status": "modified",
+            "additions": 1,
+            "deletions": 1,
+            "patch": None,
+        }]
+        checks = [{"name": "Python tests", "status": "completed", "conclusion": "success"}]
+        with (
+            patch("scripts.agent_roles.pr_review.snapshot", return_value=({}, files, checks)),
+            patch("scripts.agent_roles.pr_review.paged", return_value=[]),
+            patch("scripts.agent_roles.pr_review.api") as api_call,
+        ):
+            evidence(42, sha, "Agent Role - Independent Auditor", "success")
+        body = api_call.call_args.args[2]["body"]
+        self.assertIn("NOT READY", body)
+        self.assertIn("patches are unavailable", body)
+        self.assertIn("Test file diff unavailable", body)
 
     def test_ignores_assertions_in_non_test_source_files(self):
         files = [{
