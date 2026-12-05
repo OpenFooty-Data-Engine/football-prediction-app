@@ -16,6 +16,8 @@ from scripts.task_dedup.task_identity import (
 
 class TestTaskIdentity(unittest.TestCase):
     def test_normalize_task_text(self):
+        self.assertEqual(normalize_task_text(" hello\\r\\nworld "), "hello\\nworld")
+        self.assertEqual(normalize_task_text("\\r\\n foo \\r"), "foo")
         self.assertEqual(normalize_task_text("  hello\\r\\nworld  "), "hello\\nworld")
         self.assertEqual(normalize_task_text("\\r\\n  foo  \\r"), "foo")
         with self.assertRaises(TypeError):
@@ -51,7 +53,10 @@ class TestTaskIdentity(unittest.TestCase):
         self.assertEqual(b, expected)
 
     def test_transient_exclusion(self):
-        identity = build_task_identity("repo", "main", "task", ["a.py"])
+        id1 = build_task_identity("repo", "main", "task", ["a.py"])
+        id2 = build_task_identity("repo", "main", "task", ["a.py"])
+        self.assertEqual(canonical_json_bytes(id1), canonical_json_bytes(id2))
+        identity = id1
         serialized = canonical_json_bytes(identity)
         self.assertNotIn(b"run_id", serialized)
         self.assertNotIn(b"retry_count", serialized)
