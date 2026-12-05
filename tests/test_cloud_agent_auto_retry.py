@@ -137,6 +137,14 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
             lineup_workflow.index("Collect previous attempt failure context for corrective retries"),
             lineup_workflow.index("Review exact tested PR SHA"),
         )
+        context_loader = (
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "fetch_agent_retry_context.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn(".github/workflows/agent-lineup-qa.yml", context_loader)
+        self.assertIn("Read-only lineup QA", context_loader)
+        self.assertIn("Review exact tested PR SHA", context_loader)
 
     def test_confirms_github_created_the_retry(self):
         self.assertIn("retryResult.status !== 201", self.source)
