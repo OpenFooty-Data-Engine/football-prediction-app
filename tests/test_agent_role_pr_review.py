@@ -76,6 +76,75 @@ class TestIntegrityGuardTests(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("large net deletion", findings[0])
 
+    def test_flags_same_count_but_different_assertion_replacement(self):
+        files = [{
+            "filename": "tests/test_logic.py",
+            "status": "modified",
+            "additions": 2,
+            "deletions": 2,
+            "patch": (
+                "-def test_result():\\n"
+                "-    assert result == expected\\n"
+                "+def test_result():\\n"
+                "+    assert result is not None\\n"
+            ),
+        }]
+        findings = check_test_integrity(files)
+        self.assertTrue(any("exact equivalent" in item for item in findings))
+
+    def test_flags_same_count_test_function_rename(self):
+        files = [{
+            "filename": "tests/test_logic.py",
+            "status": "modified",
+            "additions": 1,
+            "deletions": 1,
+            "patch": "-def test_old_behavior():\\n+def test_new_behavior():\\n",
+        }]
+        findings = check_test_integrity(files)
+        self.assertTrue(any("exact equivalent" in item for item in findings))
+
+    def test_allows_exact_cross_file_test_move(self):
+        files = [
+            {
+                "filename": "tests/test_old.py",
+                "status": "modified",
+                "additions": 0,
+                "deletions": 2,
+                "patch": "-def test_moved_case():\\n-    assert value == 1\\n",
+            },
+            {
+                "filename": "tests/test_new.py",
+                "status": "added",
+                "additions": 2,
+                "deletions": 0,
+                "patch": "+def test_moved_case():\\n+    assert value == 1\\n",
+            },
+        ]
+        self.assertEqual(check_test_integrity(files), [])
+
+    def test_flags_test_file_renamed_out_of_discovery_path(self):
+        files = [{
+            "filename": "src/legacy_checks.py",
+            "previous_filename": "tests/test_old_name.py",
+            "status": "renamed",
+            "additions": 0,
+            "deletions": 0,
+            "patch": "",
+        }]
+        findings = check_test_integrity(files)
+        self.assertTrue(any("test_old_name.py" in item for item in findings))
+
+    def test_flags_unavailable_test_patch_even_without_large_deletion(self):
+        files = [{
+            "filename": "tests/test_unavailable.py",
+            "status": "modified",
+            "additions": 1,
+            "deletions": 1,
+            "patch": None,
+        }]
+        findings = check_test_integrity(files)
+        self.assertTrue(any("diff unavailable" in item for item in findings))
+
     def test_ignores_assertions_in_non_test_source_files(self):
         files = [{
             "filename": "src/feature.py",
