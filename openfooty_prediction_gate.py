@@ -173,7 +173,9 @@ def assess_openfooty_prediction_action(
             blockers.append(f"openfooty_readiness_validation_failed:{type(error).__name__}")
 
     if readiness is not None:
-        fixture = readiness.get("fixture") or {}
+        fixture = readiness.get(
+            "fixture"
+        ) or {}
         response_fixture_id = fixture.get("fixture_id")
         if str(response_fixture_id or "") != selected_fixture_id:
             blockers.append("openfooty_fixture_identity_mismatch")
@@ -193,9 +195,7 @@ def assess_openfooty_prediction_action(
         "prediction_action_enabled": False,
         "selected_fixture_id": selected_fixture_id,
         "response_fixture_id": (
-            (readiness.get("fixture") or {}).get(
-                "fixture_id"
-            )
+            (readiness.get("fixture") or {}).get("fixture_id")
             if readiness else None
         ),
         "readiness_status": readiness.get("status") if readiness else "unavailable",
