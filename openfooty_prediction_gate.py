@@ -141,13 +141,15 @@ def assess_openfooty_prediction_action(
         }:
             blockers.append("openfooty_preflight_status_invalid")
         if (
-            preflight.get("data_returned") is not False
+            preflight.get(
+                "data_returned"
+            ) is not False
             or preflight.get("prediction_ready") is not False
-            or preflight.get(
-                "provider_requests_attempted"
-            ) != 0
+            or preflight.get("provider_requests_attempted") != 0
         ):
-            blockers.append("openfooty_preflight_indicates_unexpected_activity")
+            blockers.append(
+                "openfooty_preflight_indicates_unexpected_activity"
+            )
     workflow = data_result.get("workflow_run")
     if not isinstance(workflow, Mapping) or workflow.get("conclusion") != "success":
         blockers.append("openfooty_workflow_run_not_confirmed_success")
@@ -178,9 +180,7 @@ def assess_openfooty_prediction_action(
         fixture = readiness.get("fixture") or {}
         response_fixture_id = fixture.get("fixture_id")
         if str(response_fixture_id or "") != selected_fixture_id:
-            blockers.append(
-                "openfooty_fixture_identity_mismatch"
-            )
+            blockers.append("openfooty_fixture_identity_mismatch")
         if readiness.get("status") != "eligible":
             blockers.extend(
                 f"openfooty_readiness:{item}"
