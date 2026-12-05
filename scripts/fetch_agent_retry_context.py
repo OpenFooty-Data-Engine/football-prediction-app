@@ -82,7 +82,8 @@ def _authorized_run(run: dict, repo: str, run_id: int, attempt: int) -> bool:
 def _job_failed_steps(jobs: list[dict]) -> list[tuple[dict, list[str]]]:
     result = []
     for job in jobs:
-        if not isinstance(job, dict) or job.get("name") != EXPECTED_JOB:
+        if (not isinstance(job, dict) or job.get("name") != EXPECTED_JOB
+            or job.get("conclusion") not in {"failure", "timed_out"}):
             continue
         names = [
             str(step.get("name"))
