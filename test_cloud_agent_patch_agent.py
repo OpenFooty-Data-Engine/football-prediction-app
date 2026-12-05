@@ -172,6 +172,38 @@ class PatchAgentFallbackTests(unittest.TestCase):
         cloudflare.assert_called_once()
         nvidia.assert_not_called()
 
+    def test_normalizes_exact_single_file_patch_response_shape(self):
+        flat = {
+            "repo": patch_agent.REPO_NAMES["app"],
+            "path": "app.py",
+            "content": "value = 1\n",
+        }
+        envelope = {"success": True, "result": {"response": json.dumps(flat)}}
+        result = patch_agent._accept_provider_response(envelope, "app", ["app.py"])
+        self.assertEqual(result["summary"], "Normalized an exact single-file patch response")
+        self.assertEqual(result["changes"], [flat])
+
+    def test_normalized_single_file_response_still_rejects_unrequested_path(self):
+        flat = {
+            "repo": patch_agent.REPO_NAMES["app"],
+            "path": "unexpected.py",
+            "content": "value = 1\n",
+        }
+        envelope = {"success": True, "result": {"response": json.dumps(flat)}}
+        with self.assertRaisesRegex(patch_agent.InvalidModelResponse, "unrequested"):
+            patch_agent._accept_provider_response(envelope, "app", ["app.py"])
+
+    def test_flat_patch_with_extra_fields_is_not_normalized(self):
+        flat = {
+            "repo": patch_agent.REPO_NAMES["app"],
+            "path": "app.py",
+            "content": "value = 1\n",
+            "extra": "not allowed",
+        }
+        envelope = {"success": True, "result": {"response": json.dumps(flat)}}
+        with self.assertRaises(patch_agent.InvalidModelResponse):
+            patch_agent._accept_provider_response(envelope, "app", ["app.py"])
+
     def test_nvidia_is_used_as_backup_after_cloudflare_quota_exhaustion(self):
         envelope = valid_patch_envelope("NVIDIA backup")
         with (
