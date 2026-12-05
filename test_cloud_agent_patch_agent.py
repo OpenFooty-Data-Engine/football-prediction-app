@@ -560,6 +560,25 @@ class RepositoryContextSearchTests(unittest.TestCase):
         docs = patch_agent.search_repository_context(self.workspace, "app", task)
         self.assertTrue(any(item["path"] == "src/feature_gate.py" for item in docs))
 
+    def test_explicit_agent_source_rejects_symlinked_parent_directory(self):
+        repo_root = self.workspace / "football-prediction-app"
+        scripts_dir = repo_root / "scripts"
+        scripts_dir.mkdir(parents=True, exist_ok=True)
+        real_dir = repo_root / "safe_source"
+        real_dir.mkdir()
+        (real_dir / "patch_agent.py").write_text(
+            "explicit_agent_source_marker = True", encoding="utf-8",
+        )
+        (scripts_dir / "cloud_agent").symlink_to(real_dir, target_is_directory=True)
+        docs = patch_agent.search_repository_context(
+            self.workspace,
+            "app",
+            "Inspect scripts/cloud_agent/patch_agent.py for explicit_agent_source_marker",
+        )
+        self.assertFalse(any(
+            item["path"] == "scripts/cloud_agent/patch_agent.py" for item in docs
+        ))
+
     def test_agent_source_is_not_discovered_without_an_explicit_path(self):
         self.write(
             "football-prediction-app",
