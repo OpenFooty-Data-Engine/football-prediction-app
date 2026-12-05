@@ -48,19 +48,27 @@ def wait_for_runs(
 
     while True:
         runs = get_current_runs()
+        if not isinstance(runs, list):
+            raise RuntimeError(
+                "No pull-request workflow runs appeared: GitHub returned a malformed run list"
+            )
         saw_runs = saw_runs or bool(runs)
         if runs_pass(runs):
             return runs
 
         remaining = deadline - monotonic()
         if remaining <= 0:
-            if not saw_runs:
-                raise RuntimeError(
-                    "No pull-request workflow runs appeared within the wait window; PR left open"
-                )
-            raise RuntimeError(
-                "PR workflows did not pass within the wait window; PR left open"
+            reason = (
+                "no pull-request workflow runs appeared"
+                if not saw_runs
+                else "pull-request workflows did not complete successfully"
             )
+            print(
+                f"PENDING: {reason} within the {max_wait_seconds}s wait window; "
+                "PR remains open and no merge was attempted.",
+                flush=True,
+            )
+            return None
 
         print(
             f"Waiting for PR workflows ({len(runs)} discovered; "
@@ -108,7 +116,13 @@ def main():
     if not re.fullmatch(r"[0-9a-f]{40}",sha): raise RuntimeError("Invalid PR head SHA")
     files=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
     validate_changed_files(files, targets, mode)
-    wait_for_runs(token, repo, sha, int(number))
+    validated_runs = wait_for_runs(token, repo, sha, int(number))
+    if validated_runs is None:
+        print(
+            f"::notice title=Cloud agent merge status::PENDING for PR #{number}; "
+            "checks were not ready before the bounded wait expired."
+        )
+        return
     latest=request(token,"GET",url)
     files2=request(token,"GET",f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")
     if latest.get("head",{}).get("sha")!=sha or latest.get("state")!="open": raise RuntimeError("PR changed during validation")
