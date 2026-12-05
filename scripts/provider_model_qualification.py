@@ -16,8 +16,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.cloud_agent import patch_agent
 
-MAX_CANDIDATES = 5
+MAX_CANDIDATES = 3
 MAX_OUTPUT_TOKENS = 2048
+DISCOVERY_TIMEOUT_SECONDS = 30
+QUALIFICATION_TIMEOUT_SECONDS = 60
+QUALIFICATION_BUDGET_SECONDS = 180
 EXPECTED_PATCH_RESPONSE = {
     "summary": "qualification pass",
     "changes": [{
@@ -35,9 +38,8 @@ PROMPT = (
 )
 NVIDIA_PREFERRED = (
     patch_agent.NVIDIA_DEFAULT_MODEL,
-    "deepseek-ai/deepseek-v4-flash",
-    "bigcode/starcoder2-15b",
     "nvidia/nemotron-3.5-bolt-e4b",
+    "deepseek-ai/deepseek-v4-flash",
     "meta/llama-3.1-70b-instruct",
     "meta/llama-3.1-8b-instruct",
 )
@@ -59,13 +61,16 @@ def _unique_limited(values: list[str], configured: str = "") -> list[str]:
     return ordered[:MAX_CANDIDATES]
 
 
-def discover_candidates(provider: str, key: str, configured: str = "") -> list[str]:
-    """Return at most five plausible chat/coding models from the authenticated catalogue."""
+def discover_candidates(
+    provider: str, key: str, configured: str = "",
+    timeout_seconds: int = DISCOVERY_TIMEOUT_SECONDS,
+) -> list[str]:
+    """Return at most three plausible chat/coding models from the authenticated catalogue."""
     if provider == "NVIDIA":
         try:
             envelope = patch_agent._get_provider_json(
                 "https://integrate.api.nvidia.com/v1/models",
-                {"Authorization": f"Bearer {key}"}, "NVIDIA")
+                {"Authorization": f"Bearer {key}"}, "NVIDIA", timeout_seconds=timeout_seconds)
         except patch_agent.ProviderConfigurationError as exc:
             if "HTTP 404" in str(exc):
                 return _unique_limited([patch_agent.NVIDIA_DEFAULT_MODEL], configured)
@@ -86,7 +91,7 @@ def discover_candidates(provider: str, key: str, configured: str = "") -> list[s
 
     if provider == "Gemini":
         envelope = patch_agent._get_provider_json(
-            patch_agent.GEMINI_ENDPOINT, {"x-goog-api-key": key}, "Gemini")
+            patch_agent.GEMINI_ENDPOINT, {"x-goog-api-key": key}, "Gemini", timeout_seconds=timeout_seconds)
         rows = envelope.get("models", [])
         available = []
         for row in rows if isinstance(rows, list) else []:
@@ -120,7 +125,10 @@ def _gemini_text(envelope: dict) -> str:
     )
 
 
-def infer_candidate(provider: str, key: str, model: str) -> dict:
+def infer_candidate(
+    provider: str, key: str, model: str,
+    timeout_seconds: int = QUALIFICATION_TIMEOUT_SECONDS,
+) -> dict:
     """Run one bounded, schema-constrained qualification request."""
     started = time.monotonic()
     if provider == "NVIDIA":
@@ -136,7 +144,7 @@ def infer_candidate(provider: str, key: str, model: str) -> dict:
         }
         envelope = patch_agent._post_provider_json(
             patch_agent.NVIDIA_ENDPOINT, {"Authorization": f"Bearer {key}"},
-            payload, "NVIDIA")
+            payload, "NVIDIA", timeout_seconds=timeout_seconds)
         raw = patch_agent.extract_text(envelope)
     else:
         schema = {
@@ -169,7 +177,7 @@ def infer_candidate(provider: str, key: str, model: str) -> dict:
         }
         envelope = patch_agent._post_provider_json(
             f"{patch_agent.GEMINI_ENDPOINT}/{model}:generateContent",
-            {"x-goog-api-key": key}, payload, "Gemini")
+            {"x-goog-api-key": key}, payload, "Gemini", timeout_seconds=timeout_seconds)
         raw = _gemini_text(envelope)
 
     parsed = patch_agent.parse_json_object(raw)
@@ -185,36 +193,74 @@ def infer_candidate(provider: str, key: str, model: str) -> dict:
 def qualify_provider(provider: str, key: str, configured: str = "") -> dict:
     if not key:
         return {"provider": provider, "status": "FAIL", "diagnostic": "Required API key is missing"}
+
+    deadline = time.monotonic() + QUALIFICATION_BUDGET_SECONDS
     try:
-        candidates = discover_candidates(provider, key, configured)
+        discovery_timeout = min(
+            DISCOVERY_TIMEOUT_SECONDS,
+            max(1, int(deadline - time.monotonic())),
+        )
+        candidates = discover_candidates(
+            provider, key, configured, timeout_seconds=discovery_timeout,
+        )
+    except patch_agent.ProviderQuotaExhausted as exc:
+        diagnostic = str(exc).replace(key, "[REDACTED]")
+        return {
+            "provider": provider, "status": "QUOTA_EXHAUSTED",
+            "diagnostic": " ".join(diagnostic.split())[:400], "candidates": [],
+        }
     except Exception as exc:
         diagnostic = str(exc).replace(key, "[REDACTED]")
-        return {"provider": provider, "status": "FAIL", "diagnostic": " ".join(diagnostic.split())[:400]}
+        return {"provider": provider, "status": "FAIL",
+                "diagnostic": " ".join(diagnostic.split())[:400]}
 
     results = []
-    for model in candidates:
+    for model in candidates[:MAX_CANDIDATES]:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            results.append({
+                "model": model, "status": "TIME_BUDGET_EXHAUSTED",
+                "diagnostic": "Provider qualification time budget exhausted",
+            })
+            break
+        request_timeout = min(
+            QUALIFICATION_TIMEOUT_SECONDS, max(1, int(remaining)),
+        )
         try:
-            results.append(infer_candidate(provider, key, model))
+            results.append(infer_candidate(
+                provider, key, model, timeout_seconds=request_timeout,
+            ))
+            # Candidates are ordered by preferred capability. Once one passes
+            # the exact schema check, testing lower-priority models only adds
+            # latency and provider cost without changing the selected model.
+            break
+        except patch_agent.ProviderQuotaExhausted as exc:
+            diagnostic = str(exc).replace(key, "[REDACTED]")
+            results.append({
+                "model": model, "status": "QUOTA_EXHAUSTED",
+                "diagnostic": " ".join(diagnostic.split())[:300],
+            })
+            return {
+                "provider": provider, "status": "QUOTA_EXHAUSTED",
+                "diagnostic": " ".join(diagnostic.split())[:400],
+                "candidates": results,
+            }
         except Exception as exc:
             diagnostic = str(exc).replace(key, "[REDACTED]")
             results.append({
-                "model": model,
-                "status": "FAIL",
+                "model": model, "status": "FAIL",
                 "diagnostic": " ".join(diagnostic.split())[:300],
             })
+
     passing = [item for item in results if item["status"] == "PASS"]
     if not passing:
         return {"provider": provider, "status": "FAIL", "candidates": results}
-    # Candidate order is a curated capability preference. Latency is retained
-    # as evidence, but must not make a smaller/faster model outrank a more
-    # capable candidate when both pass the exact patch-envelope check.
-    priority = {model: index for index, model in enumerate(candidates)}
-    winner = min(passing, key=lambda item: priority[item["model"]])
+    winner = passing[0]
     return {
         "provider": provider,
         "status": "PASS",
         "recommended_model": winner["model"],
-        "selection_basis": "preferred capability order among exact patch-schema passes; latency is diagnostic",
+        "selection_basis": "first preferred candidate passing exact patch-schema qualification",
         "candidates": results,
     }
 
