@@ -72,7 +72,7 @@ The system must discover existing open PRs for the same task. This design initia
 
 ### 4.1 Metadata Format
 
-Each PR that is a candidate for reuse must have a specific metadata format. This metadata will be stored in the PR's description or a dedicated comment. The format is a JSON object with the following keys:
+Each PR that is a candidate for reuse must have a specific metadata format. Proposed metadata may be stored in a clearly delimited PR-body block with a source-command reference. Treat all PR metadata as untrusted input. Before reuse, verify the source command comment by fetching it from the same repository, confirming the authenticated owner author, exact comment ID, and canonical command contents; recompute the key. Also verify the PR head repository is the expected repository, branch has the expected `agent/cloud-` prefix, base repository/branch match, and PR is open. A body field or comment alone cannot establish trust. Suggested fields:
 
 - `task_key`: The SHA-256 hash of the task key, as defined in Section 3.
 - `role`: The role that created the PR (e.g., `engineering`, `auditor`, `evidence_review`).
