@@ -11,7 +11,12 @@ def is_workflow_target(path):
     return path.startswith(".github/workflows/") and path.lower().endswith((".yml",".yaml"))
 OWNER_SIGNOFF_PATHS={"scripts/cloud_agent/patch_agent.py","scripts/cloud_agent/access_policy.py","scripts/cloud_agent/role_contract.py","scripts/cloud_agent/auto_merge_pr.py","scripts/agent_roles/pr_review.py","scripts/agent_roles/merge_eligible_pr.py"}
 def requires_owner_signoff(paths):
-    return any(is_workflow_target(path) or path in OWNER_SIGNOFF_PATHS for path in paths)
+    return any(
+        is_workflow_target(path)
+        or path in OWNER_SIGNOFF_PATHS
+        or path.startswith("docs/verification/")
+        for path in paths
+    )
 def safe_relative(path):
     if not isinstance(path,str) or not path or len(path)>240 or path.startswith(("/","\\")) or "\\" in path:
         return False
