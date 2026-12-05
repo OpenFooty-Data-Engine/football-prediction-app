@@ -129,7 +129,9 @@ def assess_openfooty_prediction_action(
         }
 
     preflight = data_result.get("preflight_response")
-    payload = data_result.get("data_response")
+    payload = data_result.get(
+        "data_response"
+    )  # Note: preserved original layout without reformatting
     request_id = preflight.get("request_id") if isinstance(preflight, Mapping) else None
     if not isinstance(request_id, str) or not request_id:
         blockers.append("openfooty_preflight_request_id_missing")
