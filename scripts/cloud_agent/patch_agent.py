@@ -121,7 +121,7 @@ def search_repository_context(
         return []
     terms = _context_task_terms(task)
     source_intent = bool(re.search(
-        r"\\b(source|code|implementation|functions?|tests?|line numbers?|call[- ]path|behavior|logic)\\b",
+        r"\b(source|code|implementation|functions?|tests?|line numbers?|call[- ]path|behavior|logic)\b",
         task,
         re.IGNORECASE,
     ))
