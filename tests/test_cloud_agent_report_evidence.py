@@ -124,7 +124,7 @@ class ReportEvidenceValidationTests(unittest.TestCase):
             "scripts.cloud_agent.patch_agent.call_model",
             return_value=invalid,
         ) as model:
-            with self.assertRaisesRegex(InvalidModelResponse, "at least two evidence blocks"):
+            with self.assertRaisesRegex(InvalidModelResponse, "at least two exact code citations"):
                 patch_agent.call_model_with_report_evidence_retry(
                     "account", "token", self.task, "app", "project",
                     self.targets, self.docs,
@@ -143,6 +143,39 @@ class ReportEvidenceValidationTests(unittest.TestCase):
             )
         self.assertEqual(returned, result)
         model.assert_called_once()
+
+    def test_accepts_inline_citations_and_appends_verified_excerpts(self):
+        report = (
+            "## Source intent detection\n"
+            "- Source-intent detection is implemented in src/logic.py lines 10-11.\n"
+            "## Focused test\n"
+            "- Source-intent test is verified in tests/test_logic.py lines 20-21.\n"
+        )
+        result = self.result(report)
+        validate_report_evidence(result, self.task, self.targets, self.docs)
+        self.assertIn("## Verified source excerpts", result["changes"][0]["content"])
+        self.assertIn("source_intent = bool(task)", result["changes"][0]["content"])
+        self.assertIn("self.assertTrue(source_intent)", result["changes"][0]["content"])
+
+    def test_rejects_inline_citation_outside_retrieved_range(self):
+        report = (
+            "## Source intent detection\n"
+            "- Source-intent detection is implemented in src/logic.py lines 12-13.\n"
+            "## Focused test\n"
+            "- Source-intent test is verified in tests/test_logic.py lines 20-21.\n"
+        )
+        with self.assertRaisesRegex(InvalidModelResponse, "exceeds retrieved lines"):
+            validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
+
+    def test_rejects_inline_citation_that_does_not_support_claim(self):
+        report = (
+            "## Defensive structure\n"
+            "- Defensive structure handling is implemented in src/logic.py lines 10-11.\n"
+            "## Focused test\n"
+            "- Source-intent test is verified in tests/test_logic.py lines 20-21.\n"
+        )
+        with self.assertRaisesRegex(InvalidModelResponse, "does not substantiate"):
+            validate_report_evidence(self.result(report), self.task, self.targets, self.docs)
 
     def test_non_report_tasks_keep_existing_documentation_flexibility(self):
         validate_report_evidence(

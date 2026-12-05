@@ -577,6 +577,40 @@ def _validate_requested_targets(result: dict, repo: str, targets: list[str]) -> 
 
 
 
+INLINE_EVIDENCE_CITATION_RE = re.compile(
+    r"(?P<path>(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:py|yml|yaml|sql|json|toml))"
+    r"(?:\s*(?:lines?|L)\s*|:|#L)\s*(?P<start>\d+)(?:\s*(?:-|–|to)\s*(?:L)?(?P<end>\d+))?",
+    re.IGNORECASE,
+)
+EVIDENCE_STOP_WORDS = {
+    "source", "test", "tests", "code", "file", "files", "line", "lines",
+    "path", "evidence", "citation", "cited", "implementation", "function",
+    "functions", "report", "reports", "exact", "from", "with", "that",
+    "this", "which", "where", "when", "into", "used", "uses", "using",
+    "verified", "shown", "check", "checks", "checked", "include", "includes",
+}
+
+
+def _evidence_tokens(value: str) -> set[str]:
+    tokens = set(re.findall(r"[a-z]+", value.casefold()))
+    normalized = set()
+    for token in tokens:
+        if len(token) < 4 or token in EVIDENCE_STOP_WORDS:
+            continue
+        stem = token
+        for suffix in ("ing", "ed", "ers", "er", "es", "s"):
+            if stem.endswith(suffix) and len(stem) - len(suffix) >= 3:
+                stem = stem[:-len(suffix)]
+                break
+        normalized.add(stem)
+    return normalized
+
+
+def _claim_before_citation(report: str, position: int) -> str:
+    lines = [line.strip() for line in report[:position].splitlines() if line.strip()]
+    return " ".join(lines[-3:])
+
+
 REPORT_EVIDENCE_BLOCK_RE = re.compile(
     r"(?m)^\s*-\s*Evidence:\s*\x60(?P<path>[^\x60]+):(?P<start>\d+)(?:-(?P<end>\d+))?\x60[ \t]*\n"
     r"[ \t]*-[ \t]*Excerpt:[ \t]*\x60(?P<excerpt>[^\x60]{8,500})\x60[ \t]*$"
@@ -634,10 +668,16 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
             if match:
                 numbered_lines[int(match.group(1))] = match.group(2)
         if numbered_lines:
-            context_by_path[path.replace("\\", "/")] = {
-                "line_range": line_range,
-                "lines": numbered_lines,
-            }
+            normalized_path = path.replace("\\", "/")
+            existing = context_by_path.setdefault(
+                normalized_path,
+                {"line_range": [line_range[0], line_range[1]], "lines": {}},
+            )
+            existing["line_range"] = [
+                min(existing["line_range"][0], line_range[0]),
+                max(existing["line_range"][1], line_range[1]),
+            ]
+            existing["lines"].update(numbered_lines)
 
     for change in result.get("changes", []):
         if change.get("path") not in report_targets:
@@ -648,18 +688,42 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
                 "Source audit report contains an unresolved placeholder (TBD/TODO/FIXME)"
             )
         blocks = list(REPORT_EVIDENCE_BLOCK_RE.finditer(report))
-        if len(blocks) < 2:
-            raise InvalidModelResponse(
-                "Source audit report needs at least two evidence blocks with exact path, line range, and verbatim excerpt"
-            )
-
         source_count = 0
         test_count = 0
-        for block in blocks:
-            cited_path = block.group("path").strip().replace("\\", "/")
-            start = int(block.group("start"))
-            end = int(block.group("end") or start)
-            if end < start:
+        verified_excerpts = []
+
+        if len(blocks) >= 2:
+            citations = [
+                {
+                    "path": block.group("path").strip(),
+                    "start": int(block.group("start")),
+                    "end": int(block.group("end") or block.group("start")),
+                    "excerpt": block.group("excerpt"),
+                    "claim": "",
+                }
+                for block in blocks
+            ]
+        else:
+            citations = [
+                {
+                    "path": match.group("path").strip(),
+                    "start": int(match.group("start")),
+                    "end": int(match.group("end") or match.group("start")),
+                    "excerpt": None,
+                    "claim": _claim_before_citation(report, match.start()),
+                }
+                for match in INLINE_EVIDENCE_CITATION_RE.finditer(report)
+            ]
+            if len(citations) < 2:
+                raise InvalidModelResponse(
+                    "Source audit report needs at least two exact code citations with line ranges"
+                )
+
+        for citation in citations:
+            cited_path = citation["path"].replace("\\", "/")
+            start_line = citation["start"]
+            end_line = citation["end"]
+            if end_line < start_line:
                 raise InvalidModelResponse("Evidence citation has a reversed line range")
             document = context_by_path.get(cited_path)
             if document is None:
@@ -671,25 +735,37 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
                     document = suffix_matches[0]
             if document is None:
                 raise InvalidModelResponse(
-                    f"Evidence citation {cited_path}:{start}-{end} is not in retrieved source context"
+                    f"Evidence citation {cited_path}:{start_line}-{end_line} is not in retrieved source context"
                 )
             context_start, context_end = document["line_range"]
-            if start < context_start or end > context_end:
+            if start_line < context_start or end_line > context_end:
                 raise InvalidModelResponse(
-                    f"Evidence citation {cited_path}:{start}-{end} exceeds retrieved lines "
+                    f"Evidence citation {cited_path}:{start_line}-{end_line} exceeds retrieved lines "
                     f"{context_start}-{context_end}"
                 )
-            excerpt = _normalized_evidence_text(block.group("excerpt"))
-            cited_text = _normalized_evidence_text(
-                " ".join(
-                    text for number, text in sorted(document["lines"].items())
-                    if start <= number <= end
-                )
-            )
-            if excerpt not in cited_text:
+            selected_lines = [
+                document["lines"].get(number) for number in range(start_line, end_line + 1)
+            ]
+            if not selected_lines or any(line is None for line in selected_lines):
                 raise InvalidModelResponse(
-                    f"Evidence excerpt does not match {cited_path}:{start}-{end}"
+                    f"Evidence citation {cited_path}:{start_line}-{end_line} is not a contiguous retrieved excerpt"
                 )
+            cited_text = _normalized_evidence_text(" ".join(selected_lines))
+            if citation["excerpt"] is not None:
+                excerpt = _normalized_evidence_text(citation["excerpt"])
+                if excerpt not in cited_text:
+                    raise InvalidModelResponse(
+                        f"Evidence excerpt does not match {cited_path}:{start_line}-{end_line}"
+                    )
+            else:
+                claim_tokens = _evidence_tokens(citation["claim"])
+                code_tokens = _evidence_tokens(cited_text)
+                if not claim_tokens.intersection(code_tokens):
+                    raise InvalidModelResponse(
+                        f"Code at {cited_path}:{start_line}-{end_line} does not substantiate its nearby claim"
+                    )
+                verified_excerpts.append((cited_path, start_line, end_line, selected_lines))
+
             if _is_test_evidence_path(cited_path):
                 if not cited_path.lower().endswith(".py"):
                     raise InvalidModelResponse("Test evidence citation must point to a Python test file")
@@ -703,6 +779,14 @@ def validate_report_evidence(result: dict, task: str, targets: list[str], docs: 
             raise InvalidModelResponse("Source audit report lacks a verified implementation-code citation")
         if re.search(r"\btests?\b", task_lower) and test_count < 1:
             raise InvalidModelResponse("Source audit report lacks a verified test-code citation")
+
+        if verified_excerpts:
+            appendix = "\n\n## Verified source excerpts\n"
+            for cited_path, start_line, end_line, lines in verified_excerpts:
+                appendix += f"\n- {cited_path}:{start_line}-{end_line}\n" + chr(96) * 3 + "text\n"
+                appendix += "\n".join(lines)
+                appendix += "\n" + chr(96) * 3 + "\n"
+            change["content"] = report.rstrip() + appendix
 
 
 def call_model_with_report_evidence_retry(
