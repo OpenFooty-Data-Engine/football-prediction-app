@@ -214,8 +214,11 @@ def build_retry_context(
         logs = logs_by_job.get(int(job["id"]), "")
         if not logs:
             raise RuntimeError("Previous attempt failure logs are unavailable; refusing a blind retry")
-        if any(marker.casefold() in logs.casefold() for marker in QUOTA_MARKERS):
-            raise RuntimeError("Previous attempt hit provider quota/manual diagnosis; refusing an unchanged retry")
+        if (
+            "Generate bounded patch proposal" in failed_steps
+            and any(marker.casefold() in logs.casefold() for marker in QUOTA_MARKERS)
+        ):
+            raise RuntimeError("Previous attempt hit provider quota/manual diagnosis during patch generation; refusing an unchanged retry")
         summaries.append(summarize_failure(logs, failed_steps, attempt - 1))
     return "\n\n---\n\n".join(summaries)
 

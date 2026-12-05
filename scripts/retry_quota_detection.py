@@ -82,9 +82,14 @@ def inspect_run_details(repo: str, run_id: str, token: str) -> dict:
         if not names:
             continue
         failed_steps.extend(names)
-        archive = get(f"{base}/actions/jobs/{job['id']}/logs")
-        if contains_quota_exhaustion(_decode_logs(archive)):
-            exhausted = True
+        # Quota only blocks a retry when patch generation itself failed.
+        # A successful fallback can log an exhausted primary provider before
+        # a later test/dependency failure; that warning must not suppress the
+        # corrective retry for the later failure.
+        if "Generate bounded patch proposal" in names:
+            archive = get(f"{base}/actions/jobs/{job['id']}/logs")
+            if contains_quota_exhaustion(_decode_logs(archive)):
+                exhausted = True
     retryable = bool(failed_steps) and not exhausted
     return {
         "exhausted": exhausted,

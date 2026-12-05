@@ -104,7 +104,7 @@ class FetchAgentRetryContextTests(unittest.TestCase):
             with self.subTest(log=log):
                 with self.assertRaisesRegex(RuntimeError, "quota/manual diagnosis"):
                     build_retry_context(
-                        valid_run(), [failed_job()], {42: log},
+                        valid_run(), [failed_job("Generate bounded patch proposal")], {42: log},
                         "OpenFooty-Data-Engine/football-prediction-app", 123, 2,
                     )
 
@@ -144,13 +144,21 @@ class FetchAgentRetryContextTests(unittest.TestCase):
                 "OpenFooty-Data-Engine/football-prediction-app", 123, 2,
             )
 
-    def test_refuses_quota_exhaustion_instead_of_repeating_same_request(self):
-        with self.assertRaisesRegex(RuntimeError, "quota/manual diagnosis"):
+    def test_refuses_quota_exhaustion_when_patch_generation_failed(self):
+        with self.assertRaisesRegex(RuntimeError, "quota/manual diagnosis during patch generation"):
             build_retry_context(
-                valid_run(), [failed_job()],
+                valid_run(), [failed_job("Generate bounded patch proposal")],
                 {42: "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED"},
                 "OpenFooty-Data-Engine/football-prediction-app", 123, 2,
             )
+
+    def test_test_failure_can_retry_despite_quota_warning_from_successful_fallback(self):
+        result = build_retry_context(
+            valid_run(), [failed_job("Run fixed offline test profile")],
+            {42: "CLOUDFLARE_ACCOUNT_QUOTA_EXHAUSTED: primary account exhausted; fallback succeeded.\nAssertionError: regression remains."},
+            "OpenFooty-Data-Engine/football-prediction-app", 123, 2,
+        )
+        self.assertIn("AssertionError: regression remains", result)
 
     def test_failure_summary_redacts_credentials_and_stays_bounded(self):
         bearer_secret = "bearer-" + ("x" * 24)
