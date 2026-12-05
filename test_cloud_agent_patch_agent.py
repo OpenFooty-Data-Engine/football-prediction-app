@@ -486,6 +486,32 @@ class RepositoryContextSearchTests(unittest.TestCase):
         docs = patch_agent.search_repository_context(self.workspace, "app", task)
         self.assertTrue(any(item["path"] == "src/feature_gate.py" for item in docs))
 
+    def test_explicit_oversized_source_file_uses_a_separate_bounded_limit(self):
+        lines = [
+            f"# filler {index} " + ("x" * 80)
+            for index in range(4000)
+        ]
+        lines[3500] = "EXPLICIT_CONTEXT_MARKER = True"
+        self.write("football-prediction-app", "app.py", "\n".join(lines))
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "Inspect app.py for explicit context marker",
+        )
+        doc = next(item for item in docs if item["path"] == "app.py")
+        self.assertTrue(doc["read_only"])
+        self.assertLessEqual(doc["line_range"][0], 3501)
+        self.assertGreaterEqual(doc["line_range"][1], 3501)
+        self.assertIn("3501: EXPLICIT_CONTEXT_MARKER = True", doc["content"])
+
+    def test_explicit_oversized_source_file_still_obeys_its_own_hard_limit(self):
+        lines = [f"# filler {index} " + ("x" * 80) for index in range(4000)]
+        lines[3500] = "EXPLICIT_CONTEXT_MARKER = True"
+        self.write("football-prediction-app", "app.py", "\n".join(lines))
+        docs = patch_agent.search_repository_context(
+            self.workspace, "app", "Inspect app.py for explicit context marker",
+            max_explicit_file_bytes=100,
+        )
+        self.assertFalse(any(item["path"] == "app.py" for item in docs))
+
     def test_oversized_files_are_not_read_or_returned(self):
         self.write("football-prediction-app", "src/large.py", "needle " * 1000)
         docs = patch_agent.search_repository_context(
