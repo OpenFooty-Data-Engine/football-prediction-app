@@ -13,7 +13,7 @@ Specification Rules:
 3. Syntax: Must strictly match `<!-- task-key-v1: <key> -->` (single line comment marker with non-empty key).
 4. Malformed / Conflicting Markers:
    - Malformed markers (empty key, invalid payload syntax, unclosed comments matching task-key prefix) trigger validation errors (fail closed).
-   - Conflicting duplicate matches across multiple open PRs fail closed.
+   - Conflicting duplicate matches across multiple open PRs or conflicting task keys within a single PR trigger fail-closed errors.
 5. PR State Filtering:
    - Only PRs with state 'open' (case-insensitive) without 'merged_at' set are evaluated.
    - Closed or merged PRs are ignored during deduplication lookups.
@@ -28,13 +28,9 @@ from typing import Any, Dict, List, Optional
 
 MARKER_VERSION = "v1"
 
-_VALID_MARKER_REGEX = re.compile(
-    r"<!--\s*task-key-v1:\s*([^\s>]+)\s*-->",
-    re.IGNORECASE,
-)
-
-_ANY_MARKER_REGEX = re.compile(
-    r"<!--\s*task-key-v(\d+):\s*(.*?)\s*-->",
+_COMMENT_REGEX = re.compile(r"<!--(.*?)-->", re.DOTALL)
+_MARKER_CONTENT_REGEX = re.compile(
+    r"^\s*task-key-v([a-zA-Z0-9_.-]+)\s*:\s*(.*?)\s*$",
     re.IGNORECASE,
 )
 
@@ -60,6 +56,11 @@ class UnsupportedVersionError(TaskDedupError):
     pass
 
 
+class ConflictingTaskKeysError(TaskDedupError):
+    """Raised when a single PR body contains multiple conflicting task keys."""
+    pass
+
+
 @dataclass(frozen=True)
 class DeduplicationResult:
     status: DeduplicationStatus
@@ -80,6 +81,8 @@ def canonicalize_task_key(task_key: str) -> str:
     normalized = task_key.strip().lower()
     if not normalized:
         raise MalformedMarkerError("Task key cannot be empty")
+    if re.search(r"\s", normalized):
+        raise MalformedMarkerError("Task key cannot contain internal whitespace")
     return normalized
 
 
@@ -92,32 +95,56 @@ def format_task_key_marker(task_key: str) -> str:
 def parse_pr_body_task_keys(pr_body: str) -> List[str]:
     """Parses a PR body text for task key markers.
 
-    Fails closed by raising MalformedMarkerError or UnsupportedVersionError
-    if unclosed, malformed, or version-mismatched task-key markers are found.
+    Fails closed by raising MalformedMarkerError, UnsupportedVersionError,
+    or ConflictingTaskKeysError if unclosed, malformed, unsupported version,
+    or conflicting task-key markers are found in the PR body.
     """
     if not pr_body:
         return []
 
-    for line in pr_body.splitlines():
-        if "task-key-v" in line.lower() and "-->" not in line:
-            raise MalformedMarkerError(f"Unclosed task-key comment marker found: '{line.strip()}'")
-
-    found_any = _ANY_MARKER_REGEX.findall(pr_body)
     canonical_keys: List[str] = []
 
-    for ver, raw_key in found_any:
-        if ver != "1":
-            raise UnsupportedVersionError(f"Unsupported task-key marker version: v{ver}")
-        
-        raw_key_clean = raw_key.strip()
-        if not raw_key_clean or " " in raw_key_clean or ">" in raw_key_clean:
-            raise MalformedMarkerError(f"Malformed task key payload in marker: '{raw_key}'")
+    for line in pr_body.splitlines():
+        if "task-key-v" not in line.lower():
+            continue
 
-        key = canonicalize_task_key(raw_key_clean)
-        if key not in canonical_keys:
+        if "-->" not in line:
+            raise MalformedMarkerError(f"Unclosed task-key comment marker found: '{line.strip()}'")
+
+        comments = _COMMENT_REGEX.findall(line)
+        marker_comments = [c for c in comments if "task-key-v" in c.lower()]
+
+        if not marker_comments:
+            raise MalformedMarkerError(f"Malformed task-key marker syntax: '{line.strip()}'")
+
+        for comment_text in marker_comments:
+            match = _MARKER_CONTENT_REGEX.match(comment_text)
+            if not match:
+                raise MalformedMarkerError(f"Malformed task-key marker syntax: '{line.strip()}'")
+
+            ver_str, raw_key = match.groups()
+            if ver_str.lower() != "1":
+                raise UnsupportedVersionError(f"Unsupported task-key marker version: v{ver_str}")
+
+            raw_key_clean = raw_key.strip()
+            if (
+                not raw_key_clean
+                or re.search(r"\s", raw_key_clean)
+                or ">" in raw_key_clean
+                or "<" in raw_key_clean
+            ):
+                raise MalformedMarkerError(f"Malformed task key payload in marker: '{raw_key}'")
+
+            key = canonicalize_task_key(raw_key_clean)
             canonical_keys.append(key)
 
-    return canonical_keys
+    unique_keys = list(dict.fromkeys(canonical_keys))
+    if len(unique_keys) > 1:
+        raise ConflictingTaskKeysError(
+            f"PR body contains conflicting task keys: {unique_keys}"
+        )
+
+    return unique_keys
 
 
 def find_open_pr_match(

@@ -1,6 +1,7 @@
 import unittest
 
 from scripts.task_dedup.pr_registry import (
+    ConflictingTaskKeysError,
     DeduplicationResult,
     DeduplicationStatus,
     MalformedMarkerError,
@@ -23,6 +24,8 @@ class TestTaskDedupRegistry(unittest.TestCase):
             canonicalize_task_key("   ")
         with self.assertRaises(MalformedMarkerError):
             canonicalize_task_key(None)  # type: ignore
+        with self.assertRaises(MalformedMarkerError):
+            canonicalize_task_key("key with spaces")
 
     def test_format_task_key_marker(self):
         marker = format_task_key_marker("Task-456")
@@ -97,6 +100,52 @@ class TestTaskDedupRegistry(unittest.TestCase):
         res = find_open_pr_match(prs, "task-dup")
         self.assertEqual(res.status, DeduplicationStatus.ERROR)
         self.assertIn("Multiple open PRs match canonical task key", res.error_message)
+
+    def test_conflicting_task_keys_in_single_pr_fails_closed(self):
+        body = "<!-- task-key-v1: task-a -->\n<!-- task-key-v1: task-b -->"
+        with self.assertRaises(ConflictingTaskKeysError):
+            parse_pr_body_task_keys(body)
+
+        res = find_open_pr_match(
+            [{"number": 60, "state": "open", "body": body}],
+            "task-a",
+        )
+        self.assertEqual(res.status, DeduplicationStatus.ERROR)
+        self.assertIn("contains invalid task key marker", res.error_message)
+
+    def test_repeated_identical_markers_in_single_pr(self):
+        body = "<!-- task-key-v1: TASK-123 -->\n<!-- task-key-v1: task-123 -->"
+        keys = parse_pr_body_task_keys(body)
+        self.assertEqual(keys, ["task-123"])
+
+        res = find_open_pr_match(
+            [{"number": 61, "state": "open", "body": body}],
+            "task-123",
+        )
+        self.assertEqual(res.status, DeduplicationStatus.MATCH)
+        self.assertTrue(res.is_match)
+
+    def test_explicit_case_sensitivity_and_normalization(self):
+        body = "<!-- task-key-v1:   TASK-XYZ-999   -->"
+        keys = parse_pr_body_task_keys(body)
+        self.assertEqual(keys, ["task-xyz-999"])
+
+        res = find_open_pr_match(
+            [{"number": 62, "state": "open", "body": body}],
+            "Task-Xyz-999",
+        )
+        self.assertEqual(res.status, DeduplicationStatus.MATCH)
+        self.assertEqual(res.canonical_task_key, "task-xyz-999")
+
+    def test_malformed_marker_like_strings_fail_closed(self):
+        bad_bodies = [
+            "<!-- task-key-v1 task-100 -->",
+            "<!-- task-key-v1: task key with spaces -->",
+            "<!-- task-key-v1: task>key -->",
+        ]
+        for body in bad_bodies:
+            with self.assertRaises(MalformedMarkerError):
+                parse_pr_body_task_keys(body)
 
 
 if __name__ == "__main__":
