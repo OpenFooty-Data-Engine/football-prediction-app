@@ -16,7 +16,7 @@ This audit report maps the gate, adapter, learning, storage, and governance cont
 ### 3. Ledger Acceptance & Result Verification
 - **Implemented Modules:** `prediction_storage.py`, `learning_dataset.py`.
 - **Exact Symbols:** `save_prediction_records`, `load_prediction_ledger`, `build_learning_dataset`, `export_learning_dataset`.
-- **Visible Conditions & Field Payloads:** Uses stable `record_id` PKs, JSONB storage, idempotent merge via `merge_prediction_records`, explicit pre-kickoff checks (`predicted_at < kickoff_at`), mandatory 90-minute result verification timestamps, and strict exclusion of unverified or conflicting scores.
+- **Visible Conditions & Field Payloads:** Uses stable `record_id` PKs, JSONB storage, idempotent merge via `merge_prediction_records`, explicit pre-kickoff checks (`predicted_at < kickoff_at`), a required `actual_result_verified_at` timestamp at or after kickoff, and an exact verification marker covering provider fixture, teams, competition, season and the 90-minute score; unverified or conflicting scores are excluded.
 
 ### 4. Learning Dataset Construction & Promotion Governance
 - **Implemented Modules:** `learning_dataset.py`, `learning_governance.py`.
