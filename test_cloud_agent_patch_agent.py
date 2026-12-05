@@ -761,6 +761,62 @@ class RepositoryContextSearchTests(unittest.TestCase):
 
 
 
+
+class StructuredOutputRecoveryTests(unittest.TestCase):
+    def test_corrective_format_retry_succeeds_once_and_changes_request(self):
+        payload = {"messages": [{"role": "user", "content": "Return JSON"}]}
+        calls = []
+        def invoke(request):
+            calls.append(json.loads(json.dumps(request)))
+            if len(calls) == 1:
+                return {"response": "not json"}
+            return {"response": '{"summary":"ok","changes":[]}'} 
+        def accept(envelope):
+            if envelope.get("response") == "not json":
+                raise patch_agent.InvalidModelResponse("invalid JSON envelope")
+            return envelope
+        result = patch_agent.recover_structured_output(
+            invoke, payload, accept, patch_agent.InvalidModelResponse, "NVIDIA"
+        )
+        self.assertEqual(result["response"], '{"summary":"ok","changes":[]}')
+        self.assertEqual(len(calls), 2)
+        self.assertNotEqual(calls[0], calls[1])
+        self.assertIn("invalid JSON envelope", calls[1]["messages"][0]["content"])
+        self.assertEqual(payload["messages"][0]["content"], "Return JSON")
+
+    def test_corrective_format_retry_exhaustion_stops_after_one_retry(self):
+        payload = {"messages": [{"role": "user", "content": "Return JSON"}]}
+        invoke = unittest.mock.Mock(return_value={"response": "still invalid"})
+        def accept(_):
+            raise patch_agent.InvalidModelResponse("invalid schema")
+        with self.assertRaisesRegex(patch_agent.InvalidModelResponse, "invalid schema"):
+            patch_agent.recover_structured_output(
+                invoke, payload, accept, patch_agent.InvalidModelResponse, "Gemini"
+            )
+        self.assertEqual(invoke.call_count, 2)
+
+    def test_refusal_does_not_trigger_corrective_retry(self):
+        payload = {"messages": [{"role": "user", "content": "Return JSON"}]}
+        invoke = unittest.mock.Mock(return_value={"response": "blocked"})
+        def accept(_):
+            raise patch_agent.InvalidModelResponse("Gemini blocked the response (SAFETY)")
+        with self.assertRaisesRegex(patch_agent.InvalidModelResponse, "SAFETY"):
+            patch_agent.recover_structured_output(
+                invoke, payload, accept, patch_agent.InvalidModelResponse, "Gemini"
+            )
+        invoke.assert_called_once_with(payload)
+
+    def test_quota_failure_does_not_trigger_corrective_retry(self):
+        payload = {"messages": [{"role": "user", "content": "Return JSON"}]}
+        invoke = unittest.mock.Mock(side_effect=patch_agent.ProviderQuotaExhausted("quota exhausted"))
+        with self.assertRaisesRegex(patch_agent.ProviderQuotaExhausted, "quota exhausted"):
+            patch_agent.recover_structured_output(
+                invoke, payload, lambda envelope: envelope,
+                patch_agent.InvalidModelResponse, "NVIDIA"
+            )
+        invoke.assert_called_once_with(payload)
+
+
 class PatchAgentSourceReadLimitTests(unittest.TestCase):
     def test_patch_agent_source_above_previous_limit_is_readable(self):
         with tempfile.TemporaryDirectory() as directory:
