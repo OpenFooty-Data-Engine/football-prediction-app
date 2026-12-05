@@ -1,0 +1,59 @@
+name: Data-pipeline freshness monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-pipeline-freshness-monitor
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    name: Assess latest data-pipeline evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Assess report freshness
+        id: freshness
+        continue-on-error: true
+        run: |
+          set +e
+          python scripts/data_pipeline_freshness.py
+          status=$?
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Publish freshness summary
+        if: always()
+        run: |
+          if [ -f reports/data_pipeline_freshness/latest.md ]; then
+            cat reports/data_pipeline_freshness/latest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Data-pipeline freshness" >> "$GITHUB_STEP_SUMMARY"
+            echo "Monitor did not produce a report." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload freshness evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-pipeline-freshness-${{ github.run_id }}
+          path: |
+            reports/data_pipeline_freshness/latest.json
+            reports/data_pipeline_freshness/latest.md
+          if-no-files-found: error
+          retention-days: 90
+      - name: Fail when evidence is stale or unknown
+        if: steps.freshness.outputs.exit_code != '0'
+        run: |
+          echo "::error::Data-pipeline evidence is stale, invalid, or cannot be verified. See the freshness report above."
+          exit 1
