@@ -1,4 +1,5 @@
 """Unit tests for the read-only prediction ledger integrity monitor."""
+import re
 import unittest
 from datetime import datetime, timezone
 
@@ -76,10 +77,10 @@ class PredictionIntegrityMonitorTests(unittest.TestCase):
         self.assertEqual(report["status"], "SUCCESS")
 
     def test_query_is_select_only_and_does_not_create_tables(self):
-        self.assertTrue(READ_LEDGER_SQL.lstrip().upper().startswith("SELECT"))
-        self.assertNotIn("CREATE", READ_LEDGER_SQL.upper())
-        self.assertNotIn("INSERT", READ_LEDGER_SQL.upper())
-        self.assertNotIn("UPDATE", READ_LEDGER_SQL.upper())
+        normalized = READ_LEDGER_SQL.strip().upper()
+        self.assertTrue(normalized.startswith("SELECT "))
+        for statement in ("CREATE", "INSERT", "UPDATE", "DELETE", "ALTER", "DROP"):
+            self.assertIsNone(re.search(rf"\\b{statement}\\b", normalized))
 
 
 if __name__ == "__main__":
