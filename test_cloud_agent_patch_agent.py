@@ -641,6 +641,26 @@ class RepositoryContextSearchTests(unittest.TestCase):
         )
         self.assertFalse(any(item["path"] == "scripts/cloud_agent/patch_agent.py" for item in docs))
 
+    def test_context_terms_preserve_source_intent_and_ranking_compounds(self):
+        terms = patch_agent._context_task_terms(
+            "Inspect source-intent detection and source/test ranking"
+        )
+        self.assertIn("source_intent", terms)
+        self.assertIn("rank", terms)
+
+    def test_explicit_context_prioritizes_source_intent_over_prompt_instructions(self):
+        lines = [f"# filler {index}" for index in range(140)]
+        lines[9] = "source_intent = bool(re.search(pattern, task))"
+        lines[79] = (
+            "'For source-inspection or audit tasks, cite exact repository/path and line ranges "
+            "from read-only source-context records; never invent line numbers.'"
+        )
+        terms = patch_agent._context_task_terms(
+            "Inspect source-intent detection and audit line ranges"
+        )
+        windows = patch_agent._context_windows(lines, terms, explicit=True)
+        self.assertTrue(any(start <= 9 < end for start, end in windows))
+
     def test_source_intent_ranks_code_and_tests_above_markdown_docs(self):
         self.write(
             "football-prediction-app", "README.md",
