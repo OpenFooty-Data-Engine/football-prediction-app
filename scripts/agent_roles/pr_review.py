@@ -296,7 +296,7 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadli
     return (latest or {}).get('conclusion') or 'missing'
 
 def evidence(number,sha,trigger_workflow,event_conclusion):
-    deadline=time.monotonic()+480
+    deadline=time.monotonic()+1200
     audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=deadline)
     while True:
         pr,files,checks=snapshot(number,sha)
