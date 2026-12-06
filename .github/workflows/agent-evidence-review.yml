@@ -1,7 +1,7 @@
 name: Agent Role - Evidence Review
 on:
   workflow_run:
-    workflows: ['Agent Role - Independent Auditor', 'Python tests']
+    workflows: ['Python tests']
     types: [completed]
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Wait for project checks and publish SHA-bound evidence
+        id: review
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ROLE_MODE: evidence
