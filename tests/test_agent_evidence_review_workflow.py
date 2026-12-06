@@ -22,6 +22,12 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
             self.text,
         )
 
+    def test_workflow_run_uses_original_pr_head_sha_not_synthetic_merge_sha(self):
+        expected = "${{ github.event.workflow_run.pull_requests[0].head.sha || github.event.workflow_run.head_sha }}"
+        self.assertIn("group: agent-evidence-" + expected, self.text)
+        self.assertIn("HEAD_SHA: " + expected, self.text)
+        self.assertIn("TARGET_HEAD_SHA: " + expected, self.text)
+
     def test_closed_or_merged_pr_is_a_successful_terminal_skip(self):
         self.assertIn('if (pr.state !== "open")', self.script)
         self.assertIn('pr.merged_at ? "merged" : "closed"', self.script)
