@@ -1,11 +1,44 @@
-"""Strict evidence aggregation. Missing evidence is never imputed."""
+"""Evidence aggregation scoped to the selected fixture. Missing evidence is never imputed."""
 from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+
 def _block_if(condition: bool, blockers: list[str], reason: str) -> None:
     if condition:
         blockers.append(reason)
+
+
+def _identity(row: dict, *keys: str) -> str | None:
+    for key in keys:
+        value = row.get(key)
+        if value not in (None, ""):
+            return str(value)
+    return None
+
+
+def _selected_team_rows(teams: list, fixture_teams: dict) -> tuple[list[dict], list[str]]:
+    """Match aggregate Layer 2 rows only by exact canonical team identity."""
+    selected_ids = {
+        _identity(fixture_teams.get(side, {}) if isinstance(fixture_teams.get(side), dict) else {},
+                  "canonical_team_id", "team_id")
+        for side in ("home", "away")
+    }
+    selected_ids.discard(None)
+    if len(selected_ids) != 2:
+        return [], ["layer2_fixture_team_identity_missing"]
+    matched = [
+        row for row in teams
+        if isinstance(row, dict)
+        and _identity(row, "canonical_team_id", "team_id") in selected_ids
+    ]
+    matched_ids = {
+        _identity(row, "canonical_team_id", "team_id") for row in matched
+    }
+    if matched_ids != selected_ids:
+        return matched, ["layer2_selected_team_evidence_missing"]
+    return matched, []
+
 
 def assess(payloads: dict[str, Any], reports: dict[str, dict], workstreams: dict[str, dict], fixture: dict | None) -> dict:
     blockers: list[str] = []
@@ -19,31 +52,95 @@ def assess(payloads: dict[str, Any], reports: dict[str, dict], workstreams: dict
             blockers.append(f"workstream_{name}_{workstream_status}")
         elif workstream_status != "current":
             partial.append(f"workstream_{name}_{workstream_status}")
+
     comp = payloads.get("competition_readiness") or {}
     comp_rows = comp.get("competitions") or comp.get("rows") or []
     if not isinstance(comp_rows, list) or not comp_rows:
         blockers.append("competition_season_evidence_rows_missing")
-    summary = comp.get("summary") if isinstance(comp.get("summary"), dict) else {}
-    if comp_rows and summary.get("prediction_ready", 0) == 0:
-        blockers.append("no_competition_season_currently_prediction_ready")
-    if any(isinstance(row, dict) and isinstance(row.get("readiness"), dict) and row["readiness"].get("prediction_ready") is False for row in comp_rows):
-        blockers.append("one_or_more_competition_seasons_not_prediction_ready")
+        comp_rows = []
+    if fixture is None:
+        summary = comp.get("summary") if isinstance(comp.get("summary"), dict) else {}
+        if comp_rows and summary.get("prediction_ready", 0) == 0:
+            blockers.append("no_competition_season_currently_prediction_ready")
+        if any(isinstance(row, dict) and isinstance(row.get("readiness"), dict)
+               and row["readiness"].get("prediction_ready") is False for row in comp_rows):
+            blockers.append("one_or_more_competition_seasons_not_prediction_ready")
+    else:
+        f_comp = fixture.get("fixture") if isinstance(fixture.get("fixture"), dict) else {}
+        competition_id = str(f_comp.get("competition_id") or "")
+        season_id = str(f_comp.get("season_id") or "")
+        selected_competitions = [
+            row for row in comp_rows if isinstance(row, dict)
+            and _identity(row, "canonical_competition_id", "competition_id") == competition_id
+            and _identity(row, "canonical_season_id", "season_id") == season_id
+        ]
+        if not competition_id or not season_id or not selected_competitions:
+            blockers.append("selected_competition_season_evidence_missing")
+        elif any(
+            (row.get("readiness") or {}).get("prediction_ready") is not True
+            for row in selected_competitions if isinstance(row.get("readiness"), dict)
+        ) or any(not isinstance(row.get("readiness"), dict) for row in selected_competitions):
+            blockers.append("selected_competition_season_not_prediction_ready")
+        if any(
+            isinstance(row, dict)
+            and _identity(row, "canonical_competition_id", "competition_id") != competition_id
+            and isinstance(row.get("readiness"), dict)
+            and row["readiness"].get("prediction_ready") is False
+            for row in comp_rows
+        ):
+            partial.append("non_selected_competition_seasons_not_prediction_ready")
+
     layer2 = payloads.get("layer2_history_parity") or {}
     if layer2.get("selection_errors"):
         blockers.append("layer2_parity_selection_errors")
     teams = layer2.get("teams")
     if not isinstance(teams, list) or not teams:
         blockers.append("layer2_team_history_evidence_missing")
-    elif any(not isinstance(row, dict) or row.get("canonical_history_count", 0) < 5 for row in teams):
-        blockers.append("layer2_minimum_five_match_history_not_met")
-    if isinstance(teams, list):
-        if any(isinstance(row, dict) and row.get("canonical_history_diagnostics", {}).get("history_integrity_status") not in (None, "ok") for row in teams):
+        teams = []
+    if fixture is not None and teams:
+        fixture_teams = fixture.get("teams") if isinstance(fixture.get("teams"), dict) else {}
+        scoped_teams, scope_errors = _selected_team_rows(teams, fixture_teams)
+        blockers.extend(scope_errors)
+        selected_ids = {
+            _identity(fixture_teams.get(side, {}) if isinstance(fixture_teams.get(side), dict) else {},
+                      "canonical_team_id", "team_id")
+            for side in ("home", "away")
+        }
+        selected_ids.discard(None)
+        non_selected = [
+            row for row in teams if isinstance(row, dict)
+            and _identity(row, "canonical_team_id", "team_id") not in selected_ids
+        ]
+        if any(
+            row.get("canonical_history_count", 0) < 5
+            or row.get("canonical_history_diagnostics", {}).get("history_integrity_status") not in (None, "ok")
+            or any(row.get("canonical_history_diagnostics", {}).get(key, 0) for key in (
+                "statistics_conflict_count", "statistics_invalid_value_count",
+                "opponent_statistics_conflict_count",
+            ))
+            or row.get("canonical_history_diagnostics", {}).get("matches_with_complete_core_statistics", 0) < 10
+            for row in non_selected
+        ):
+            partial.append("non_selected_team_history_or_statistics_gaps")
+    else:
+        scoped_teams = teams
+        if any(not isinstance(row, dict) or row.get("canonical_history_count", 0) < 5 for row in scoped_teams):
+            blockers.append("layer2_minimum_five_match_history_not_met")
+
+    for row in scoped_teams:
+        if not isinstance(row, dict):
+            blockers.append("layer2_selected_team_row_invalid")
+            continue
+        diagnostics = row.get("canonical_history_diagnostics") or {}
+        if diagnostics.get("history_integrity_status") not in (None, "ok"):
             blockers.append("layer2_history_integrity_failure")
-        diagnostics = [row.get("canonical_history_diagnostics", {}) for row in teams if isinstance(row, dict)]
-        if any(isinstance(diag, dict) and (diag.get("statistics_conflict_count", 0) or diag.get("statistics_invalid_value_count", 0) or diag.get("opponent_statistics_conflict_count", 0)) for diag in diagnostics):
+        if (diagnostics.get("statistics_conflict_count", 0)
+                or diagnostics.get("statistics_invalid_value_count", 0)
+                or diagnostics.get("opponent_statistics_conflict_count", 0)):
             blockers.append("layer2_statistics_or_opponent_evidence_conflicts")
-        if any(isinstance(diag, dict) and diag.get("matches_with_complete_core_statistics", 0) < 10 for diag in diagnostics):
+        if diagnostics.get("matches_with_complete_core_statistics", 0) < 10:
             blockers.append("layer2_core_statistics_incomplete")
+
     identity = payloads.get("provider_identity_parity") or {}
     providers = identity.get("providers") or []
     if not providers:
