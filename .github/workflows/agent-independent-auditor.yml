@@ -2,17 +2,14 @@ name: Agent Role - Independent Auditor
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  workflow_run:
-    workflows: ['Python tests']
-    types: [completed]
 permissions:
   contents: read
 concurrency:
-  group: agent-auditor-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+  group: agent-auditor-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 jobs:
   audit:
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name == 'pull_request' }}
     name: Read-only PR audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -45,13 +42,13 @@ jobs:
           AUDITOR_APP_TOKEN: ${{ steps.auditor-token.outputs.token }}
           AUDITOR_APP_SLUG: ${{ steps.auditor-token.outputs.app-slug }}
           ROLE_MODE: auditor
-          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python scripts/agent_roles/pr_review.py
       - name: Retain auditor report
         uses: actions/upload-artifact@v4
         with:
-          name: auditor-report-${{ github.event.pull_request.number || 'resolved' }}-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+          name: auditor-report-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
           path: role-review-report.json
           if-no-files-found: error
           retention-days: 14
