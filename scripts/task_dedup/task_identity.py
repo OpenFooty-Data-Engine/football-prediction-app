@@ -5,35 +5,43 @@ import json
 from typing import Any
 
 
+def _require_nonblank_string(value: Any, field_name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field_name} must be a non-blank string")
+    return value
+
+
 def normalize_task_text(task: str) -> str:
     if not isinstance(task, str):
         raise TypeError("task must be a string")
-    normalized = task.replace("\r\n", "\n").replace("\r", "\n")
-    return normalized.strip()
+    return task.replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
 def validate_paths(paths: list[str]) -> list[str]:
     if not isinstance(paths, list):
         raise TypeError("paths must be a list")
-    seen = set()
-    validated = []
-    for p in paths:
-        if not isinstance(p, str):
+    if not paths:
+        raise ValueError("paths must contain at least one path")
+
+    seen: set[str] = set()
+    validated: list[str] = []
+    for path in paths:
+        if not isinstance(path, str):
             raise TypeError("path must be a string")
-        if not p:
+        if not path:
             raise ValueError("path cannot be empty")
-        if p.startswith("/") or p.startswith("\\") or ":" in p:
-            raise ValueError(f"absolute paths or drive letters are not allowed: {p}")
-        if "\\" in p:
-            raise ValueError(f"backslash path separators are not allowed: {p}")
-        segments = p.split("/")
-        for seg in segments:
-            if seg in (".", "..") or not seg:
-                raise ValueError(f"invalid path segment '{seg}' in path: {p}")
-        if p in seen:
-            raise ValueError(f"duplicate path: {p}")
-        seen.add(p)
-        validated.append(p)
+        if "\x00" in path:
+            raise ValueError("path cannot contain NUL")
+        if path.startswith("/"):
+            raise ValueError(f"path must be relative: {path!r}")
+        if "\\" in path:
+            raise ValueError(f"backslashes are not valid path separators: {path!r}")
+        if any(segment in ("", ".", "..") for segment in path.split("/")):
+            raise ValueError(f"path contains an invalid segment: {path!r}")
+        if path in seen:
+            raise ValueError(f"duplicate path: {path!r}")
+        seen.add(path)
+        validated.append(path)
     return validated
 
 
@@ -42,37 +50,26 @@ def build_task_identity(
     base: str,
     task: str,
     paths: list[str],
-    *,_run_id: Any = None,
-    _retry_count: Any = None,
-    _timestamp: Any = None,
 ) -> dict[str, Any]:
-    if not isinstance(repo, str) or not repo.strip():
-        raise ValueError("repo must be a non-blank string")
-    if not isinstance(base, str) or not base.strip():
-        raise ValueError("base must be a non-blank string")
-    if not isinstance(task, str) or not task.strip():
-        raise ValueError("task must be a non-blank string")
-
-    clean_repo = repo.strip()
-    clean_base = base.strip()
-    clean_task = normalize_task_text(task)
-    if not clean_task:
-        raise ValueError("task cannot be blank after normalization")
-
-    validated_paths = validate_paths(paths)
-    sorted_paths = sorted(validated_paths)
-
-    payload = {
-        "version": 1,
-        "repo": clean_repo,
-        "base": clean_base,
-        "task": clean_task,
+    """Build the version-1 canonical identity payload."""
+    repo = _require_nonblank_string(repo, "repo")
+    base = _require_nonblank_string(base, "base")
+    normalized_task = normalize_task_text(task)
+    if not normalized_task:
+        raise ValueError("task must be non-blank after normalization")
+    sorted_paths = sorted(validate_paths(paths))
+    return {
+        "schema_version": 1,
+        "repo": repo,
+        "base": base,
+        "task": normalized_task,
         "paths": sorted_paths,
     }
-    return payload
 
 
 def canonical_json_bytes(identity: dict[str, Any]) -> bytes:
+    if not isinstance(identity, dict):
+        raise TypeError("identity must be a dictionary")
     serialized = json.dumps(
         identity,
         sort_keys=True,
@@ -83,5 +80,24 @@ def canonical_json_bytes(identity: dict[str, Any]) -> bytes:
 
 
 def compute_task_sha256(identity: dict[str, Any]) -> str:
-    b = canonical_json_bytes(identity)
-    return hashlib.sha256(b).hexdigest()
+    return hashlib.sha256(canonical_json_bytes(identity)).hexdigest()
+
+
+def task_key(
+    repository: str,
+    target_paths: list[str],
+    task_text: str,
+    base_branch: str,
+) -> str:
+    """Validate, canonicalize and hash one complete task identity."""
+    payload = build_task_identity(
+        repo=repository,
+        base=base_branch,
+        task=task_text,
+        paths=target_paths,
+    )
+    return compute_task_sha256(payload)
+
+
+build_task_identity_payload = build_task_identity
+compute_task_key = task_key
