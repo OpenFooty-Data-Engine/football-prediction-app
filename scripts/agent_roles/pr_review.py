@@ -276,20 +276,28 @@ def audit(number,sha):
         Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
-def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
+def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=None):
     if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
-    # The evidence workflow is triggered by workflow_run, where Actions API
-    # access can be restricted. The exact-SHA check-runs endpoint is already
-    # available to the read-only auditor and identifies its check directly.
-    data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100')
-    checks=[x for x in data.get('check_runs',[]) if x.get('name')=='Read-only PR audit']
-    if not checks: return 'missing'
-    latest=max(checks,key=lambda x:(x.get('completed_at') or x.get('started_at') or '',x.get('id') or 0))
-    return latest.get('conclusion') or latest.get('status') or 'unknown'
+    # Python tests can finish before the auditor check is created. Poll the
+    # exact head-SHA check until the auditor completes or the shared deadline
+    # expires; never publish a premature NOT READY packet for a missing check.
+    if deadline is None: deadline=time.monotonic()+480
+    latest=None
+    while time.monotonic()<deadline:
+        data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100')
+        if not isinstance(data,dict) or not isinstance(data.get('check_runs'),list):
+            raise RuntimeError('Malformed exact-SHA check-runs response while waiting for auditor')
+        checks=[x for x in data['check_runs'] if x.get('name')=='Read-only PR audit']
+        if checks:
+            latest=max(checks,key=lambda x:(x.get('completed_at') or x.get('started_at') or '',x.get('id') or 0))
+            if latest.get('status')=='completed':
+                return latest.get('conclusion') or 'unknown'
+        time.sleep(10)
+    return (latest or {}).get('conclusion') or 'missing'
 
 def evidence(number,sha,trigger_workflow,event_conclusion):
-    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion)
     deadline=time.monotonic()+480
+    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=deadline)
     while True:
         pr,files,checks=snapshot(number,sha)
         state,labels=check_state(checks)
