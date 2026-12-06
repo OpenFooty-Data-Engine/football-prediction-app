@@ -150,8 +150,7 @@ class ResolveAuditConclusionTests(unittest.TestCase):
                 945, "b" * 40, "Python tests", "success", trigger_sha="a" * 40
             )
             result = output.read_text(encoding="utf-8")
-            self.assertIn("head_sha=" + "b" * 40, result)
-            self.assertIn("pr_number=945", result)
+            self.assertEqual(result.splitlines(), ["head_sha=" + "b" * 40, "pr_number=945"])
 
     def test_evidence_main_without_open_pr_exports_no_handoff(self):
         with tempfile.TemporaryDirectory() as directory:
