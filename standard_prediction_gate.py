@@ -69,7 +69,6 @@ def _prediction_fixture_kickoff(fixture: Mapping[str, Any]) -> datetime | None:
         return None
     return parsed[0]
 
-
 def _history_freshness_blockers(report: Mapping[str, Any]) -> list[str]:
     blockers: list[str] = []
     teams = report.get("teams")
@@ -89,7 +88,6 @@ def _history_freshness_blockers(report: Mapping[str, Any]) -> list[str]:
         if not isinstance(check, Mapping) or check.get("status") != "pass":
             blockers.append(f"{side}_history_evidence_freshness_not_verified")
     return blockers
-
 
 def assess_standard_prediction_action(
     *,
@@ -126,6 +124,7 @@ def assess_standard_prediction_action(
         current = datetime.now(timezone.utc)
 
     readiness = fixture_readiness if isinstance(fixture_readiness, Mapping) else {}
+    # Require explicit verification status and 'verified' flag for schedule/identity proof
     if readiness.get("verified") is not True or readiness.get("status") != "verified":
         blockers.append("exact_fixture_identity_or_schedule_not_verified")
     freshness = str(readiness.get("source_freshness") or "unknown")
