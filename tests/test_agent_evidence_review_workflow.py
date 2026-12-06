@@ -32,8 +32,8 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
 
     def test_closed_or_merged_pr_is_a_successful_terminal_skip(self):
         self.assertIn('if (pr.state !== "open")', self.script)
-        self.assertIn('PR #" + prNumber + " is already closed or merged', self.script)
-        self.assertIn("skipping final handoff", self.script)
+        self.assertIn('pr.merged_at ? "merged" : "closed"', self.script)
+        self.assertIn("no approval polling or merge dispatch", self.script)
 
     def test_exactly_one_pr_must_match_repository_and_sha(self):
         expected_sha = "TARGET_HEAD_SHA: " + chr(36) + "{{ steps.review.outputs.head_sha }}"
@@ -41,12 +41,11 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         self.assertIn(expected_sha, self.text)
         self.assertIn(expected_pr, self.text)
         self.assertIn("github.rest.pulls.get", self.script)
-        self.assertIn("candidate.head?.sha === sha", self.script)
-        self.assertIn('candidate.base?.repo?.full_name === owner + "/" + repo', self.script)
-        self.assertIn('candidate.head?.repo?.full_name === owner + "/" + repo', self.script)
+        self.assertIn("pr.head?.sha === sha", self.script)
+        self.assertIn('pr.base?.repo?.full_name === owner + "/" + repo', self.script)
+        self.assertIn('pr.head?.repo?.full_name === owner + "/" + repo', self.script)
         self.assertIn("candidates.length > 1", self.script)
         self.assertIn("candidates.length === 0", self.script)
-        self.assertIn("no approval polling or merge dispatch", self.script)
 
     def test_missing_or_duplicate_packets_fail_closed(self):
         self.assertIn("packets.length !== 1", self.script)
