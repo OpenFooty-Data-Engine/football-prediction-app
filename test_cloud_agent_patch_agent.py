@@ -759,5 +759,28 @@ class RepositoryContextSearchTests(unittest.TestCase):
         self.assertNotIn("src/evidence.py", [item["path"] for item in docs if item.get("writable_target")])
 
 
+class PatchAgentSourceReadLimitTests(unittest.TestCase):
+    def test_source_file_above_patch_output_limit_is_readable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "large.py"
+            expected = "x" * 60_000
+            source.write_text(expected, encoding="utf-8")
+            content, exists = patch_agent.read_file(root, "large.py")
+        self.assertTrue(exists)
+        self.assertEqual(content, expected)
+        self.assertEqual(patch_agent.MAX_FILE_CHARS, 50_000)
+        self.assertEqual(patch_agent.MAX_SOURCE_FILE_CHARS, 80_000)
+
+    def test_source_read_limit_remains_bounded_at_80k(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "large.py"
+            source.write_text("x" * 80_001, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Target too large"):
+                patch_agent.read_file(root, "large.py")
+
+
+
 if __name__ == "__main__":
     unittest.main()
