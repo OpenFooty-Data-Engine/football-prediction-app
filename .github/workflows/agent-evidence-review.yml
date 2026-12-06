@@ -40,45 +40,48 @@ jobs:
           AUDIT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: python scripts/agent_roles/pr_review.py
       - name: Publish final SHA marker and dispatch auto-merge gate
-        if: success()
+        if: success() && steps.review.outputs.head_sha != '' && steps.review.outputs.pr_number != ''
         uses: actions/github-script@v7
         env:
-          TARGET_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          TARGET_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          TARGET_HEAD_SHA: ${{ steps.review.outputs.head_sha }}
+          TARGET_PR_NUMBER: ${{ steps.review.outputs.pr_number }}
         with:
           github-token: ${{ github.token }}
           script: |
-            const branch = process.env.TARGET_HEAD_BRANCH;
-            if (!branch || branch === "main" || branch === "master") {
-              core.notice("Evidence handoff skipped: triggering workflow has no PR head branch.");
+            const sha = process.env.TARGET_HEAD_SHA;
+            const prNumber = Number(process.env.TARGET_PR_NUMBER);
+            if (!/^[0-9a-f]{40}$/.test(sha || "")) {
+              core.setFailed("Evidence Review did not supply a full reviewed head SHA.");
+              return;
+            }
+            if (!Number.isInteger(prNumber) || prNumber < 1) {
+              core.notice("Evidence Review did not return a PR number; skipping final handoff.");
               return;
             }
             const { owner, repo } = context.repo;
-            const associated = await github.rest.pulls.list({
-              owner, repo, state: "open", head: owner + ":" + branch, base: "main", per_page: 100
-            });
-            const candidates = associated.data.filter(pr =>
-              pr.head?.ref === branch &&
-              pr.base?.repo?.full_name === owner + "/" + repo &&
-              pr.head?.repo?.full_name === owner + "/" + repo
-            );
-            if (candidates.length > 1) {
-              core.setFailed("Multiple same-repository PRs match the triggering workflow branch.");
-              return;
-            }
-            if (candidates.length === 0) {
-              core.notice("Evidence handoff skipped: no open same-repository PR remains for branch " + branch + ".");
-              return;
-            }
-            const pr = candidates[0];
-            const sha = pr.head?.sha;
-            if (!/^[0-9a-f]{40}$/.test(sha || "")) {
-              core.setFailed("Current PR head SHA is missing or malformed.");
-              return;
+            let pr;
+            try {
+              const response = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              pr = response.data;
+            } catch (error) {
+              if (error.status === 404) {
+                core.notice("Associated PR #" + prNumber + " no longer exists; skipping final handoff.");
+                return;
+              }
+              throw error;
             }
             if (pr.state !== "open") {
-              core.notice("Evidence handoff skipped: PR #" + pr.number + " is already " +
-                (pr.merged_at ? "merged" : "closed") + "; no approval polling or merge dispatch.");
+              core.notice("PR #" + prNumber + " is already closed or merged; skipping final handoff.");
+              return;
+            }
+            const exactShaMatch = pr.head?.sha === sha;
+            if (!exactShaMatch) {
+              core.notice("PR #" + prNumber + " advanced after evidence review; skipping stale handoff.");
+              return;
+            }
+            if (pr.base?.repo?.full_name !== owner + "/" + repo ||
+                pr.head?.repo?.full_name !== owner + "/" + repo) {
+              core.notice("Cross-repository PR is not eligible for same-repository handoff.");
               return;
             }
             const comments = await github.paginate(github.rest.issues.listComments, {
