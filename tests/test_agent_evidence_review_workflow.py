@@ -1,13 +1,14 @@
 """Regression guards for the Evidence Review workflow handoff.
 
 These tests pin the workflow's terminal-state contract: NOT READY and closed PR
-paths must stop before auditor polling or merge dispatch; READY must remain
-exact-SHA-bound and revalidated immediately before dispatch.
+paths must stop before auditor polling or merge dispatch; READY remains bound
+to the exact PR number and reviewed head SHA.
 """
 from pathlib import Path
 import unittest
 
 WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "agent-evidence-review.yml"
+ROLE_SCRIPT = Path(__file__).parents[1] / "scripts" / "agent_roles" / "pr_review.py"
 
 
 class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
@@ -15,6 +16,7 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
     def setUpClass(cls):
         cls.text = WORKFLOW.read_text(encoding="utf-8")
         cls.script = cls.text.split("          script: |", 1)[1]
+        cls.role_script = ROLE_SCRIPT.read_text(encoding="utf-8")
 
     def test_evidence_review_runs_after_auditor_and_python_tests(self):
         self.assertIn(
@@ -23,24 +25,25 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         )
 
     def test_workflow_run_resolves_current_pr_by_head_branch(self):
-        self.assertIn("group: agent-evidence-${{ github.event.workflow_run.head_branch }}", self.text)
-        self.assertIn("HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}", self.text)
-        self.assertIn("TARGET_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}", self.text)
-        self.assertIn('head: owner + ":" + branch', self.script)
-        self.assertIn("const sha = pr.head?.sha", self.script)
+        self.assertIn("HEAD_BRANCH: \${{ github.event.workflow_run.head_branch }}", self.text)
+        self.assertIn("current_pr=resolve_open_pr_for_branch(branch)", self.role_script)
+        self.assertIn("if current_pr is None:", self.role_script)
 
     def test_closed_or_merged_pr_is_a_successful_terminal_skip(self):
         self.assertIn('if (pr.state !== "open")', self.script)
-        self.assertIn('pr.merged_at ? "merged" : "closed"', self.script)
-        self.assertIn("no approval polling or merge dispatch", self.script)
+        self.assertIn('PR #" + prNumber + " is already closed or merged', self.script)
+        self.assertIn("skipping final handoff", self.script)
 
-    def test_exactly_one_open_pr_must_match_repository_and_branch(self):
-        self.assertIn('head: owner + ":" + branch', self.script)
-        self.assertIn("pr.head?.ref === branch", self.script)
-        self.assertIn('pr.base?.repo?.full_name === owner + "/" + repo', self.script)
-        self.assertIn('pr.head?.repo?.full_name === owner + "/" + repo', self.script)
-        self.assertIn("candidates.length > 1", self.script)
-        self.assertIn("candidates.length === 0", self.script)
+    def test_exactly_one_pr_must_match_repository_and_sha(self):
+        expected_sha = "TARGET_HEAD_SHA: " + chr(36) + "{{ steps.review.outputs.head_sha }}"
+        expected_pr = "TARGET_PR_NUMBER: " + chr(36) + "{{ steps.review.outputs.pr_number }}"
+        self.assertIn(expected_sha, self.text)
+        self.assertIn(expected_pr, self.text)
+        self.assertIn("github.rest.pulls.get", self.script)
+        self.assertIn("const exactShaMatch = pr.head?.sha === sha", self.script)
+        self.assertIn("if (!exactShaMatch)", self.script)
+        self.assertIn('pr.base?.repo?.full_name !== owner + "/" + repo', self.script)
+        self.assertIn('pr.head?.repo?.full_name !== owner + "/" + repo', self.script)
 
     def test_missing_or_duplicate_packets_fail_closed(self):
         self.assertIn("packets.length !== 1", self.script)
