@@ -22,19 +22,21 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
             self.text,
         )
 
-    def test_workflow_run_uses_original_pr_head_sha_not_synthetic_merge_sha(self):
-        expected = "${{ github.event.workflow_run.pull_requests[0].head.sha || github.event.workflow_run.head_sha }}"
-        self.assertIn("group: agent-evidence-" + expected, self.text)
-        self.assertIn("HEAD_SHA: " + expected, self.text)
-        self.assertIn("TARGET_HEAD_SHA: " + expected, self.text)
+    def test_workflow_run_resolves_current_pr_by_head_branch(self):
+        self.assertIn("group: agent-evidence-${{ github.event.workflow_run.head_branch }}", self.text)
+        self.assertIn("HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}", self.text)
+        self.assertIn("TARGET_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}", self.text)
+        self.assertIn('head: owner + ":" + branch', self.script)
+        self.assertIn("const sha = pr.head?.sha", self.script)
 
     def test_closed_or_merged_pr_is_a_successful_terminal_skip(self):
         self.assertIn('if (pr.state !== "open")', self.script)
         self.assertIn('pr.merged_at ? "merged" : "closed"', self.script)
         self.assertIn("no approval polling or merge dispatch", self.script)
 
-    def test_exactly_one_pr_must_match_repository_and_sha(self):
-        self.assertIn("pr.head?.sha === sha", self.script)
+    def test_exactly_one_open_pr_must_match_repository_and_branch(self):
+        self.assertIn('head: owner + ":" + branch', self.script)
+        self.assertIn("pr.head?.ref === branch", self.script)
         self.assertIn('pr.base?.repo?.full_name === owner + "/" + repo', self.script)
         self.assertIn('pr.head?.repo?.full_name === owner + "/" + repo', self.script)
         self.assertIn("candidates.length > 1", self.script)
