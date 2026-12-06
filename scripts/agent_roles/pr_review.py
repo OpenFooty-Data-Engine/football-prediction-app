@@ -308,7 +308,7 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadli
     # Python tests can finish before the auditor check is created. Poll the
     # exact head-SHA check until the auditor completes or the shared deadline
     # expires; never publish a premature NOT READY packet for a missing check.
-    if deadline is None: deadline=monotonic()+1200
+    if deadline is None: deadline=monotonic()+480
     latest=None
     while time.monotonic()<deadline:
         data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100')
@@ -325,7 +325,7 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadli
 def evidence(number,sha,trigger_workflow,event_conclusion,trigger_sha=None,monotonic=None,sleep=None):
     monotonic = monotonic or time.monotonic
     sleep = sleep or time.sleep
-    deadline=monotonic()+1200
+    deadline=monotonic()+480
     audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=deadline,trigger_sha=trigger_sha,monotonic=monotonic,sleep=sleep)
     while True:
         pr,files,checks=snapshot(number,sha)
