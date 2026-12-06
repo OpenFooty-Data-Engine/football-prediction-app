@@ -18,9 +18,11 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         cls.script = cls.text.split("          script: |", 1)[1]
         cls.role_script = ROLE_SCRIPT.read_text(encoding="utf-8")
 
-    def test_evidence_review_runs_once_after_python_tests(self):
+    def test_evidence_review_runs_after_auditor_and_python_tests(self):
+        # Evidence Review starts once after Python tests, then polls the
+        # exact-SHA auditor check; it no longer double-triggers on both workflows.
         self.assertIn("workflows: ['Python tests']", self.text)
-        self.assertNotIn("'Agent Role - Independent Auditor'", self.text)
+        self.assertNotIn("workflows: ['Agent Role - Independent Auditor', 'Python tests']", self.text)
         self.assertIn("id: review", self.text)
 
     def test_auditor_runs_only_after_successful_python_tests(self):
