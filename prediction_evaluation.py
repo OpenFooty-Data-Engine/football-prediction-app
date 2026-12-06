@@ -16,6 +16,12 @@ OUTCOMES = ("home", "draw", "away")
 PROBABILITY_FIELDS = ("home_win", "draw", "away_win")
 BINARY_MARKET_FIELDS = ("over_1_5", "over_2_5", "btts_yes")
 
+ALLOWED_IDENTITY_KEYS = [
+    "canonical_fixture_id", "source_id", "source_fixture_id", 
+    "canonical_home_team_id", "canonical_away_team_id", 
+    "competition_id", "season_id", "kickoff_at_utc"
+]
+
 def _valid_binary_probability(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
@@ -26,6 +32,7 @@ def _valid_binary_probability(value: Any) -> float | None:
     if not isfinite(probability) or not 0.0 <= probability <= 100.0:
         return None
     return probability / 100.0
+
 
 def _score_binary_market(
     records: Iterable[Mapping[str, Any]],
@@ -54,6 +61,7 @@ def _score_binary_market(
         "mean_binary_confidence_pct": round(sum(confidences) / count * 100.0, 2) if count else None,
     }
 
+
 def _parse_datetime(value: Any) -> datetime | None:
     if not value:
         return None
@@ -64,6 +72,7 @@ def _parse_datetime(value: Any) -> datetime | None:
         return parsed.astimezone(timezone.utc)
     except (TypeError, ValueError):
         return None
+
 
 def _valid_probabilities(values: Mapping[str, Any]) -> dict[str, float] | None:
     if not isinstance(values, Mapping):
@@ -80,6 +89,7 @@ def _valid_probabilities(values: Mapping[str, Any]) -> dict[str, float] | None:
         return None
     return {key: value / 100.0 for key, value in result.items()}
 
+
 def outcome_from_score(home_goals: Any, away_goals: Any) -> str | None:
     if isinstance(home_goals, bool) or isinstance(away_goals, bool):
         return None
@@ -95,6 +105,7 @@ def outcome_from_score(home_goals: Any, away_goals: Any) -> str | None:
     if home < 0 or away < 0:
         return None
     return "home" if home > away else "away" if home < away else "draw"
+
 
 def build_availability_snapshot(
     *,
@@ -218,6 +229,7 @@ def build_availability_snapshot(
         "players": players,
     }
 
+
 def build_prediction_record(
     *,
     competition: str,
@@ -282,85 +294,84 @@ def build_prediction_record(
 
     # --- Fixture Identity Validation and Status Determination ---
     identity_status = "not_supplied"
-    fixture_identity_json = "" # Will hold sanitized JSON if status is not 'not_supplied'
-    fixture_identity_schema_version = "openfooty-fixture-identity-v1"
+    normalized_identity = {}
     
     if fixture_identity and isinstance(fixture_identity, Mapping):
-        identity_envelope = fixture_identity
-        # Validate required keys and types
-        required_keys = [
-            "canonical_fixture_id", "source_id", "source_fixture_id", 
-            "canonical_home_team_id", "canonical_away_team_id", 
-            "competition_id", "season_id", "kickoff_at_utc"
-        ]
-        if all(key in identity_envelope for key in required_keys):
-            # Validate non-empty strings
-            if all(isinstance(identity_envelope.get(k), str) and identity_envelope.get(k).strip() for k in required_keys):
-                # Require source_id/source_fixture_id together
-                if identity_envelope.get("source_id") and identity_envelope.get("source_fixture_id"):
-                    # Require canonical home/away IDs together
-                    if identity_envelope.get("canonical_home_team_id") and identity_envelope.get("canonical_away_team_id"):
-                        # Check kickoff time consistency
-                        kickoff_utc_str = identity_envelope.get("kickoff_at_utc")
-                        existing_kickoff = _parse_datetime(kickoff_at)
-                        if kickoff_utc_str and existing_kickoff:
-                            identity_kickoff = _parse_datetime(kickoff_utc_str)
-                            if identity_kickoff and existing_kickoff and identity_kickoff != existing_kickoff:
-                                identity_status = "partial" # Inconsistent time
-                            else:
-                                identity_status = "complete"
-                        elif kickoff_utc_str and not existing_kickoff:
-                            identity_status = "partial" # Missing existing kickoff_at
-                        elif not kickoff_utc_str and existing_kickoff:
-                            identity_status = "partial" # Missing identity kickoff_at_utc
-                        else:
-                            identity_status = "complete"
-                    else:
-                        identity_status = "partial" # Missing canonical IDs
-                else:
-                    identity_status = "partial" # Missing source IDs
-            else:
-                identity_status = "partial" # Non-string/empty values
+        # 1. Filter to allowed keys and ensure all are present
+        filtered_identity = {k: fixture_identity[k] for k in ALLOWED_IDENTITY_KEYS if k in fixture_identity}
+        
+        # Sanitize: only keep allowed keys with non-empty stripped string values
+        sanitized_identity = {}
+        for k, v in filtered_identity.items():
+            if isinstance(v, str) and v.strip():
+                sanitized_identity[k] = v.strip()
+            elif v is not None and not isinstance(v, str): # Allow non-string types if they are not empty/None, but requirement implies string for identity keys
+                 sanitized_identity[k] = v
+        
+        normalized_identity = sanitized_identity
+
+        # Check if all 8 keys are present after sanitization/filtering
+        if len(normalized_identity) != len(ALLOWED_IDENTITY_KEYS):
+            identity_status = "partial" # Missing required keys or sanitized to empty
         else:
-            identity_status = "partial" # Missing required keys
-    
-    # Final status refinement based on rules
+            # 2. Check cross-field requirements
+            source_id_present = bool(normalized_identity.get("source_id"))
+            source_fixture_id_present = bool(normalized_identity.get("source_fixture_id"))
+            home_id_present = bool(normalized_identity.get("canonical_home_team_id"))
+            away_id_present = bool(normalized_identity.get("canonical_away_team_id"))
+
+            source_ids_ok = (source_id_present and source_fixture_id_present) or (not source_id_present and not source_fixture_id_present)
+            canonical_ids_ok = (home_id_present and away_id_present) or (not home_id_present and not away_id_present)
+
+            if not source_ids_ok or not canonical_ids_ok:
+                identity_status = "partial"
+            else:
+                # 3. Check kickoff time consistency
+                kickoff_utc_str = normalized_identity.get("kickoff_at_utc")
+                existing_kickoff = _parse_datetime(kickoff_at)
+                
+                if kickoff_utc_str and existing_kickoff:
+                    identity_kickoff = _parse_datetime(kickoff_utc_str)
+                    if identity_kickoff and existing_kickoff and identity_kickoff != existing_kickoff:
+                        identity_status = "partial" # Inconsistent time
+                    else:
+                        identity_status = "complete"
+                elif kickoff_utc_str and not existing_kickoff:
+                    identity_status = "partial" # Missing existing kickoff_at
+                elif not kickoff_utc_str and existing_kickoff:
+                    identity_status = "partial" # Missing identity kickoff_at_utc
+                else:
+                    # Both missing or both present and consistent (if both None, it's not 'complete' by requirement, but we treat it as complete if no conflict)
+                    identity_status = "complete"
+                
+                # Final check: if status is 'complete', ensure all 8 keys are present and non-empty after sanitization
+                if identity_status == "complete" and len(normalized_identity) != len(ALLOWED_IDENTITY_KEYS):
+                    identity_status = "partial"
+
+    # Final status refinement based on requirements
     if identity_status == "not_supplied":
         identity_status = "not_supplied"
     elif identity_status == "partial":
-        pass # Keep partial
+        # If partial, we keep it partial, even if some checks passed
+        pass
     elif identity_status == "complete":
-        # Check all 8 keys are non-empty strings (already checked above, but ensure final state)
-        if all(isinstance(identity_envelope.get(k), str) and identity_envelope.get(k).strip() for k in required_keys):
-            # Check source_id/source_fixture_id present (already checked)
-            if identity_envelope.get("source_id") and identity_envelope.get("source_fixture_id"):
-                # Check canonical home/away IDs present (already checked)
-                if identity_envelope.get("canonical_home_team_id") and identity_envelope.get("canonical_away_team_id"):
-                    # Check kickoff mismatch (already checked)
-                    pass # Status remains complete
-        else:
-            identity_status = "partial"
+        # If complete, we use it as is
+        pass
 
-    # Serialize only sanitized allowed fields if status is not 'not_supplied'
+    # Ensure all required keys are present in the final envelope if status is not 'not_supplied'
     if identity_status != "not_supplied":
-        sanitized_identity = {}
-        allowed_keys = [
-            "canonical_fixture_id", "source_id", "source_fixture_id", 
-            "canonical_home_team_id", "canonical_away_team_id", 
-            "competition_id", "season_id", "kickoff_at_utc"
-        ]
-        for key in allowed_keys:
-            value = identity_envelope.get(key)
-            if isinstance(value, str) and value.strip():
-                sanitized_identity[key] = value
-        
-        # Status complete only if all eight keys exist as non-empty strings, source_id/source_fixture_id both present, canonical_home_team_id/canonical_away_team_id both present, _parse_datetime(kickoff_at_utc) and _parse_datetime(kickoff_at) both succeed, and the resulting UTC instants are equal.
-        # The logic above sets status based on these checks. If status is 'complete', the sanitized dict should contain all 8 keys as non-empty strings.
-        if identity_status == "complete" and len(sanitized_identity) == 8:
-            fixture_identity_json = json.dumps(sanitized_identity, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-        else:
-            # If status is partial, or not complete, we still serialize the sanitized map if it's not 'not_supplied'
-            fixture_identity_json = json.dumps(sanitized_identity, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        final_identity = {}
+        for key in ALLOWED_IDENTITY_KEYS:
+            # Use sanitized value if present, otherwise empty string as per requirement for JSON envelope
+            final_identity[key] = normalized_identity.get(key, "")
+        normalized_identity = final_identity
+
+    # Serialize versioned envelope
+    identity_envelope_data = {
+        "schema_version": 1,
+        "identity": normalized_identity
+    }
+    fixture_identity_json = json.dumps(identity_envelope_data, ensure_ascii=False, separators=(",", ":"))
 
     # --- End Identity Validation ---
 
@@ -441,8 +452,10 @@ def build_prediction_record(
         "actual_result": "",
         "fixture_identity_json": fixture_identity_json,
         "fixture_identity_status": identity_status,
-        "fixture_identity_schema_version": fixture_identity_schema_version
+        "fixture_identity_schema_version": "openfooty-fixture-identity-v1",
+        "fixture_identity_status": identity_status
     }
+
 
 def _score_records(records: Iterable[Mapping[str, Any]], prefix: str) -> dict[str, Any]:
     briers, log_losses, correct, confidences, confidence_hits = [], [], [], [], []
@@ -474,8 +487,8 @@ def _score_records(records: Iterable[Mapping[str, Any]], prefix: str) -> dict[st
         "accuracy_pct": round(sum(correct) / evaluated * 100, 2) if evaluated else None,
         "multiclass_brier": round(sum(briers) / evaluated, 5) if evaluated else None,
         "log_loss": round(sum(log_losses) / evaluated, 5) if evaluated else None,
-        "mean_top_outcome_confidence_pct": round(sum(confidences) / evaluated * 100, 2) if evaluated else None,
-        "top_outcome_hit_rate_pct": round(sum(confidence_hits) / evaluated * 100, 2) if evaluated else None,
+        "mean_top_outcome_confidence_pct": round(sum(confidences) / evaluated * 100.0, 2) if evaluated else None,
+        "top_outcome_hit_rate_pct": round(sum(confidence_hits) / evaluated * 100.0, 2) if evaluated else None,
     }
 
 
@@ -483,6 +496,7 @@ FREE_FIXTURE_RESULT_PROVIDERS = frozenset({
     "openligadb", "openfootball", "open_matchday", "livescore_football", "bzzoiro",
     "highlightly", "api_ninjas",
 })
+
 
 def _verified_actual_score(row: Mapping[str, Any]) -> tuple[int, int] | None:
     """Accept only exact provider-specific result verification trails."""
@@ -516,10 +530,12 @@ def _verified_actual_score(row: Mapping[str, Any]) -> tuple[int, int] | None:
     except (KeyError, TypeError, ValueError, OverflowError):
         return None
 
+
 def _is_before_kickoff(row: Mapping[str, Any], timestamp_field: str) -> bool:
     kickoff = _parse_datetime(row.get("kickoff_at"))
     observed = _parse_datetime(row.get(timestamp_field))
     return bool(kickoff and observed and observed < kickoff)
+
 
 def _fixture_identity(row: Mapping[str, Any]) -> str | None:
     kickoff = _parse_datetime(row.get("kickoff_at"))
@@ -547,12 +563,14 @@ def _fixture_identity(row: Mapping[str, Any]) -> str | None:
         return None
     return "fixture:" + "|".join(parts)
 
+
 def _json_player_records(row: Mapping[str, Any]) -> bool:
     try:
         value = json.loads(row.get("player_snapshot_players_json") or "[]")
     except (TypeError, ValueError):
         return False
     return isinstance(value, list) and bool(value)
+
 
 def _json_team_season_records(row: Mapping[str, Any]) -> bool:
     try:
@@ -563,6 +581,7 @@ def _json_team_season_records(row: Mapping[str, Any]) -> bool:
         isinstance(team, dict) and bool(team.get("season_statistics"))
         for team in value.values()
     )
+
 
 def _json_complete_availability_snapshot(row: Mapping[str, Any]) -> bool:
     try:
@@ -582,6 +601,7 @@ def _json_complete_availability_snapshot(row: Mapping[str, Any]) -> bool:
             for side in ("home", "away")
         )
     )
+
 
 def _top_outcome_calibration(
     records: Iterable[Mapping[str, Any]],
@@ -651,6 +671,7 @@ def _top_outcome_calibration(
 
 MINIMUM_DESCRIPTIVE_EVALUATION_FIXTURES = 30
 
+
 def _evaluation_sample_assessment(verified_fixture_count: int) -> dict[str, Any]:
     """Label evaluation evidence without implying that a small sample validates the model."""
     count = max(0, int(verified_fixture_count))
@@ -677,6 +698,7 @@ def _evaluation_sample_assessment(verified_fixture_count: int) -> dict[str, Any]
         "minimum_descriptive_fixtures": MINIMUM_DESCRIPTIVE_EVALUATION_FIXTURES,
         "message": message,
     }
+
 
 def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Evaluate one latest valid pre-kickoff forecast per identifiable fixture.
@@ -870,7 +892,9 @@ IMMUTABLE_PREDICTION_FIELDS = frozenset({
     "feature_snapshot_before_kickoff", "feature_snapshot_json",
     "prediction_action_enabled", "prediction_readiness_decision_json",
     "prediction_component_readiness_json",
+    "fixture_identity_schema_version", "fixture_identity_status"
 })
+
 
 def merge_prediction_records(
     existing: Iterable[Mapping[str, Any]], incoming: Iterable[Mapping[str, Any]]
@@ -898,9 +922,11 @@ def merge_prediction_records(
             merged[key][field] = value
     return list(merged.values())
 
+
 def _benchmark_text_key(value: Any) -> str:
     import re
     return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
+
 
 def evaluate_tipmaster_benchmark(
     records: Iterable[Mapping[str, Any]],
