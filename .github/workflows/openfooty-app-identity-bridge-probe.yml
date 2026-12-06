@@ -1,0 +1,49 @@
+name: OpenFooty App Identity Bridge Read-only Probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openfooty-app-identity-bridge-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Read-only App team identity lookup
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted main code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install read-only probe dependency
+        run: python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
+
+      - name: Query the four target teams in a read-only transaction
+        env:
+          PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
+        run: |
+          python scripts/openfooty_app_identity_bridge_probe.py \
+            --output "artifacts/identity-bridge-probe/${GITHUB_RUN_ID}/report.json"
+
+      - name: Upload sanitized identity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openfooty-app-identity-bridge-probe-${{ github.run_id }}
+          path: artifacts/identity-bridge-probe/${{ github.run_id }}/report.json
+          if-no-files-found: warn
+          retention-days: 14
