@@ -159,16 +159,36 @@ class ResolveAuditConclusionTests(unittest.TestCase):
                 "TRIGGER_WORKFLOW": "Python tests",
                 "AUDIT_CONCLUSION": "success",
             }
-            current_pr = {"number": 945, "head": {"sha": "b" * 40}}
+            current_pr = {"number": 945, "head": {"sha": "a" * 40}}
             with patch.dict(os.environ, environment, clear=False):
                 with patch.object(pr_review, "resolve_open_pr_for_branch", return_value=current_pr):
                     with patch.object(pr_review, "evidence") as evidence:
                         pr_review.main()
             evidence.assert_called_once_with(
-                945, "b" * 40, "Python tests", "success", trigger_sha="a" * 40
+                945, "a" * 40, "Python tests", "success", trigger_sha="a" * 40
             )
             result = output.read_text(encoding="utf-8")
-            self.assertEqual(result.splitlines(), ["head_sha=" + "b" * 40, "pr_number=945"])
+            self.assertEqual(result.splitlines(), ["head_sha=" + "a" * 40, "pr_number=945"])
+
+    def test_evidence_main_skips_stale_workflow_event_after_pr_advances(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "github-output.txt"
+            environment = {
+                "ROLE_MODE": "evidence",
+                "HEAD_SHA": "a" * 40,
+                "HEAD_BRANCH": "feature-branch",
+                "PR_NUMBER": "",
+                "GITHUB_OUTPUT": str(output),
+                "TRIGGER_WORKFLOW": "Agent Role - Independent Auditor",
+                "AUDIT_CONCLUSION": "success",
+            }
+            current_pr = {"number": 945, "head": {"sha": "b" * 40}}
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(pr_review, "resolve_open_pr_for_branch", return_value=current_pr):
+                    with patch.object(pr_review, "evidence") as evidence:
+                        pr_review.main()
+            evidence.assert_not_called()
+            self.assertFalse(output.exists())
 
     def test_evidence_main_without_open_pr_exports_no_handoff(self):
         with tempfile.TemporaryDirectory() as directory:
