@@ -46,7 +46,7 @@ jobs:
               owner, repo, pull_number: eventPr.number
             });
             const pr = response.data;
-            if (pr.state !== "open) {
+            if (pr.state !== "open") {
               core.setFailed("PR must remain open and ready for review.");
               return;
             }
