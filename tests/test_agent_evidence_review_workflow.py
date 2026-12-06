@@ -16,6 +16,10 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         cls.text = WORKFLOW.read_text(encoding="utf-8")
         cls.script = cls.text.split("          script: |", 1)[1]
 
+    def test_evidence_review_starts_only_after_auditor_completion(self):
+        self.assertIn("workflows: ['Agent Role - Independent Auditor']", self.text)
+        self.assertNotIn("'Python tests'", self.text)
+
     def test_closed_or_merged_pr_is_a_successful_terminal_skip(self):
         self.assertIn('if (pr.state !== "open")', self.script)
         self.assertIn('pr.merged_at ? "merged" : "closed"', self.script)
