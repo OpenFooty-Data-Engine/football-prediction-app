@@ -34,7 +34,7 @@ jobs:
           path: target-repository
           persist-credentials: false
       - name: Mandatory repository reconnaissance before evidence review
-        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@da02abcc8e3d1d1a7d71db7154febef8a51d9913
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@6e465a7095e58300669e2b94b6c0a4c8d8a8aafc
         with:
           repository-path: target-repository
           artifact-name: evidence-recon-${{ github.event.workflow_run.head_sha }}
