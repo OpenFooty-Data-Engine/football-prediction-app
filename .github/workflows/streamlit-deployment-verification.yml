@@ -1,6 +1,8 @@
 name: Streamlit deployment verification
 
 on:
+  schedule:
+    - cron: '*/30 * * * *'
   workflow_run:
     workflows:
       - Python tests
@@ -21,6 +23,7 @@ jobs:
   verify:
     name: Verify Streamlit deployment reachability
     if: >-
+      github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success')
@@ -92,7 +95,7 @@ jobs:
                       summary.write(f"- Health endpoint confirmed: `{str(result == 'healthy').lower()}`\n")
                       summary.write(f"- Endpoint: `{health_url}`\n- HTTP status: `{status}`\n")
                       if result == "protected_reachable":
-                          summary.write("- Note: unauthenticated probe reached the app route but cannot confirm an authenticated Streamlit session.\n")
+                          summary.write("- Note: unauthenticated probe reached the app route but cannot misreport an authentication redirect or auth requirement as a healthy unauthenticated health endpoint.\n")
                   raise SystemExit(0)
               except (URLError, TimeoutError, OSError) as exc:
                   last_error = f"{type(exc).__name__}: {exc}"
