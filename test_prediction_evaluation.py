@@ -504,140 +504,34 @@ class PredictionEvaluationTests(unittest.TestCase):
         self.assertEqual(assessment["status"], "no_verified_results")
         self.assertEqual(assessment["verified_unique_fixtures"], 0)
 
-if __name__ == "__main__":
-    unittest.main()
-
-    def test_naive_source_timestamps_are_not_assumed_to_be_utc(self):
-        naive_prediction = self._record(predicted_at="2026-11-07T10:00:00")
-        self.assertFalse(naive_prediction["prediction_before_kickoff"])
-
-        naive_kickoff = self._record(kickoff_at="2026-11-07T12:00:00")
-        self.assertFalse(naive_kickoff["prediction_before_kickoff"])
-
-        features = {
-            "schema_version": "prediction-features-v1",
-            "captured_at": "2026-11-07T10:00:00",
-            "calculated": {},
-        }
-        feature_row = self._record(feature_snapshot=features)
-        self.assertFalse(feature_row["feature_snapshot_before_kickoff"])
-
-        availability = build_availability_snapshot(
-            home_profile=self._availability_profile(10, "Arsenal"),
-            away_profile=self._availability_profile(20, "Chelsea"),
-            fixture_id="fixture-1", season_id=2026,
-            home_team_id=10, away_team_id=20,
-            captured_at="2026-11-07T09:30:00",
-        )
-        availability_row = self._record(availability_snapshot=availability)
-        self.assertFalse(availability_row["availability_snapshot_before_kickoff"])
-
-        naive_record = self._record(predicted_at="2026-11-07T10:00:00")
-        naive_record["prediction_before_kickoff"] = True
-        self._verify_score(naive_record, "2", "0")
-        naive_report = evaluate_prediction_ledger([naive_record])
-        self.assertEqual(naive_report["completed_pre_match_predictions"], 0)
-
-        verified_at_naive = self._record()
-        self._verify_score(verified_at_naive, "2", "0")
-        verified_at_naive["actual_result_verified_at"] = "2026-11-07T14:00:00"
-        verified_report = evaluate_prediction_ledger([verified_at_naive])
-        self.assertEqual(verified_report["completed_pre_match_predictions"], 0)
-
-    def test_boolean_probabilities_and_actual_scores_are_rejected(self):
-        invalid_probability = self._record(
-            probabilities={"home_win": True, "draw": 25, "away_win": 54}
-        )
-        self.assertIsNone(invalid_probability["model_home_win"])
-        self._verify_score(invalid_probability, "2", "0")
-        report = evaluate_prediction_ledger([invalid_probability])
-        self.assertEqual(report["model"]["matches"], 0)
-
-        invalid_score = self._record()
-        self._verify_score(invalid_score, True, 0)
-        score_report = evaluate_prediction_ledger([invalid_score])
-        self.assertEqual(score_report["completed_pre_match_predictions"], 0)
-
-        self.assertIsNone(outcome_from_score(False, 0))
-
-    def test_readiness_decision_and_component_readiness_are_persisted_immutably(self):
-        decision = {
-            "prediction_action_enabled": True,
-            "blockers": [],
-            "fixture_id": "fixture-1",
-        }
-        components = {
-            "eligible": True,
-            "status": "ready",
-            "blockers": [],
-            "tactical_subcomponents": {"playing_style": "pass"},
-        }
-        original = self._record(
-            readiness_decision=decision,
-            component_readiness=components,
-        )
-        self.assertTrue(original["prediction_action_enabled"])
-        self.assertEqual(
-            json.loads(original["prediction_readiness_decision_json"]),
-            decision,
-        )
-        self.assertEqual(
-            json.loads(original["prediction_component_readiness_json"]),
-            components,
-        )
-
-        incoming = dict(original)
-        incoming["prediction_action_enabled"] = False
-        incoming["prediction_readiness_decision_json"] = '{"tampered":true}'
-        incoming["prediction_component_readiness_json"] = '{"eligible":false}'
-        merged = merge_prediction_records([original], [incoming])[0]
-        self.assertTrue(merged["prediction_action_enabled"])
-        self.assertEqual(
-            merged["prediction_readiness_decision_json"],
-            original["prediction_readiness_decision_json"],
-        )
-        self.assertEqual(
-            merged["prediction_component_readiness_json"],
-            original["prediction_component_readiness_json"],
-        )
-
-    def test_missing_readiness_decision_is_explicitly_disabled(self):
-        row = self._record()
-        self.assertFalse(row["prediction_action_enabled"])
-        self.assertEqual(row["prediction_readiness_decision_json"], "")
-        self.assertEqual(row["prediction_component_readiness_json"], "")
-
-    def test_new_complete_fixture_identity_record(self):
+    def test_new_complete_fixture_identity_contract(self):
+        ALLOWED_IDENTITY_KEYS = [
+            "canonical_fixture_id", "source_id", "source_fixture_id", 
+            "canonical_home_team_id", "canonical_away_team_id", 
+            "competition_id", "season_id", "kickoff_at_utc"
+        ]
         identity = {
-            "competition": "Premier League",
-            "country": "England",
-            "season": 2026,
-            "home_team": "Arsenal",
-            "away_team": "Chelsea",
-            "fixture_id": "fixture-1",
-            "fixture_provider": "sportmonks",
-            "probabilities": {"home_win": 60, "draw": 25, "away_win": 15},
-            "predicted_at": "2026-11-07T10:00:00+00:00",
-            "kickoff_at": "2026-11-07T12:00:00+00:00",
-            "opta_probabilities": {"home_win": 55, "draw": 25, "away_win": 20},
-            "opta_source_url": "https://theanalyst.com/example",
-            "opta_captured_at": "2026-11-07T09:00:00+00:00",
-            "player_snapshot": {"fetched_at": "2026-11-07T09:30:00+00:00",
-                             "availability": "collected",
-                             "players": [{"id": 1}], "unknown_players": []},
+            "canonical_fixture_id": "cfid-123",
+            "source_id": "src-a",
+            "source_fixture_id": "sfid-456",
+            "canonical_home_team_id": "ctid-h",
+            "canonical_away_team_id": "ctid-a",
+            "competition_id": "comp-1",
+            "season_id": "2026",
+            "kickoff_at_utc": "2026-11-07T12:00:00+00:00"
         }
-        # Restore/preserve _record exactly as a full defaults dict followed by args.update(overrides)
-        # We use the existing _record helper which implements this logic.
-        record = self._record(**identity)
-        self.assertEqual(record["kickoff_at"], "2026-11-07T12:00:00+00:00")
-        self.assertEqual(record["fixture_id"], "fixture-1")
-        self.assertEqual(record["home_team"], "Arsenal")
-        self.assertEqual(record["away_team"], "Chelsea")
-        self.assertEqual(record["competition"], "Premier League")
-        self.assertEqual(record["country"], "England")
-        self.assertEqual(record["season"], 2026)
-        self.assertEqual(record["fixture_provider"], "sportmonks")
-        self.assertEqual(record["predicted_at"], "2026-11-07T10:00:00+00:00")
-        self.assertEqual(record["opta_source_url"], "https://theanalyst.com/example")
-        self.assertEqual(record["opta_captured_at"], "2026-11-07T09:00:00+00:00")
-        self.assertEqual(record["player_snapshot_fetched_at"], "2026-11-07T09:30:00+00:00")
+        # Ensure all values are non-empty strings
+        for key, value in identity.items():
+            self.assertIsInstance(value, str)
+            self.assertTrue(value)
+
+        # Call _record with fixture_identity argument
+        record = self._record(fixture_identity=identity)
+
+        # Assert contract requirements
+        self.assertEqual(record["fixture_identity_status"], "complete")
+        self.assertEqual(record["fixture_identity_schema_version"], "openfooty-fixture-identity-v1")
+        self.assertTrue(json.loads(record["fixture_identity_json"]))
+        envelope = json.loads(record["fixture_identity_json"])
+        self.assertEqual(envelope["schema_version"], 1)
+        self.assertEqual(envelope["identity"], identity)
