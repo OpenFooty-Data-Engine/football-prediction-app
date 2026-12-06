@@ -5,11 +5,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: agent-auditor-\${{ github.event.pull_request.number }}-\${{ github.event.pull_request.head.sha }}
+  group: agent-auditor-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 jobs:
   audit:
-    if: \${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' }}
     name: Read-only PR audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -31,24 +31,24 @@ jobs:
         id: auditor-token
         uses: actions/create-github-app-token@v2
         with:
-          app-id: \${{ secrets.OPENFOOTY_AUDITOR_APP_ID }}
-          private-key: \${{ secrets.OPENFOOTY_AUDITOR_PRIVATE_KEY }}
+          app-id: ${{ secrets.OPENFOOTY_AUDITOR_APP_ID }}
+          private-key: ${{ secrets.OPENFOOTY_AUDITOR_PRIVATE_KEY }}
           owner: OpenFooty-Data-Engine
           repositories: football-prediction-app
           permission-pull-requests: write
       - name: Audit exact PR snapshot and approve only eligible changes
         env:
-          GITHUB_TOKEN: \${{ github.token }}
-          AUDITOR_APP_TOKEN: \${{ steps.auditor-token.outputs.token }}
-          AUDITOR_APP_SLUG: \${{ steps.auditor-token.outputs.app-slug }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AUDITOR_APP_TOKEN: ${{ steps.auditor-token.outputs.token }}
+          AUDITOR_APP_SLUG: ${{ steps.auditor-token.outputs.app-slug }}
           ROLE_MODE: auditor
-          PR_NUMBER: \${{ github.event.pull_request.number }}
-          HEAD_SHA: \${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python scripts/agent_roles/pr_review.py
       - name: Retain auditor report
         uses: actions/upload-artifact@v4
         with:
-          name: auditor-report-\${{ github.event.pull_request.number }}-\${{ github.event.pull_request.head.sha }}
+          name: auditor-report-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
           path: role-review-report.json
           if-no-files-found: error
           retention-days: 14
