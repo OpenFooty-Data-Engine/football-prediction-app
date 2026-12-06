@@ -72,6 +72,46 @@ class ResolveAuditConclusionTests(unittest.TestCase):
         self.assertEqual(api.call_count, 2)
         self.assertEqual(sleep.call_count, 2)
 
+    @patch.object(pr_review, "paged")
+    def test_branch_resolution_returns_current_open_same_repo_pr(self, paged):
+        paged.return_value = [
+            {
+                "number": 945,
+                "head": {"ref": "fix/evidence-review-auditor-trigger-race", "repo": {"full_name": pr_review.REPO}, "sha": "d" * 40},
+                "base": {"ref": "main", "repo": {"full_name": pr_review.REPO}},
+            },
+            {
+                "number": 946,
+                "head": {"ref": "another-branch", "repo": {"full_name": pr_review.REPO}, "sha": "e" * 40},
+                "base": {"ref": "main", "repo": {"full_name": pr_review.REPO}},
+            },
+        ]
+        result = pr_review.resolve_open_pr_for_branch("fix/evidence-review-auditor-trigger-race")
+        self.assertEqual(result["number"], 945)
+
+    @patch.object(pr_review, "paged")
+    def test_branch_resolution_skips_when_no_open_pr_remains(self, paged):
+        paged.return_value = []
+        self.assertIsNone(pr_review.resolve_open_pr_for_branch("old-closed-branch"))
+
+    @patch.object(pr_review, "api")
+    @patch.object(pr_review.time, "sleep")
+    @patch.object(pr_review.time, "monotonic", side_effect=[0.0, 1.0, 2.0])
+    def test_stale_auditor_event_waits_for_current_head_auditor(
+        self, _monotonic, sleep, api
+    ):
+        api.side_effect = [
+            {"check_runs": [{"name": "Read-only PR audit", "status": "in_progress", "id": 11}]},
+            {"check_runs": [{"name": "Read-only PR audit", "status": "completed", "conclusion": "success", "id": 11}]},
+        ]
+        result = pr_review.resolve_audit_conclusion(
+            945, "f" * 40, "Agent Role - Independent Auditor", "failure",
+            deadline=10.0, trigger_sha="a" * 40,
+        )
+        self.assertEqual(result, "success")
+        self.assertEqual(api.call_count, 2)
+        self.assertEqual(sleep.call_count, 1)
+
     def test_auditor_trigger_uses_its_completed_event_conclusion(self):
         with patch.object(pr_review, "api") as api:
             result = pr_review.resolve_audit_conclusion(
@@ -80,6 +120,7 @@ class ResolveAuditConclusionTests(unittest.TestCase):
                 "Agent Role - Independent Auditor",
                 "failure",
                 deadline=10.0,
+                trigger_sha="c" * 40,
             )
 
         self.assertEqual(result, "failure")
