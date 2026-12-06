@@ -1,6 +1,9 @@
 """Regression tests for the Evidence Review exact-SHA auditor wait."""
 
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.agent_roles import pr_review
@@ -125,6 +128,45 @@ class ResolveAuditConclusionTests(unittest.TestCase):
 
         self.assertEqual(result, "failure")
         api.assert_not_called()
+
+    def test_evidence_main_exports_exact_reviewed_pr_and_sha(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "github-output.txt"
+            environment = {
+                "ROLE_MODE": "evidence",
+                "HEAD_SHA": "a" * 40,
+                "HEAD_BRANCH": "feature-branch",
+                "PR_NUMBER": "",
+                "GITHUB_OUTPUT": str(output),
+                "TRIGGER_WORKFLOW": "Python tests",
+                "AUDIT_CONCLUSION": "success",
+            }
+            current_pr = {"number": 945, "head": {"sha": "b" * 40}}
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(pr_review, "resolve_open_pr_for_branch", return_value=current_pr):
+                    with patch.object(pr_review, "evidence") as evidence:
+                        pr_review.main()
+            evidence.assert_called_once_with(
+                945, "b" * 40, "Python tests", "success", trigger_sha="a" * 40
+            )
+            result = output.read_text(encoding="utf-8")
+            self.assertIn("head_sha=" + "b" * 40, result)
+            self.assertIn("pr_number=945", result)
+
+    def test_evidence_main_without_open_pr_exports_no_handoff(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "github-output.txt"
+            environment = {
+                "ROLE_MODE": "evidence",
+                "HEAD_SHA": "a" * 40,
+                "HEAD_BRANCH": "closed-branch",
+                "PR_NUMBER": "",
+                "GITHUB_OUTPUT": str(output),
+            }
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(pr_review, "resolve_open_pr_for_branch", return_value=None):
+                    pr_review.main()
+            self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":
