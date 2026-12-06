@@ -29,6 +29,24 @@ def pr(number, body, *, state="open", merged_at=None, repo=REPO, base=BASE, run_
 
 
 class TestPublisherRegistry(unittest.TestCase):
+
+    def test_schema_version_v1_identity_matches_current_task_identity_contract(self):
+        task = identity()
+        self.assertEqual(task["schema_version"], 1)
+        self.assertNotIn("version", task)
+        result = resolve_task_pr(
+            task, [], scan_complete=True, expected_repo=REPO, expected_base=BASE
+        )
+        self.assertEqual(result.status, DeduplicationStatus.NO_MATCH)
+
+    def test_legacy_version_field_is_rejected(self):
+        task = identity()
+        task["version"] = task.pop("schema_version")
+        with self.assertRaisesRegex(PublisherRegistryError, "canonical v1 schema"):
+            resolve_task_pr(
+                task, [], scan_complete=True, expected_repo=REPO, expected_base=BASE
+            )
+
     def test_same_task_across_distinct_run_ids_reuses_one_open_pr(self):
         task = identity()
         body = set_task_key_marker("Original PR description", compute_task_sha256(task))
