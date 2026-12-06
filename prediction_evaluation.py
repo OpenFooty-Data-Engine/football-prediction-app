@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from math import isfinite, log
 import json
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Optional
 import uuid
 
 OUTCOMES = ("home", "draw", "away")
@@ -249,6 +249,7 @@ def build_prediction_record(
     feature_snapshot: Mapping[str, Any] | None = None,
     readiness_decision: Mapping[str, Any] | None = None,
     component_readiness: Mapping[str, Any] | None = None,
+    fixture_identity: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """Create a portable, auditable prediction row."""
     model = _valid_probabilities(probabilities)
@@ -285,6 +286,67 @@ def build_prediction_record(
             for side in ("home", "away")
         )
     )
+
+    # --- Fixture Identity Validation and Status Determination ---
+    identity_status = "not_supplied"
+    identity_envelope = {}
+    if fixture_identity and isinstance(fixture_identity, Mapping):
+        identity_envelope = fixture_identity
+        # Validate required keys and types
+        required_keys = [
+            "canonical_fixture_id", "source_id", "source_fixture_id", 
+            "canonical_home_team_id", "canonical_away_team_id", 
+            "competition_id", "season_id", "kickoff_at_utc"
+        ]
+        if all(key in identity_envelope for key in required_keys):
+            # Validate non-empty strings
+            if all(isinstance(identity_envelope.get(k), str) and identity_envelope.get(k) for k in required_keys):
+                # Require source_id/source_fixture_id together
+                if identity_envelope.get("source_id") and identity_envelope.get("source_fixture_id"):
+                    # Require canonical home/away IDs together
+                    if identity_envelope.get("canonical_home_team_id") and identity_envelope.get("canonical_away_team_id"):
+                        # Check kickoff time consistency
+                        kickoff_utc_str = identity_envelope.get("kickoff_at_utc")
+                        existing_kickoff = _parse_datetime(kickoff_at)
+                        if kickoff_utc_str and existing_kickoff:
+                            identity_kickoff = _parse_datetime(kickoff_utc_str)
+                            if identity_kickoff and existing_kickoff and identity_kickoff != existing_kickoff:
+                                identity_status = "partial" # Inconsistent time
+                            else:
+                                identity_status = "complete"
+                        elif kickoff_utc_str and not existing_kickoff:
+                            identity_status = "partial" # Missing existing kickoff_at
+                        elif not kickoff_utc_str and existing_kickoff:
+                            identity_status = "partial" # Missing identity kickoff_at_utc
+                        else:
+                            identity_status = "complete"
+                    else:
+                        identity_status = "partial" # Missing canonical IDs
+                else:
+                    identity_status = "partial" # Missing source IDs
+            else:
+                identity_status = "partial" # Non-string/empty values
+        else:
+            identity_status = "partial" # Missing required keys
+    
+    # Preserve partial status if validation failed or if identity was not supplied
+    if identity_status == "not_supplied":
+        identity_status = "not_supplied"
+    elif identity_status == "partial":
+        # If partial, we keep it partial, even if some checks passed
+        pass
+    elif identity_status == "complete":
+        # If complete, we use it as is
+        pass
+
+    # Ensure required fields are present in the envelope if status is not 'not_supplied'
+    if identity_status != "not_supplied":
+        for key in required_keys:
+            if key not in identity_envelope:
+                identity_envelope[key] = ""
+
+    # --- End Identity Validation ---
+
     return {
         "record_id": uuid.uuid4().hex,
         "predicted_at": created,
@@ -360,6 +422,8 @@ def build_prediction_record(
         "actual_home_goals": "",
         "actual_away_goals": "",
         "actual_result": "",
+        "fixture_identity_envelope": identity_envelope,
+        "fixture_identity_status": identity_status
     }
 
 
