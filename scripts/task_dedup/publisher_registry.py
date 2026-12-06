@@ -51,7 +51,7 @@ def resolve_task_pr(
         raise PublisherRegistryError("expected_base must be non-blank")
     if not isinstance(identity, dict):
         raise PublisherRegistryError("task identity must be an object")
-    if set(identity) != {"version", "repo", "base", "task", "paths"} or identity.get("version") != 1:
+    if set(identity) != {"schema_version", "repo", "base", "task", "paths"} or identity.get("schema_version") != 1:
         raise PublisherRegistryError("task identity does not match the canonical v1 schema")
     if identity.get("repo") != expected_repo or identity.get("base") != expected_base:
         raise PublisherRegistryError("task identity repository/base does not match lookup scope")
