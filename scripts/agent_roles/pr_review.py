@@ -376,6 +376,9 @@ def main():
             sha=(current_pr.get('head') or {}).get('sha')
             if not isinstance(sha,str) or not re.fullmatch(r'[0-9a-f]{40}',sha):
                 raise RuntimeError('Current PR head SHA is missing or malformed')
+            if event_sha and sha != event_sha:
+                print('Evidence review skipped: workflow event is stale; current PR head has advanced and its own test/auditor run will review it.')
+                return
         else:
             sha=event_sha
             number=int(raw_number) if raw_number else resolve_pr_number(sha)
