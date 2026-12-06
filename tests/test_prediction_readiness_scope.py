@@ -108,6 +108,16 @@ def _payloads():
 
 
 class SelectedFixtureReadinessScopeTests(unittest.TestCase):
+    def test_one_provider_is_sufficient_without_cross_source_corroboration(self):
+        payloads = _payloads()
+        payloads["provider_identity_parity"]["providers"] = [
+            {"provider": "single-authoritative-source"}
+        ]
+        result = assess(payloads, _reports(), _workstreams(), _fixture())
+        self.assertEqual(len(payloads["provider_identity_parity"]["providers"]), 1)
+        self.assertNotIn("provider_identity_evidence_missing", result["blockers"])
+        self.assertEqual(result["blockers"], [])
+
     def test_unrelated_competition_and_team_gaps_do_not_block_selected_fixture(self):
         result = assess(_payloads(), _reports(), _workstreams(), _fixture())
         self.assertEqual(result["status"], "PARTIALLY_READY")
