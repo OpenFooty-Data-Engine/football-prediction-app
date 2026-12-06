@@ -162,14 +162,16 @@ def assess_standard_prediction_action(
     readiness_fixture_id = _normalise_fixture_id(readiness.get("fixture_id"))
     if not readiness_fixture_id:
         blockers.append("verified_fixture_id_missing")
-    if provider == "sportmonks":
-        if readiness_fixture_id and selected_id and not _fixture_ids_match(readiness_fixture_id, selected_id, provider="sportmonks"):
-            blockers.append("sportmonks_fixture_identity_mismatch")
-    else:
+
+    # Product Rule Implementation: Single provider is sufficient if its data is valid.
+    # Cross-provider corroboration is only required if the provider is NOT 'sportmonks' AND
+    # the diagnostic data is present and required for identity/kickoff checks.
+    if provider != "sportmonks":
         diagnostic = (
             selected_match_diagnostic
             if isinstance(selected_match_diagnostic, Mapping) else {}
         )
+        # Check for required corroboration fields only if the provider isn't sportmonks
         if diagnostic.get("verified") is not True:
             blockers.append("cross_provider_fixture_corroboration_not_verified")
         if diagnostic.get("canonical_team_season_match") is not True:
@@ -190,6 +192,10 @@ def assess_standard_prediction_action(
             or not _fixture_ids_match(diagnostic_sportmonks_id, readiness_fixture_id, provider="sportmonks")
         ):
             blockers.append("cross_provider_corroborating_fixture_identity_mismatch")
+    else:
+        # Sportmonks specific check remains as it relies on its own ID matching the selected ID
+        if readiness_fixture_id and selected_id and not _fixture_ids_match(readiness_fixture_id, selected_id, provider="sportmonks"):
+            blockers.append("sportmonks_fixture_identity_mismatch")
 
     if not isinstance(input_quality_report, Mapping):
         blockers.append("prediction_input_quality_report_missing")
