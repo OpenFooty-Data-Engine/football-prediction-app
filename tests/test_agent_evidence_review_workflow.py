@@ -41,10 +41,12 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         self.assertIn(expected_sha, self.text)
         self.assertIn(expected_pr, self.text)
         self.assertIn("github.rest.pulls.get", self.script)
-        self.assertIn("const exactShaMatch = pr.head?.sha === sha", self.script)
-        self.assertIn("if (!exactShaMatch)", self.script)
-        self.assertIn('pr.base?.repo?.full_name !== owner + "/" + repo', self.script)
-        self.assertIn('pr.head?.repo?.full_name !== owner + "/" + repo', self.script)
+        self.assertIn("candidate.head?.sha === sha", self.script)
+        self.assertIn('candidate.base?.repo?.full_name === owner + "/" + repo', self.script)
+        self.assertIn('candidate.head?.repo?.full_name === owner + "/" + repo', self.script)
+        self.assertIn("candidates.length > 1", self.script)
+        self.assertIn("candidates.length === 0", self.script)
+        self.assertIn("no approval polling or merge dispatch", self.script)
 
     def test_missing_or_duplicate_packets_fail_closed(self):
         self.assertIn("packets.length !== 1", self.script)
