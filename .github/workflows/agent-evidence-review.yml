@@ -1,7 +1,7 @@
 name: Agent Role - Evidence Review
 on:
   workflow_run:
-    workflows: ['Agent Role - Independent Auditor']
+    workflows: ['Agent Role - Independent Auditor', 'Python tests']
     types: [completed]
 permissions:
   contents: read
