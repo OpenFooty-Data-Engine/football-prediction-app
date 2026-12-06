@@ -93,6 +93,24 @@ class ResolveAuditConclusionTests(unittest.TestCase):
         self.assertEqual(result["number"], 945)
 
     @patch.object(pr_review, "paged")
+    def test_multiple_open_prs_for_branch_fail_closed(self, paged):
+        branch = "duplicate-branch"
+        paged.return_value = [
+            {
+                "number": 945,
+                "head": {"ref": branch, "repo": {"full_name": pr_review.REPO}, "sha": "d" * 40},
+                "base": {"ref": "main", "repo": {"full_name": pr_review.REPO}},
+            },
+            {
+                "number": 946,
+                "head": {"ref": branch, "repo": {"full_name": pr_review.REPO}, "sha": "e" * 40},
+                "base": {"ref": "main", "repo": {"full_name": pr_review.REPO}},
+            },
+        ]
+        with self.assertRaisesRegex(RuntimeError, "Multiple open same-repository PRs"):
+            pr_review.resolve_open_pr_for_branch(branch)
+
+    @patch.object(pr_review, "paged")
     def test_branch_resolution_skips_when_no_open_pr_remains(self, paged):
         paged.return_value = []
         self.assertIsNone(pr_review.resolve_open_pr_for_branch("old-closed-branch"))
