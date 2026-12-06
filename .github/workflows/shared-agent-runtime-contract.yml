@@ -68,7 +68,7 @@ jobs:
             core.setOutput("current_head_sha", pr.head.sha);
             core.setOutput("changed_files_json", JSON.stringify(paths));
       - name: Validate with central autonomous-agent runtime
-        uses: OpenFooty-Data-Engine/OpenFooty-Autonomous-Agents/.github/actions/validate-handoff@a7f418d1e547dc7d680b8636cfa95c5a0ee817e0
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/validate-handoff@da02abcc8e3d1d1a7d71db7154febef8a51d9913
         with:
           repository: ${{ github.repository }}
           pull-request: ${{ steps.snapshot.outputs.number }}
