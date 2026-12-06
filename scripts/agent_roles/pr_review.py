@@ -298,6 +298,10 @@ def audit(number,sha):
     print(json.dumps(report,indent=2))
 
 def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=None,trigger_sha=None):
+    # A failed/cancelled test run will cause the dependent auditor workflow
+    # to be skipped. Do not poll for a check that cannot exist.
+    if trigger_workflow == 'Python tests' and trigger_sha == sha and event_conclusion != 'success':
+        return 'python-tests-' + str(event_conclusion or 'unknown')
     if trigger_workflow == 'Agent Role - Independent Auditor' and trigger_sha == sha: return event_conclusion
     # Python tests can finish before the auditor check is created. Poll the
     # exact head-SHA check until the auditor completes or the shared deadline
@@ -328,7 +332,9 @@ def evidence(number,sha,trigger_workflow,event_conclusion,trigger_sha=None):
     findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])+test_integrity_findings(files)
     if any(not x.get('patch') for x in files):
         findings.append('One or more changed-file patches are unavailable; complete review cannot be established.')
-    if audit_conclusion!='success': status='NOT READY — auditor workflow did not succeed'
+    if audit_conclusion.startswith('python-tests-'):
+        status='NOT READY — Python tests did not succeed'
+    elif audit_conclusion!='success': status='NOT READY — auditor workflow did not succeed'
     elif findings or state!='passed': status='NOT READY — findings or incomplete/failed checks remain'
     else: status='READY FOR HUMAN REVIEW ONLY — not approval or merge authorization'
     marker='<!-- openfooty-evidence:'+sha+' -->'; comments=paged('/repos/'+REPO+'/issues/'+str(number)+'/comments')
