@@ -9,13 +9,22 @@ from unittest.mock import patch
 from scripts.agent_roles import pr_review
 
 
+class FakeClock:
+    def __init__(self, values):
+        self.values = iter(values)
+        self.sleeps = []
+
+    def monotonic(self):
+        return next(self.values)
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+
+
 class ResolveAuditConclusionTests(unittest.TestCase):
     @patch.object(pr_review, "api")
-    @patch.object(pr_review.time, "sleep")
-    @patch.object(pr_review.time, "monotonic", side_effect=[0.0, 1.0, 2.0])
-    def test_python_tests_trigger_waits_for_auditor_check_to_complete(
-        self, _monotonic, sleep, api
-    ):
+    def test_python_tests_trigger_waits_for_auditor_check_to_complete(self, api):
+        clock = FakeClock([0.0, 1.0, 2.0])
         api.side_effect = [
             {"check_runs": []},
             {
@@ -48,19 +57,18 @@ class ResolveAuditConclusionTests(unittest.TestCase):
             "Python tests",
             "success",
             deadline=10.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
         )
 
         self.assertEqual(result, "success")
         self.assertEqual(api.call_count, 3)
-        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(clock.sleeps, [10, 10])
         self.assertIn("/commits/" + "a" * 40 + "/check-runs", api.call_args.args[1])
 
     @patch.object(pr_review, "api")
-    @patch.object(pr_review.time, "sleep")
-    @patch.object(pr_review.time, "monotonic", side_effect=[0.0, 1.0, 2.0])
-    def test_missing_auditor_check_is_reported_only_after_deadline(
-        self, _monotonic, sleep, api
-    ):
+    def test_missing_auditor_check_is_reported_only_after_deadline(self, api):
+        clock = FakeClock([0.0, 1.0, 2.0])
         api.return_value = {"check_runs": []}
 
         result = pr_review.resolve_audit_conclusion(
@@ -69,11 +77,13 @@ class ResolveAuditConclusionTests(unittest.TestCase):
             "Python tests",
             "success",
             deadline=2.0,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
         )
 
         self.assertEqual(result, "missing")
         self.assertEqual(api.call_count, 2)
-        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(clock.sleeps, [10, 10])
 
     @patch.object(pr_review, "paged")
     def test_branch_resolution_returns_current_open_same_repo_pr(self, paged):
@@ -116,11 +126,8 @@ class ResolveAuditConclusionTests(unittest.TestCase):
         self.assertIsNone(pr_review.resolve_open_pr_for_branch("old-closed-branch"))
 
     @patch.object(pr_review, "api")
-    @patch.object(pr_review.time, "sleep")
-    @patch.object(pr_review.time, "monotonic", side_effect=[0.0, 1.0, 2.0])
-    def test_stale_auditor_event_waits_for_current_head_auditor(
-        self, _monotonic, sleep, api
-    ):
+    def test_stale_auditor_event_waits_for_current_head_auditor(self, api):
+        clock = FakeClock([0.0, 1.0, 2.0])
         api.side_effect = [
             {"check_runs": [{"name": "Read-only PR audit", "status": "in_progress", "id": 11}]},
             {"check_runs": [{"name": "Read-only PR audit", "status": "completed", "conclusion": "success", "id": 11}]},
@@ -128,10 +135,11 @@ class ResolveAuditConclusionTests(unittest.TestCase):
         result = pr_review.resolve_audit_conclusion(
             945, "f" * 40, "Agent Role - Independent Auditor", "failure",
             deadline=10.0, trigger_sha="a" * 40,
+            monotonic=clock.monotonic, sleep=clock.sleep,
         )
         self.assertEqual(result, "success")
         self.assertEqual(api.call_count, 2)
-        self.assertEqual(sleep.call_count, 1)
+        self.assertEqual(clock.sleeps, [10])
 
     def test_auditor_trigger_uses_its_completed_event_conclusion(self):
         with patch.object(pr_review, "api") as api:
