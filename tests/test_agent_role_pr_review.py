@@ -138,6 +138,11 @@ class TestIntegrityGuardTests(unittest.TestCase):
         checks = [{"name": "Python tests", "status": "completed", "conclusion": "success"}]
         with (
             patch("scripts.agent_roles.pr_review.snapshot", return_value=({}, files, checks)),
+            patch("scripts.agent_roles.pr_review.load_reconnaissance", return_value={
+                "scan_id": "b" * 64, "head_sha": sha, "files_inventoried": 10,
+                "inventory_truncated": False, "category_counts": {},
+                "workflow_files": [], "test_paths": [], "agent_instruction_files": [],
+            }),
             patch("scripts.agent_roles.pr_review.paged", return_value=[]),
             patch("scripts.agent_roles.pr_review.api") as api_call,
         ):

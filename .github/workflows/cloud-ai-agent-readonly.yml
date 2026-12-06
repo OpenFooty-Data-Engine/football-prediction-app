@@ -37,6 +37,16 @@ jobs:
           path: OpenFooty-Data-Engine
           persist-credentials: false
 
+      - name: Reconnaissance of prediction app before read-only audit
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@6e465a7095e58300669e2b94b6c0a4c8d8a8aafc
+        with:
+          repository-path: football-prediction-app
+          artifact-name: readonly-app-recon-${{ github.run_id }}
+      - name: Reconnaissance of data engine before read-only audit
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@6e465a7095e58300669e2b94b6c0a4c8d8a8aafc
+        with:
+          repository-path: OpenFooty-Data-Engine
+          artifact-name: readonly-engine-recon-${{ github.run_id }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

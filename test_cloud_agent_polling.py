@@ -355,9 +355,13 @@ class DisabledOperationsTests(unittest.TestCase):
 
     def test_command_paths_cannot_dispatch_collection_prediction_or_training(self):
         for source in (self.workflow, self.poller_source, self.claim_source):
-            for forbidden in ("/dispatches", "/actions/", "upcoming-fixture-collection", "scheduled-tipmaster-refresh",
+            for forbidden in ("/dispatches", "upcoming-fixture-collection", "scheduled-tipmaster-refresh",
                               "autonomous-development", "gh workflow run"):
                 self.assertNotIn(forbidden, source)
+            # A public composite-action reference contains "/.github/actions/".
+            # Block GitHub REST workflow/action dispatch endpoints, not that safe
+            # repository path.
+            self.assertNotRegex(source, r"/repos/[^/\s]+/[^/\s]+/actions/")
 
     def test_poller_and_claim_only_touch_pr_conversation_endpoints(self):
         endpoints = re.findall(r'f"\{API\}/repos/\{REPOSITORY\}/([a-z]+)', self.poller_source + self.claim_source)

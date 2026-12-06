@@ -232,7 +232,49 @@ def submit_approval(number,sha,app_token):
         raise RuntimeError('GitHub did not confirm approval for the exact audited SHA')
     return 'approved'
 
+
+def load_reconnaissance(expected_sha):
+    """Require and verify the exact-commit reconnaissance report produced before this role starts."""
+    raw_path = os.environ.get("OPENFOOTY_RECON_REPORT_PATH", "").strip()
+    raw_scan_id = os.environ.get("OPENFOOTY_RECON_SCAN_ID", "").strip()
+    if not raw_path or not re.fullmatch(r"[0-9a-f]{64}", raw_scan_id):
+        raise RuntimeError("Mandatory repository reconnaissance output is unavailable")
+    runner_temp = Path(os.environ.get("RUNNER_TEMP", "/tmp")).resolve()
+    report_path = Path(raw_path).resolve()
+    if runner_temp not in report_path.parents or not report_path.is_file():
+        raise RuntimeError("Reconnaissance report path is outside RUNNER_TEMP or missing")
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise RuntimeError("Reconnaissance report is unreadable or malformed") from None
+    if not isinstance(report, dict):
+        raise RuntimeError("Reconnaissance report must be a JSON object")
+    supplied_id = report.get("scan_id")
+    payload = dict(report)
+    payload.pop("scan_id", None)
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    calculated_id = __import__("hashlib").sha256(canonical.encode("utf-8")).hexdigest()
+    if supplied_id != raw_scan_id or calculated_id != raw_scan_id:
+        raise RuntimeError("Reconnaissance report SHA-256 verification failed")
+    git_data = report.get("git") or {}
+    if git_data.get("head_sha") != expected_sha:
+        raise RuntimeError("Reconnaissance report does not match the exact PR head SHA")
+    policy = report.get("scan_policy") or {}
+    if policy.get("read_only") is not True or policy.get("repository_code_executed") is not False or policy.get("secret_file_contents_read") is not False:
+        raise RuntimeError("Reconnaissance report does not satisfy the required safety policy")
+    return {
+        "scan_id": raw_scan_id,
+        "head_sha": expected_sha,
+        "files_inventoried": len(report.get("inventory") or []),
+        "inventory_truncated": bool(report.get("inventory_truncated")),
+        "category_counts": report.get("category_counts") or {},
+        "workflow_files": report.get("workflow_files") or [],
+        "test_paths": report.get("test_paths") or [],
+        "agent_instruction_files": report.get("agent_instruction_files") or [],
+    }
+
 def audit(number,sha):
+    reconnaissance = load_reconnaissance(sha)
     pr,files,checks=snapshot(number,sha)
     paths=[x.get('filename','') for x in files]
     findings=changed_path_findings(paths)
@@ -267,7 +309,7 @@ def audit(number,sha):
             approval_status=submit_approval(number,sha,app_token)
             labels=fresh_labels
     result='needs-attention' if findings else ('approved' if approval_status in {'approved','already-approved'} else 'approval-not-confirmed')
-    report={'role':'auditor','repository':REPO,'pull_request':number,'head_sha':sha,'result':result,'approval_status':approval_status,'checks_state':state,'changed_files':paths,'findings':findings,'checks':labels,'permissions':'read-only audit plus pull-request approval only; no contents, settings, or merge permissions','approval_or_merge':approval_status in {'approved','already-approved'},'merge_authority':False}
+    report={'role':'auditor','repository':REPO,'pull_request':number,'head_sha':sha,'result':result,'approval_status':approval_status,'checks_state':state,'changed_files':paths,'findings':findings,'checks':labels,'permissions':'read-only audit plus pull-request approval only; no contents, settings, or merge permissions','approval_or_merge':approval_status in {'approved','already-approved'},'merge_authority':False,'reconnaissance':reconnaissance}
     Path('role-review-report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     summary=os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
@@ -288,6 +330,7 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion):
     return latest.get('conclusion') or latest.get('status') or 'unknown'
 
 def evidence(number,sha,trigger_workflow,event_conclusion):
+    reconnaissance = load_reconnaissance(sha)
     audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion)
     deadline=time.monotonic()+480
     while True:
@@ -306,6 +349,7 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
     existing=next((x for x in comments if marker in (x.get('body') or '')),None)
     body=[marker,'## Evidence & owner-review packet','@'+OWNER+' — the evidence-review role has prepared this packet.','','Status: '+status,'PR: #'+str(number),'Exact head SHA: '+sha,'Auditor workflow: '+audit_conclusion,'Check status: '+state,'','Changed files']
     body += ['- '+x for x in paths] or ['- None returned']
+    body += ['','Reconnaissance', '- Scan ID: '+reconnaissance['scan_id'], '- Files inventoried: '+str(reconnaissance['files_inventoried']), '- Agent instruction files: '+(', '.join(reconnaissance['agent_instruction_files']) or 'none detected')]
     body += ['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
     body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
     body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']

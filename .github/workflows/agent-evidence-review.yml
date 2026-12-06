@@ -26,6 +26,18 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Check out exact PR target for reconnaissance
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: target-repository
+          persist-credentials: false
+      - name: Mandatory repository reconnaissance before evidence review
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@6e465a7095e58300669e2b94b6c0a4c8d8a8aafc
+        with:
+          repository-path: target-repository
+          artifact-name: evidence-recon-${{ github.event.workflow_run.head_sha }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

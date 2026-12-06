@@ -29,6 +29,11 @@ jobs:
           ref: main
           persist-credentials: false
 
+      - name: Mandatory repository reconnaissance before Codex starts
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@6e465a7095e58300669e2b94b6c0a4c8d8a8aafc
+        with:
+          repository-path: .
+          artifact-name: autonomous-development-recon-${{ github.run_id }}
       - name: Check whether Codex API billing is configured
         id: check_key
         env:
