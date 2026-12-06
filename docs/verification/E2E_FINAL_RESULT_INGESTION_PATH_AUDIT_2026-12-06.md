@@ -1,74 +1,71 @@
 # E2E Final Result Ingestion Path Audit
 
-**Date:** 2026-12-06
-**Audit Scope:** Legacy Football Prediction App Result Ingestion
-**Target Repositories:** `football-prediction-app`, `OpenFooty-Data-Engine`
+**Date:** 2026-12-06  
+**Scope:** Legacy app result ingestion and its relationship to the Engine v2 evidence path
 
-## 1. Executive Summary
+## 1. Executive summary
 
-This audit traces the complete data flow for completed football fixture results through the legacy football prediction application. It distinguishes between the primary, Sportmonks-based result ingestion path and the secondary, free-source result ingestion path. Both paths converge on the same Neon `prediction_ledger` for storage. The audit confirms the architectural separation of concerns and the specific validation rules for each path. It also identifies that while the code paths are implemented and tested, there is no evidence of a real fixture successfully traversing the full path from a live result to a verified ledger entry.
+The app has two invocation surfaces that can update verified outcomes in the Neon prediction_ledger:
 
-## 2. Architectural Overview
+1. The Streamlit app path, app.py::_sync_completed_sportmonks_results.
+2. The separate scheduled/CLI path, sync_prediction_results.py::sync_completed_results.
 
-The application handles result ingestion through two distinct, non-overlapping code paths that share a common storage destination.
+These are not two isolated provider ecosystems. Both use the free-source result synchronizer and Sportmonks-related logic, and both converge on the same Neon ledger. The app-side Streamlit function does **not** call sync_prediction_results.sync_completed_results; that function is a separate batch entry point.
 
-### 2.1 Primary Path: Sportmonks Results
+The current code does not demonstrate a real fixture flowing from the Engine v2 picker through prediction execution, Neon storage, final-result ingestion and learning.
 
-This is the main result ingestion mechanism, designed to automatically fill in blank scores for predictions using verified Sportmonks data.
+## 2. Streamlit result-sync path
 
-*   **Orchestrator:** `app.py::_sync_completed_sportmonks_results`
-*   **Core Logic:** `sync_prediction_results.py::sync_completed_results`
-*   **Storage:** Neon `prediction_ledger` (via `prediction_storage.py`)
-*   **Validation:** `prediction_results.py::verified_final_score`
+app.py::_sync_completed_sportmonks_results:
 
-### 2.2 Secondary Path: Free-Source Results
+- Loads the current prediction ledger.
+- Calls free_fixture_result_sync.sync_free_source_results for supported free-source result observations.
+- Uses SportmonksClient directly to retrieve completed Sportmonks fixture details for linked ledger rows.
+- Uses the relevant result validators and only fills blank outcome fields when exact fixture identity and score verification pass.
+- Persists updated ledger rows through app.py::_persist_database_ledger → prediction_storage.py::save_prediction_records.
 
-This is an opt-in, Layer 2 fallback mechanism designed to fill in missing results using data from other public sources.
+The direct Sportmonks client call is legacy app-side provider access; it is not an Engine result-evidence contract.
 
-*   **Orchestrator:** `app.py::_sync_completed_sportmonks_results` (calls `free_fixture_result_sync.sync_free_source_results`)
-*   **Core Logic:** `free_fixture_result_sync.py::sync_free_source_results`
-*   **Storage:** Neon `prediction_ledger` (via `prediction_storage.py`)
-*   **Validation:** `free_fixture_result_sync.py::verified_final_score`
-*   **Allowed Providers:** `openligadb`, `openfootball`, `open_matchday`, `livescore_football`, `bzzoiro`, `highlightly`, `api_ninjas`.
+## 3. Separate scheduled/CLI result-sync path
 
-**Exclusion:** The `SUPPORTED_RESULT_PROVIDERS` list explicitly excludes `openfooty`, the provider for the read-only `openfooty_client`.
+sync_prediction_results.py::sync_completed_results is a separate batch entry point. It loads the Neon ledger, obtains free-source result candidates and Sportmonks candidates, validates them, then persists changed rows through prediction_storage.py::save_prediction_records.
 
-## 3. Detailed Path Analysis
+It should not be described as a function called by app.py::_sync_completed_sportmonks_results.
 
-### 3.1 Primary Path: Sportmonks
+## 4. Result validation and provider allowlists
 
-1.  **Orchestration:** The Streamlit app's `app.py` contains a function `_sync_completed_sportmonks_results` (lines 806-810) that is responsible for syncing results. This function calls the `sync_prediction_results.sync_completed_results` function.
+- Sportmonks result validation is implemented in prediction_results.py::verified_final_score.
+- Free-source result validation is implemented in free_fixture_result_sync.py::verified_final_score.
+- The free-source SUPPORTED_RESULT_PROVIDERS allowlist includes openligadb, openfootball, open_matchday, livescore_football, bzzoiro, highlightly, and api_ninjas.
+- It excludes both openfooty (the read-only Engine client) and goal_api.
+- learning_dataset.py::SUPPORTED_LEARNING_FIXTURE_PROVIDERS is sportmonks plus the free fixture-result provider set; goal_api is not currently eligible for learning rows.
 
-2.  **Core Logic:** The `sync_prediction_results.py` module (lines 13-17) imports the necessary components, including `verified_final_score` from `prediction_results.py`. The `sync_completed_results` function (lines 216-220) is responsible for processing a list of Sportmonks fixtures. It extracts the fixture ID, verification timestamp, and verification reason, and then saves the updated prediction record to the ledger.
+The validators require provider-scoped fixture identity, exact team/competition/season matching, a completed lifecycle, and an unambiguous 90-minute score with retained verification evidence. Extra-time/penalty cases must use an explicitly identified 90-minute score; aggregate or ambiguous scores are not accepted.
 
-3.  **Validation:** The `verified_final_score` function in `prediction_results.py` (lines 128-132) is the core validator. It enforces strict rules:
-    *   Requires an exact provider fixture ID.
-    *   Requires exact home/away team names, competition, and season year.
-    *   Requires a completed Sportmonks state.
-    *   Requires an unambiguous 90-minute score.
-    *   For AET/penalty matches, it only accepts the explicit 2ND_HALF score.
+## 5. Storage destination
 
-4.  **Storage:** The `prediction_storage.py` module (lines 38-42) defines the SQL for upserting records into the `prediction_ledger` table. The `save_prediction_records` function (lines 46-52) is responsible for cleaning the record and saving it.
+Both invocation surfaces write outcomes into the app's Neon prediction_ledger through prediction_storage.py::save_prediction_records. This is separate from the Engine's CockroachDB fixture/evidence repository. The two databases are not interchangeable and no automatic write from Engine fixture storage into the Neon prediction ledger is established by these result-sync functions.
 
-5.  **Evidence:** The `test_sync_prediction_results.py` file contains tests that validate this path. For example, the `test_free_provider_results_persist_even_without_sportmonks_candidates` test (lines 74-78) mocks the free source sync and verifies that the Sportmonks path still works. The `test_sportmonks_result_persists` test (lines 135-139) verifies that a verified Sportmonks result is correctly saved to the ledger with the expected verification reason.
+## 6. Test evidence
 
-### 3.2 Secondary Path: Free-Source Results
+Focused tests cover the validators and mocked persistence paths, including:
 
-1.  **Orchestration:** The `app.py` function `_sync_completed_sportmonks_results` (lines 845-849) also calls `free_fixture_result_sync.sync_free_source_results` as an opt-in fallback.
+- test_sync_prediction_results.py::test_sportmonks_result_persists
+- test_sync_prediction_results.py::test_free_provider_results_persist_even_without_sportmonks_candidates
+- test_prediction_results.py coverage for exact fixture identity and verified 90-minute scores
 
-2.  **Core Logic:** The `free_fixture_result_sync.py` module (lines 794-798) contains the logic for processing free-source results. It extracts the fixture ID, verification timestamp, and verification reason, and then saves the updated prediction record to the ledger.
+These tests establish unit/integration behavior under mocked provider responses; they do not prove that a real Engine v2 fixture has traversed the entire production loop.
 
-3.  **Validation:** The `verified_final_score` function in `free_fixture_result_sync.py` is responsible for validating free-source results. It requires a provider-scoped fixture ID, a retained source record, and exact provider/team/competition/season/90-minute verification.
+## 7. E2E integration gaps
 
-4.  **Storage:** The `prediction_storage.py` module is used for both paths, ensuring that both result ingestion mechanisms write to the same Neon `prediction_ledger`.
+1. The Engine v2 picker is read-only and is not connected to the legacy app prediction writer.
+2. The app still contains direct Sportmonks result API access and app-side free-source result processing. The target architecture is for the Engine to own provider collection and for the app to consume validated Engine evidence.
+3. GOAL API is not currently supported by the app's result-sync or learning-provider allowlists. There is no GOAL API result adapter in this path.
+4. Engine fixture/evidence data lives in CockroachDB, while prediction and verified outcome records live in Neon prediction_ledger; a reviewed identity/provenance bridge is still required.
+5. No real fixture has yet been demonstrated end-to-end through Engine selection → prediction → Neon ledger → verified final result → learning/evaluation.
 
-5.  **Evidence:** The `test_sync_prediction_results.py` file contains a test that validates this path. The `test_free_provider_results_persist_even_without_sportmonks_candidates` test (lines 74-78) mocks the free source sync and verifies that the free-source path still works.
+A schedule provider and a final-result provider may be different, but the ledger must preserve exact fixture identity and separate source provenance. One valid source remains sufficient for fixture consideration; this audit does not introduce a second-source corroboration gate.
 
-## 4. Comparison with Other Systems
+## 8. Conclusion
 
-*   **Engine CockroachDB Storage:** The legacy app's Neon `prediction_ledger` is a separate, application-managed database. It is not the same as the CockroachDB storage used by the OpenFooty Data Engine. The app is a read-only consumer of the Engine's canonical datasets, and the Engine's storage is not used for prediction results.
-*   **Read-Only OpenFooty Client:** The `openfooty_client` is a read-only client for the OpenFooty Data Engine. It is used to fetch canonical fixture and team data. It is not used for result ingestion, as `SUPPORTED_RESULT_PROVIDERS` explicitly excludes `openfooty`.
-
-## 5. Conclusion
-
-The legacy football prediction application has a well-defined, dual-path architecture for result ingestion. The primary Sportmonks path and the secondary free-source path are distinct in their logic and validation, but they share a common storage destination. The code is implemented and tested, with specific test cases in `test_sync_prediction_results.py` and `test_prediction_results.py` covering the Sportmonks path. However, the audit evidence does not demonstrate a real fixture successfully traversing the full path from a live result to a verified entry in the Neon ledger. This suggests that the system is in a state of development or testing, and the full end-to-end path has not been exercised with real-world data.
+The legacy app has result-sync code and mocked tests, but its current path is not integrated with the Engine v2 fixture/evidence contract. GOAL API cannot yet feed this result/learning path without a supported result adapter or an explicitly mapped supported result source. No model weights, training behavior, or production learning logic are changed by this audit.
