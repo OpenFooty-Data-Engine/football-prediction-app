@@ -374,7 +374,18 @@ def main():
             sha=event_sha
             number=int(raw_number) if raw_number else resolve_pr_number(sha)
         if number<1: raise ValueError('PR_NUMBER must be a positive integer')
-        evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''),trigger_sha=event_sha)
+        try:
+            evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''),trigger_sha=event_sha)
+        except RuntimeError as exc:
+            if any(marker in str(exc) for marker in ('PR is no longer open','PR head SHA changed')):
+                print('Evidence review skipped: PR closed or advanced during review; a new workflow run will assess the current head.')
+                return
+            raise
+        output=os.environ.get('GITHUB_OUTPUT')
+        if output:
+            with open(output,'a',encoding='utf-8') as handle:
+                handle.write('head_sha='+sha+'\\n')
+                handle.write('pr_number='+str(number)+'\\n')
     elif mode=='auditor':
         sha=event_sha
         number=int(raw_number) if raw_number else resolve_pr_number(sha)
