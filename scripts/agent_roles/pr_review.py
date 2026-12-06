@@ -297,7 +297,9 @@ def audit(number,sha):
         Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
-def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=None,trigger_sha=None):
+def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=None,trigger_sha=None,monotonic=None,sleep=None):
+    monotonic = monotonic or time.monotonic
+    sleep = sleep or time.sleep
     # A failed/cancelled test run will cause the dependent auditor workflow
     # to be skipped. Do not poll for a check that cannot exist.
     if trigger_workflow == 'Python tests' and trigger_sha == sha and event_conclusion != 'success':
@@ -306,7 +308,7 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadli
     # Python tests can finish before the auditor check is created. Poll the
     # exact head-SHA check until the auditor completes or the shared deadline
     # expires; never publish a premature NOT READY packet for a missing check.
-    if deadline is None: deadline=time.monotonic()+1200
+    if deadline is None: deadline=monotonic()+1200
     latest=None
     while time.monotonic()<deadline:
         data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100')
@@ -317,17 +319,19 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadli
             latest=max(checks,key=lambda x:(x.get('completed_at') or x.get('started_at') or '',x.get('id') or 0))
             if latest.get('status')=='completed':
                 return latest.get('conclusion') or 'unknown'
-        time.sleep(10)
+        sleep(10)
     return (latest or {}).get('conclusion') or 'missing'
 
-def evidence(number,sha,trigger_workflow,event_conclusion,trigger_sha=None):
-    deadline=time.monotonic()+1200
-    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=deadline,trigger_sha=trigger_sha)
+def evidence(number,sha,trigger_workflow,event_conclusion,trigger_sha=None,monotonic=None,sleep=None):
+    monotonic = monotonic or time.monotonic
+    sleep = sleep or time.sleep
+    deadline=monotonic()+1200
+    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=deadline,trigger_sha=trigger_sha,monotonic=monotonic,sleep=sleep)
     while True:
         pr,files,checks=snapshot(number,sha)
         state,labels=check_state(checks)
-        if state not in {'pending','unknown'} or time.monotonic()>=deadline: break
-        time.sleep(20)
+        if state not in {'pending','unknown'} or monotonic()>=deadline: break
+        sleep(20)
     paths=[x.get('filename','') for x in files]
     findings=changed_path_findings(paths)+secret_findings([x.get('patch','') for x in files])+test_integrity_findings(files)
     if any(not x.get('patch') for x in files):
