@@ -8,7 +8,7 @@
 - Input checks: nonblank repo/base/task; non-empty POSIX path list; rejects NUL, absolute paths, backslashes, empty/dot/dot-dot segments and duplicate paths; preserves valid POSIX characters such as colon and spaces; preserves repo/base strings rather than silently trimming.
 - Determinism: sorted paths, normalized line endings, canonical sorted compact JSON, UTF-8 preservation; transient run/retry/timestamp values are excluded.
 - Tests: focused contract cases include canonical payload bytes, path-order invariance, path/task case sensitivity, whitespace and line-ending behavior, UTF-8, transient-field exclusion and invalid input rejection.
-- Validation at the recorded head: full fixed offline profile passed 1,828 tests; Independent Auditor succeeded; Evidence Review was READY FOR HUMAN REVIEW ONLY. The branch is stale/non-mergeable against current main.
+- Validation at the recorded head: full fixed offline profile passed 1,828 tests; Independent Auditor succeeded; Evidence Review was READY FOR HUMAN REVIEW ONLY. The branch base SHA is 5773f610e3749fae77892a89d685e5b6c7cec3d4, older than current main; GitHub currently reports mergeable=true. PR #977 recreates the same two-file change on current main as a draft so its checks and review are fresh.
 - Replacement: PR #977 recreates the same two-file change on current main as a draft. Its own focused/full checks and exact-SHA review must pass before #921 is closed.
 
 ## PR #932 — publisher integration
