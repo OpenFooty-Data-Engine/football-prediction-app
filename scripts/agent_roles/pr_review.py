@@ -304,13 +304,13 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadli
     # to be skipped. Do not poll for a check that cannot exist.
     if trigger_workflow == 'Python tests' and trigger_sha == sha and event_conclusion != 'success':
         return 'python-tests-' + str(event_conclusion or 'unknown')
-    if trigger_workflow == 'Agent Role - Independent Auditor' and trigger_sha == sha: return event_conclusion
+    if trigger_workflow == 'Agent Role - Independent Auditor' and (trigger_sha is None or trigger_sha == sha): return event_conclusion
     # Python tests can finish before the auditor check is created. Poll the
     # exact head-SHA check until the auditor completes or the shared deadline
     # expires; never publish a premature NOT READY packet for a missing check.
     if deadline is None: deadline=monotonic()+480
     latest=None
-    while time.monotonic()<deadline:
+    while monotonic()<deadline:
         data=api('GET','/repos/'+REPO+'/commits/'+sha+'/check-runs?per_page=100')
         if not isinstance(data,dict) or not isinstance(data.get('check_runs'),list):
             raise RuntimeError('Malformed exact-SHA check-runs response while waiting for auditor')
