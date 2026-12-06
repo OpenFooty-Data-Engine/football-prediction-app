@@ -384,8 +384,8 @@ def main():
         output=os.environ.get('GITHUB_OUTPUT')
         if output:
             with open(output,'a',encoding='utf-8') as handle:
-                handle.write('head_sha='+sha+'\\n')
-                handle.write('pr_number='+str(number)+'\\n')
+                handle.write('head_sha='+sha+chr(10))
+                handle.write('pr_number='+str(number)+chr(10))
     elif mode=='auditor':
         sha=event_sha
         number=int(raw_number) if raw_number else resolve_pr_number(sha)
