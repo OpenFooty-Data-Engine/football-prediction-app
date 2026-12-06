@@ -192,6 +192,27 @@ def resolve_pr_number(sha):
         raise RuntimeError('Expected exactly one PR for the exact head SHA; found '+str(len(matches)))
     return matches[0]
 
+def resolve_open_pr_for_branch(branch):
+    """Resolve the current open same-repository PR for a workflow-run branch."""
+    if not isinstance(branch,str) or not branch.strip() or branch in {'main','master'}:
+        raise RuntimeError('A non-default PR head branch is required for Evidence Review')
+    prs=paged('/repos/'+REPO+'/pulls?state=open')
+    matches=[]
+    for pr in prs:
+        head=pr.get('head') or {}
+        base=pr.get('base') or {}
+        if (
+            head.get('ref')==branch
+            and (head.get('repo') or {}).get('full_name')==REPO
+            and base.get('ref')=='main'
+            and (base.get('repo') or {}).get('full_name')==REPO
+            and isinstance(pr.get('number'),int)
+        ):
+            matches.append(pr)
+    if len(matches)>1:
+        raise RuntimeError('Multiple open same-repository PRs match workflow branch '+branch)
+    return matches[0] if matches else None
+
 def snapshot(number,sha):
     pr=api('GET','/repos/'+REPO+'/pulls/'+str(number))
     if pr.get('head',{}).get('sha')!=sha: raise RuntimeError('PR head SHA changed; refusing stale review')
@@ -276,8 +297,8 @@ def audit(number,sha):
         Path(summary).write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
 
-def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=None):
-    if trigger_workflow == 'Agent Role - Independent Auditor': return event_conclusion
+def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=None,trigger_sha=None):
+    if trigger_workflow == 'Agent Role - Independent Auditor' and trigger_sha == sha: return event_conclusion
     # Python tests can finish before the auditor check is created. Poll the
     # exact head-SHA check until the auditor completes or the shared deadline
     # expires; never publish a premature NOT READY packet for a missing check.
@@ -295,9 +316,9 @@ def resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadli
         time.sleep(10)
     return (latest or {}).get('conclusion') or 'missing'
 
-def evidence(number,sha,trigger_workflow,event_conclusion):
+def evidence(number,sha,trigger_workflow,event_conclusion,trigger_sha=None):
     deadline=time.monotonic()+1200
-    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=deadline)
+    audit_conclusion=resolve_audit_conclusion(number,sha,trigger_workflow,event_conclusion,deadline=deadline,trigger_sha=trigger_sha)
     while True:
         pr,files,checks=snapshot(number,sha)
         state,labels=check_state(checks)
@@ -336,12 +357,29 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
 
 def main():
     mode=os.environ['ROLE_MODE']
-    sha=os.environ['HEAD_SHA']
+    event_sha=os.environ.get('HEAD_SHA','').strip()
     raw_number=os.environ.get('PR_NUMBER','').strip()
-    number=int(raw_number) if raw_number else resolve_pr_number(sha)
-    if number<1: raise ValueError('PR_NUMBER must be a positive integer')
-    if mode=='auditor': audit(number,sha)
-    elif mode=='evidence': evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''))
+    if mode=='evidence':
+        branch=os.environ.get('HEAD_BRANCH','').strip()
+        if branch:
+            current_pr=resolve_open_pr_for_branch(branch)
+            if current_pr is None:
+                print('Evidence review skipped: no open same-repository PR remains for branch '+branch)
+                return
+            number=int(current_pr['number'])
+            sha=(current_pr.get('head') or {}).get('sha')
+            if not isinstance(sha,str) or not re.fullmatch(r'[0-9a-f]{40}',sha):
+                raise RuntimeError('Current PR head SHA is missing or malformed')
+        else:
+            sha=event_sha
+            number=int(raw_number) if raw_number else resolve_pr_number(sha)
+        if number<1: raise ValueError('PR_NUMBER must be a positive integer')
+        evidence(number,sha,os.environ.get('TRIGGER_WORKFLOW',''),os.environ.get('AUDIT_CONCLUSION',''),trigger_sha=event_sha)
+    elif mode=='auditor':
+        sha=event_sha
+        number=int(raw_number) if raw_number else resolve_pr_number(sha)
+        if number<1: raise ValueError('PR_NUMBER must be a positive integer')
+        audit(number,sha)
     else: raise SystemExit('ROLE_MODE must be auditor or evidence')
 
 if __name__=='__main__':
