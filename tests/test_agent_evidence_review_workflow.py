@@ -41,7 +41,7 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
 
     def test_not_ready_is_terminal_before_auditor_or_merge_gate(self):
         not_ready = self.script.index("if (notReadyStatus)")
-        auditor_poll = self.script.index("for (let attempt = 0; attempt < 36; attempt++)")
+        auditor_poll = self.script.index("for (let attempt = 0; attempt < 36; attempt++")
         dispatch = self.script.index("createWorkflowDispatch")
         self.assertLess(not_ready, auditor_poll)
         self.assertLess(not_ready, dispatch)
