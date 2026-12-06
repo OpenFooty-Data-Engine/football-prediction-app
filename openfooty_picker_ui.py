@@ -340,6 +340,41 @@ def render_openfooty_picker(st):
                         "App identity bridge assessment failed closed: "
                         f"{type(bridge_error).__name__}: {bridge_error}"
                     )
+                component_evidence = of_data_result.get("model_component_evidence")
+                st.subheader("Model component evidence — read-only")
+                if not isinstance(component_evidence, dict):
+                    st.info(
+                        "The Engine has not supplied the versioned model-component evidence "
+                        "artifact for this fixture. Component readiness remains unknown; "
+                        "the app does not infer scores or treat missing evidence as zero."
+                    )
+                else:
+                    component_rows = [
+                        {
+                            "Component": name.replace("_", " ").title(),
+                            "Weight": f"{item.get('weight_percent')}%",
+                            "Evidence status": item.get("status", "unknown"),
+                            "Score": item.get("score") if item.get("score") is not None else "—",
+                            "Evidence references": len(item.get("evidence_refs", [])),
+                            "Blockers": "; ".join(item.get("blockers", [])),
+                        }
+                        for name, item in component_evidence.get("components", {}).items()
+                    ]
+                    st.dataframe(
+                        pd.DataFrame(component_rows),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                    st.caption(
+                        f"Contract: {component_evidence.get('contract_version')} · "
+                        f"scoring enabled: {component_evidence.get('scoring_enabled')} · "
+                        "This evidence display does not authorize prediction execution."
+                    )
+                    if component_evidence.get("blockers"):
+                        st.warning(
+                            "Model-component blockers: "
+                            + "; ".join(component_evidence["blockers"])
+                        )
                 try:
                     from openfooty_v2_compatibility import (
                         adapt_openfooty_v2_response_to_model_profiles,

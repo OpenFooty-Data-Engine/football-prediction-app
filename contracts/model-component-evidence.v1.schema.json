@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openfooty:contracts:model-component-evidence:v1",
+  "title": "OpenFooty model component evidence contract v1",
+  "description": "Evidence and approval envelope for fixed model components. Unapproved components must have null scores.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "weight_config_id", "generated_at_utc", "scoring_enabled", "target_fixture", "components", "blockers"],
+  "properties": {
+    "contract_version": {"const": "openfooty-model-component-evidence-v1"},
+    "weight_config_id": {"const": "openfooty-original-model-weights-v1"},
+    "generated_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "scoring_enabled": {"type": "boolean"},
+    "target_fixture": {"$ref": "#/$defs/targetFixture"},
+    "components": {"$ref": "#/$defs/components"},
+    "blockers": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"scoring_enabled": {"const": true}}, "required": ["scoring_enabled"]},
+      "then": {
+        "properties": {
+          "blockers": {"maxItems": 0},
+          "components": {"$ref": "#/$defs/approvedComponents"}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "targetFixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical_fixture_id", "canonical_home_team_id", "canonical_away_team_id", "competition_id", "season_id", "kickoff_at_utc"],
+      "properties": {
+        "canonical_fixture_id": {"type": "string", "minLength": 1},
+        "canonical_home_team_id": {"type": "string", "minLength": 1},
+        "canonical_away_team_id": {"type": "string", "minLength": 1},
+        "competition_id": {"type": "string", "minLength": 1},
+        "season_id": {"type": "string", "minLength": 1},
+        "kickoff_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"}
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["weight_percent", "status", "score", "score_unit", "algorithm_version", "evidence_refs", "blockers"],
+      "properties": {
+        "weight_percent": {"type": "number", "minimum": 1, "maximum": 30},
+        "status": {"enum": ["not_supplied", "incomplete", "observations_only", "not_validated", "approved"]},
+        "score": {"type": ["number", "null"]},
+        "score_unit": {"type": ["string", "null"]},
+        "algorithm_version": {"type": ["string", "null"]},
+        "evidence_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "blockers": {"type": "array", "items": {"type": "string"}}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "approved"}}, "required": ["status"]},
+          "then": {
+            "properties": {
+              "score": {"type": "number"},
+              "score_unit": {"type": "string", "minLength": 1},
+              "algorithm_version": {"type": "string", "minLength": 1},
+              "evidence_refs": {"minItems": 1},
+              "blockers": {"maxItems": 0}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"status": {"enum": ["not_supplied", "incomplete", "observations_only", "not_validated"]}}, "required": ["status"]},
+          "then": {"properties": {"score": {"type": "null"}}}
+        }
+      ]
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recent_form", "goals_scored", "goals_conceded", "home_away", "strength_of_schedule", "player_availability", "playing_style", "defensive_structure", "attacking_approach", "tactical_compatibility"],
+      "properties": {
+        "recent_form": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 20}}}]},
+        "goals_scored": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 10}}}]},
+        "goals_conceded": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 10}}}]},
+        "home_away": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 10}}}]},
+        "strength_of_schedule": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 15}}}]},
+        "player_availability": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 5}}}]},
+        "playing_style": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 6}}}]},
+        "defensive_structure": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 7}}}]},
+        "attacking_approach": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 7}}}]},
+        "tactical_compatibility": {"allOf": [{"$ref": "#/$defs/component"}, {"properties": {"weight_percent": {"const": 10}}}]}
+      }
+    },
+    "approvedComponents": {
+      "allOf": [
+        {"properties": {"recent_form": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["recent_form"]},
+        {"properties": {"goals_scored": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["goals_scored"]},
+        {"properties": {"goals_conceded": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["goals_conceded"]},
+        {"properties": {"home_away": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["home_away"]},
+        {"properties": {"strength_of_schedule": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["strength_of_schedule"]},
+        {"properties": {"player_availability": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["player_availability"]},
+        {"properties": {"playing_style": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["playing_style"]},
+        {"properties": {"defensive_structure": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["defensive_structure"]},
+        {"properties": {"attacking_approach": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["attacking_approach"]},
+        {"properties": {"tactical_compatibility": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}}, "required": ["tactical_compatibility"]}
+      ]
+    }
+  }
+}
