@@ -141,6 +141,18 @@ jobs:
           token: ${{ secrets.GH_AGENT_TOKEN }}
           path: OpenFooty-Data-Engine
           persist-credentials: false
+      - name: Reconnaissance of prediction app before coding agent
+        if: needs.resolve-request.outputs.target_repository == 'app'
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@da02abcc8e3d1d1a7d71db7154febef8a51d9913
+        with:
+          repository-path: football-prediction-app
+          artifact-name: cloud-agent-app-recon-${{ github.run_id }}
+      - name: Reconnaissance of data engine before coding agent
+        if: needs.resolve-request.outputs.target_repository == 'engine'
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@da02abcc8e3d1d1a7d71db7154febef8a51d9913
+        with:
+          repository-path: OpenFooty-Data-Engine
+          artifact-name: cloud-agent-engine-recon-${{ github.run_id }}
       - name: Set up Python for app checks
         if: needs.resolve-request.outputs.target_repository == 'app'
         uses: actions/setup-python@v5
