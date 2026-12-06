@@ -112,10 +112,10 @@ class OpenFootyAppIdentityBridgeProbeTests(unittest.TestCase):
         self.assertNotIn("raw_payload", team_sql)
         self.assertEqual(cursor.params[2], (list(probe.ALL_ALIASES), list(probe.ALL_ALIASES)))
         for statement in cursor.statements[2:]:
-            self.assertRegex(statement.lstrip(), r"^SELECT\\s")
+            self.assertRegex(statement.lstrip(), r"^SELECT\s")
             self.assertNotRegex(
                 statement,
-                r"\\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|UPSERT)\\b",
+                r"\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|UPSERT)\b",
             )
 
     def test_multiple_app_team_ids_are_reported_as_ambiguous(self):
