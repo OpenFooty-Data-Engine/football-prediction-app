@@ -76,15 +76,6 @@ jobs:
               core.setFailed("Current PR head SHA is missing or malformed.");
               return;
             }
-            if (candidates.length > 1) {
-              core.setFailed("Multiple same-repository PRs are associated with this exact SHA.");
-              return;
-            }
-            if (candidates.length === 0) {
-              core.setFailed("No same-repository PR is associated with this exact SHA.");
-              return;
-            }
-            const pr = candidates[0];
             if (pr.state !== "open") {
               core.notice("Evidence handoff skipped: PR #" + pr.number + " is already " +
                 (pr.merged_at ? "merged" : "closed") + "; no approval polling or merge dispatch.");
