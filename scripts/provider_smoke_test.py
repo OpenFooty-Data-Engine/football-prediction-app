@@ -23,7 +23,7 @@ PAYLOAD = {
         {"role": "system", "content": "You are performing a connectivity smoke test. Follow the requested JSON shape exactly."},
         {"role": "user", "content": PROMPT},
     ],
-    "max_completion_tokens": 32768,
+    "max_completion_tokens": 1024,
     "temperature": 0,
 }
 
