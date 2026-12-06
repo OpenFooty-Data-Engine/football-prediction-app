@@ -74,16 +74,23 @@ jobs:
               core.notice("PR #" + prNumber + " is already closed or merged; skipping final handoff.");
               return;
             }
-            const exactShaMatch = pr.head?.sha === sha;
-            if (!exactShaMatch) {
-              core.notice("PR #" + prNumber + " advanced after evidence review; skipping stale handoff.");
+            // Revalidate the one PR resolved by number against the exact
+            // reviewed SHA and repository identity. Do not re-list open PRs:
+            // that second lookup caused the original closed/advanced-PR race.
+            const candidates = [pr].filter(candidate =>
+              candidate.head?.sha === sha &&
+              candidate.base?.repo?.full_name === owner + "/" + repo &&
+              candidate.head?.repo?.full_name === owner + "/" + repo
+            );
+            if (candidates.length > 1) {
+              core.setFailed("Multiple PR records matched the reviewed SHA and repository.");
               return;
             }
-            if (pr.base?.repo?.full_name !== owner + "/" + repo ||
-                pr.head?.repo?.full_name !== owner + "/" + repo) {
-              core.notice("Cross-repository PR is not eligible for same-repository handoff.");
+            if (candidates.length === 0) {
+              core.notice("PR #" + prNumber + " is stale or outside this repository; no approval polling or merge dispatch.");
               return;
             }
+            pr = candidates[0];
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner, repo, issue_number: pr.number, per_page: 100
             });
