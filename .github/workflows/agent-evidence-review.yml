@@ -71,16 +71,18 @@ jobs:
               throw error;
             }
             if (pr.state !== "open") {
-              core.notice("PR #" + prNumber + " is already closed or merged; skipping final handoff.");
+              core.notice("PR #" + prNumber + " is already " +
+                (pr.merged_at ? "merged" : "closed") + "; skipping final handoff.");
               return;
             }
             // Revalidate the one PR resolved by number against the exact
             // reviewed SHA and repository identity. Do not re-list open PRs:
             // that second lookup caused the original closed/advanced-PR race.
+            const exactHeadSha = pr.head?.sha === sha;
+            const sameBaseRepository = pr.base?.repo?.full_name === owner + "/" + repo;
+            const sameHeadRepository = pr.head?.repo?.full_name === owner + "/" + repo;
             const candidates = [pr].filter(candidate =>
-              candidate.head?.sha === sha &&
-              candidate.base?.repo?.full_name === owner + "/" + repo &&
-              candidate.head?.repo?.full_name === owner + "/" + repo
+              exactHeadSha && sameBaseRepository && sameHeadRepository
             );
             if (candidates.length > 1) {
               core.setFailed("Multiple PR records matched the reviewed SHA and repository.");
