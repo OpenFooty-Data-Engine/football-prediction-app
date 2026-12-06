@@ -8,6 +8,11 @@ _APP_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_APP_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from access_policy import MAX_FILE_CHARS, MAX_TOTAL_CHARS, REPO_NAMES, EXTENSIONS, parse_targets, safe_relative
+
+# Source inspection may need to read this agent module itself (>50k chars).
+# Keep generated per-file patches at MAX_FILE_CHARS; the total context cap
+# remains MAX_TOTAL_CHARS and this read-only source ceiling stays bounded.
+MAX_SOURCE_FILE_CHARS = max(MAX_FILE_CHARS, 80_000)
 from structured_output_retry import recover_structured_output
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
@@ -47,7 +52,7 @@ def read_file(root: Path, relative: str) -> tuple[str, bool]:
     if not path.is_file():
         raise ValueError("Target is not a regular file")
     content = path.read_text(encoding="utf-8")
-    if len(content) > MAX_FILE_CHARS:
+    if len(content) > MAX_SOURCE_FILE_CHARS:
         raise ValueError(f"Target too large: {relative}")
     return content, True
 
