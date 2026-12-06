@@ -361,7 +361,7 @@ class DisabledOperationsTests(unittest.TestCase):
             # A public composite-action reference contains "/.github/actions/".
             # Block GitHub REST workflow/action dispatch endpoints, not that safe
             # repository path.
-            self.assertNotRegex(source, r"/repos/[^/\\s]+/[^/\\s]+/actions/")
+            self.assertNotRegex(source, r"/repos/[^/\s]+/[^/\s]+/actions/")
 
     def test_poller_and_claim_only_touch_pr_conversation_endpoints(self):
         endpoints = re.findall(r'f"\{API\}/repos/\{REPOSITORY\}/([a-z]+)', self.poller_source + self.claim_source)
