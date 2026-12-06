@@ -25,7 +25,8 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         )
 
     def test_workflow_run_resolves_current_pr_by_head_branch(self):
-        self.assertIn("HEAD_BRANCH: \${{ github.event.workflow_run.head_branch }}", self.text)
+        expected_branch = "HEAD_BRANCH: " + chr(36) + "{{ github.event.workflow_run.head_branch }}"
+        self.assertIn(expected_branch, self.text)
         self.assertIn("current_pr=resolve_open_pr_for_branch(branch)", self.role_script)
         self.assertIn("if current_pr is None:", self.role_script)
 
