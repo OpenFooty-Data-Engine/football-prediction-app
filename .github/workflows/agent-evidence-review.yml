@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: agent-evidence-${{ github.event.workflow_run.pull_requests[0].head.sha || github.event.workflow_run.head_sha }}
+  group: agent-evidence-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 jobs:
   prepare-packet:
@@ -34,7 +34,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ROLE_MODE: evidence
-          HEAD_SHA: ${{ github.event.workflow_run.pull_requests[0].head.sha || github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           TRIGGER_WORKFLOW: ${{ github.event.workflow_run.name }}
           AUDIT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: python scripts/agent_roles/pr_review.py
@@ -42,25 +43,39 @@ jobs:
         if: success()
         uses: actions/github-script@v7
         env:
-          TARGET_HEAD_SHA: ${{ github.event.workflow_run.pull_requests[0].head.sha || github.event.workflow_run.head_sha }}
+          TARGET_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         with:
           github-token: ${{ github.token }}
           script: |
-            const sha = process.env.TARGET_HEAD_SHA;
-            if (!/^[0-9a-f]{40}$/.test(sha || "")) {
-              core.setFailed("Evidence Review did not supply a full head SHA.");
+            const branch = process.env.TARGET_HEAD_BRANCH;
+            if (!branch || branch === "main" || branch === "master") {
+              core.notice("Evidence handoff skipped: triggering workflow has no PR head branch.");
               return;
             }
             const { owner, repo } = context.repo;
-            const associated = await github.request(
-              "GET /repos/{owner}/{repo}/commits/{ref}/pulls",
-              { owner, repo, ref: sha, headers: { accept: "application/vnd.github+json" } }
-            );
+            const associated = await github.rest.pulls.list({
+              owner, repo, state: "open", head: owner + ":" + branch, base: "main", per_page: 100
+            });
             const candidates = associated.data.filter(pr =>
-              pr.head?.sha === sha &&
+              pr.head?.ref === branch &&
               pr.base?.repo?.full_name === owner + "/" + repo &&
               pr.head?.repo?.full_name === owner + "/" + repo
             );
+            if (candidates.length > 1) {
+              core.setFailed("Multiple same-repository PRs match the triggering workflow branch.");
+              return;
+            }
+            if (candidates.length === 0) {
+              core.notice("Evidence handoff skipped: no open same-repository PR remains for branch " + branch + ".");
+              return;
+            }
+            const pr = candidates[0];
+            const sha = pr.head?.sha;
+            if (!/^[0-9a-f]{40}$/.test(sha || "")) {
+              core.setFailed("Current PR head SHA is missing or malformed.");
+              return;
+            }
             if (candidates.length > 1) {
               core.setFailed("Multiple same-repository PRs are associated with this exact SHA.");
               return;
