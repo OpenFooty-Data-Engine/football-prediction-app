@@ -1,4 +1,5 @@
 import unittest
+import json
 from prediction_evaluation import (
     build_availability_snapshot, build_prediction_record,
     evaluate_prediction_ledger, merge_prediction_records, outcome_from_score,
@@ -128,8 +129,6 @@ class PredictionEvaluationTests(unittest.TestCase):
         )
 
     def test_feature_snapshot_is_serialized_and_marked_pre_kickoff(self):
-        import json
-
         features = {
             "schema_version": "prediction-features-v1",
             "captured_at": "2026-11-07T10:00:00+00:00",
@@ -607,3 +606,38 @@ if __name__ == "__main__":
         self.assertFalse(row["prediction_action_enabled"])
         self.assertEqual(row["prediction_readiness_decision_json"], "")
         self.assertEqual(row["prediction_component_readiness_json"], "")
+
+    def test_new_complete_fixture_identity_record(self):
+        identity = {
+            "competition": "Premier League",
+            "country": "England",
+            "season": 2026,
+            "home_team": "Arsenal",
+            "away_team": "Chelsea",
+            "fixture_id": "fixture-1",
+            "fixture_provider": "sportmonks",
+            "probabilities": {"home_win": 60, "draw": 25, "away_win": 15},
+            "predicted_at": "2026-11-07T10:00:00+00:00",
+            "kickoff_at": "2026-11-07T12:00:00+00:00",
+            "opta_probabilities": {"home_win": 55, "draw": 25, "away_win": 20},
+            "opta_source_url": "https://theanalyst.com/example",
+            "opta_captured_at": "2026-11-07T09:00:00+00:00",
+            "player_snapshot": {"fetched_at": "2026-11-07T09:30:00+00:00",
+                             "availability": "collected",
+                             "players": [{"id": 1}], "unknown_players": []},
+        }
+        # Restore/preserve _record exactly as a full defaults dict followed by args.update(overrides)
+        # We use the existing _record helper which implements this logic.
+        record = self._record(**identity)
+        self.assertEqual(record["kickoff_at"], "2026-11-07T12:00:00+00:00")
+        self.assertEqual(record["fixture_id"], "fixture-1")
+        self.assertEqual(record["home_team"], "Arsenal")
+        self.assertEqual(record["away_team"], "Chelsea")
+        self.assertEqual(record["competition"], "Premier League")
+        self.assertEqual(record["country"], "England")
+        self.assertEqual(record["season"], 2026)
+        self.assertEqual(record["fixture_provider"], "sportmonks")
+        self.assertEqual(record["predicted_at"], "2026-11-07T10:00:00+00:00")
+        self.assertEqual(record["opta_source_url"], "https://theanalyst.com/example")
+        self.assertEqual(record["opta_captured_at"], "2026-11-07T09:00:00+00:00")
+        self.assertEqual(record["player_snapshot_fetched_at"], "2026-11-07T09:30:00+00:00")
