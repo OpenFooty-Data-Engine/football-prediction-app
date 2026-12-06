@@ -1,6 +1,6 @@
 import unittest
 
-from learning_governance import assess_promotion, evaluate_monitoring_window
+from learning_governance import assess_promotion, evaluate_monitoring_window, assess_learning_dataset_governance
 
 
 def _report():
@@ -120,6 +120,36 @@ class PromotionGovernanceTests(unittest.TestCase):
             "log_loss": 0.9, "reference_log_loss": 0.9,
         })
         self.assertEqual(result["status"], "insufficient_evidence")
+
+    def test_learning_dataset_governance_gates(self):
+        # Insufficient sample
+        res_sample = assess_learning_dataset_governance({
+            "audit": {"unique_verified_fixtures": 15, "duplicate_fixtures_detected": False, "missing_feature_snapshots_present": False, "unverified_result_timestamps_present": False},
+            "sample_gate": {"offline_experiment_allowed": True}
+        })
+        self.assertEqual(res_sample["status"], "dataset_rejected")
+        self.assertIn("insufficient_verified_fixtures", res_sample["reasons"])
+
+        # Missing feature snapshot
+        res_feat = assess_learning_dataset_governance({
+            "audit": {"unique_verified_fixtures": 35, "duplicate_fixtures_detected": False, "missing_feature_snapshots_present": True, "unverified_result_timestamps_present": False},
+            "sample_gate": {"offline_experiment_allowed": True}
+        })
+        self.assertIn("missing_feature_snapshots", res_feat["reasons"])
+
+        # Unverified or missing result timestamp
+        res_time = assess_learning_dataset_governance({
+            "audit": {"unique_verified_fixtures": 35, "duplicate_fixtures_detected": False, "missing_feature_snapshots_present": False, "unverified_result_timestamps_present": True},
+            "sample_gate": {"offline_experiment_allowed": True}
+        })
+        self.assertIn("unverified_or_missing_result_timestamps", res_time["reasons"])
+
+        # Duplicate fixture
+        res_dup = assess_learning_dataset_governance({
+            "audit": {"unique_verified_fixtures": 35, "duplicate_fixtures_detected": True, "missing_feature_snapshots_present": False, "unverified_result_timestamps_present": False},
+            "sample_gate": {"offline_experiment_allowed": True}
+        })
+        self.assertIn("duplicate_fixtures_detected", res_dup["reasons"])
 
 
 if __name__ == "__main__":
