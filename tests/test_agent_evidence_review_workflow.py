@@ -18,11 +18,15 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         cls.script = cls.text.split("          script: |", 1)[1]
         cls.role_script = ROLE_SCRIPT.read_text(encoding="utf-8")
 
-    def test_evidence_review_runs_after_auditor_and_python_tests(self):
-        # Evidence Review starts once after Python tests, then polls the
-        # exact-SHA auditor check; it no longer double-triggers on both workflows.
-        self.assertIn("workflows: ['Python tests']", self.text)
-        self.assertNotIn("workflows: ['Agent Role - Independent Auditor', 'Python tests']", self.text)
+    def test_evidence_review_runs_only_after_auditor_completion(self):
+        self.assertIn(
+            "workflows: ['Agent Role - Independent Auditor', 'Python tests']",
+            self.text,
+        )
+        self.assertIn(
+            "github.event.workflow_run.name == 'Agent Role - Independent Auditor' && github.event.workflow_run.event == 'workflow_run'",
+            self.text,
+        )
         self.assertIn("id: review", self.text)
 
     def test_auditor_runs_only_after_successful_python_tests(self):
@@ -42,6 +46,8 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         self.assertIn(expected_branch, self.text)
         self.assertIn("current_pr=resolve_open_pr_for_branch(branch)", self.role_script)
         self.assertIn("if current_pr is None:", self.role_script)
+        self.assertIn("if event_sha and sha != event_sha:", self.role_script)
+        self.assertIn("workflow event is stale", self.role_script)
 
     def test_closed_or_merged_pr_is_a_successful_terminal_skip(self):
         self.assertIn('if (pr.state !== "open")', self.script)
