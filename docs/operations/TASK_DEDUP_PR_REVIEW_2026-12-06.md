@@ -1,27 +1,37 @@
-# Task Deduplication PR Review (PR-DEDUP-1 & PR-DEDUP-2)
+# Task Deduplication PR Review — 2026-12-06
 
-## Review Scope
-This review assesses PR-DEDUP-1 (task identity tightening) and PR-DEDUP-2 (publisher integration, PR registry lookup, pagination, cross-run task-key markers) for potential regressions, dependency issues, and logical consistency regarding identical tasks across different run IDs, task keys, incomplete pagination, merged/closed PRs, repo/base mismatches, and access mode handling.
+## PR #921 — canonical task identity contract
 
-## Dependency Analysis
-*   **PR-DEDUP-1 $\rightarrow$ PR-DEDUP-2:** PR-DEDUP-1 tightens `task_identity.py` path validation and deterministic identity helpers. PR-DEDUP-2 relies on a stable, deterministic task key for cross-run tracking. Therefore, **PR-DEDUP-1 must be reviewed and merged before PR-DEDUP-2** to ensure the identity mechanism PR-DEDUP-2 consumes is finalized.
-*   **Mutual Dependency:** No direct mutual dependency is identified; PR-DEDUP-2 builds upon the identity stabilization provided by PR-DEDUP-1.
+- Head at last review: 9ccc987b6bebd628ac18eedd7a2d9555671b72b7.
+- Files: scripts/task_dedup/task_identity.py and test_task_dedup_identity.py (repository root).
+- Contract: canonical payload uses schema_version=1; task_key/compute_task_key composes validated repository, base, task text and target paths into deterministic SHA-256.
+- Input checks: nonblank repo/base/task; non-empty POSIX path list; rejects NUL, absolute paths, backslashes, empty/dot/dot-dot segments and duplicate paths; preserves valid POSIX characters such as colon and spaces; preserves repo/base strings rather than silently trimming.
+- Determinism: sorted paths, normalized line endings, canonical sorted compact JSON, UTF-8 preservation; transient run/retry/timestamp values are excluded.
+- Tests: focused contract cases include canonical payload bytes, path-order invariance, path/task case sensitivity, whitespace and line-ending behavior, UTF-8, transient-field exclusion and invalid input rejection.
+- Validation at the recorded head: full fixed offline profile passed 1,828 tests; Independent Auditor succeeded; Evidence Review was READY FOR HUMAN REVIEW ONLY. The branch is stale/non-mergeable against current main.
+- Replacement: PR #977 recreates the same two-file change on current main as a draft. Its own focused/full checks and exact-SHA review must pass before #921 is closed.
 
-## Behavior Check Summary
-*   **Identical Tasks (Different Run IDs/Task Keys):** PR-DEDUP-1 aims to enforce canonical identity regardless of run ID. PR-DEDUP-2 uses task-key markers to track this across runs. The system must correctly map these to a single logical task state.
-*   **Incomplete Pagination/Merged/Closed PRs:** PR-DEDUP-2 must handle pagination gracefully (e.g., not failing on incomplete sets) and must correctly resolve PR status (merged/closed) when determining task history.
-*   **Repo/Base Mismatches & Access Mode:** Validation must strictly enforce the configured access mode (e.g., 'project') and reject proposals where the source/base repository context is mismatched or where access mode assumptions are violated.
-*   **No-Op Proposals:** The system must correctly identify and ignore no-op proposals based on the finalized identity.
+## PR #932 — publisher integration
 
-## Gaps and Next Steps
-1.  **Missing Evidence:** Specific implementation code from `task_identity.py` (PR-DEDUP-1) and the publisher integration logic (PR-DEDUP-2) is not provided in the context for line-by-line validation.
-2.  **Test Coverage:** Exact test paths covering the failure modes (e.g., repo/base mismatch, incomplete pagination) need citation.
+- Latest reviewed head: 5ccdb67e962ba2d98a440a36c058200b83aba2b5.
+- Integrates task-key lookup into protected scripts/cloud_agent/publish_pr.py and .github/workflows/cloud-ai-agent-pr-only.yml.
+- Adds publisher/pr registry helpers, scans all pages of open PRs, checks exact repository/base/access-mode identity, reuses a matching task marker, and fails closed on incomplete pagination, malformed/conflicting markers or multiple matches. No-op proposals are expected to be rejected rather than published.
+- Its latest Python checks and Independent Auditor passed, but Evidence Review was NOT READY because protected publisher/workflow files changed. It requires exact-SHA owner signoff before merge.
+- PR #932's publisher/pr registry helper work was originally proposed in closed PR #931; #932 contains the integration branch. PR #921 is a separate canonical identity-contract correction and should be incorporated/revalidated before the publisher integration is considered complete.
 
-## Evidence Citations
-*   Evidence: `football-prediction-app/docs/AGENT_TASK_DEDUP_IMPLEMENTATION_DESIGN_2026-12-05.md:135-139`
-    *   Excerpt: `3.  **Race Condition on Branch Creation:** Two different instances of the cloud-agent could attempt to create a branch at the same time. This could lead to a conflict.`
-*   Evidence: `football-prediction-app/test_cloud_agent_polling.py:78-82`
-    *   Excerpt: `self.assertIsNone(poller.choose_command([({"number": 10}, comments)], NOW, lambda c: False))
+## Correct dependency and review sequence
 
-## Conclusion
-Recommend merge order: **PR-DEDUP-1 $\rightarrow$ PR-DEDUP-2**. No code changes are required for this documentation task. Further review requires the actual code from the targeted PRs to verify that validation is not weakened and that race conditions are properly mitigated via deterministic keying.
+1. Review and validate PR #977 on its current-main head (or otherwise update PR #921 to current main); do not rely on stale SHA evidence.
+2. Rebase/update PR #932 against the accepted task identity contract and current main. Re-run publisher no-op, cross-run reuse, pagination, malformed marker, repo/base mismatch and concurrency/race tests.
+3. Obtain exact-SHA owner signoff for #932's protected publisher/workflow changes. Do not weaken safe_target, protected-path controls or the three-role review model.
+4. Only then consider the publisher integration complete.
+
+## Remaining risks
+
+- Concurrent agents can still race to create the same branch/PR; the publisher must use deterministic task identity and fail closed on ambiguous registry state.
+- A scan that stops before the last PR page must not be treated as a complete no-match result.
+- Closed/merged PRs must not be silently reused as open task state.
+- A repository/base/access-mode mismatch must never reuse a marker.
+- A semantically incomplete or no-op proposal must not be accepted merely because its task key matches.
+
+No code, workflow, database, prediction, training or model changes were made by this review.
