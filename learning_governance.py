@@ -19,6 +19,7 @@ MAXIMUM_CALIBRATION_ERROR_REGRESSION = 0.01
 MONITORING_MINIMUM_WINDOW_MATCHES = 30
 MONITORING_WARNING_DEGRADATION = 0.15
 MONITORING_ROLLBACK_DEGRADATION = 0.30
+LEARNING_DATASET_MINIMUM_VERIFIED_FIXTURES = 30
 
 
 def _number(value: Any) -> float | None:
@@ -50,6 +51,38 @@ def _metric(report: Mapping[str, Any], split: str, model: str, key: str) -> floa
     if not isinstance(metrics, Mapping):
         return None
     return _number(metrics.get(key))
+
+
+def assess_learning_dataset_governance(dataset_report: Mapping[str, Any]) -> dict[str, Any]:
+    """Audit offline learning dataset criteria: unique verified fixtures, feature snapshots, result timestamps, duplicates, and minimum sample."""
+    dataset_report = dataset_report if isinstance(dataset_report, Mapping) else {}
+    audit = dataset_report.get("audit")
+    audit = audit if isinstance(audit, Mapping) else {}
+    sample_gate = dataset_report.get("sample_gate")
+    sample_gate = sample_gate if isinstance(sample_gate, Mapping) else {}
+
+    reasons: list[str] = []
+    
+    unique_verified = _number(audit.get("unique_verified_fixtures"))
+    if unique_verified is None or unique_verified < LEARNING_DATASET_MINIMUM_VERIFIED_FIXTURES:
+        reasons.append("insufficient_verified_fixtures")
+
+    if audit.get("duplicate_fixtures_detected") is True:
+        reasons.append("duplicate_fixtures_detected")
+
+    if audit.get("missing_feature_snapshots_present") is True:
+        reasons.append("missing_feature_snapshots")
+
+    if audit.get("unverified_result_timestamps_present") is True:
+        reasons.append("unverified_or_missing_result_timestamps")
+
+    passed = not reasons and sample_gate.get("offline_experiment_allowed") is True
+    return {
+        "policy_version": POLICY_VERSION,
+        "status": "dataset_approved_for_offline_use" if passed else "dataset_rejected",
+        "unique_verified_fixtures": int(unique_verified) if unique_verified is not None else 0,
+        "reasons": reasons,
+    }
 
 
 def assess_promotion(
