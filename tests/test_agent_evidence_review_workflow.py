@@ -18,11 +18,22 @@ class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
         cls.script = cls.text.split("          script: |", 1)[1]
         cls.role_script = ROLE_SCRIPT.read_text(encoding="utf-8")
 
-    def test_evidence_review_runs_after_auditor_and_python_tests(self):
-        self.assertIn(
-            "workflows: ['Agent Role - Independent Auditor', 'Python tests']",
-            self.text,
-        )
+    def test_evidence_review_runs_once_after_python_tests(self):
+        self.assertIn("workflows: ['Python tests']", self.text)
+        self.assertNotIn("'Agent Role - Independent Auditor'", self.text)
+        self.assertIn("id: review", self.text)
+
+    def test_auditor_runs_only_after_successful_python_tests(self):
+        auditor_workflow = Path(__file__).parents[1] / ".github" / "workflows" / "agent-independent-auditor.yml"
+        text = auditor_workflow.read_text(encoding="utf-8")
+        self.assertNotIn("pull_request:", text)
+        self.assertIn("workflows: ['Python tests']", text)
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", text)
+
+    def test_failed_python_tests_do_not_wait_for_a_nonexistent_auditor(self):
+        self.assertIn("trigger_workflow == 'Python tests'", self.role_script)
+        self.assertIn("event_conclusion != 'success'", self.role_script)
+        self.assertIn("NOT READY — Python tests did not succeed", self.role_script)
 
     def test_workflow_run_resolves_current_pr_by_head_branch(self):
         expected_branch = "HEAD_BRANCH: " + chr(36) + "{{ github.event.workflow_run.head_branch }}"
