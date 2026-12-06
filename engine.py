@@ -218,7 +218,6 @@ def _kickoff_timezone_status(value, *, explicit_epoch=False) -> str:
         return "timezone_unverified"
     return "verified_aware"
 
-
 def build_prediction_feature_snapshot(
     home: Dict,
     away: Dict,
@@ -240,9 +239,7 @@ def build_prediction_feature_snapshot(
         "source", "provider", "data_source", "fetched_at",
         "statistics_source", "statistics_fetched_at",
         "matches_source", "matches_fetched_at", "last_updated_at",
-        "source_provider", "collection_fetched_at",
-        "repository_collected_at", "provider_updated_at",
-        "source_team_id", "provider_team_id", "canonical_team_id",
+        "source_provider", "provider_team_id", "canonical_team_id",
     )
     match_provenance_keys = (
         "source_provider", "provider", "source", "collection_fetched_at",
