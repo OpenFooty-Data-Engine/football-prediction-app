@@ -42,6 +42,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Mandatory repository reconnaissance before readiness assessment
+        uses: OpenFooty-Data-Engine/OpenFooty-Agent-Actions/.github/actions/repository-recon@da02abcc8e3d1d1a7d71db7154febef8a51d9913
+        with:
+          repository-path: .
+          artifact-name: prediction-readiness-recon-${{ github.run_id }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
