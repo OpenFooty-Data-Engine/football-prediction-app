@@ -1,0 +1,72 @@
+name: Shared Agent Runtime Contract
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: shared-agent-contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  validate-handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out project repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch fresh PR snapshot
+        id: snapshot
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const eventPr = context.payload.pull_request;
+            if (!eventPr || !/^[0-9a-f]{40}$/.test(eventPr.head?.sha || "")) {
+              core.setFailed("A valid pull_request event and full head SHA are required.");
+              return;
+            }
+            const expectedRepo = owner + "/" + repo;
+            if (eventPr.base?.repo?.full_name !== expectedRepo ||
+                eventPr.head?.repo?.full_name !== expectedRepo) {
+              core.setFailed("Only same-repository pull requests are eligible for this handoff.");
+              return;
+            }
+            const response = await github.rest.pulls.get({
+              owner, repo, pull_number: eventPr.number
+            });
+            const pr = response.data;
+            if (pr.state !== "open" || pr.draft) {
+              core.setFailed("PR must remain open and ready for review.");
+              return;
+            }
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: pr.number, per_page: 100
+            });
+            if (!files.length || files.length >= 3000) {
+              core.setFailed("Changed-file list is empty or exceeds the safe API pagination limit.");
+              return;
+            }
+            const paths = files.map(file => file.filename);
+            if (paths.some(path => typeof path !== "string" || !path) ||
+                new Set(paths).size !== paths.length) {
+              core.setFailed("Changed-file manifest is malformed or duplicated.");
+              return;
+            }
+            core.setOutput("number", String(pr.number));
+            core.setOutput("event_head_sha", eventPr.head.sha);
+            core.setOutput("current_head_sha", pr.head.sha);
+            core.setOutput("changed_files_json", JSON.stringify(paths));
+      - name: Validate with central autonomous-agent runtime
+        uses: OpenFooty-Data-Engine/OpenFooty-Autonomous-Agents/.github/actions/validate-handoff@a7f418d1e547dc7d680b8636cfa95c5a0ee817e0
+        with:
+          repository: ${{ github.repository }}
+          pull-request: ${{ steps.snapshot.outputs.number }}
+          head-sha: ${{ steps.snapshot.outputs.event_head_sha }}
+          current-head-sha: ${{ steps.snapshot.outputs.current_head_sha }}
+          changed-files: ${{ steps.snapshot.outputs.changed_files_json }}
