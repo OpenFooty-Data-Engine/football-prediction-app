@@ -1,0 +1,30 @@
+name: Public GitHub Actions runner smoke test
+
+on:
+  push:
+    branches:
+      - diagnostics/public-actions-free-runner-smoke-20261208
+
+permissions:
+  contents: read
+
+jobs:
+  public-runner-smoke:
+    name: Verify free public hosted runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm runner assignment
+        run: |
+          echo "PUBLIC_GITHUB_ACTIONS_RUNNER_STARTED"
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $RUNNER_OS"
+          echo "Architecture: $RUNNER_ARCH"
+          python --version
+      - name: Confirm basic execution
+        run: |
+          python - <<'PY'
+          import platform
+          print("PUBLIC_RUNNER_SMOKE_TEST_OK")
+          print(platform.platform())
+          PY
