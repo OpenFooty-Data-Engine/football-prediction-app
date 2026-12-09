@@ -147,7 +147,7 @@ def check_state(checks):
     for item in sorted(checks,key=lambda x:x.get('completed_at') or x.get('started_at') or x.get('created_at') or '',reverse=True):
         latest.setdefault(str(item.get('name') or 'unnamed check'),item)
     for name,item in latest.items():
-        if name.startswith('Agent Role -') or name in {'Read-only PR audit','Prepare owner decision packet'}: continue
+        if name.startswith('Agent Role -') or name in {'Read-only PR audit','Prepare automatic merge evidence packet'}: continue
         status=item.get('status'); conclusion=item.get('conclusion')
         # Blacksmith's optional Proof integration is explicitly opt-in. Its
         # skipped state ("Not checked") is not a project gate or failed check.
