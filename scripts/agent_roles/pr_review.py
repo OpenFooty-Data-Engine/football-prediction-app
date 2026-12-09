@@ -356,12 +356,12 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
     else: status='READY FOR AUTOMATIC MERGE — exact-head auditor approval and checks passed'
     marker='<!-- openfooty-evidence:'+sha+' -->'; comments=paged('/repos/'+REPO+'/issues/'+str(number)+'/comments')
     existing=next((x for x in comments if marker in (x.get('body') or '')),None)
-    body=[marker,'## Evidence & owner-review packet','@'+OWNER+' — the evidence-review role has prepared this packet.','','Status: '+status,'PR: #'+str(number),'Exact head SHA: '+sha,'Auditor workflow: '+audit_conclusion,'Check status: '+state,'','Changed files']
+    body=[marker,'## Evidence & automatic merge packet','@'+OWNER+' — the evidence-review role has prepared this packet.','','Status: '+status,'PR: #'+str(number),'Exact head SHA: '+sha,'Auditor workflow: '+audit_conclusion,'Check status: '+state,'','Changed files']
     body += ['- '+x for x in paths] or ['- None returned']
     body += ['','Reconnaissance', '- Scan ID: '+reconnaissance['scan_id'], '- Files inventoried: '+str(reconnaissance['files_inventoried']), '- Agent instruction files: '+(', '.join(reconnaissance['agent_instruction_files']) or 'none detected')]
     body += ['','Check runs']+['- '+x for x in labels or ['No check runs found.']]
     body += ['','Findings']+['- '+x for x in findings or ['No automated policy findings.']]
-    body += ['','This role prepares evidence only. It cannot approve, merge, edit repository contents, or sign on the owner’s behalf. Any required owner authorization must be an authenticated owner action through the configured gate.']
+    body += ['','This role prepares evidence only. The independent Auditor supplies approval; the merge gate uses the standard GitHub API and branch protection. No owner sign-off is required for low- or high-risk PRs.']
     body_text='\n'.join(body)
     ready=status.startswith('READY FOR AUTOMATIC MERGE')
     final_marker='<!-- openfooty-evidence-final:'+sha+' -->'
@@ -371,7 +371,7 @@ def evidence(number,sha,trigger_workflow,event_conclusion):
             api('PATCH','/repos/'+REPO+'/issues/comments/'+str(existing['id']),{'body':body_text})
             print('Updated evidence packet for PR #'+str(number)+' SHA '+sha)
         if ready and not has_final:
-            final_body='\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'This is ready for human review only; it is not an approval or merge authorization.'])
+            final_body='\n'.join([final_marker,'## Evidence review completed', '@'+OWNER+' — all observed project checks have completed successfully for this exact SHA.','PR: #'+str(number),'Head SHA: '+sha,'READY FOR AUTOMATIC MERGE after exact-head independent Auditor approval and completed checks.'])
             api('POST','/repos/'+REPO+'/issues/'+str(number)+'/comments',{'body':final_body})
             print('Posted final owner notification for PR #'+str(number)+' SHA '+sha)
     else:
