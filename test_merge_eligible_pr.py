@@ -39,11 +39,20 @@ class AuditorRunSelectionTests(unittest.TestCase):
                 "head_repository": {"full_name": self.REPO},
                 "created_at": "2026-12-05T10:02:00Z",
             },
+            {
+                "id": 13,
+                "event": "schedule",
+                "head_sha": self.SHA,
+                "status": "completed",
+                "conclusion": "success",
+                "head_repository": {"full_name": self.REPO},
+                "created_at": "2026-12-05T10:03:00Z",
+            },
         ]
 
         selected = select_latest_successful_auditor_run(runs, self.SHA, self.REPO)
 
-        self.assertEqual(selected["id"], 11)
+        self.assertEqual(selected["id"], 13)
 
     def test_wrong_sha_repository_or_event_and_failed_runs_are_rejected(self):
         runs = [
