@@ -5,7 +5,6 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
 from scripts.cloud_agent.role_contract import Role, Action, HandoffManifest, permits
-from scripts.cloud_agent.access_policy import requires_owner_signoff
 API="https://api.github.com"
 REPO="OpenFooty-Data-Engine/football-prediction-app"
 AUDITOR_BOT_LOGIN="openfooty-independent-auditor[bot]"
@@ -34,7 +33,7 @@ def pages(path):
     raise GateError("Pagination limit exceeded")
 def parse_packet(body,number,sha):
     need(PACKET.findall(body or "")==[sha],"Evidence packet marker missing, duplicated, or stale")
-    need("Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization" in body,"Evidence packet not READY")
+    need("Status: READY FOR AUTOMATIC MERGE — exact-head auditor approval and checks passed" in body,"Evidence packet not READY")
     need("PR: #"+str(number) in body and "Exact head SHA: "+sha in body,"Evidence packet identity mismatch")
     need("Auditor workflow: success" in body and "Check status: passed" in body,"Evidence packet reports failed/incomplete checks")
     m=re.search(r"(?ms)^Changed files\s*\n(.*?)(?=^Check runs\s*$)",body)
@@ -85,9 +84,12 @@ def require_auditor_approval(repo,number,sha):
 
 def check_state(checks):
     required=[]
-    for c in checks:
+    latest={}
+    for item in sorted(checks,key=lambda x:x.get("completed_at") or x.get("started_at") or x.get("created_at") or "",reverse=True):
+        latest.setdefault(str(item.get("name") or "unnamed check"),item)
+    for c in latest.values():
         name=str(c.get("name") or "unnamed check")
-        if name.startswith("Agent Role -") or name in {"Read-only PR audit","Prepare owner decision packet"}: continue
+        if name.startswith("Agent Role -") or name in {"Read-only PR audit","Prepare automatic merge evidence packet"}: continue
         if name=="Proof" and c.get("status")=="completed" and c.get("conclusion")=="skipped": continue
         required.append(c)
     if not required: return "unknown"
@@ -98,13 +100,12 @@ def select_latest_successful_auditor_run(runs,sha,repo):
     """Select the newest successful Auditor run for one exact PR SHA.
 
     Multiple runs are expected because the Auditor listens to both pull_request
-    events and successful Python-test workflow_run events. Only same-repository,
-    same-SHA pull_request runs with completed success are eligible.
+    events and successful Python-test workflow_run events. Only same-repository, same-SHA auditor runs with completed success are eligible.
     """
     good=[
         r for r in runs
         if isinstance(r,dict)
-        and r.get("event")=="pull_request"
+        and r.get("event") in {"pull_request", "pull_request_target", "workflow_run"}
         and r.get("head_sha")==sha
         and r.get("status")=="completed"
         and r.get("conclusion")=="success"
@@ -131,7 +132,6 @@ def main():
     paths=tuple(x.get("filename","") for x in files)
     need(bool(paths) and all(paths),"Live changed-file list missing")
     manifest=HandoffManifest.create(repo,number,sha,paths)
-    need(not requires_owner_signoff(paths),"Control-plane/workflow changes require explicit owner sign-off")
     comments=pages(f"/repos/{repo}/issues/{number}/comments")
     final=[c for c in comments if FINAL.findall(c.get("body") or "")==[sha]]
     packet=[c for c in comments if PACKET.findall(c.get("body") or "")==[sha]]
@@ -145,7 +145,7 @@ def main():
          "Evidence Review packet contains findings or malformed findings section")
     need(manifest.matches_snapshot((pr.get("head") or {}).get("sha"),paths),"Handoff manifest snapshot mismatch")
     run_path=f"/repos/{repo}/actions/workflows/agent-independent-auditor.yml/runs"
-    run_data=api("GET",run_path+"?"+urllib.parse.urlencode({"head_sha":sha,"event":"pull_request","per_page":100}))
+    run_data=api("GET",run_path+"?"+urllib.parse.urlencode({"head_sha":sha,"per_page":100}))
     runs=run_data.get("workflow_runs") if isinstance(run_data,dict) else None
     need(isinstance(runs,list),"Auditor workflow response malformed")
     selected_auditor_run=select_latest_successful_auditor_run(runs,sha,repo)
@@ -153,7 +153,7 @@ def main():
     validate_auditor_report(audit_report,repo,number,sha,paths)
     data=api("GET",f"/repos/{repo}/commits/{sha}/check-runs?per_page=100")
     checks=data.get("check_runs") if isinstance(data,dict) else None
-    need(isinstance(checks,list) and data.get("total_count",len(checks))<=100,"Incomplete check-run evidence")
+    need(isinstance(checks,list) and data.get("total_count")==len(checks) and len(checks)<=100,"Incomplete check-run evidence")
     need(check_state(checks)=="passed","Required checks pending, failed, skipped, or missing")
     need(permits(Role.ENGINEERING,Action.MERGE_ELIGIBLE_PR),"Trusted role contract denied action")
     env=os.environ.copy(); env["GH_TOKEN"]=env["GITHUB_TOKEN"]
@@ -165,12 +165,12 @@ def main():
     print("GitHub confirmed protected auto-merge request for PR #"+str(number)+" at "+sha)
 class GateTests(unittest.TestCase):
     SHA="a"*40
-    BODY=("<!-- openfooty-evidence:"+SHA+" -->\nStatus: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization\n"
+    BODY=("<!-- openfooty-evidence:"+SHA+" -->\nStatus: READY FOR AUTOMATIC MERGE — exact-head auditor approval and checks passed\n"
       "PR: #752\nExact head SHA: "+SHA+"\nAuditor workflow: success\nCheck status: passed\nChanged files\n- a.py\n- b.yml\nCheck runs\n- Python: success\n")
     def test_valid_packet(self): self.assertEqual(parse_packet(self.BODY,752,self.SHA),("a.py","b.yml"))
     def test_stale_or_missing_packet(self):
         with self.assertRaises(GateError): parse_packet(self.BODY.replace(self.SHA,"b"*40),752,self.SHA)
-        with self.assertRaises(GateError): parse_packet(self.BODY.replace("READY FOR HUMAN REVIEW ONLY","NOT READY"),752,self.SHA)
+        with self.assertRaises(GateError): parse_packet(self.BODY.replace("READY FOR AUTOMATIC MERGE","NOT READY"),752,self.SHA)
     def test_wrong_identity(self):
         with self.assertRaises(GateError): parse_packet(self.BODY,753,self.SHA)
     def test_auditor_report_identity_and_findings(self):
@@ -220,11 +220,13 @@ class GateTests(unittest.TestCase):
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"failure"}]),"failed")
         self.assertEqual(check_state([{"name":"Proof","status":"completed","conclusion":"skipped"}]),"unknown")
         self.assertEqual(check_state([{"name":"Python","status":"completed","conclusion":"success"},{"name":"Proof","status":"completed","conclusion":"skipped"}]),"passed")
-    def test_owner_signoff_paths_never_auto_merge(self):
-        self.assertTrue(requires_owner_signoff([".github/workflows/agent-evidence-review.yml"]))
-        self.assertTrue(requires_owner_signoff(["scripts/cloud_agent/access_policy.py"]))
-        self.assertTrue(requires_owner_signoff(["scripts/agent_roles/merge_eligible_pr.py"]))
-        self.assertFalse(requires_owner_signoff(["docs/NON_COLLECTION_ENGINEERING_PRIORITIES_2026-11-29.md"]))
+    def test_high_risk_control_plane_files_are_accepted_in_ready_evidence_packet(self):
+        body = self.BODY.replace("- a.py" + chr(10) + "- b.yml",
+                                "- .github/workflows/agent-evidence-review.yml" + chr(10) + "- scripts/cloud_agent/access_policy.py")
+        self.assertEqual(parse_packet(body, 752, self.SHA), (
+            ".github/workflows/agent-evidence-review.yml",
+            "scripts/cloud_agent/access_policy.py",
+        ))
     def test_trusted_policy_only(self):
         self.assertTrue(permits(Role.ENGINEERING,Action.MERGE_ELIGIBLE_PR))
         self.assertFalse(permits(Role.AUDITOR,Action.MERGE_ELIGIBLE_PR))

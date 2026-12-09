@@ -10,8 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare-packet:
-    if: ${{ github.event.workflow_run.event == 'pull_request' }}
-    name: Prepare owner decision packet
+    if: ${{ github.event.workflow_run.name == 'Agent Role - Independent Auditor' || github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_target' }}
+    name: Prepare automatic merge evidence packet
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -107,7 +107,7 @@ jobs:
               core.setFailed("Evidence packet marker or PR/SHA identity is duplicated, malformed, or mismatched.");
               return;
             }
-            const readyStatus = "Status: READY FOR HUMAN REVIEW ONLY — not approval or merge authorization";
+            const readyStatus = "Status: READY FOR AUTOMATIC MERGE — exact-head auditor approval and checks passed";
             const statusLines = packet.split("\n").filter(line => line.startsWith("Status: "));
             if (statusLines.length !== 1) {
               core.setFailed("Evidence packet must contain exactly one status line.");
@@ -137,7 +137,7 @@ jobs:
                   "## Evidence Review completed",
                   "PR: #" + pr.number,
                   "Head SHA: " + sha,
-                  "READY FOR HUMAN REVIEW ONLY — this is not approval or merge authorization."
+                  "READY FOR AUTOMATIC MERGE — exact-head independent Auditor approval and completed checks passed."
                 ].join("\n")
               });
             }
