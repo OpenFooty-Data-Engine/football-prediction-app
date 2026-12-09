@@ -89,7 +89,7 @@ def check_state(checks):
         latest.setdefault(str(item.get("name") or "unnamed check"),item)
     for c in latest.values():
         name=str(c.get("name") or "unnamed check")
-        if name.startswith("Agent Role -") or name in {"Read-only PR audit","Prepare owner decision packet"}: continue
+        if name.startswith("Agent Role -") or name in {"Read-only PR audit","Prepare automatic merge evidence packet"}: continue
         if name=="Proof" and c.get("status")=="completed" and c.get("conclusion")=="skipped": continue
         required.append(c)
     if not required: return "unknown"
