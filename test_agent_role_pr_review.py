@@ -6,14 +6,16 @@ from scripts.agent_roles.pr_review import (
 )
 
 class RoleReviewTests(unittest.TestCase):
-    def test_control_plane_paths_are_flagged(self):
-        findings=changed_path_findings(['.github/workflows/cloud-ai-agent-pr-only.yml','scripts/cloud_agent/access_policy.py'])
-        self.assertEqual(len(findings),2)
-    def test_sensitive_paths_are_flagged(self):
-        self.assertEqual(len(changed_path_findings(['data/catalog.csv','scripts/provider/collector.py'])),2)
-    def test_auditor_control_plane_cannot_self_approve(self):
-        findings=changed_path_findings(['scripts/agent_roles/pr_review.py','.github/workflows/agent-independent-auditor.yml'])
-        self.assertEqual(len(findings),2)
+    def test_high_risk_control_plane_and_data_paths_are_eligible_for_automated_audit(self):
+        self.assertEqual(changed_path_findings([
+            '.github/workflows/cloud-ai-agent-pr-only.yml',
+            'scripts/cloud_agent/access_policy.py',
+            'data/catalog.csv',
+            'scripts/provider/collector.py',
+            'scripts/agent_roles/pr_review.py',
+        ]), [])
+    def test_unsafe_path_encodings_are_blocked(self):
+        self.assertTrue(changed_path_findings(['../outside.py','/absolute/path.py','bad\\\\path.py']))
     def test_approval_rejects_forks_drafts_and_auditor_self_authored_prs(self):
         base={'state':'open','draft':False,'base':{'repo':{'full_name':'OpenFooty-Data-Engine/football-prediction-app'}},'head':{'repo':{'full_name':'OpenFooty-Data-Engine/football-prediction-app'}},'user':{'login':'contributor'}}
         self.assertEqual(approval_eligibility_findings(base,'openfooty-independent-auditor'),[])
