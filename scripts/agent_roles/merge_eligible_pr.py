@@ -100,8 +100,7 @@ def select_latest_successful_auditor_run(runs,sha,repo):
     """Select the newest successful Auditor run for one exact PR SHA.
 
     Multiple runs are expected because the Auditor listens to both pull_request
-    events and successful Python-test workflow_run events. Only same-repository,
-    same-SHA pull_request runs with completed success are eligible.
+    events and successful Python-test workflow_run events. Only same-repository, same-SHA auditor runs with completed success are eligible.
     """
     good=[
         r for r in runs
@@ -146,7 +145,7 @@ def main():
          "Evidence Review packet contains findings or malformed findings section")
     need(manifest.matches_snapshot((pr.get("head") or {}).get("sha"),paths),"Handoff manifest snapshot mismatch")
     run_path=f"/repos/{repo}/actions/workflows/agent-independent-auditor.yml/runs"
-    run_data=api("GET",run_path+"?"+urllib.parse.urlencode({"head_sha":sha,"event":"pull_request","per_page":100}))
+    run_data=api("GET",run_path+"?"+urllib.parse.urlencode({"head_sha":sha,"per_page":100}))
     runs=run_data.get("workflow_runs") if isinstance(run_data,dict) else None
     need(isinstance(runs,list),"Auditor workflow response malformed")
     selected_auditor_run=select_latest_successful_auditor_run(runs,sha,repo)
