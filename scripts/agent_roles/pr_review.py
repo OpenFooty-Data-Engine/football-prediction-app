@@ -22,10 +22,10 @@ def changed_path_findings(paths):
     """
     out=[]
     for path in paths:
-        normalized=str(path or '').replace('\\\\','/')
+        normalized=str(path or '').replace('\\','/')
         parts=normalized.split('/')
         if (not normalized or normalized.startswith('/')
-            or '\\\\' in str(path) or any(part in {'','.','..'} for part in parts)):
+            or '\\' in str(path) or any(part in {'','.','..'} for part in parts)):
             out.append('Unsafe changed path encoding: '+str(path))
     return out
 
