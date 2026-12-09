@@ -41,7 +41,7 @@ class AuditorRunSelectionTests(unittest.TestCase):
             },
             {
                 "id": 13,
-                "event": "schedule",
+                "event": "workflow_run",
                 "head_sha": self.SHA,
                 "status": "completed",
                 "conclusion": "success",
@@ -82,7 +82,7 @@ class AuditorRunSelectionTests(unittest.TestCase):
             },
             {
                 "id": 23,
-                "event": "workflow_run",
+                "event": "schedule",
                 "head_sha": self.SHA,
                 "status": "completed",
                 "conclusion": "success",
