@@ -167,6 +167,70 @@ def _rating(components: dict, tactical: float | None) -> float:
         known_weight += WEIGHTS["tactical"]
     return weighted / known_weight if known_weight else 50.0
 
+
+def component_difference(
+    home: Dict,
+    away: Dict,
+    *,
+    tactical_compatibility: Dict[str, float] | None = None,
+    availability_known: bool | None = None,
+) -> Dict:
+    """Return the home-minus-away weighted difference over 0-100 component scores.
+
+    This follows the approved rule that an unknown availability term is left out
+    of the difference and the remaining weights are *not* rescaled. When
+    ``availability_known`` is None it is inferred: the term is included only when
+    both teams supply a player-availability score.
+    """
+    overrides = tactical_compatibility or {}
+    home_comp = _team_components(home, "home_rating")
+    away_comp = _team_components(away, "away_rating")
+    home_tac, _ = _tactical_rating(home, overrides.get("home"))
+    away_tac, _ = _tactical_rating(away, overrides.get("away"))
+
+    terms: Dict[str, float | None] = {}
+    for key in (
+        "recent_form",
+        "goals_scored",
+        "goals_conceded",
+        "home_away",
+        "strength_of_schedule",
+    ):
+        if key in home_comp and key in away_comp:
+            terms[key] = WEIGHTS[key] * (home_comp[key] - away_comp[key])
+        else:
+            terms[key] = None
+
+    if home_tac is not None and away_tac is not None:
+        terms["tactical"] = WEIGHTS["tactical"] * (home_tac - away_tac)
+    else:
+        terms["tactical"] = None
+
+    both_available = (
+        "player_availability" in home_comp and "player_availability" in away_comp
+    )
+    if availability_known is None:
+        availability_known = both_available
+    if availability_known and both_available:
+        terms["player_availability"] = WEIGHTS["player_availability"] * (
+            home_comp["player_availability"] - away_comp["player_availability"]
+        )
+    else:
+        terms["player_availability"] = None
+
+    weights_used = {
+        key: (0.0 if value is None else WEIGHTS[key]) for key, value in terms.items()
+    }
+    return {
+        "difference": sum(value for value in terms.values() if value is not None),
+        "terms": terms,
+        "missing_components": [key for key, value in terms.items() if value is None],
+        "availability_included": terms["player_availability"] is not None,
+        "weights_used": weights_used,
+        "weight_total_used": round(sum(weights_used.values()), 3),
+        "weights_redistributed": False,
+    }
+
 def _poisson(lam: float, k: int) -> float:
     return exp(-lam) * (lam ** k) / factorial(k)
 
