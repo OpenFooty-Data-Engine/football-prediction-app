@@ -22,7 +22,7 @@ def build_ledger(
     mapper = build_probability_mapper(mapping)
     ledger: list[dict[str, Any]] = []
     for row in rows:
-        probabilities = mapper(float(row["difference"]))
+        probabilities = mapper(row)
         fixture_id = str(row["fixture_id"])
         ledger.append({
             "fixture_id": f"espn:{fixture_id}",

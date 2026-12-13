@@ -18,6 +18,7 @@ from probability_mapping import (
     ProbabilityMappingError,
     build_probability_mapper,
     fit_probability_mapping,
+    fit_probability_mapping_v2,
     load_probability_mapping,
     read_mapping_rows,
     save_probability_mapping,
@@ -179,6 +180,52 @@ class ProbabilityMappingTests(unittest.TestCase):
                 probability_mapper=lambda _evidence: {"home": 0.5, "draw": 0.25, "away": 0.25},
                 probability_mapping=mapping,
             )
+
+
+class ComponentMappingV2Tests(unittest.TestCase):
+    def _rows(self) -> list[dict]:
+        samples = [
+            ("home", {"recent_form": 24.0, "goals_scored": 8.0, "goals_conceded": -4.0, "home_away": 6.0, "strength_of_schedule": 2.0, "tactical": 10.0, "player_availability": 1.0}),
+            ("draw", {"recent_form": 1.0, "goals_scored": 0.0, "goals_conceded": 0.0, "home_away": 0.0, "strength_of_schedule": 0.0, "tactical": 1.0, "player_availability": None}),
+            ("away", {"recent_form": -18.0, "goals_scored": -6.0, "goals_conceded": 4.0, "home_away": -5.0, "strength_of_schedule": -2.0, "tactical": -9.0, "player_availability": -1.0}),
+            ("home", {"recent_form": 15.0, "goals_scored": 5.0, "goals_conceded": -2.0, "home_away": 3.0, "strength_of_schedule": 1.0, "tactical": 6.0, "player_availability": 0.0}),
+            ("draw", {"recent_form": -2.0, "goals_scored": 1.0, "goals_conceded": -1.0, "home_away": 0.0, "strength_of_schedule": 1.0, "tactical": -1.0, "player_availability": None}),
+            ("away", {"recent_form": -22.0, "goals_scored": -7.0, "goals_conceded": 6.0, "home_away": -4.0, "strength_of_schedule": -3.0, "tactical": -12.0, "player_availability": -2.0}),
+        ]
+        return [
+            {"terms": terms, "outcome": outcome, "kickoff_at": f"2026-0{index + 1}-01T15:00:00Z"}
+            for index, (outcome, terms) in enumerate(samples)
+        ]
+
+    def test_component_mapping_round_trips_and_maps_terms(self):
+        mapping = fit_probability_mapping_v2(
+            self._rows(), minimum_training_rows=4, train_fraction=0.67, epochs=100
+        )
+
+        self.assertEqual(mapping["mapping_schema_version"], "probability-mapping-v2")
+        self.assertTrue(mapping["mapping_version"].startswith("pm:v2:"))
+        self.assertTrue(validate_probability_mapping(mapping))
+
+        mapper = build_probability_mapper(mapping)
+        terms = self._rows()[0]["terms"]
+        probabilities = mapper({"component_difference": {"terms": terms}})
+        self.assertAlmostEqual(sum(probabilities.values()), 1.0, places=9)
+        self.assertEqual(mapper({"terms": terms}), probabilities)
+        with self.assertRaises(ProbabilityMappingError):
+            mapper(0.5)
+
+    def test_component_mapping_rejects_tampered_feature_terms(self):
+        mapping = fit_probability_mapping_v2(
+            self._rows(), minimum_training_rows=4, train_fraction=0.67, epochs=20
+        )
+        broken = copy.deepcopy(mapping)
+        broken["feature_spec"]["terms"] = ["recent_form"]
+        with self.assertRaises(ProbabilityMappingError):
+            validate_probability_mapping(broken)
+
+    def test_component_mapping_requires_the_sample_gate(self):
+        with self.assertRaises(InsufficientTrainingData):
+            fit_probability_mapping_v2(self._rows()[:3], minimum_training_rows=4)
 
 
 if __name__ == "__main__":
