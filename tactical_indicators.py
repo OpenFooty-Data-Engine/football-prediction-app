@@ -51,13 +51,13 @@ def _scale(value: float | None, low: float, high: float, inverse: bool = False) 
 def analyze_tactics(matches: list[dict]) -> dict[str, Any]:
     # Callers provide matches newest first. Keep the agreed ten-match window.
     stats = [m.get("statistics") or {} for m in matches[:10]]
-    possession = _recency_weighted_mean([_number(s, "Ball Possession", "ball_possession") for s in stats])
-    pass_accuracy = _recency_weighted_mean([_number(s, "Passes %", "Passes accuracy", "passes_accuracy") for s in stats])
-    shots = _recency_weighted_mean([_number(s, "Total Shots", "total_shots") for s in stats])
+    possession = _recency_weighted_mean([_number(s, "Ball Possession", "ball_possession", "possession_percent") for s in stats])
+    pass_accuracy = _recency_weighted_mean([_number(s, "Passes %", "Passes accuracy", "passes_accuracy", "pass_accuracy_percent") for s in stats])
+    shots = _recency_weighted_mean([_number(s, "Total Shots", "total_shots", "shots") for s in stats])
     shots_on_target = _recency_weighted_mean([_number(s, "Shots on Goal", "Shots on Target", "shots_on_target") for s in stats])
     tackles = _recency_weighted_mean([_number(s, "Tackles", "tackles") for s in stats])
     interceptions = _recency_weighted_mean([_number(s, "Interceptions", "interceptions") for s in stats])
-    blocks = _recency_weighted_mean([_number(s, "Blocked Shots", "blocked_shots") for s in stats])
+    blocks = _recency_weighted_mean([_number(s, "Blocked Shots", "blocked_shots", "shots_blocked") for s in stats])
     corners = _recency_weighted_mean([_number(s, "Corner Kicks", "corners") for s in stats])
 
     style_parts = [_scale(possession, 30, 70), _scale(pass_accuracy, 60, 95)]

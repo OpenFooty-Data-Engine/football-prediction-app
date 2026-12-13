@@ -20,6 +20,7 @@ ENGINE_MAIN_SCHEMA_BLOBS = {
     "official-standings-comparison.v1.schema.json": "34b33040c0a2b3fdf742a39004283926d9bcb6c2",
     "prediction-data-response.v1.schema.json": "a3b6be818190d240705ba7550d4c25d3c0d2f237",
     "prediction-data-response.v2.schema.json": "e09fbc55759134a24ba91c3d7bdbd7607f881289",
+    "prediction-evidence-package.v1.schema.json": "fdecfce5461d19d477e96dcf5a3435736af46d8d",
     "prediction-feature-bundle.v1.schema.json": "1beb7b9673ddbb070fcb024ab477ce51a6edb3c6",
     "standings-reconstruction.v1.schema.json": "18d80616c6c80bf71974ae857b86e411005e8174",
     "strength-of-schedule-feature.v1.schema.json": "4d1e19a45b2a1cccb491642c10b7fa1715562e92",

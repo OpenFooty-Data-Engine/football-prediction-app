@@ -231,6 +231,20 @@ def component_difference(
         "weights_redistributed": False,
     }
 
+def component_scores(home: Dict, away: Dict, *, tactical_compatibility: Dict[str, float] | None = None) -> Dict:
+    """Return per-team 0-100 component scores without imputing or rescaling."""
+    overrides = tactical_compatibility or {}
+    result = {}
+    for side, team, venue_key in (("home", home, "home_rating"), ("away", away, "away_rating")):
+        components = _team_components(team, venue_key)
+        tactical, parts = _tactical_rating(team, overrides.get(side))
+        result[side] = {
+            "components": components,
+            "tactical_subcomponents": parts,
+            "tactical_rating": tactical,
+        }
+    return result
+
 def _poisson(lam: float, k: int) -> float:
     return exp(-lam) * (lam ** k) / factorial(k)
 
