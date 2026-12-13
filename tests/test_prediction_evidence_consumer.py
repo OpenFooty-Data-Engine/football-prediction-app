@@ -300,3 +300,10 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_evidence_after_forecast_is_flagged():
+    package = _package()
+    record = _consume(package, stage="early", predicted_at_utc="2026-12-01T00:00:00Z")
+    assert "EVIDENCE_AFTER_FORECAST" in record["flags"]
+    assert record["status"] in {"LIMITED", "SCORES_ONLY"}

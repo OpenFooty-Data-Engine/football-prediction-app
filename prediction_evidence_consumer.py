@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from engine import component_difference, component_scores
 from prediction_stage_readiness import assess_stage_readiness
@@ -35,12 +36,12 @@ def _utc(value: Any, field: str) -> datetime:
     if not isinstance(value, str) or not value.strip():
         raise PredictionEvidenceError(f"{field} must be an ISO-8601 UTC timestamp.")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.strip())
     except ValueError as error:
         raise PredictionEvidenceError(f"{field} is invalid.") from error
-    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+    if parsed.tzinfo is None or parsed.utcoffset() != UTC.utcoffset(parsed):
         raise PredictionEvidenceError(f"{field} must use UTC.")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def _schema_validate(package: Mapping[str, Any]) -> None:
@@ -264,6 +265,20 @@ def consume_prediction_evidence_package(
         validated, predicted_at_utc=predicted_at_utc, mapping_fitted=mapping_available
     )
     readiness = assess_stage_readiness(evidence, stage=stage)
+    sos_as_of = (validated.get("strength_of_schedule") or {}).get("as_of_kickoff_utc")
+    if sos_as_of is not None:
+        try:
+            sos_as_of_dt = _utc(sos_as_of, "as_of_kickoff_utc")
+        except PredictionEvidenceError:
+            readiness["blockers"] = sorted(set(readiness["blockers"] + ["EVIDENCE_AS_OF_INVALID"]))
+            readiness["status"] = "BLOCKED"
+            readiness["evidence_level"] = "blocked"
+        else:
+            if sos_as_of_dt > predicted:
+                readiness["flags"] = sorted(set(readiness["flags"] + ["EVIDENCE_AFTER_FORECAST"]))
+                if readiness["status"] in {"FULL", "LIMITED"}:
+                    readiness["status"] = "LIMITED"
+                    readiness["evidence_level"] = "limited"
 
     profiles = None
     scores = None
