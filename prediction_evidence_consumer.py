@@ -310,7 +310,7 @@ def consume_prediction_evidence_package(
         "model_version": MODEL_VERSION,
         "mapping_version": mapping_version,
         "stage": stage,
-        "predicted_at_utc": predicted_at_utc,
+        "predicted_at_utc": predicted.isoformat(timespec="seconds").replace("+00:00", "Z"),
         "evidence_generated_at_utc": validated["generated_at_utc"],
         "kickoff_at_utc": fixture.get("kickoff_at_utc"),
         "status": readiness["status"],
