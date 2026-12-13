@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.dev/contracts/prediction-policy.v1.schema.json",
+  "title": "Prediction evidence policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "policy_version",
+    "stages",
+    "thresholds",
+    "weights_percent",
+    "tactical_subweights_percent",
+    "availability",
+    "form_window",
+    "division_adjustment",
+    "readiness_states"
+  ],
+  "properties": {
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "early",
+        "updated",
+        "final"
+      ],
+      "properties": {
+        "early": {
+          "$ref": "#/$defs/stage_window"
+        },
+        "updated": {
+          "$ref": "#/$defs/stage_window"
+        },
+        "final": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "requires_confirmed_xi"
+          ],
+          "properties": {
+            "requires_confirmed_xi": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recent_matches",
+        "venue_matches",
+        "rated_opponents",
+        "provisional_tactics_min_matches_reviewed"
+      ],
+      "properties": {
+        "recent_matches": {
+          "$ref": "#/$defs/threshold"
+        },
+        "venue_matches": {
+          "$ref": "#/$defs/threshold"
+        },
+        "rated_opponents": {
+          "$ref": "#/$defs/threshold"
+        },
+        "provisional_tactics_min_matches_reviewed": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "weights_percent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recent_form",
+        "goals_scored",
+        "goals_conceded",
+        "home_away",
+        "strength_of_schedule",
+        "player_availability",
+        "tactical_analysis"
+      ],
+      "properties": {
+        "recent_form": {
+          "const": 20
+        },
+        "goals_scored": {
+          "const": 10
+        },
+        "goals_conceded": {
+          "const": 10
+        },
+        "home_away": {
+          "const": 10
+        },
+        "strength_of_schedule": {
+          "const": 15
+        },
+        "player_availability": {
+          "const": 5
+        },
+        "tactical_analysis": {
+          "const": 30
+        }
+      }
+    },
+    "tactical_subweights_percent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "playing_style",
+        "defensive_structure",
+        "attacking_approach",
+        "tactical_compatibility"
+      ],
+      "properties": {
+        "playing_style": {
+          "const": 6
+        },
+        "defensive_structure": {
+          "const": 7
+        },
+        "attacking_approach": {
+          "const": 7
+        },
+        "tactical_compatibility": {
+          "const": 10
+        }
+      }
+    },
+    "availability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unknown_allowed_for_stages",
+        "redistribute_when_unknown",
+        "freshness_hours",
+        "unknown_never_means_available"
+      ],
+      "properties": {
+        "unknown_allowed_for_stages": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "early",
+              "updated",
+              "final"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "redistribute_when_unknown": {
+          "const": false
+        },
+        "freshness_hours": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unknown_never_means_available": {
+          "const": true
+        }
+      }
+    },
+    "form_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "full_matches",
+        "minimum_matches",
+        "latest_five_weight",
+        "previous_five_weight",
+        "pad_missing_matches"
+      ],
+      "properties": {
+        "full_matches": {
+          "const": 10
+        },
+        "minimum_matches": {
+          "const": 6
+        },
+        "latest_five_weight": {
+          "const": 0.6
+        },
+        "previous_five_weight": {
+          "const": 0.4
+        },
+        "pad_missing_matches": {
+          "const": false
+        }
+      }
+    },
+    "division_adjustment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "promoted_team_prior",
+        "lower_division_prior",
+        "widen_uncertainty"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "promoted_team_prior": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lower_division_prior": {
+          "type": "string",
+          "minLength": 1
+        },
+        "widen_uncertainty": {
+          "type": "boolean"
+        }
+      }
+    },
+    "readiness_states": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "FULL",
+          "LIMITED",
+          "BLOCKED",
+          "SCORES_ONLY"
+        ]
+      },
+      "minItems": 4,
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "threshold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum",
+        "full"
+      ],
+      "properties": {
+        "minimum": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "full": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "stage_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_days_before_kickoff",
+        "max_days_before_kickoff",
+        "requires_confirmed_xi"
+      ],
+      "properties": {
+        "min_days_before_kickoff": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_days_before_kickoff": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requires_confirmed_xi": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
