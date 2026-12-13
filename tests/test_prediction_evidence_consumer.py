@@ -131,6 +131,22 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         self.assertIn("NO_CONFIRMED_XI", record["blockers"])
         self.assertIsNone(record["probabilities"])
 
+    def test_final_stage_blocks_a_partial_xi(self):
+        package = _package()
+        for side in ("home", "away"):
+            package["coverage"][side]["starting_xi_count"] = 10
+            package["availability"][side]["status"] = "confirmed_available"
+        _rehash(package)
+        record = _consume(
+            package,
+            stage="final",
+            predicted_at_utc="2026-12-07T18:00:00Z",
+            probability_mapper=_mapper(),
+        )
+        self.assertEqual(record["status"], "BLOCKED")
+        self.assertIn("NO_CONFIRMED_XI", record["blockers"])
+        self.assertIsNone(record["probabilities"])
+
     def test_final_stage_accepts_confirmed_xi_and_known_availability(self):
         package = _package()
         for side in ("home", "away"):
