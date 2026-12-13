@@ -33,6 +33,7 @@ class PublisherNoOpTests(unittest.TestCase):
                     "GH_AGENT_TOKEN": "test-token",
                     "TARGET_REPOSITORY": "app",
                     "ACCESS_MODE": "test_only",
+                    "AGENT_TASK": "No-op publisher regression fixture",
                     "AGENT_TARGET_FILES": "test_example.py",
                     "GITHUB_RUN_ID": "12345",
                     "GITHUB_OUTPUT": str(output),
