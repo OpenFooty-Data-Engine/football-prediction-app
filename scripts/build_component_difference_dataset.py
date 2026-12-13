@@ -183,12 +183,17 @@ def build_rows(args: argparse.Namespace) -> list[dict[str, Any]]:
             continue
         rows.append({
             "fixture_id": fixture["fixture_id"],
+            "competition_id": fixture["competition_id"],
             "kickoff_at": _stamp(kickoff),
+            "predicted_at": predicted_iso,
             "season_id": season,
             "home_team": home_name,
             "away_team": away_name,
             "difference": round(float(difference["difference"]), 6),
             "outcome": _outcome(int(result["home_score"]), int(result["away_score"])),
+            "home_score": int(result["home_score"]),
+            "away_score": int(result["away_score"]),
+            "result_retrieved_at": result.get("retrieved_at_utc"),
             "home_matches": profile_home["history_match_count"],
             "away_matches": profile_away["history_match_count"],
             "sos_complete": bool(
