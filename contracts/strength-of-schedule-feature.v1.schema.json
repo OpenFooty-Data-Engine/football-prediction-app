@@ -55,6 +55,16 @@
         "used_match_count": {"type": "integer", "minimum": 0, "maximum": 10},
         "team_history_complete": {"type": "boolean"},
         "opponent_ratings_complete": {"type": "boolean"},
+        "rated_opponent_count": {"type": "integer", "minimum": 0, "maximum": 10},
+        "opponent_rating_coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rated", "required"],
+          "properties": {
+            "rated": {"type": "integer", "minimum": 0, "maximum": 10},
+            "required": {"const": 10}
+          }
+        },
         "weighted_strength_of_schedule": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
         "latest_five_weight": {"const": 0.6},
         "preceding_five_weight": {"const": 0.4},
