@@ -193,7 +193,7 @@ def _readiness_evidence(
             "tactics": team.get("tactical_status") if team.get("tactical_status") in {"measured", "provisional"} else None,
             "tactics_matches_reviewed": team.get("tactical_matches"),
             "availability": None if availability_status == "unknown" else availability_status,
-            "xi": int(team.get("starting_xi_count") or 0) > 0,
+            "xi": int(team.get("starting_xi_count") or 0) >= 11,
             "missing_results": int(team.get("missing_results") or 0) > 0,
         }
     return evidence
