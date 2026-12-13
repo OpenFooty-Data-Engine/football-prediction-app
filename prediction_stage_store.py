@@ -1,0 +1,196 @@
+"""Immutable prediction-stage storage.
+
+Each stage is a separate row. A repeated stage with identical content is
+idempotent; a repeated stage with different content is rejected. Rows are never
+updated or deleted, so an early forecast cannot be rewritten by a later one.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+
+STAGES = ("early", "updated", "final")
+REQUIRED_FIELDS = (
+    "fixture_id",
+    "stage",
+    "predicted_at_utc",
+    "model_version",
+    "status",
+    "record_sha256",
+)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS prediction_stages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fixture_id TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    predicted_at_utc TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    mapping_version TEXT,
+    status TEXT NOT NULL,
+    record_sha256 TEXT NOT NULL,
+    record_json TEXT NOT NULL,
+    created_at_utc TEXT NOT NULL,
+    UNIQUE (fixture_id, stage)
+)
+"""
+
+
+class PredictionStageStoreError(ValueError):
+    """A stage record is malformed or cannot be stored safely."""
+
+
+class ImmutableStageConflict(PredictionStageStoreError):
+    """A different record already exists for this fixture and stage."""
+
+
+def _canonical_sha256(payload: Any) -> str:
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _connect(path: str | Path) -> sqlite3.Connection:
+    connection = sqlite3.connect(str(path))
+    connection.row_factory = sqlite3.Row
+    connection.execute(SCHEMA)
+    return connection
+
+
+def _validate(record: Mapping[str, Any]) -> str:
+    if not isinstance(record, Mapping):
+        raise PredictionStageStoreError("Stage record must be an object.")
+    missing = [field for field in REQUIRED_FIELDS if not record.get(field)]
+    if missing:
+        raise PredictionStageStoreError("Stage record is missing: " + ", ".join(missing))
+    if record["stage"] not in STAGES:
+        raise PredictionStageStoreError(f"Unsupported stage: {record['stage']!r}")
+    body = {key: value for key, value in record.items() if key != "record_sha256"}
+    digest = _canonical_sha256(body)
+    if record["record_sha256"] != digest:
+        raise PredictionStageStoreError("record_sha256 does not match the record content.")
+    return digest
+
+
+def save_prediction_stage(
+    path: str | Path, record: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Insert one immutable stage record; never update an existing row."""
+    digest = _validate(record)
+    payload = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    created = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    connection = _connect(path)
+    try:
+        connection.execute(
+            """
+            INSERT INTO prediction_stages
+                (fixture_id, stage, predicted_at_utc, model_version, mapping_version,
+                 status, record_sha256, record_json, created_at_utc)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                record["fixture_id"],
+                record["stage"],
+                record["predicted_at_utc"],
+                record["model_version"],
+                record.get("mapping_version"),
+                record["status"],
+                digest,
+                payload,
+                created,
+            ),
+        )
+        connection.commit()
+    except sqlite3.IntegrityError as error:
+        existing = connection.execute(
+            "SELECT record_sha256, record_json FROM prediction_stages WHERE fixture_id = ? AND stage = ?",
+            (record["fixture_id"], record["stage"]),
+        ).fetchone()
+        if existing is None:
+            raise PredictionStageStoreError("Stage insert failed for an unknown reason.") from error
+        if existing["record_sha256"] != digest:
+            raise ImmutableStageConflict(
+                "A different record already exists for this fixture and stage; "
+                "save a new stage instead of rewriting history."
+            ) from error
+        return json.loads(existing["record_json"])
+    finally:
+        connection.close()
+    return dict(record)
+
+
+def load_prediction_stages(
+    path: str | Path, *, fixture_id: str | None = None
+) -> list[dict[str, Any]]:
+    if not Path(path).is_file():
+        return []
+    connection = _connect(path)
+    try:
+        if fixture_id is None:
+            rows = connection.execute(
+                "SELECT record_json FROM prediction_stages ORDER BY predicted_at_utc, id"
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT record_json FROM prediction_stages WHERE fixture_id = ? ORDER BY predicted_at_utc, id",
+                (fixture_id,),
+            ).fetchall()
+    finally:
+        connection.close()
+    return [json.loads(row["record_json"]) for row in rows]
+
+
+def verify_stage_chain(path: str | Path, *, fixture_id: str) -> dict[str, Any]:
+    """Check that saved stages are chronological and never rewritten."""
+    records = load_prediction_stages(path, fixture_id=fixture_id)
+    stages = [record["stage"] for record in records]
+    if len(stages) != len(set(stages)):
+        raise PredictionStageStoreError("Duplicate stage records exist for this fixture.")
+    timestamps = [record["predicted_at_utc"] for record in records]
+    if timestamps != sorted(timestamps):
+        raise PredictionStageStoreError("Stage records are not in chronological order.")
+    kickoffs = {record.get("kickoff_at_utc") for record in records}
+    if len(kickoffs) > 1:
+        raise PredictionStageStoreError("Stage records disagree about the kickoff.")
+    return {
+        "fixture_id": fixture_id,
+        "stages": stages,
+        "record_count": len(records),
+        "immutable": True,
+        "rewritten": False,
+    }
+
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    save = subparsers.add_parser("save")
+    save.add_argument("--database", required=True)
+    save.add_argument("--record", required=True)
+    load = subparsers.add_parser("load")
+    load.add_argument("--database", required=True)
+    load.add_argument("--fixture-id")
+    verify = subparsers.add_parser("verify")
+    verify.add_argument("--database", required=True)
+    verify.add_argument("--fixture-id", required=True)
+    args = parser.parse_args()
+    if args.command == "save":
+        record = json.loads(Path(args.record).read_text(encoding="utf-8"))
+        saved = save_prediction_stage(args.database, record)
+        print(json.dumps({"saved": True, "record_sha256": saved["record_sha256"]}, sort_keys=True))
+    elif args.command == "load":
+        print(json.dumps(load_prediction_stages(args.database, fixture_id=args.fixture_id), indent=2))
+    else:
+        print(json.dumps(verify_stage_chain(args.database, fixture_id=args.fixture_id), sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

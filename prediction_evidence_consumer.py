@@ -1,0 +1,375 @@
+"""Consume the engine's single-fixture prediction evidence package.
+
+The app owns readiness, component scoring and stage management. This module
+never invents evidence, never redistributes weights, and never presents a
+composite score as a calibrated probability when no mapping is fitted.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+
+from engine import component_difference, component_scores
+from prediction_stage_readiness import assess_stage_readiness
+from tactical_indicators import analyze_tactics
+
+PACKAGE_VERSION = "openfooty-prediction-evidence-package-v1"
+MODEL_VERSION = "V1"
+
+class PredictionEvidenceError(ValueError):
+    """The engine evidence package cannot be safely consumed."""
+
+
+def _canonical_sha256(payload: Any) -> str:
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _utc(value: Any, field: str) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise PredictionEvidenceError(f"{field} must be an ISO-8601 UTC timestamp.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise PredictionEvidenceError(f"{field} is invalid.") from error
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        raise PredictionEvidenceError(f"{field} must use UTC.")
+    return parsed.astimezone(timezone.utc)
+
+
+def _schema_validate(package: Mapping[str, Any]) -> None:
+    from jsonschema import Draft202012Validator, FormatChecker
+
+    schema_path = Path(__file__).resolve().parent / "contracts" / "prediction-evidence-package.v1.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator(schema, format_checker=FormatChecker()).validate(dict(package))
+
+
+def validate_prediction_evidence_package(
+    package: Mapping[str, Any], *, expected_fixture_id: str | None = None
+) -> dict[str, Any]:
+    """Validate the package shape, hash and exact fixture binding."""
+    if not isinstance(package, Mapping):
+        raise PredictionEvidenceError("Evidence package must be a JSON object.")
+    _schema_validate(package)
+    if package.get("contract_version") != PACKAGE_VERSION:
+        raise PredictionEvidenceError("Unsupported evidence package contract version.")
+    fixture = package.get("fixture")
+    if fixture is not None:
+        if not isinstance(fixture, Mapping):
+            raise PredictionEvidenceError("fixture must be an object or null.")
+        if expected_fixture_id is not None and fixture.get("fixture_id") != expected_fixture_id:
+            raise PredictionEvidenceError("Evidence package fixture does not match the requested fixture.")
+        if not isinstance(fixture.get("fixture_id"), str) or not fixture["fixture_id"].strip():
+            raise PredictionEvidenceError("fixture_id is required.")
+        if not isinstance(fixture.get("kickoff_at_utc"), str):
+            raise PredictionEvidenceError("fixture kickoff_at_utc is required.")
+        _utc(fixture["kickoff_at_utc"], "fixture.kickoff_at_utc")
+    expected_hash = package.get("package_sha256")
+    if not isinstance(expected_hash, str) or len(expected_hash) != 64:
+        raise PredictionEvidenceError("package_sha256 is required.")
+    body = {key: value for key, value in package.items() if key != "package_sha256"}
+    if _canonical_sha256(body) != expected_hash:
+        raise PredictionEvidenceError("package_sha256 does not match the package content.")
+    readiness = package.get("readiness")
+    if not isinstance(readiness, Mapping) or readiness.get("status") not in {"FULL", "LIMITED", "BLOCKED"}:
+        raise PredictionEvidenceError("Package readiness is missing or invalid.")
+    if not isinstance(package.get("response_v2"), Mapping):
+        raise PredictionEvidenceError("response_v2 is required.")
+    return dict(package)
+
+
+def _points(match: Mapping[str, Any]) -> int:
+    goals_for = match.get("goals_for")
+    goals_against = match.get("goals_against")
+    if goals_for is None or goals_against is None:
+        raise PredictionEvidenceError("A recent match has no verified score.")
+    if goals_for > goals_against:
+        return 3
+    if goals_for == goals_against:
+        return 1
+    return 0
+
+
+def _venue_rating(matches: list[Mapping[str, Any]], venue: str) -> float | None:
+    venue_matches = [match for match in matches if match.get("venue") == venue][:10]
+    if not venue_matches:
+        return None
+    weights = [1.5 if index < 5 else 1.0 for index in range(len(venue_matches))]
+    weighted = sum(_points(match) * weight for match, weight in zip(venue_matches, weights))
+    return round(weighted / sum(weights) / 3 * 100, 1)
+
+
+def _opponent_strength_map(sos_team: Mapping[str, Any] | None) -> dict[str, float]:
+    if not isinstance(sos_team, Mapping):
+        return {}
+    output = {}
+    for row in sos_team.get("opponents", []):
+        if not isinstance(row, Mapping):
+            continue
+        rating = row.get("opponent_strength") or {}
+        value = rating.get("weighted_points_rate")
+        if value is None:
+            continue
+        output[str(row.get("team_match_id"))] = round(float(value) * 100, 1)
+    return output
+
+
+def _team_profile(
+    side: str,
+    v2_profile: Mapping[str, Any],
+    sos_team: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    if not isinstance(v2_profile, Mapping):
+        raise PredictionEvidenceError(f"{side} team profile is missing.")
+    # Contract v2 carries history oldest-to-newest; the app analyzers consume
+    # newest-first so the 60/40 recency policy is not reversed.
+    matches = list(reversed(v2_profile.get("recent_matches", [])))
+    strengths = _opponent_strength_map(sos_team)
+    model_matches = [
+        {
+            "fixture_id": match.get("source_fixture_id"),
+            "kickoff_at": match.get("kickoff_at_utc"),
+            "venue": match.get("venue"),
+            "goals_for": match.get("goals_for"),
+            "goals_against": match.get("goals_against"),
+            "opponent_strength": strengths.get(str(match.get("source_fixture_id"))),
+            "statistics": match.get("statistics") or {},
+        }
+        for match in matches
+    ]
+    tactical = analyze_tactics(model_matches)
+    venue = "home" if side == "home" else "away"
+    return {
+        "id": v2_profile.get("canonical_team_id"),
+        "name": v2_profile.get("team_name"),
+        "matches": model_matches,
+        "home_rating": _venue_rating(model_matches, "home"),
+        "away_rating": _venue_rating(model_matches, "away"),
+        "playing_style": tactical["playing_style"],
+        "defensive_structure": tactical["defensive_structure"],
+        "attacking_approach": tactical["attacking_approach"],
+        "tactical_compatibility": None,
+        "player_availability": None,
+        "tactical_evidence": tactical,
+        "model_role": side,
+        "venue": venue,
+    }
+
+
+def _readiness_evidence(
+    package: Mapping[str, Any], *, predicted_at_utc: str, mapping_fitted: bool
+) -> dict[str, Any]:
+    fixture = package.get("fixture") or {}
+    coverage = package.get("coverage") or {}
+    evidence: dict[str, Any] = {
+        "fixture_ok": (
+            package.get("response_status") == "DATA_AVAILABLE"
+            and fixture.get("identity_status") == "evidence_reviewed"
+            and bool(fixture.get("fixture_id"))
+        ),
+        "kickoff": fixture.get("kickoff_at_utc"),
+        "predicted_at": predicted_at_utc,
+        "lifecycle_status": fixture.get("lifecycle_status"),
+        "kickoff_may_move": bool(fixture.get("kickoff_may_move")),
+        "mapping_fitted": mapping_fitted,
+    }
+    availability_evidence = package.get("availability") or {}
+    for side in ("home", "away"):
+        team = coverage.get(side) or {}
+        availability = availability_evidence.get(side) or {}
+        availability_status = availability.get("status") or team.get("availability_status") or "unknown"
+        evidence[side] = {
+            "matches": team.get("recent_matches"),
+            "venue": team.get("venue_matches"),
+            "rated_opps": team.get("rated_opponents"),
+            "tactics": team.get("tactical_status") if team.get("tactical_status") in {"measured", "provisional"} else None,
+            "tactics_matches_reviewed": team.get("tactical_matches"),
+            "availability": None if availability_status == "unknown" else availability_status,
+            "xi": int(team.get("starting_xi_count") or 0) > 0,
+            "missing_results": int(team.get("missing_results") or 0) > 0,
+        }
+    return evidence
+
+
+def _sources(package: Mapping[str, Any]) -> list[dict[str, Any]]:
+    fixture = package.get("fixture") or {}
+    source = fixture.get("source") or {}
+    return [{
+        "source_id": source.get("source_id"),
+        "source_fixture_id": source.get("source_fixture_id"),
+        "source_url": source.get("source_url"),
+        "retrieved_at_utc": source.get("retrieved_at_utc"),
+        "record_hash": source.get("record_hash"),
+        "snapshot_files": dict((package.get("source_snapshot") or {}).get("files") or {}),
+    }]
+
+
+def _validated_probabilities(candidate: Any) -> dict[str, float]:
+    if not isinstance(candidate, Mapping) or set(candidate) != {"home", "draw", "away"}:
+        raise PredictionEvidenceError("A probability mapping must return home, draw and away.")
+    values = {}
+    for key in ("home", "draw", "away"):
+        value = candidate[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            raise PredictionEvidenceError(f"Probability {key} must be a number between 0 and 1.")
+        values[key] = float(value)
+    if abs(sum(values.values()) - 1.0) > 1e-6:
+        raise PredictionEvidenceError("Home, draw and away probabilities must sum to one.")
+    return values
+
+
+def consume_prediction_evidence_package(
+    package: Mapping[str, Any],
+    *,
+    stage: str,
+    predicted_at_utc: str,
+    expected_fixture_id: str | None = None,
+    probability_mapper: Any = None,
+    mapping_version: str | None = None,
+) -> dict[str, Any]:
+    """Return one immutable-ready forecast record for one stage.
+
+    ``probability_mapper`` is the app's fitted score-to-probability layer. When
+    it is absent the record is ``SCORES_ONLY`` and no probability is emitted.
+    """
+    validated = validate_prediction_evidence_package(
+        package, expected_fixture_id=expected_fixture_id
+    )
+    predicted = _utc(predicted_at_utc, "predicted_at_utc")
+    mapping_available = callable(probability_mapper)
+    evidence = _readiness_evidence(
+        validated, predicted_at_utc=predicted_at_utc, mapping_fitted=mapping_available
+    )
+    readiness = assess_stage_readiness(evidence, stage=stage)
+
+    profiles = None
+    scores = None
+    difference = None
+    if (
+        validated.get("response_status") == "DATA_AVAILABLE"
+        and isinstance(validated.get("fixture"), Mapping)
+    ):
+        response = validated["response_v2"]
+        team_profiles = response.get("team_profiles") or {}
+        sos = validated.get("strength_of_schedule") or {}
+        home = _team_profile("home", team_profiles.get("home"), sos.get("home_team"))
+        away = _team_profile("away", team_profiles.get("away"), sos.get("away_team"))
+        profiles = {"home": home, "away": away}
+        try:
+            scores = component_scores(home, away)
+            difference = component_difference(home, away)
+        except (ValueError, TypeError, KeyError) as error:
+            raise PredictionEvidenceError(
+                f"Team profiles could not be scored: {error}"
+            ) from error
+
+    probabilities = None
+    if mapping_available and scores is not None and readiness["status"] != "BLOCKED":
+        probabilities = _validated_probabilities(probability_mapper({
+            "component_scores": scores,
+            "component_difference": difference,
+            "fixture": validated.get("fixture"),
+        }))
+
+    fixture = validated.get("fixture") or {}
+    coverage = validated.get("coverage") or {}
+    tactics_basis = {
+        side: {
+            "status": (coverage.get(side) or {}).get("tactical_status"),
+            "matches_reviewed": (coverage.get(side) or {}).get("tactical_matches"),
+            "metrics": (
+                (profiles or {}).get(side, {}).get("tactical_evidence", {}).get("available_metrics")
+            ),
+        }
+        for side in ("home", "away")
+    }
+    missing_components = difference["missing_components"] if difference else []
+    if readiness["status"] == "BLOCKED":
+        explanation = "Blocked: " + ", ".join(readiness["blockers"])
+    elif readiness["status"] == "SCORES_ONLY":
+        explanation = (
+            "Component scores only; no fitted score-to-probability mapping is available. "
+            f"Missing components: {', '.join(missing_components) or 'none'}."
+        )
+    else:
+        explanation = (
+            f"{readiness['status']} {stage} forecast from verified fixture evidence; "
+            f"availability and tactics are reported as evidence, not assumed. "
+            f"Missing components: {', '.join(missing_components) or 'none'}."
+        )
+        if probabilities is not None:
+            explanation += " Probabilities come from the app's fitted mapping."
+    record = {
+        "fixture_id": fixture.get("fixture_id"),
+        "model_version": MODEL_VERSION,
+        "mapping_version": mapping_version,
+        "stage": stage,
+        "predicted_at_utc": predicted_at_utc,
+        "evidence_generated_at_utc": validated["generated_at_utc"],
+        "kickoff_at_utc": fixture.get("kickoff_at_utc"),
+        "status": readiness["status"],
+        "flags": readiness["flags"],
+        "blockers": readiness["blockers"],
+        "evidence_level": readiness["evidence_level"],
+        "probabilities": probabilities,
+        "component_scores": scores,
+        "component_difference": difference,
+        "tactics_basis": tactics_basis,
+        "sources": _sources(validated),
+        "explanation": explanation,
+        "readiness": readiness,
+        "package_sha256": validated["package_sha256"],
+        "package_contract_version": validated["contract_version"],
+        "weights_redistributed": False,
+        "missing_data_imputed": False,
+    }
+    record["record_sha256"] = _canonical_sha256(record)
+    return record
+
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--package", required=True)
+    parser.add_argument("--stage", required=True)
+    parser.add_argument("--predicted-at-utc", required=True)
+    parser.add_argument("--probabilities", help="Optional fixed home,draw,away probabilities for CLI checks.")
+    parser.add_argument("--mapping-version")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    package = json.loads(Path(args.package).read_text(encoding="utf-8"))
+    mapper = None
+    if args.probabilities:
+        home, draw, away = (float(value) for value in args.probabilities.split(","))
+
+        def mapper(_evidence):
+            return {"home": home, "draw": draw, "away": away}
+    record = consume_prediction_evidence_package(
+        package,
+        stage=args.stage,
+        predicted_at_utc=args.predicted_at_utc,
+        probability_mapper=mapper,
+        mapping_version=args.mapping_version,
+    )
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "fixture_id": record["fixture_id"],
+        "stage": record["stage"],
+        "status": record["status"],
+        "record_sha256": record["record_sha256"],
+        "output": str(output),
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

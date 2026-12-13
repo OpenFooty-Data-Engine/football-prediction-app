@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/prediction-evidence-package.v1.schema.json",
+  "title": "OpenFooty single-fixture prediction evidence package v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_correlation_id",
+    "generated_at_utc",
+    "response_status",
+    "fixture",
+    "response_v2",
+    "strength_of_schedule",
+    "availability",
+    "coverage",
+    "readiness",
+    "missing_fields",
+    "blockers",
+    "source_snapshot",
+    "package_sha256"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "openfooty-prediction-evidence-package-v1"
+    },
+    "request_correlation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "response_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fixture": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "fixture_id",
+        "competition_id",
+        "season_id",
+        "home_team_id",
+        "away_team_id",
+        "home_team",
+        "away_team",
+        "kickoff_at_utc",
+        "lifecycle_status",
+        "confirmation_status",
+        "identity_status",
+        "selection_ready",
+        "kickoff_may_move",
+        "source",
+        "freshness"
+      ],
+      "properties": {
+        "fixture_id": {"type": ["string", "null"]},
+        "competition_id": {"type": ["string", "null"]},
+        "season_id": {"type": ["string", "null"]},
+        "home_team_id": {"type": ["string", "null"]},
+        "away_team_id": {"type": ["string", "null"]},
+        "home_team": {"type": ["string", "null"]},
+        "away_team": {"type": ["string", "null"]},
+        "kickoff_at_utc": {"type": ["string", "null"], "format": "date-time"},
+        "lifecycle_status": {"type": ["string", "null"]},
+        "confirmation_status": {"type": ["string", "null"]},
+        "identity_status": {"type": ["string", "null"]},
+        "selection_ready": {"type": "boolean"},
+        "kickoff_may_move": {"type": "boolean"},
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_id",
+            "source_fixture_id",
+            "source_url",
+            "retrieved_at_utc",
+            "record_hash",
+            "parser_version"
+          ],
+          "properties": {
+            "source_id": {"type": ["string", "null"]},
+            "source_fixture_id": {"type": ["string", "null"]},
+            "source_url": {"type": ["string", "null"]},
+            "retrieved_at_utc": {"type": ["string", "null"], "format": "date-time"},
+            "record_hash": {"type": ["string", "null"]},
+            "parser_version": {"type": ["string", "null"]}
+          }
+        },
+        "freshness": {
+          "type": "object",
+          "required": ["status", "age_hours", "limit_hours"],
+          "properties": {
+            "status": {"type": "string"},
+            "age_hours": {"type": ["number", "null"]},
+            "limit_hours": {"type": "number"}
+          }
+        }
+      }
+    },
+    "response_v2": {
+      "type": "object"
+    },
+    "strength_of_schedule": {
+      "type": ["object", "null"]
+    },
+    "availability": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["home", "away"],
+      "properties": {
+        "home": {"$ref": "#/$defs/availabilityTeam"},
+        "away": {"$ref": "#/$defs/availabilityTeam"}
+      }
+    },
+    "coverage": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["home", "away"],
+      "properties": {
+        "home": {"$ref": "#/$defs/coverageTeam"},
+        "away": {"$ref": "#/$defs/coverageTeam"}
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "blockers", "flags", "policy_version"],
+      "properties": {
+        "status": {"enum": ["FULL", "LIMITED", "BLOCKED"]},
+        "blockers": {"type": "array", "items": {"type": "string"}},
+        "flags": {"type": "array", "items": {"type": "string"}},
+        "policy_version": {"type": "string", "minLength": 1}
+      }
+    },
+    "missing_fields": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "blockers": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "source_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["data_dir", "files", "generated_at_utc"],
+      "properties": {
+        "data_dir": {"type": "string"},
+        "files": {
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
+        "generated_at_utc": {"type": "string", "format": "date-time"}
+      }
+    },
+    "package_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$defs": {
+    "availabilityTeam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "players", "starting_xi", "source_provenance"],
+      "properties": {
+        "status": {
+          "enum": [
+            "unknown",
+            "confirmed_available",
+            "confirmed_unavailable",
+            "doubtful",
+            "mixed"
+          ]
+        },
+        "players": {"type": "array"},
+        "starting_xi": {"type": "array"},
+        "source_provenance": {"type": "array"}
+      }
+    },
+    "coverageTeam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "venue",
+        "recent_matches",
+        "venue_matches",
+        "rated_opponents",
+        "full_rated_opponents",
+        "tactical_matches",
+        "tactical_status",
+        "availability_status",
+        "starting_xi_count",
+        "missing_results"
+      ],
+      "properties": {
+        "venue": {"enum": ["home", "away"]},
+        "recent_matches": {"type": "integer", "minimum": 0},
+        "venue_matches": {"type": "integer", "minimum": 0},
+        "rated_opponents": {"type": "integer", "minimum": 0},
+        "full_rated_opponents": {"type": "integer", "minimum": 0},
+        "tactical_matches": {"type": "integer", "minimum": 0},
+        "tactical_status": {"enum": ["none", "provisional", "measured"]},
+        "availability_status": {"type": "string"},
+        "starting_xi_count": {"type": "integer", "minimum": 0},
+        "missing_results": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}
