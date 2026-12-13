@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openfooty.example/contracts/probability-mapping.v1.schema.json",
+  "title": "Frozen score-to-probability mapping v1",
+  "description": "A versioned multinomial-logistic mapping from the app's component difference to home, draw and away probabilities. The mapping is fitted on historical rows only and is never used to invent evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mapping_schema_version",
+    "mapping_version",
+    "created_at_utc",
+    "classes",
+    "feature_spec",
+    "coefficients",
+    "training",
+    "mapping_sha256"
+  ],
+  "properties": {
+    "mapping_schema_version": {
+      "const": "probability-mapping-v1"
+    },
+    "mapping_version": {
+      "type": "string",
+      "pattern": "^pm:v1:[0-9a-f]{12}$"
+    },
+    "created_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "classes": {
+      "const": ["home", "draw", "away"]
+    },
+    "feature_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "normalisation", "terms"],
+      "properties": {
+        "name": {
+          "const": "component_difference"
+        },
+        "normalisation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "terms": {
+          "const": ["bias", "z", "z_squared"]
+        }
+      }
+    },
+    "coefficients": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["home", "draw", "away"],
+      "patternProperties": {
+        "^(home|draw|away)$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bias", "z", "z_squared"],
+          "properties": {
+            "bias": {"type": "number"},
+            "z": {"type": "number"},
+            "z_squared": {"type": "number"}
+          }
+        }
+      }
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "rows",
+        "train_rows",
+        "validation_rows",
+        "minimum_training_rows",
+        "sample_gate_passed",
+        "chronological_input",
+        "metrics"
+      ],
+      "properties": {
+        "rows": {"type": "integer", "minimum": 2},
+        "train_rows": {"type": "integer", "minimum": 1},
+        "validation_rows": {"type": "integer", "minimum": 1},
+        "minimum_training_rows": {"type": "integer", "minimum": 1},
+        "sample_gate_passed": {"const": true},
+        "chronological_input": {
+          "enum": ["kickoff_at", "caller_order"]
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["train", "validation"],
+          "patternProperties": {
+            "^(train|validation)$": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["matches"],
+              "properties": {
+                "matches": {"type": "integer", "minimum": 0}
+              }
+            }
+          }
+        }
+      }
+    },
+    "mapping_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
