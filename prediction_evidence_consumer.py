@@ -14,6 +14,7 @@ from typing import Any, Mapping
 
 from engine import component_difference, component_scores
 from prediction_stage_readiness import assess_stage_readiness
+from probability_mapping import ProbabilityMappingError, build_probability_mapper
 from tactical_indicators import analyze_tactics
 
 PACKAGE_VERSION = "openfooty-prediction-evidence-package-v1"
@@ -231,13 +232,29 @@ def consume_prediction_evidence_package(
     predicted_at_utc: str,
     expected_fixture_id: str | None = None,
     probability_mapper: Any = None,
+    probability_mapping: Mapping[str, Any] | None = None,
     mapping_version: str | None = None,
 ) -> dict[str, Any]:
     """Return one immutable-ready forecast record for one stage.
 
     ``probability_mapper`` is the app's fitted score-to-probability layer. When
     it is absent the record is ``SCORES_ONLY`` and no probability is emitted.
+    A frozen mapping document may be supplied instead; its version is recorded.
     """
+    if probability_mapping is not None and probability_mapper is not None:
+        raise PredictionEvidenceError(
+            "Provide either probability_mapping or probability_mapper, not both."
+        )
+    if probability_mapping is not None:
+        try:
+            probability_mapper = build_probability_mapper(probability_mapping)
+        except ProbabilityMappingError as error:
+            raise PredictionEvidenceError(str(error)) from error
+        if mapping_version is None:
+            mapping_version = probability_mapping["mapping_version"]
+    elif probability_mapper is not None and mapping_version is None:
+        mapping_version = getattr(probability_mapper, "mapping_version", None)
+
     validated = validate_prediction_evidence_package(
         package, expected_fixture_id=expected_fixture_id
     )
