@@ -1,20 +1,41 @@
-"""Regression guards for the Evidence Review workflow handoff.
-
-These tests pin the workflow's terminal-state contract: NOT READY and closed PR
-paths must stop before auditor polling or merge dispatch; READY must remain
-exact-SHA-bound and revalidated immediately before dispatch.
-"""
+"""Regression guards for the Evidence Review workflow handoff."""
 from pathlib import Path
 import unittest
 
-WORKFLOW = Path(__file__).parents[1] / ".github" / "workflows" / "agent-evidence-review.yml"
+ROOT = Path(__file__).parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "agent-evidence-review.yml"
+AUDITOR_WORKFLOW = ROOT / ".github" / "workflows" / "agent-independent-auditor.yml"
 
 
 class EvidenceReviewWorkflowHandoffTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.text = WORKFLOW.read_text(encoding="utf-8")
+        cls.auditor_text = AUDITOR_WORKFLOW.read_text(encoding="utf-8")
         cls.script = cls.text.split("          script: |", 1)[1]
+
+    def test_independent_auditor_runs_directly_on_pull_requests_only(self):
+        trigger = self.auditor_text.split("permissions:", 1)[0]
+        self.assertIn("pull_request:", trigger)
+        self.assertNotIn("workflow_run:", trigger)
+        self.assertIn("github.event.pull_request.head.sha", self.auditor_text)
+        self.assertIn("github.event.pull_request.number", self.auditor_text)
+
+    def test_evidence_review_waits_only_for_independent_auditor(self):
+        trigger = self.text.split("permissions:", 1)[0]
+        self.assertIn("workflows: ['Agent Role - Independent Auditor']", trigger)
+        self.assertNotIn("Python tests", trigger)
+        self.assertIn("types: [completed]", trigger)
+
+    def test_evidence_review_requires_pull_request_auditor_event(self):
+        self.assertIn(
+            "github.event.workflow_run.event == 'pull_request'",
+            self.text,
+        )
+        self.assertIn(
+            "github.event.workflow_run.name == 'Agent Role - Independent Auditor'",
+            self.text,
+        )
 
     def test_closed_or_merged_pr_is_a_successful_terminal_skip(self):
         self.assertIn('if (pr.state !== "open")', self.script)
