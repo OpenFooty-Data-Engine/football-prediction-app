@@ -5,6 +5,7 @@ from prediction_history_evaluation import build_ledger, evaluate_dataset
 from probability_mapping import load_probability_mapping
 
 MAPPING_PATH = Path(__file__).resolve().parents[1] / "data" / "probability-mapping-v1.json"
+V2_MAPPING_PATH = Path(__file__).resolve().parents[1] / "data" / "probability-mapping-v2.json"
 
 
 def _rows() -> list[dict[str, object]]:
@@ -38,6 +39,21 @@ def _rows() -> list[dict[str, object]]:
     ]
 
 
+def _v2_rows() -> list[dict[str, object]]:
+    return [
+        dict(row, terms={
+            "recent_form": 10.0,
+            "goals_scored": 3.0,
+            "goals_conceded": -2.0,
+            "home_away": 4.0,
+            "strength_of_schedule": 1.0,
+            "tactical": 5.0,
+            "player_availability": None,
+        })
+        for row in _rows()
+    ]
+
+
 def test_build_ledger_keeps_probabilities_and_verification() -> None:
     mapping = load_probability_mapping(MAPPING_PATH)
     ledger = build_ledger(_rows(), mapping)
@@ -58,3 +74,14 @@ def test_evaluate_dataset_scores_completed_rows() -> None:
     assert evaluation["model"]["matches"] == 2
     assert evaluation["model"]["multiclass_brier"] is not None
     assert evaluation["model"]["log_loss"] is not None
+
+
+def test_v2_component_mapping_evaluates_the_dataset() -> None:
+    mapping = load_probability_mapping(V2_MAPPING_PATH)
+    ledger = build_ledger(_v2_rows(), mapping)
+    assert len(ledger) == 2
+    for row in ledger:
+        total = row["model_home_win"] + row["model_draw"] + row["model_away_win"]
+        assert abs(total - 100.0) < 1e-6
+    evaluation = evaluate_dataset(_v2_rows(), mapping)
+    assert evaluation["model"]["matches"] == 2

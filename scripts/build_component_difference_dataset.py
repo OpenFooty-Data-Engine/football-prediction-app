@@ -190,6 +190,7 @@ def build_rows(args: argparse.Namespace) -> list[dict[str, Any]]:
             "home_team": home_name,
             "away_team": away_name,
             "difference": round(float(difference["difference"]), 6),
+            "terms": dict(difference.get("terms") or {}),
             "outcome": _outcome(int(result["home_score"]), int(result["away_score"])),
             "home_score": int(result["home_score"]),
             "away_score": int(result["away_score"]),
@@ -214,6 +215,7 @@ def main() -> int:
     parser.add_argument("--engine-src", default="/workspace/repos/engine/src")
     parser.add_argument("--output", default="/tmp/espn_snapshot/component-dataset.json")
     parser.add_argument("--mapping-output", default="/tmp/espn_snapshot/probability-mapping.json")
+    parser.add_argument("--mapping-schema", choices=("v1", "v2"), default="v1")
     parser.add_argument("--apply-package", default=None)
     parser.add_argument("--apply-predicted-at", default=None)
     parser.add_argument("--apply-output", default=None)
@@ -224,8 +226,9 @@ def main() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
 
-    from probability_mapping import fit_probability_mapping
-    mapping = fit_probability_mapping(rows, train_fraction=0.9)
+    from probability_mapping import fit_probability_mapping, fit_probability_mapping_v2
+    fit = fit_probability_mapping_v2 if args.mapping_schema == "v2" else fit_probability_mapping
+    mapping = fit(rows, train_fraction=0.9)
     Path(args.mapping_output).write_text(json.dumps(mapping, indent=2), encoding="utf-8")
     print(json.dumps({
         "rows": len(rows),

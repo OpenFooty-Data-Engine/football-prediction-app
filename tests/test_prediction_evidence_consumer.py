@@ -23,6 +23,7 @@ from prediction_stage_store import (
     save_prediction_stage,
     verify_stage_chain,
 )
+from probability_mapping import build_probability_mapper, load_probability_mapping
 
 FIXTURE = Path(__file__).parent / "fixtures" / "prediction_evidence_package_v1.json"
 
@@ -312,6 +313,15 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         self.assertIsNone(record["component_scores"])
         self.assertIsNone(record["probabilities"])
         self.assertIsNone(record["fixture_id"])
+
+    def test_v2_mapping_uses_component_terms(self):
+        mapping = load_probability_mapping(
+            Path(__file__).resolve().parents[1] / "data" / "probability-mapping-v2.json"
+        )
+        record = _consume(_package(), probability_mapper=build_probability_mapper(mapping))
+
+        self.assertEqual(record["mapping_version"], mapping["mapping_version"])
+        self.assertAlmostEqual(sum(record["probabilities"].values()), 1.0, places=6)
 
 
 if __name__ == "__main__":
