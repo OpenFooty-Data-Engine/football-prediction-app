@@ -39,6 +39,14 @@ def render_openfooty_picker(st):
                 "Source-calendar date horizon", [3, 7, 14], index=1,
                 key="openfooty_catalogue_window_days",
             )
+            of_stage = st.selectbox(
+                "Forecast stage", ["early", "updated", "final"], index=0,
+                key="openfooty_forecast_stage",
+                help=(
+                    "Early = seven or more days before kickoff; updated = T-3 to T-1; "
+                    "final = after confirmed team sheets. Each stage is assessed separately."
+                ),
+            )
             if st.button("Refresh OpenFooty v2 fixtures", key="openfooty_catalogue_search_button"):
                 of_client = None
                 try:
@@ -318,27 +326,34 @@ def render_openfooty_picker(st):
                 of_preflight = of_data_result.get("preflight_response", {})
                 of_fixture = of_data.get("fixture") if isinstance(of_data, dict) else None
                 of_identity = of_fixture.get("canonical_identity", {}) if isinstance(of_fixture, dict) else {}
-                st.subheader("Selected fixture v2 evidence")
+                of_contract_version = str(of_data.get("contract_version") or "")
+                st.subheader("Selected fixture evidence")
                 st.write(f"Response status: **{of_data.get('response_status', 'unknown')}**")
                 st.write(
                     f"Canonical fixture: {of_identity.get('fixture_id') or 'unresolved'} · "
                     f"selection ready: {of_data.get('fixture_readiness', {}).get('selection_ready', False)}"
                 )
-                try:
-                    from openfooty_identity_bridge import assess_openfooty_app_identity_bridge
-                    bridge_path = Path(__file__).resolve().parent / "data" / "openfooty_app_team_identity_bridge.v1.json"
-                    bridge_registry = json.loads(bridge_path.read_text(encoding="utf-8"))
-                    bridge_result = assess_openfooty_app_identity_bridge(
-                        of_data,
-                        expected_request_id=of_preflight.get("request_id", ""),
-                        registry=bridge_registry,
-                    )
-                    st.write("App team identity bridge")
-                    st.json(bridge_result)
-                except Exception as bridge_error:
-                    st.error(
-                        "App identity bridge assessment failed closed: "
-                        f"{type(bridge_error).__name__}: {bridge_error}"
+                if of_contract_version == "openfooty-prediction-data-v2":
+                    try:
+                        from openfooty_identity_bridge import assess_openfooty_app_identity_bridge
+                        bridge_path = Path(__file__).resolve().parent / "data" / "openfooty_app_team_identity_bridge.v1.json"
+                        bridge_registry = json.loads(bridge_path.read_text(encoding="utf-8"))
+                        bridge_result = assess_openfooty_app_identity_bridge(
+                            of_data,
+                            expected_request_id=of_preflight.get("request_id", ""),
+                            registry=bridge_registry,
+                        )
+                        st.write("App team identity bridge")
+                        st.json(bridge_result)
+                    except Exception as bridge_error:
+                        st.error(
+                            "App identity bridge assessment failed closed: "
+                            f"{type(bridge_error).__name__}: {bridge_error}"
+                        )
+                else:
+                    st.caption(
+                        "The v2 app identity bridge is not applied to this response contract; "
+                        "v3 canonical team IDs are shown directly."
                     )
                 component_evidence = of_data_result.get("model_component_evidence")
                 st.subheader("Model component evidence — read-only")
@@ -376,11 +391,16 @@ def render_openfooty_picker(st):
                             + "; ".join(component_evidence["blockers"])
                         )
                 try:
-                    from openfooty_v2_compatibility import (
-                        adapt_openfooty_v2_response_to_model_profiles,
-                    )
+                    if of_contract_version == "openfooty-prediction-data-v3":
+                        from openfooty_v3_compatibility import (
+                            adapt_openfooty_v3_response_to_model_profiles as _adapt,
+                        )
+                    else:
+                        from openfooty_v2_compatibility import (
+                            adapt_openfooty_v2_response_to_model_profiles as _adapt,
+                        )
 
-                    of_adapted = adapt_openfooty_v2_response_to_model_profiles(
+                    of_adapted = _adapt(
                         of_data,
                         expected_request_id=of_preflight.get("request_id", ""),
                     )
@@ -446,13 +466,32 @@ def render_openfooty_picker(st):
                         data_result=of_data_result,
                         freshness_limits_hours=load_openfooty_freshness_limits(os.environ, st.secrets),
                         now_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                        stage=of_stage,
                     )
                     st.subheader("Prediction action gate")
                     st.json(of_gate)
+                    if of_gate.get("stage_readiness"):
+                        stage_readiness = of_gate["stage_readiness"]
+                        st.subheader(f"Forecast readiness — {stage_readiness.get('stage')}")
+                        st.write(
+                            f"**{stage_readiness.get('status')}** · "
+                            f"evidence level: {stage_readiness.get('evidence_level')} · "
+                            f"policy: {stage_readiness.get('policy_version')}"
+                        )
+                        if stage_readiness.get("blockers"):
+                            st.warning(
+                                "Readiness blockers: "
+                                + "; ".join(stage_readiness["blockers"])
+                            )
+                        if stage_readiness.get("flags"):
+                            st.info(
+                                "Readiness warnings: "
+                                + "; ".join(stage_readiness["flags"])
+                            )
                     st.warning(
-                        "Standard prediction remains disabled. The v2 contract does not supply "
-                        "the approved seven-component model evidence, and the app identity bridge "
-                        "must resolve both teams before a future pipeline cutover."
+                        "Standard prediction remains disabled. The engine response supplies "
+                        "evidence, not a fitted probability mapping; the app does not derive "
+                        "scores or probabilities in the picker."
                     )
                 except Exception as gate_error:
                     st.error(
