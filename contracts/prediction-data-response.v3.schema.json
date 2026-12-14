@@ -972,6 +972,7 @@
         "opponent_strength_basis": {
           "enum": [
             "points_rate_x100",
+            "ppg38_x100",
             "unavailable"
           ]
         },

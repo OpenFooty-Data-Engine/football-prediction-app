@@ -96,7 +96,7 @@ def _validate_v3_profile(side: str, profile: Mapping[str, Any]) -> None:
             raise OpenFootyV3ContractError(
                 f"{side} null opponent strength requires an unavailable reason."
             )
-        if status == "rated" and item.get("opponent_strength_basis") != "points_rate_x100":
+        if status == "rated" and item.get("opponent_strength_basis") not in {"points_rate_x100", "ppg38_x100"}:
             raise OpenFootyV3ContractError(f"{side} rated opponent strength basis is invalid.")
         if status == "unrated" and item.get("opponent_strength_basis") != "unavailable":
             raise OpenFootyV3ContractError(f"{side} unrated opponent strength basis is invalid.")
