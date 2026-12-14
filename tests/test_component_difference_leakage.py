@@ -7,10 +7,10 @@ import hashlib
 import importlib.util
 import json
 import sys
+import tempfile
+import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-
-import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "build_component_difference_dataset.py"
 SPEC = importlib.util.spec_from_file_location("build_component_difference_dataset", SCRIPT)
@@ -238,35 +238,42 @@ def _args(root: Path) -> argparse.Namespace:
     )
 
 
-@pytest.mark.skipif(not ENGINE_SRC.is_dir(), reason="Engine checkout is not available beside the App.")
-def test_later_result_swap_does_not_change_earlier_rows(tmp_path):
-    _snapshot(tmp_path)
-    args = _args(tmp_path)
-    baseline = MODULE.build_rows(args)
-    assert baseline
+class ComponentDifferenceLeakageTests(unittest.TestCase):
+    @unittest.skipUnless(ENGINE_SRC.is_dir(), "Engine checkout is not available beside the App.")
+    def test_later_result_swap_does_not_change_earlier_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _snapshot(root)
+            args = _args(root)
+            baseline = MODULE.build_rows(args)
+            self.assertTrue(baseline)
 
-    last_kickoff = max(row["kickoff_at"] for row in baseline)
-    last_fixture = next(row for row in baseline if row["kickoff_at"] == last_kickoff)
+            last_kickoff = max(row["kickoff_at"] for row in baseline)
+            last_fixture = next(row for row in baseline if row["kickoff_at"] == last_kickoff)
 
-    results_path = tmp_path / "processed" / "results.csv"
-    with results_path.open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle))
-    fields = list(rows[0])
-    for row in rows:
-        if row["fixture_id"] == last_fixture["fixture_id"]:
-            row["home_score"] = "9"
-            row["away_score"] = "0"
-    _write_csv(results_path, rows, fields)
+            results_path = root / "processed" / "results.csv"
+            with results_path.open(encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            fields = list(rows[0])
+            for row in rows:
+                if row["fixture_id"] == last_fixture["fixture_id"]:
+                    row["home_score"] = "9"
+                    row["away_score"] = "0"
+            _write_csv(results_path, rows, fields)
 
-    mutated = MODULE.build_rows(args)
-    before = {
-        row["fixture_id"]: row for row in baseline if row["kickoff_at"] < last_kickoff
-    }
-    after = {
-        row["fixture_id"]: row for row in mutated if row["kickoff_at"] < last_kickoff
-    }
-    assert before
-    assert before == after
+            mutated = MODULE.build_rows(args)
+            before = {
+                row["fixture_id"]: row for row in baseline if row["kickoff_at"] < last_kickoff
+            }
+            after = {
+                row["fixture_id"]: row for row in mutated if row["kickoff_at"] < last_kickoff
+            }
+            self.assertTrue(before)
+            self.assertEqual(before, after)
 
-    mutated_last = next(row for row in mutated if row["fixture_id"] == last_fixture["fixture_id"])
-    assert mutated_last != last_fixture
+            mutated_last = next(row for row in mutated if row["fixture_id"] == last_fixture["fixture_id"])
+            self.assertNotEqual(mutated_last, last_fixture)
+
+
+if __name__ == "__main__":
+    unittest.main()

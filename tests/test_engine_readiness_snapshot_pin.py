@@ -1,8 +1,7 @@
 import hashlib
 import json
+import unittest
 from pathlib import Path
-
-import pytest
 
 
 def git_blob_sha(payload: bytes) -> str:
@@ -19,7 +18,7 @@ def _pinned_source(snapshot: dict, key: str) -> tuple[dict, dict]:
     source = snapshot["source_files"][key]
     path = ENGINE_ROOT / source["path"]
     if not path.is_file():
-        pytest.skip(f"Engine source is not available: {path}")
+        raise unittest.SkipTest(f"Engine source is not available: {path}")
     assert git_blob_sha(path.read_bytes()) == source["git_blob_sha"]
     return json.loads(path.read_text(encoding="utf-8")), source
 
