@@ -27,7 +27,15 @@ Minimum Requirements §4 and §8, other-things §8D.
 | D15 | V2 promotion | ≥100 evaluated paired matches (prefer 380); Brier difference 95% interval wholly below zero; log loss not worse; no major competition materially worse against a threshold set in advance. | app promotion report / governance doc | Stops a promotion decision from being read off a noisy short run. |
 | D16 | Completion promotion | Per-field: venue and schedule automated after their gates; identity needs explicit approval; standings need as-of lineage; statistics need metric definition and fixture verification; availability needs status and freshness; tactical assessments need formula validation; conflicting kickoff holds. No candidate may carry an evidence timestamp after the forecast cutoff. | engine `src/openfooty/completion_promotion.py` | An AI-proposed value must pass the same gate a provider observation does, and must not back-date. |
 | D17 | Confidence and evidence | Bands Low <45%, Medium 45–60%, High ≥60%, always shown beside the evidence level (FULL / LIMITED). | app `openfooty_picker_ui.py`; stage record `confidence_band` | A confidence label without an evidence label reads as certainty the data does not support. |
-| D18 | Core-component policy | Any missing core component → no official probabilities (`SCORES_ONLY` or `BLOCKED`). Never re-weight, never substitute zero or neutral. | app `engine.py` (`component_difference`); `prediction_stage_readiness.py` | The single rule that keeps a probability from existing when its inputs do not. |
+| D18 | Core-component policy | Any missing core component → no official probabilities (`SCORES_ONLY` or `BLOCKED`). Never re-weight, never substitute zero or neutral. The availability component is the one documented exception: it follows D3's explicit three branches, and every imputation is flagged. | app `engine.py` (`component_difference`); `prediction_stage_readiness.py` | The single rule that keeps a probability from existing when its inputs do not. |
+
+## Precedence between D3 and D18
+
+D18 governs the six core components. The availability component is governed by
+D3, which is the only place a substitution is permitted: a league average for a
+side with no fresh news (`IMPUTED`) or a zero term when neither side has news
+(`UNKNOWN_BOTH`), always flagged. Outside those two flags, a missing core
+component yields `SCORES_ONLY` or `BLOCKED`; nothing is silently imputed.
 
 ## Document conflicts resolved
 
