@@ -1,0 +1,116 @@
+{
+  "mapping_schema_version": "probability-mapping-v2",
+  "created_at_utc": "2026-12-14T08:36:09Z",
+  "classes": [
+    "home",
+    "draw",
+    "away"
+  ],
+  "feature_spec": {
+    "name": "component_and_tactical_terms",
+    "terms": [
+      "recent_form",
+      "goals_scored",
+      "goals_conceded",
+      "home_away",
+      "strength_of_schedule",
+      "tactical_playing_style",
+      "tactical_defensive_structure",
+      "tactical_attacking_approach",
+      "tactical_compatibility",
+      "player_availability"
+    ],
+    "normalisation": "term / 100, missing terms are 0"
+  },
+  "coefficients": {
+    "home": {
+      "bias": 0.1526945035,
+      "recent_form": 4.0609887858,
+      "goals_scored": 1.4016708224,
+      "goals_conceded": 1.9914936904,
+      "home_away": 1.1824235969,
+      "strength_of_schedule": 0.1800745346,
+      "tactical_playing_style": 0.0,
+      "tactical_defensive_structure": 0.0,
+      "tactical_attacking_approach": 0.0,
+      "tactical_compatibility": 0.0,
+      "player_availability": 0.0
+    },
+    "draw": {
+      "bias": -0.1794797532,
+      "recent_form": 0.3447003441,
+      "goals_scored": 0.1331252207,
+      "goals_conceded": 0.5586497185,
+      "home_away": 0.2342653507,
+      "strength_of_schedule": -0.2931507972,
+      "tactical_playing_style": 0.0,
+      "tactical_defensive_structure": 0.0,
+      "tactical_attacking_approach": 0.0,
+      "tactical_compatibility": 0.0,
+      "player_availability": 0.0
+    },
+    "away": {
+      "bias": 0.0267852497,
+      "recent_form": -4.4056891299,
+      "goals_scored": -1.5347960431,
+      "goals_conceded": -2.5501434089,
+      "home_away": -1.4166889476,
+      "strength_of_schedule": 0.1130762626,
+      "tactical_playing_style": 0.0,
+      "tactical_defensive_structure": 0.0,
+      "tactical_attacking_approach": 0.0,
+      "tactical_compatibility": 0.0,
+      "player_availability": 0.0
+    }
+  },
+  "training": {
+    "rows": 670,
+    "train_rows": 603,
+    "validation_rows": 67,
+    "minimum_training_rows": 380,
+    "sample_gate_passed": true,
+    "chronological_input": "kickoff_at",
+    "train_outcome_counts": {
+      "home": 234,
+      "draw": 161,
+      "away": 208
+    },
+    "validation_outcome_counts": {
+      "home": 28,
+      "draw": 22,
+      "away": 17
+    },
+    "train_period": {
+      "start": "2024-11-23T12:30:00Z",
+      "end": "2026-10-25T14:00:00Z"
+    },
+    "validation_period": {
+      "start": "2026-10-25T14:00:00Z",
+      "end": "2026-12-13T19:00:00Z"
+    },
+    "hyperparameters": {
+      "train_fraction": 0.9,
+      "learning_rate": 0.5,
+      "epochs": 4000,
+      "l2": 0.0001
+    },
+    "metrics": {
+      "train": {
+        "matches": 603,
+        "accuracy_pct": 48.09,
+        "multiclass_brier": 0.624049,
+        "log_loss": 1.036816,
+        "top_outcome_calibration_error": 0.487488
+      },
+      "validation": {
+        "matches": 67,
+        "accuracy_pct": 43.28,
+        "multiclass_brier": 0.659411,
+        "log_loss": 1.088141,
+        "top_outcome_calibration_error": 0.493387
+      }
+    }
+  },
+  "mapping_sha256": "dcc9e8d93d231358ae16841f6e1babdeb1d830af81ffc8ecddfa45599ce99a62",
+  "mapping_version": "pm:v2:dcc9e8d93d23"
+}

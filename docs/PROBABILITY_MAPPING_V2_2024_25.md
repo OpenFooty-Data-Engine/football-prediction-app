@@ -20,11 +20,14 @@ The ESPN snapshot now covers three seasons:
 | frozen `pm:v1:afe4b3f41f1a` | 391 | 0.62581 | 1.03841 | 0.65630 | 1.08439 |
 | v1 candidate `pm:v1:b640ae387e0e` | 603 | 0.62400 | 1.03547 | 0.66751 | 1.10099 |
 | v2 component `pm:v2:cf636fa46acf` | 603 | 0.62185 | 1.03306 | 0.66486 | 1.09622 |
+| v3 tactical `pm:v2:dcc9e8d93d23` | 603 | 0.62759 | 1.04195 | 0.66019 | 1.08898 |
 
 The full 670-row sample favours v2 (48.51% accuracy vs 47.91% for the frozen
 mapping). The common out-of-sample validation favours the frozen mapping
 (46.38% accuracy vs 44.93%, Brier 0.65630 vs 0.66486, log loss 1.08439 vs
-1.09622). The validation is the honest test, so the frozen mapping remains the
+1.09622). The v3 tactical split improves on v2 out-of-sample (Brier 0.66019 vs
+0.66486, log loss 1.08898 vs 1.09622) but still does not beat the frozen
+mapping. The validation is the honest test, so the frozen mapping remains the
 default.
 
 The 69-row validation is the evaluation subset at and after

@@ -227,6 +227,51 @@ class ComponentMappingV2Tests(unittest.TestCase):
         with self.assertRaises(InsufficientTrainingData):
             fit_probability_mapping_v2(self._rows()[:3], minimum_training_rows=4)
 
+    def test_tactical_feature_mapping_round_trips(self):
+        feature_terms = (
+            "recent_form",
+            "goals_scored",
+            "goals_conceded",
+            "home_away",
+            "strength_of_schedule",
+            "tactical_playing_style",
+            "tactical_defensive_structure",
+            "tactical_attacking_approach",
+            "tactical_compatibility",
+            "player_availability",
+        )
+        rows = [
+            {
+                "features": {
+                    "recent_form": 20.0,
+                    "goals_scored": 6.0,
+                    "goals_conceded": -3.0,
+                    "home_away": 5.0,
+                    "strength_of_schedule": 2.0,
+                    "tactical_playing_style": 3.0,
+                    "tactical_defensive_structure": 4.0,
+                    "tactical_attacking_approach": 5.0,
+                    "tactical_compatibility": 6.0,
+                    "player_availability": 1.0,
+                },
+                "outcome": "home",
+                "kickoff_at": f"2026-0{index + 1}-01T15:00:00Z",
+            }
+            for index in range(6)
+        ]
+        mapping = fit_probability_mapping_v2(
+            rows,
+            feature_terms=feature_terms,
+            minimum_training_rows=4,
+            train_fraction=0.67,
+            epochs=50,
+        )
+
+        self.assertEqual(mapping["feature_spec"]["terms"], list(feature_terms))
+        mapper = build_probability_mapper(mapping)
+        probabilities = mapper({"features": rows[0]["features"]})
+        self.assertAlmostEqual(sum(probabilities.values()), 1.0, places=9)
+
 
 if __name__ == "__main__":
     unittest.main()
