@@ -1,0 +1,3118 @@
+{
+  "contract_version": "openfooty-prediction-data-v3",
+  "request_correlation_id": "request:openfooty:20261129:0001",
+  "generated_at_utc": "2026-11-29T18:00:00Z",
+  "response_status": "DATA_AVAILABLE",
+  "identity_namespace": {
+    "canonical_id_namespace": "openfooty-canonical-uuid-v1",
+    "team_identity_registry_version": "openfooty-team-identity-registry-v1",
+    "fixture_identity_registry_version": "openfooty-fixture-identity-registry-v1",
+    "fixture_projection_version": "openfooty-canonical-fixture-projection-v1",
+    "schedule_evidence_registry_version": "openfooty-fixture-schedule-evidence-v2",
+    "readiness_assessment_version": "openfooty-fixture-readiness-assessment-v2"
+  },
+  "fixture": {
+    "canonical_identity": {
+      "fixture_id": "20000000-0000-4000-8000-000000000001",
+      "home_team_id": "10000000-0000-4000-8000-000000000001",
+      "away_team_id": "10000000-0000-4000-8000-000000000002",
+      "status": "evidence_reviewed"
+    },
+    "source_identity": {
+      "source_id": "openfootball_football_json",
+      "source_fixture_id": "legacy-fixture-1",
+      "source_record_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "competition_id": "eng-pl",
+    "season_id": "eng-pl:2026-27",
+    "home_team_name": "Home FC",
+    "away_team_name": "Away FC",
+    "lifecycle": {
+      "source_reported_status": "scheduled",
+      "confirmed_status": "scheduled",
+      "confirmation_status": "confirmed"
+    },
+    "schedule_evidence": {
+      "source_publisher": "Competition organiser",
+      "source_url": "https://official.example/fixture",
+      "retrieved_at_utc": "2026-11-29T18:00:00Z",
+      "payload_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "retained_artifact_ref": "artifact:official-schedule:5678",
+      "kickoff_date": "2026-11-30",
+      "kickoff_time_local": "19:00",
+      "kickoff_timezone": "Europe/London",
+      "kickoff_at_utc": "2026-11-30T19:00:00Z",
+      "kickoff_evidence_status": "exact",
+      "evidence_refs": [
+        "official:fixture"
+      ],
+      "reviewer_id": "reviewer",
+      "reviewed_at_utc": "2026-11-29T18:00:00Z",
+      "freshness_status": "fresh",
+      "age_hours": 0.0,
+      "limit_hours": 24.0
+    },
+    "kickoff": {
+      "kickoff_at_utc": "2026-11-30T19:00:00Z",
+      "evidence_status": "exact"
+    },
+    "provenance": {
+      "source_url": "https://example.org/fixture",
+      "retrieved_at_utc": "2026-11-29T18:00:00Z",
+      "parser_version": "1.0",
+      "snapshot_artifact_id": "v3-example",
+      "snapshot_run_id": "v3-example",
+      "collection_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "payload_sha256": null
+    },
+    "freshness": {
+      "status": "fresh",
+      "age_hours": 0.0,
+      "limit_hours": 24.0
+    }
+  },
+  "fixture_readiness": {
+    "selection_ready": true,
+    "blockers": []
+  },
+  "model_readiness": {
+    "status": "blocked",
+    "approved_evidence_ref": null,
+    "blockers": [
+      "approved_model_component_evidence_missing"
+    ]
+  },
+  "prediction_action_ready": false,
+  "team_profiles": {
+    "home": {
+      "canonical_team_id": "10000000-0000-4000-8000-000000000001",
+      "team_name": "Home FC",
+      "profile_version": "openfooty-canonical-team-history-profile-v1",
+      "history_match_count": 10,
+      "history_complete": true,
+      "recent_matches": [
+        {
+          "source_fixture_id": "past-01",
+          "kickoff_at_utc": "2026-11-01T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 1,
+          "goals_against": 2,
+          "statistics": {
+            "shots": 11.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-01",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-01",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-01",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-02",
+          "kickoff_at_utc": "2026-11-02T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 2,
+          "goals_against": 0,
+          "statistics": {
+            "shots": 12.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-02",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-02",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-02",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-03",
+          "kickoff_at_utc": "2026-11-03T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 3,
+          "goals_against": 1,
+          "statistics": {
+            "shots": 13.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-03",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-03",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-03",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-04",
+          "kickoff_at_utc": "2026-11-04T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 0,
+          "goals_against": 2,
+          "statistics": {
+            "shots": 14.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-04",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-04",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-04",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-05",
+          "kickoff_at_utc": "2026-11-05T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 1,
+          "goals_against": 0,
+          "statistics": {
+            "shots": 15.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-05",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-05",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-05",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-06",
+          "kickoff_at_utc": "2026-11-06T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 2,
+          "goals_against": 1,
+          "statistics": {
+            "shots": 16.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-06",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-06",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-06",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-07",
+          "kickoff_at_utc": "2026-11-07T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 3,
+          "goals_against": 2,
+          "statistics": {
+            "shots": 17.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-07",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-07",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-07",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 52.0,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        },
+        {
+          "source_fixture_id": "past-08",
+          "kickoff_at_utc": "2026-11-08T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 0,
+          "goals_against": 0,
+          "statistics": {
+            "shots": 18.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-08",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-08",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-08",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 32.0,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        },
+        {
+          "source_fixture_id": "past-09",
+          "kickoff_at_utc": "2026-11-09T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 1,
+          "goals_against": 1,
+          "statistics": {
+            "shots": 19.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-09",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-09",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-09",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 29.3333,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        },
+        {
+          "source_fixture_id": "past-10",
+          "kickoff_at_utc": "2026-11-10T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "opponent_name": "Away FC",
+          "goals_for": 2,
+          "goals_against": 2,
+          "statistics": {
+            "shots": 20.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-10",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-10",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-10",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 28.0,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        }
+      ],
+      "availability": {
+        "status": "unknown",
+        "players": [],
+        "as_of_utc": null,
+        "source_provenance": []
+      },
+      "source_provenance": [
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-01",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-01",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-01",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-02",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-02",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-02",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-03",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-03",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-03",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-04",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-04",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-04",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-05",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-05",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-05",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-06",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-06",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-06",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-07",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-07",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-07",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-08",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-08",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-08",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-09",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-09",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-09",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-10",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-10",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-home-10",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        }
+      ],
+      "evidence_coverage": {
+        "recent_matches": {
+          "count": 10,
+          "minimum": 6,
+          "full": 10,
+          "status": "full"
+        },
+        "venue_matches": {
+          "count": 10,
+          "minimum": 1,
+          "full": 5,
+          "status": "full"
+        },
+        "rated_opponents": {
+          "count": 4,
+          "minimum": 6,
+          "full": 10,
+          "status": "insufficient"
+        }
+      },
+      "tactics": {
+        "assessment_basis": "unavailable",
+        "matches_reviewed": 0,
+        "playing_style": null,
+        "defensive_structure": null,
+        "attacking_approach": null,
+        "tactical_compatibility": null
+      }
+    },
+    "away": {
+      "canonical_team_id": "10000000-0000-4000-8000-000000000002",
+      "team_name": "Away FC",
+      "profile_version": "openfooty-canonical-team-history-profile-v1",
+      "history_match_count": 10,
+      "history_complete": true,
+      "recent_matches": [
+        {
+          "source_fixture_id": "past-01",
+          "kickoff_at_utc": "2026-11-01T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 2,
+          "goals_against": 1,
+          "statistics": {
+            "shots": 11.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-01",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-01",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-01",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-02",
+          "kickoff_at_utc": "2026-11-02T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 0,
+          "goals_against": 2,
+          "statistics": {
+            "shots": 12.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-02",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-02",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-02",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-03",
+          "kickoff_at_utc": "2026-11-03T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 1,
+          "goals_against": 3,
+          "statistics": {
+            "shots": 13.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-03",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-03",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-03",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-04",
+          "kickoff_at_utc": "2026-11-04T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 2,
+          "goals_against": 0,
+          "statistics": {
+            "shots": 14.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-04",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-04",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-04",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-05",
+          "kickoff_at_utc": "2026-11-05T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 0,
+          "goals_against": 1,
+          "statistics": {
+            "shots": 15.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-05",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-05",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-05",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-06",
+          "kickoff_at_utc": "2026-11-06T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 1,
+          "goals_against": 2,
+          "statistics": {
+            "shots": 16.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-06",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-06",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-06",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": null,
+          "opponent_strength_status": "unrated",
+          "opponent_strength_basis": "unavailable",
+          "opponent_strength_unavailable_reason": "opponent_history_insufficient:INCOMPLETE_OPPONENT_LAST_10_HISTORY"
+        },
+        {
+          "source_fixture_id": "past-07",
+          "kickoff_at_utc": "2026-11-07T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 2,
+          "goals_against": 3,
+          "statistics": {
+            "shots": 17.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-07",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-07",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-07",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 48.0,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        },
+        {
+          "source_fixture_id": "past-08",
+          "kickoff_at_utc": "2026-11-08T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 0,
+          "goals_against": 0,
+          "statistics": {
+            "shots": 18.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-08",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-08",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-08",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 68.0,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        },
+        {
+          "source_fixture_id": "past-09",
+          "kickoff_at_utc": "2026-11-09T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 1,
+          "goals_against": 1,
+          "statistics": {
+            "shots": 19.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-09",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-09",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-09",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 66.6667,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        },
+        {
+          "source_fixture_id": "past-10",
+          "kickoff_at_utc": "2026-11-10T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "opponent_name": "Home FC",
+          "goals_for": 2,
+          "goals_against": 2,
+          "statistics": {
+            "shots": 20.0
+          },
+          "source_provenance": [
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-10",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-10",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-10",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "payload_sha256": null,
+              "parser_version": "1.0",
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ],
+          "opponent_strength": 64.0,
+          "opponent_strength_status": "rated",
+          "opponent_strength_basis": "points_rate_x100",
+          "opponent_strength_unavailable_reason": null
+        }
+      ],
+      "availability": {
+        "status": "unknown",
+        "players": [],
+        "as_of_utc": null,
+        "source_provenance": []
+      },
+      "source_provenance": [
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-01",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-01",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-01",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-02",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-02",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-02",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-03",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-03",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-03",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-04",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-04",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-04",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-05",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-05",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-05",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-06",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-06",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-06",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-07",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-07",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-07",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-08",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-08",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-08",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-09",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-09",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-09",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "fixture-10",
+          "source_url": "https://example.org/fixture",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "result-10",
+          "source_url": "https://example.org/results",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        },
+        {
+          "source_id": "openfootball_football_json",
+          "source_record_id": "stats-away-10",
+          "source_url": "https://example.org/stats",
+          "retrieved_at_utc": "2026-09-01T00:00:00Z",
+          "source_updated_at_utc": null,
+          "payload_sha256": null,
+          "parser_version": "1.0",
+          "validation_status": "accepted",
+          "raw_evidence_ref": null
+        }
+      ],
+      "evidence_coverage": {
+        "recent_matches": {
+          "count": 10,
+          "minimum": 6,
+          "full": 10,
+          "status": "full"
+        },
+        "venue_matches": {
+          "count": 10,
+          "minimum": 1,
+          "full": 5,
+          "status": "full"
+        },
+        "rated_opponents": {
+          "count": 4,
+          "minimum": 6,
+          "full": 10,
+          "status": "insufficient"
+        }
+      },
+      "tactics": {
+        "assessment_basis": "unavailable",
+        "matches_reviewed": 0,
+        "playing_style": null,
+        "defensive_structure": null,
+        "attacking_approach": null,
+        "tactical_compatibility": null
+      }
+    }
+  },
+  "home_away_evidence": {
+    "feature_version": "home-away-performance-evidence-v2",
+    "target_fixture": {
+      "canonical_fixture_id": "20000000-0000-4000-8000-000000000001",
+      "source_id": "openfootball_football_json",
+      "source_fixture_id": "legacy-fixture-1",
+      "source_record_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source_url": "https://example.org/fixture",
+      "retrieved_at_utc": "2026-11-29T18:00:00Z",
+      "source_updated_at_utc": null,
+      "competition_id": "eng-pl",
+      "season_id": "eng-pl:2026-27",
+      "kickoff_at_utc": "2026-11-30T19:00:00Z",
+      "canonical_home_team_id": "10000000-0000-4000-8000-000000000001",
+      "canonical_away_team_id": "10000000-0000-4000-8000-000000000002"
+    },
+    "history_policy": {
+      "current_season_id": "eng-pl:2026-27",
+      "previous_season_id": "eng-pl:2025-26",
+      "history_season_ids": [
+        "eng-pl:2026-27",
+        "eng-pl:2025-26"
+      ],
+      "history_window": 10,
+      "latest_five_weight": 0.6,
+      "preceding_five_weight": 0.4,
+      "same_competition_only": true,
+      "as_of_target_kickoff_only": true,
+      "missing_data_policy": "preserve incomplete history and empty venue samples; no imputation",
+      "model_score_computed": false
+    },
+    "home_team": {
+      "canonical_team_id": "10000000-0000-4000-8000-000000000001",
+      "target_role": "home",
+      "profile_version": "openfooty-canonical-team-history-profile-v1",
+      "history_match_count": 10,
+      "history_complete": true,
+      "matches": [
+        {
+          "source_fixture_id": "past-01",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-01T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 1,
+          "goals_against": 2,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "L",
+          "points": 0,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-01",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000001",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-01",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000065",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-01",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000c9",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-02",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-02T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 2,
+          "goals_against": 0,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "W",
+          "points": 3,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-02",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000002",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-02",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000066",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-02",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000ca",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-03",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-03T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 3,
+          "goals_against": 1,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "W",
+          "points": 3,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-03",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000003",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-03",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000067",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-03",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cb",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-04",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-04T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 0,
+          "goals_against": 2,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "L",
+          "points": 0,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-04",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000004",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-04",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000068",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-04",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cc",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-05",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-05T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 1,
+          "goals_against": 0,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "W",
+          "points": 3,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-05",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000005",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-05",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000069",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-05",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cd",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-06",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-06T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 2,
+          "goals_against": 1,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "W",
+          "points": 3,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-06",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000006",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-06",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006a",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-06",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000ce",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-07",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-07T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 3,
+          "goals_against": 2,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "W",
+          "points": 3,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-07",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000007",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-07",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006b",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-07",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cf",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-08",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-08T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 0,
+          "goals_against": 0,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "D",
+          "points": 1,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-08",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000008",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-08",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006c",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-08",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000d0",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-09",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-09T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 1,
+          "goals_against": 1,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "D",
+          "points": 1,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-09",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000009",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-09",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006d",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-09",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000d1",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-10",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-10T19:00:00Z",
+          "venue": "home",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000002",
+          "goals_for": 2,
+          "goals_against": 2,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "D",
+          "points": 1,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-10",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000000a",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-10",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006e",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-home-10",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000d2",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        }
+      ],
+      "home_venue": {
+        "match_count": 10,
+        "points": 18,
+        "points_rate": 0.6,
+        "goals_for": 15,
+        "goals_against": 11,
+        "goal_difference": 4
+      },
+      "away_venue": {
+        "match_count": 0,
+        "points": 0,
+        "points_rate": null,
+        "goals_for": 0,
+        "goals_against": 0,
+        "goal_difference": 0
+      },
+      "form_last_10": "LWWLWWWDDD",
+      "latest_five": {
+        "match_count": 5,
+        "form": "WWDDD",
+        "points": 9,
+        "points_rate": 0.6,
+        "goals_for": 8,
+        "goals_against": 6,
+        "goals_for_per_match": 1.6,
+        "goals_against_per_match": 1.2,
+        "goal_difference_per_match": 0.4
+      },
+      "preceding_five": {
+        "match_count": 5,
+        "form": "LWWLW",
+        "points": 9,
+        "points_rate": 0.6,
+        "goals_for": 7,
+        "goals_against": 5,
+        "goals_for_per_match": 1.4,
+        "goals_against_per_match": 1.0,
+        "goal_difference_per_match": 0.4
+      },
+      "weighted_features": {
+        "latest_five_weight": 0.6,
+        "preceding_five_weight": 0.4,
+        "weighted_points_rate": 0.6,
+        "weighted_goals_for_per_match": 1.52,
+        "weighted_goals_against_per_match": 1.12,
+        "weighted_goal_difference_per_match": 0.4
+      },
+      "quality_flags": []
+    },
+    "away_team": {
+      "canonical_team_id": "10000000-0000-4000-8000-000000000002",
+      "target_role": "away",
+      "profile_version": "openfooty-canonical-team-history-profile-v1",
+      "history_match_count": 10,
+      "history_complete": true,
+      "matches": [
+        {
+          "source_fixture_id": "past-01",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-01T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 2,
+          "goals_against": 1,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "W",
+          "points": 3,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-01",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000001",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-01",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000065",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-01",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000c9",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-02",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-02T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 0,
+          "goals_against": 2,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "L",
+          "points": 0,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-02",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000002",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-02",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000066",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-02",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000ca",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-03",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-03T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 1,
+          "goals_against": 3,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "L",
+          "points": 0,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-03",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000003",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-03",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000067",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-03",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cb",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-04",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-04T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 2,
+          "goals_against": 0,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "W",
+          "points": 3,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-04",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000004",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-04",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000068",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-04",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cc",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-05",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-05T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 0,
+          "goals_against": 1,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "L",
+          "points": 0,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-05",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000005",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-05",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000069",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-05",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cd",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-06",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-06T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 1,
+          "goals_against": 2,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "L",
+          "points": 0,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-06",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000006",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-06",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006a",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-06",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000ce",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-07",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-07T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 2,
+          "goals_against": 3,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "L",
+          "points": 0,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-07",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000007",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-07",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006b",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-07",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000cf",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-08",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-08T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 0,
+          "goals_against": 0,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "D",
+          "points": 1,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-08",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000008",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-08",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006c",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-08",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000d0",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-09",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-09T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 1,
+          "goals_against": 1,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "D",
+          "points": 1,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-09",
+              "record_hash": "0000000000000000000000000000000000000000000000000000000000000009",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-09",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006d",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-09",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000d1",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        },
+        {
+          "source_fixture_id": "past-10",
+          "competition_id": "eng-pl",
+          "season_id": "eng-pl:2026-27",
+          "kickoff_at_utc": "2026-11-10T19:00:00Z",
+          "venue": "away",
+          "canonical_opponent_id": "10000000-0000-4000-8000-000000000001",
+          "goals_for": 2,
+          "goals_against": 2,
+          "score_semantics": "provider_final",
+          "score_correction": null,
+          "outcome": "D",
+          "points": 1,
+          "source_provenance": [
+            {
+              "evidence_role": "fixture",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "fixture-10",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000000a",
+              "source_url": "https://example.org/fixture",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "result",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "result-10",
+              "record_hash": "000000000000000000000000000000000000000000000000000000000000006e",
+              "source_url": "https://example.org/results",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            },
+            {
+              "evidence_role": "team_statistics",
+              "source_id": "openfootball_football_json",
+              "source_record_id": "stats-away-10",
+              "record_hash": "00000000000000000000000000000000000000000000000000000000000000d2",
+              "source_url": "https://example.org/stats",
+              "retrieved_at_utc": "2026-09-01T00:00:00Z",
+              "source_updated_at_utc": null,
+              "parser_version": "1.0",
+              "payload_sha256": null,
+              "validation_status": "accepted",
+              "raw_evidence_ref": null
+            }
+          ]
+        }
+      ],
+      "home_venue": {
+        "match_count": 0,
+        "points": 0,
+        "points_rate": null,
+        "goals_for": 0,
+        "goals_against": 0,
+        "goal_difference": 0
+      },
+      "away_venue": {
+        "match_count": 10,
+        "points": 9,
+        "points_rate": 0.3,
+        "goals_for": 11,
+        "goals_against": 15,
+        "goal_difference": -4
+      },
+      "form_last_10": "WLLWLLLDDD",
+      "latest_five": {
+        "match_count": 5,
+        "form": "LLDDD",
+        "points": 3,
+        "points_rate": 0.2,
+        "goals_for": 6,
+        "goals_against": 8,
+        "goals_for_per_match": 1.2,
+        "goals_against_per_match": 1.6,
+        "goal_difference_per_match": -0.4
+      },
+      "preceding_five": {
+        "match_count": 5,
+        "form": "WLLWL",
+        "points": 6,
+        "points_rate": 0.4,
+        "goals_for": 5,
+        "goals_against": 7,
+        "goals_for_per_match": 1.0,
+        "goals_against_per_match": 1.4,
+        "goal_difference_per_match": -0.4
+      },
+      "weighted_features": {
+        "latest_five_weight": 0.6,
+        "preceding_five_weight": 0.4,
+        "weighted_points_rate": 0.28,
+        "weighted_goals_for_per_match": 1.12,
+        "weighted_goals_against_per_match": 1.52,
+        "weighted_goal_difference_per_match": -0.4
+      },
+      "quality_flags": []
+    }
+  },
+  "diagnostics": {
+    "missing_fields": [],
+    "invalid_observations": [],
+    "conflicts": [],
+    "blockers": [],
+    "warnings": [
+      "Read-only projection from retained snapshot and reviewed evidence only.",
+      "No provider requests, collection, canonical writes, prediction execution or ledger writes were performed.",
+      "team_profiles.home.history_limited",
+      "team_profiles.away.history_limited"
+    ]
+  },
+  "error": null,
+  "policy_version": "pdf-minimum-v1"
+}

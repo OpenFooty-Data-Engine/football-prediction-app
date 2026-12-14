@@ -25,14 +25,15 @@
     "rating": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["opponent_team_id", "as_of_kickoff_utc", "required_matches", "available_completed_matches", "used_match_count", "coverage_complete", "weighted_points_rate", "latest_five_weight", "preceding_five_weight", "history_match_ids", "history_season_ids", "provenance", "excluded_history_counts", "quality_flags"],
+      "required": ["opponent_team_id", "as_of_kickoff_utc", "required_matches", "available_completed_matches", "used_match_count", "coverage_complete", "coverage_status", "weighted_points_rate", "latest_five_weight", "preceding_five_weight", "history_match_ids", "history_season_ids", "provenance", "excluded_history_counts", "quality_flags"],
       "properties": {
         "opponent_team_id": {"type": "string", "minLength": 1},
         "as_of_kickoff_utc": {"type": "string", "format": "date-time"},
-        "required_matches": {"const": 10},
+        "required_matches": {"type": "integer", "minimum": 1, "maximum": 10},
         "available_completed_matches": {"type": "integer", "minimum": 0},
         "used_match_count": {"type": "integer", "minimum": 0, "maximum": 10},
         "coverage_complete": {"type": "boolean"},
+        "coverage_status": {"enum": ["full", "limited", "insufficient"]},
         "weighted_points_rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
         "latest_five_weight": {"const": 0.6},
         "preceding_five_weight": {"const": 0.4},
@@ -46,23 +47,27 @@
     "team": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["team_id", "target_role", "required_matches", "available_completed_matches", "used_match_count", "team_history_complete", "opponent_ratings_complete", "weighted_strength_of_schedule", "latest_five_weight", "preceding_five_weight", "history_match_ids", "history_season_ids", "opponents", "provenance", "excluded_history_counts", "quality_flags"],
+      "required": ["team_id", "target_role", "required_matches", "available_completed_matches", "used_match_count", "coverage_status", "team_history_complete", "opponent_ratings_complete", "opponent_coverage_status", "rated_opponent_count", "fully_rated_opponent_count", "opponent_rating_coverage", "weighted_strength_of_schedule", "latest_five_weight", "preceding_five_weight", "history_match_ids", "history_season_ids", "opponents", "provenance", "excluded_history_counts", "quality_flags"],
       "properties": {
         "team_id": {"type": "string", "minLength": 1},
         "target_role": {"enum": ["home", "away"]},
-        "required_matches": {"const": 10},
+        "required_matches": {"type": "integer", "minimum": 1, "maximum": 10},
         "available_completed_matches": {"type": "integer", "minimum": 0},
         "used_match_count": {"type": "integer", "minimum": 0, "maximum": 10},
+        "coverage_status": {"enum": ["full", "limited", "insufficient"]},
         "team_history_complete": {"type": "boolean"},
         "opponent_ratings_complete": {"type": "boolean"},
+        "opponent_coverage_status": {"enum": ["full", "limited", "insufficient"]},
         "rated_opponent_count": {"type": "integer", "minimum": 0, "maximum": 10},
+        "fully_rated_opponent_count": {"type": "integer", "minimum": 0, "maximum": 10},
         "opponent_rating_coverage": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["rated", "required"],
+          "required": ["rated", "required", "full"],
           "properties": {
             "rated": {"type": "integer", "minimum": 0, "maximum": 10},
-            "required": {"const": 10}
+            "required": {"type": "integer", "minimum": 1, "maximum": 10},
+            "full": {"const": 10}
           }
         },
         "weighted_strength_of_schedule": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
@@ -112,7 +117,7 @@
     "history_policy": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["current_season_id", "previous_season_id", "active_season_ids", "target_fixtures_current_season_only", "opponent_strength_as_of_historical_match_kickoff", "strict_kickoff_and_retrieval_time_boundaries", "same_competition_only", "history_window", "latest_five_weight", "preceding_five_weight", "older_season_fallback", "missing_data_policy"],
+      "required": ["current_season_id", "previous_season_id", "active_season_ids", "target_fixtures_current_season_only", "opponent_strength_as_of_historical_match_kickoff", "strict_kickoff_and_retrieval_time_boundaries", "same_competition_only", "history_window", "minimum_matches", "latest_five_weight", "preceding_five_weight", "older_season_fallback", "missing_data_policy"],
       "properties": {
         "current_season_id": {"type": "string", "minLength": 1},
         "previous_season_id": {"type": "string", "minLength": 1},
@@ -122,6 +127,7 @@
         "strict_kickoff_and_retrieval_time_boundaries": {"const": true},
         "same_competition_only": {"type": "boolean"},
         "history_window": {"const": 10},
+        "minimum_matches": {"type": "integer", "minimum": 1, "maximum": 10},
         "latest_five_weight": {"const": 0.6},
         "preceding_five_weight": {"const": 0.4},
         "older_season_fallback": {"const": false},
