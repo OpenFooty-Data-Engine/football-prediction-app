@@ -127,7 +127,7 @@
         "strict_kickoff_and_retrieval_time_boundaries": {"const": true},
         "same_competition_only": {"type": "boolean"},
         "history_window": {"const": 10},
-        "minimum_matches": {"type": "integer", "minimum": 1, "maximum": 10},
+        "minimum_matches": {"type": "integer", "minimum": 6, "maximum": 10},
         "latest_five_weight": {"const": 0.6},
         "preceding_five_weight": {"const": 0.4},
         "older_season_fallback": {"const": false},
