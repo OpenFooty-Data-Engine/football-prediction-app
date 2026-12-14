@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+data/espn_snapshot_*/
+data/prediction-stages.sqlite3

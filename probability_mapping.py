@@ -221,29 +221,42 @@ def _normalise_term(value: Any) -> float:
     return number / TERM_SCALE
 
 
-def _v2_features(terms: Mapping[str, Any] | None) -> dict[str, float]:
+def _v2_features(
+    terms: Mapping[str, Any] | None,
+    feature_terms: tuple[str, ...] = V2_TERMS,
+) -> dict[str, float]:
     values = terms if isinstance(terms, Mapping) else {}
-    return {term: _normalise_term(values.get(term)) for term in V2_TERMS}
+    return {term: _normalise_term(values.get(term)) for term in feature_terms}
 
 
-def _v2_terms_from_evidence(evidence: Any) -> Mapping[str, Any]:
+def _v2_terms_from_evidence(
+    evidence: Any,
+    feature_terms: tuple[str, ...] = V2_TERMS,
+) -> Mapping[str, Any]:
     if not isinstance(evidence, Mapping):
         raise ProbabilityMappingError("v2 mapping requires component terms")
+    candidates: list[Any] = []
     block = evidence.get("component_difference")
-    if isinstance(block, Mapping) and isinstance(block.get("terms"), Mapping):
-        return block["terms"]
-    if isinstance(evidence.get("terms"), Mapping):
-        return evidence["terms"]
+    if isinstance(block, Mapping):
+        candidates.extend((block.get("features"), block.get("terms")))
+    candidates.extend((evidence.get("features"), evidence.get("terms")))
+    for candidate in candidates:
+        if isinstance(candidate, Mapping) and all(term in candidate for term in feature_terms):
+            return candidate
+    for candidate in candidates:
+        if isinstance(candidate, Mapping):
+            return candidate
     raise ProbabilityMappingError("v2 mapping requires component terms")
 
 
 def _logits_v2(
     coefficients: Mapping[str, Mapping[str, float]],
     features: Mapping[str, float],
+    feature_terms: tuple[str, ...] = V2_TERMS,
 ) -> dict[str, float]:
     return {
         outcome: float(coefficients[outcome]["bias"])
-        + sum(float(coefficients[outcome][term]) * features[term] for term in V2_TERMS)
+        + sum(float(coefficients[outcome][term]) * features[term] for term in feature_terms)
         for outcome in CLASSES
     }
 
@@ -260,8 +273,9 @@ def _predict_from_logits(logits: Mapping[str, float]) -> dict[str, float]:
 def _predict_v2(
     coefficients: Mapping[str, Mapping[str, float]],
     features: Mapping[str, float],
+    feature_terms: tuple[str, ...] = V2_TERMS,
 ) -> dict[str, float]:
-    return _predict_from_logits(_logits_v2(coefficients, features))
+    return _predict_from_logits(_logits_v2(coefficients, features, feature_terms))
 
 
 def _fit_coefficients_v2(
@@ -270,26 +284,27 @@ def _fit_coefficients_v2(
     learning_rate: float,
     epochs: int,
     l2: float,
+    feature_terms: tuple[str, ...] = V2_TERMS,
 ) -> dict[str, dict[str, float]]:
     coefficients = {
-        outcome: {"bias": 0.0, **{term: 0.0 for term in V2_TERMS}}
+        outcome: {"bias": 0.0, **{term: 0.0 for term in feature_terms}}
         for outcome in CLASSES
     }
     count = len(train_rows)
     for _ in range(epochs):
         gradients = {
-            outcome: {"bias": 0.0, **{term: 0.0 for term in V2_TERMS}}
+            outcome: {"bias": 0.0, **{term: 0.0 for term in feature_terms}}
             for outcome in CLASSES
         }
         for features, actual in train_rows:
-            probabilities = _softmax(_logits_v2(coefficients, features))
+            probabilities = _softmax(_logits_v2(coefficients, features, feature_terms))
             for outcome in CLASSES:
                 error = probabilities[outcome] - (1.0 if outcome == actual else 0.0)
                 gradients[outcome]["bias"] += error
-                for term in V2_TERMS:
+                for term in feature_terms:
                     gradients[outcome][term] += error * features[term]
         for outcome in CLASSES:
-            for term in ("bias", *V2_TERMS):
+            for term in ("bias", *feature_terms):
                 penalty = 2.0 * l2 * coefficients[outcome][term]
                 coefficients[outcome][term] -= learning_rate * (
                     gradients[outcome][term] / count + penalty
@@ -300,13 +315,14 @@ def _fit_coefficients_v2(
 def _metrics_v2(
     rows: list[tuple[dict[str, float], str]],
     coefficients: Mapping[str, Mapping[str, float]],
+    feature_terms: tuple[str, ...] = V2_TERMS,
 ) -> dict[str, Any]:
     briers: list[float] = []
     log_losses: list[float] = []
     correct: list[bool] = []
     calibration_errors: list[float] = []
     for features, actual in rows:
-        probabilities = _predict_v2(coefficients, features)
+        probabilities = _predict_v2(coefficients, features, feature_terms)
         target = {outcome: 1.0 if outcome == actual else 0.0 for outcome in CLASSES}
         briers.append(
             sum((probabilities[outcome] - target[outcome]) ** 2 for outcome in CLASSES)
@@ -339,8 +355,9 @@ def _validate_v2(mapping: Mapping[str, Any]) -> bool:
     feature_spec = mapping.get("feature_spec")
     if not isinstance(feature_spec, Mapping):
         raise ProbabilityMappingError("mapping feature_spec is missing")
-    if list(feature_spec.get("terms") or []) != list(V2_TERMS):
-        raise ProbabilityMappingError(f"mapping feature terms must be {list(V2_TERMS)}")
+    feature_terms = tuple(feature_spec.get("terms") or ())
+    if not feature_terms:
+        raise ProbabilityMappingError("mapping feature terms are missing")
     coefficients = mapping.get("coefficients")
     if not isinstance(coefficients, Mapping):
         raise ProbabilityMappingError("mapping coefficients are missing")
@@ -348,7 +365,7 @@ def _validate_v2(mapping: Mapping[str, Any]) -> bool:
         values = coefficients.get(outcome)
         if not isinstance(values, Mapping):
             raise ProbabilityMappingError(f"mapping coefficients are missing {outcome}")
-        for term in ("bias", *V2_TERMS):
+        for term in ("bias", *feature_terms):
             value = values.get(term)
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ProbabilityMappingError(
@@ -373,17 +390,18 @@ def _validate_v2(mapping: Mapping[str, Any]) -> bool:
 
 
 def _build_v2_mapper(mapping: Mapping[str, Any]):
+    feature_terms = tuple(mapping["feature_spec"]["terms"])
     coefficients = {
         outcome: {
             term: float(mapping["coefficients"][outcome][term])
-            for term in ("bias", *V2_TERMS)
+            for term in ("bias", *feature_terms)
         }
         for outcome in CLASSES
     }
 
     def mapper(evidence: Any) -> dict[str, float]:
-        terms = _v2_terms_from_evidence(evidence)
-        return _predict_v2(coefficients, _v2_features(terms))
+        terms = _v2_terms_from_evidence(evidence, feature_terms)
+        return _predict_v2(coefficients, _v2_features(terms, feature_terms), feature_terms)
 
     mapper.mapping_version = mapping["mapping_version"]
     return mapper
@@ -392,6 +410,7 @@ def _build_v2_mapper(mapping: Mapping[str, Any]):
 def fit_probability_mapping_v2(
     rows: Iterable[Mapping[str, Any]],
     *,
+    feature_terms: tuple[str, ...] | None = None,
     train_fraction: float = DEFAULT_TRAIN_FRACTION,
     minimum_training_rows: int = DEFAULT_MINIMUM_TRAINING_ROWS,
     learning_rate: float = DEFAULT_LEARNING_RATE,
@@ -400,6 +419,9 @@ def fit_probability_mapping_v2(
     created_at_utc: str | None = None,
 ) -> dict[str, Any]:
     """Fit a component-level calibration mapping from weighted term differences."""
+    terms = tuple(feature_terms or V2_TERMS)
+    if not terms:
+        raise ProbabilityMappingError("feature_terms must not be empty")
     if not 0.0 < train_fraction < 1.0:
         raise ProbabilityMappingError("train_fraction must be between 0 and 1")
     if minimum_training_rows < 1:
@@ -413,8 +435,11 @@ def fit_probability_mapping_v2(
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping):
             raise ProbabilityMappingError(f"row {index} is not an object")
+        features_block = row.get("features")
+        if not (isinstance(features_block, Mapping) and all(term in features_block for term in terms)):
+            features_block = row.get("terms")
         normalised.append({
-            "features": _v2_features(row.get("terms")),
+            "features": _v2_features(features_block, terms),
             "outcome": _normalise_outcome(row.get("outcome"), index),
             "kickoff_at": row.get("kickoff_at"),
         })
@@ -440,12 +465,12 @@ def fit_probability_mapping_v2(
     train_pairs = [(row["features"], row["outcome"]) for row in train_rows]
     validation_pairs = [(row["features"], row["outcome"]) for row in validation_rows]
     coefficients = _fit_coefficients_v2(
-        train_pairs, learning_rate=learning_rate, epochs=epochs, l2=l2
+        train_pairs, learning_rate=learning_rate, epochs=epochs, l2=l2, feature_terms=terms
     )
     rounded_coefficients = {
         outcome: {
             term: round(float(coefficients[outcome][term]), 10)
-            for term in ("bias", *V2_TERMS)
+            for term in ("bias", *terms)
         }
         for outcome in CLASSES
     }
@@ -455,8 +480,8 @@ def fit_probability_mapping_v2(
         "created_at_utc": created_at_utc or _utc_now(),
         "classes": list(CLASSES),
         "feature_spec": {
-            "name": "component_terms",
-            "terms": list(V2_TERMS),
+            "name": "component_terms" if terms == V2_TERMS else "component_and_tactical_terms",
+            "terms": list(terms),
             "normalisation": "term / 100, missing terms are 0",
         },
         "coefficients": rounded_coefficients,
@@ -478,8 +503,8 @@ def fit_probability_mapping_v2(
                 "l2": l2,
             },
             "metrics": {
-                "train": _metrics_v2(train_pairs, rounded_coefficients),
-                "validation": _metrics_v2(validation_pairs, rounded_coefficients),
+                "train": _metrics_v2(train_pairs, rounded_coefficients, terms),
+                "validation": _metrics_v2(validation_pairs, rounded_coefficients, terms),
             },
         },
     }

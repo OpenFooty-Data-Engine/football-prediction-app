@@ -26,6 +26,20 @@ def _stamp(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+V3_TERMS = (
+    "recent_form",
+    "goals_scored",
+    "goals_conceded",
+    "home_away",
+    "strength_of_schedule",
+    "tactical_playing_style",
+    "tactical_defensive_structure",
+    "tactical_attacking_approach",
+    "tactical_compatibility",
+    "player_availability",
+)
+
+
 def _read_csv(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8-sig", newline="") as handle:
         return list(csv.DictReader(handle))
@@ -61,7 +75,7 @@ def build_rows(args: argparse.Namespace) -> list[dict[str, Any]]:
     )
     from openfooty.team_history_profiles import build_team_history_profile
 
-    from engine import component_difference
+    from engine import TACTICAL_WEIGHTS, component_difference, component_scores
     from prediction_evidence_consumer import _team_profile
 
     snapshot = Path(args.snapshot)
@@ -177,6 +191,17 @@ def build_rows(args: argparse.Namespace) -> list[dict[str, Any]]:
         home = _team_profile("home", profile_home, sos["home_team"])
         away = _team_profile("away", profile_away, sos["away_team"])
         difference = component_difference(home, away)
+        scores = component_scores(home, away)
+        home_parts = scores["home"]["tactical_subcomponents"]
+        away_parts = scores["away"]["tactical_subcomponents"]
+        features = {key: value for key, value in (difference.get("terms") or {}).items() if key != "tactical"}
+        for key in ("playing_style", "defensive_structure", "attacking_approach", "tactical_compatibility"):
+            home_value = home_parts.get(key)
+            away_value = away_parts.get(key)
+            features[f"tactical_{key}"] = (
+                round(TACTICAL_WEIGHTS[key] * (float(home_value) - float(away_value)), 6)
+                if home_value is not None and away_value is not None else None
+            )
         missing = set(difference.get("missing_components") or [])
         if difference.get("difference") is None or missing - {"player_availability"}:
             skipped["incomplete"] += 1
@@ -191,6 +216,7 @@ def build_rows(args: argparse.Namespace) -> list[dict[str, Any]]:
             "away_team": away_name,
             "difference": round(float(difference["difference"]), 6),
             "terms": dict(difference.get("terms") or {}),
+            "features": features,
             "outcome": _outcome(int(result["home_score"]), int(result["away_score"])),
             "home_score": int(result["home_score"]),
             "away_score": int(result["away_score"]),
@@ -216,6 +242,7 @@ def main() -> int:
     parser.add_argument("--output", default="/tmp/espn_snapshot/component-dataset.json")
     parser.add_argument("--mapping-output", default="/tmp/espn_snapshot/probability-mapping.json")
     parser.add_argument("--mapping-schema", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--feature-set", choices=("component", "tactical"), default="component")
     parser.add_argument("--apply-package", default=None)
     parser.add_argument("--apply-predicted-at", default=None)
     parser.add_argument("--apply-output", default=None)
@@ -227,8 +254,9 @@ def main() -> int:
     output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
 
     from probability_mapping import fit_probability_mapping, fit_probability_mapping_v2
+    feature_terms = V3_TERMS if args.feature_set == "tactical" else None
     fit = fit_probability_mapping_v2 if args.mapping_schema == "v2" else fit_probability_mapping
-    mapping = fit(rows, train_fraction=0.9)
+    mapping = fit(rows, train_fraction=0.9, **({"feature_terms": feature_terms} if feature_terms else {}))
     Path(args.mapping_output).write_text(json.dumps(mapping, indent=2), encoding="utf-8")
     print(json.dumps({
         "rows": len(rows),
