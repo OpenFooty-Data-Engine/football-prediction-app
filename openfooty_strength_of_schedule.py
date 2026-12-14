@@ -34,6 +34,14 @@ def _instant(value: object, field: str) -> datetime:
     return parsed
 
 
+def _rating_coverage_status(count: int) -> str:
+    if count >= 38:
+        return "full"
+    if count >= 10:
+        return "limited"
+    return "insufficient"
+
+
 def _validate_rating(
     rating: Mapping[str, Any], expected_opponent: str, rated_kickoff: str
 ) -> None:
@@ -42,8 +50,17 @@ def _validate_rating(
     if rating["as_of_kickoff_utc"] != rated_kickoff:
         raise OpenFootyStrengthOfScheduleError("Opponent rating as-of kickoff mismatch.")
     count = rating["used_match_count"]
-    complete = count == 10
-    if rating["coverage_complete"] is not complete:
+    if rating["required_matches"] != 10:
+        raise OpenFootyStrengthOfScheduleError(
+            "Opponent rating required_matches must equal the PPG38 minimum."
+        )
+    status = _rating_coverage_status(count)
+    if rating["coverage_status"] != status:
+        raise OpenFootyStrengthOfScheduleError(
+            "Opponent rating coverage status contradicts its match count."
+        )
+    rated = count >= 10
+    if rating["coverage_complete"] is not rated:
         raise OpenFootyStrengthOfScheduleError(
             "Opponent rating completeness contradicts its match count."
         )
@@ -55,9 +72,31 @@ def _validate_rating(
         raise OpenFootyStrengthOfScheduleError(
             "Opponent rating contains duplicate history match IDs."
         )
-    if complete != (rating["weighted_points_rate"] is not None):
+    if rated != (rating["weighted_points_rate"] is not None):
         raise OpenFootyStrengthOfScheduleError(
-            "Opponent rating value must be present only for complete history."
+            "Opponent rating value must be present only for rated history."
+        )
+    if rating["rating_basis"] != "ppg38_x100" or rating["rating_window"] != 38:
+        raise OpenFootyStrengthOfScheduleError(
+            "Opponent rating basis/window must be ppg38_x100 over 38 matches."
+        )
+    if rated:
+        ppg = rating["points_per_game"]
+        if ppg is None or rating["ppg_x100"] is None:
+            raise OpenFootyStrengthOfScheduleError(
+                "Rated opponent must carry a points-per-game value."
+            )
+        if abs(rating["ppg_x100"] - round(100 * ppg / 3, 6)) > 1e-9:
+            raise OpenFootyStrengthOfScheduleError(
+                "Opponent ppg_x100 does not match its points per game."
+            )
+        if abs(rating["weighted_points_rate"] - round(ppg / 3, 6)) > 1e-9:
+            raise OpenFootyStrengthOfScheduleError(
+                "Opponent points rate does not match its points per game."
+            )
+    elif rating["points_per_game"] is not None or rating["ppg_x100"] is not None:
+        raise OpenFootyStrengthOfScheduleError(
+            "Unrated opponent must not carry a points-per-game value."
         )
     as_of = _instant(rated_kickoff, "Opponent as-of kickoff")
     for row in rating["provenance"]:

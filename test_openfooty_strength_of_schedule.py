@@ -60,10 +60,12 @@ def _feature() -> dict:
                 "available_completed_matches": 10,
                 "used_match_count": 10,
                 "coverage_complete": True,
-                "coverage_status": "full",
-                "weighted_points_rate": 0.6,
-                "latest_five_weight": 0.6,
-                "preceding_five_weight": 0.4,
+                "coverage_status": "limited",
+                "weighted_points_rate": 0.5,
+                "points_per_game": 1.5,
+                "ppg_x100": 50.0,
+                "rating_basis": "ppg38_x100",
+                "rating_window": 38,
                 "history_match_ids": rating_ids,
                 "history_season_ids": ["2026-27"],
                 "provenance": rating_provenance,
@@ -72,7 +74,7 @@ def _feature() -> dict:
             },
         })
     return {
-        "feature_version": "opponent-strength-asof-v1",
+        "feature_version": "opponent-strength-asof-v2",
         "target_fixture": {
             "fixture_id": "fixture-123",
             "competition_id": "premier-league",
@@ -94,6 +96,9 @@ def _feature() -> dict:
             "same_competition_only": True,
             "history_window": 10,
             "minimum_matches": 10,
+            "opponent_rating_window": 38,
+            "opponent_rating_minimum_matches": 10,
+            "opponent_rating_basis": "ppg38_x100",
             "latest_five_weight": 0.6,
             "preceding_five_weight": 0.4,
             "older_season_fallback": False,
@@ -113,7 +118,7 @@ def _feature() -> dict:
             "fully_rated_opponent_count": 10,
             "opponent_coverage_status": "full",
             "opponent_rating_coverage": {"rated": 10, "required": 10, "full": 10},
-            "weighted_strength_of_schedule": 0.6,
+            "weighted_strength_of_schedule": 0.5,
             "latest_five_weight": 0.6,
             "preceding_five_weight": 0.4,
             "history_match_ids": home_matches,
@@ -163,7 +168,7 @@ class OpenFootyStrengthOfScheduleConsumerTests(unittest.TestCase):
             expected_away_team_id="team-away",
         )
         self.assertEqual(adapted["status"], "incomplete")
-        self.assertEqual(adapted["home"]["weighted_strength_of_schedule"], 0.6)
+        self.assertEqual(adapted["home"]["weighted_strength_of_schedule"], 0.5)
         self.assertIsNone(adapted["away"]["weighted_strength_of_schedule"])
         self.assertEqual(adapted["raw_feature"], feature)
         self.assertFalse(adapted["prediction_execution_enabled"])
@@ -196,8 +201,11 @@ class OpenFootyStrengthOfScheduleConsumerTests(unittest.TestCase):
         feature = _feature()
         rating = feature["home_team"]["opponents"][0]["opponent_strength"]
         rating["used_match_count"] = 9
+        rating["coverage_status"] = "insufficient"
         rating["coverage_complete"] = False
         rating["weighted_points_rate"] = None
+        rating["points_per_game"] = None
+        rating["ppg_x100"] = None
         rating["history_match_ids"].pop()
         rating["provenance"].pop()
         with self.assertRaisesRegex(
