@@ -501,3 +501,157 @@ def build_squad_fetch_diagnostics(
     result["availability_score"] = assessment.get("score")
     result["availability_status"] = assessment.get("status", "unknown")
     return result
+
+
+# --- Three-branch availability rule (D3-D6) ---------------------------------
+
+P_MISS = {
+    "suspended": 1.0,
+    "ruled_out": 1.0,
+    "starter_out_of_squad": 1.0,
+    "doubtful": 0.5,
+    "probable": 0.25,
+    "starter_on_bench": 0.25,
+    "in_xi": 0.0,
+    "available": 0.0,
+    "unverified_rumour": 0.0,
+}
+P_MISS_VERSION = "unfitted_default"
+IMPORTANCE_MATCHES = 10
+FRESHNESS_HOURS = 72
+LEAGUE_AVERAGE_AVAILABILITY = 90.0
+GOALKEEPER_MULTIPLIER = 1.5
+KEY_PLAYER_MULTIPLIER = 1.25
+MAX_KEY_PLAYERS = 3
+
+
+def availability_from_sums(miss_weighted: float, importance_sum: float) -> float:
+    """100 × (1 - Σ importance·p_miss / Σ importance), rounded to one decimal."""
+    if not math.isfinite(importance_sum) or importance_sum <= 0:
+        raise ValueError("total player importance must be greater than zero")
+    if not math.isfinite(miss_weighted) or miss_weighted < 0:
+        raise ValueError("weighted miss probability must be a non-negative number")
+    return round(100.0 * (1.0 - miss_weighted / importance_sum), 1)
+
+
+def player_importance(minutes_last_ten: Any, *, matches: int = IMPORTANCE_MATCHES) -> float:
+    """Share of available minutes: minutes / (90 × matches)."""
+    try:
+        minutes = float(minutes_last_ten)
+    except (TypeError, ValueError):
+        raise ValueError("minutes_last_ten must be a number") from None
+    if not math.isfinite(minutes) or minutes < 0 or minutes > 90 * matches:
+        raise ValueError("minutes_last_ten must be between 0 and 90 × matches")
+    return minutes / (90.0 * matches)
+
+
+def score_availability(
+    players: Any, *, version: str = "V1", key_players: Any = ()
+) -> dict[str, Any]:
+    """Importance-weighted availability for one side, with the D5 multipliers."""
+    if version not in {"V1", "V2"}:
+        raise ValueError("availability version must be V1 or V2")
+    if not isinstance(players, list) or not players:
+        raise ValueError("players must be a non-empty list")
+    key_ids = [str(player) for player in (key_players or ())][:MAX_KEY_PLAYERS]
+    total = 0.0
+    miss_weighted = 0.0
+    flags: list[str] = []
+    for player in players:
+        if not isinstance(player, dict):
+            raise ValueError("a player record is malformed")
+        status = player.get("status")
+        if status not in P_MISS:
+            raise ValueError(f"unsupported availability status: {status!r}")
+        importance = player_importance(player.get("minutes_last_ten"))
+        if version == "V2":
+            if player.get("is_goalkeeper"):
+                importance *= GOALKEEPER_MULTIPLIER
+            if str(player.get("player_id")) in key_ids:
+                importance *= KEY_PLAYER_MULTIPLIER
+        if status == "unverified_rumour":
+            flags.append(f"UNVERIFIED_RUMOUR:{player.get('player_id')}")
+        total += importance
+        miss_weighted += importance * P_MISS[status]
+    return {
+        "availability": availability_from_sums(miss_weighted, total),
+        "importance_sum": round(total, 6),
+        "miss_weighted": round(miss_weighted, 6),
+        "players": len(players),
+        "version": version,
+        "p_miss_version": P_MISS_VERSION,
+        "flags": flags,
+    }
+
+
+def _availability_instant(value: Any) -> datetime | None:
+    if value is None or str(value).strip() == "":
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def resolve_side_availability(
+    side: Any, *, as_of_utc: Any, version: str = "V1"
+) -> dict[str, Any]:
+    """Resolve one side to computed availability, or to a missing/stale/invalid basis."""
+    as_of = _availability_instant(as_of_utc)
+    if as_of is None:
+        raise ValueError("as_of_utc must be a timezone-aware timestamp")
+    if not isinstance(side, dict):
+        return {"availability": None, "basis": "missing", "flags": [], "reason": "no availability evidence"}
+    published = _availability_instant(side.get("as_of_utc") or side.get("published_at"))
+    players = side.get("players")
+    if published is None or not players:
+        return {"availability": None, "basis": "missing", "flags": [], "reason": "no timestamped player news"}
+    age_hours = (as_of - published).total_seconds() / 3600.0
+    if age_hours > FRESHNESS_HOURS:
+        return {"availability": None, "basis": "stale", "flags": ["STALE"], "reason": f"news is {age_hours:.1f} h old"}
+    try:
+        scored = score_availability(players, version=version, key_players=side.get("key_players") or ())
+    except (ValueError, TypeError, KeyError) as error:
+        return {"availability": None, "basis": "invalid", "flags": ["INVALID_AVAILABILITY"], "reason": str(error)}
+    return {"availability": scored["availability"], "basis": "computed", "flags": scored["flags"], "detail": scored}
+
+
+def availability_difference(
+    home: Any,
+    away: Any,
+    *,
+    as_of_utc: Any,
+    league_average: float = LEAGUE_AVERAGE_AVAILABILITY,
+    version: str = "V1",
+    weight: float = 0.05,
+) -> dict[str, Any]:
+    """The D3 three branches for the availability term (never redistributes the weight)."""
+    home_side = resolve_side_availability(home, as_of_utc=as_of_utc, version=version)
+    away_side = resolve_side_availability(away, as_of_utc=as_of_utc, version=version)
+    flags = list(home_side["flags"]) + list(away_side["flags"])
+    home_known = home_side["basis"] == "computed"
+    away_known = away_side["basis"] == "computed"
+    if not home_known and not away_known:
+        return {
+            "term": 0.0,
+            "home": home_side,
+            "away": away_side,
+            "basis": "unknown_both",
+            "flags": ["UNKNOWN_BOTH"],
+            "availability_included": True,
+        }
+    if not home_known:
+        home_side = {**home_side, "availability": league_average, "basis": "league_average"}
+        flags.append("home:IMPUTED")
+    if not away_known:
+        away_side = {**away_side, "availability": league_average, "basis": "league_average"}
+        flags.append("away:IMPUTED")
+    return {
+        "term": weight * (home_side["availability"] - away_side["availability"]),
+        "home": home_side,
+        "away": away_side,
+        "basis": "computed" if (home_known and away_known) else "imputed",
+        "flags": sorted(set(flags)),
+        "availability_included": True,
+    }

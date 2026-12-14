@@ -293,13 +293,25 @@ def consume_prediction_evidence_package(
         home = _team_profile("home", team_profiles.get("home"), sos.get("home_team"))
         away = _team_profile("away", team_profiles.get("away"), sos.get("away_team"))
         profiles = {"home": home, "away": away}
+        availability_evidence = validated.get("availability") or {}
         try:
             scores = component_scores(home, away)
-            difference = component_difference(home, away)
+            difference = component_difference(
+                home,
+                away,
+                availability={
+                    "as_of_utc": predicted.isoformat(),
+                    "home": availability_evidence.get("home"),
+                    "away": availability_evidence.get("away"),
+                },
+            )
         except (ValueError, TypeError, KeyError) as error:
             raise PredictionEvidenceError(
                 f"Team profiles could not be scored: {error}"
             ) from error
+        readiness["flags"] = sorted(
+            set(readiness["flags"]) | set(difference.get("availability_flags") or [])
+        )
 
     probabilities = None
     if mapping_available and scores is not None and readiness["status"] != "BLOCKED":
@@ -359,7 +371,10 @@ def consume_prediction_evidence_package(
         "package_sha256": validated["package_sha256"],
         "package_contract_version": validated["contract_version"],
         "weights_redistributed": False,
-        "missing_data_imputed": False,
+        "missing_data_imputed": any(
+            flag.endswith(":IMPUTED")
+            for flag in ((difference or {}).get("availability_flags") or [])
+        ),
     }
     record["record_sha256"] = _canonical_sha256(record)
     return record
