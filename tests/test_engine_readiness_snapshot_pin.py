@@ -2,14 +2,26 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 
 def git_blob_sha(payload: bytes) -> str:
     return hashlib.sha1(f"blob {len(payload)}\0".encode("utf-8") + payload).hexdigest()
 
 ROOT = Path(__file__).resolve().parents[1]
+ENGINE_ROOT = Path(__file__).resolve().parents[2] / "OpenFooty-Data-Engine"
 SNAPSHOT = ROOT / "config/engine_readiness_snapshot_2026-12-01.json"
 CATALOGUE = ROOT / "config/engine_competition_season_scope_catalogue_2026-12-01.json"
 EXPECTED_ENGINE_COMMIT = "1a1a11452e9ae9e319b1cb19e7aa65ad2ad0a00e"
+
+
+def _pinned_source(snapshot: dict, key: str) -> tuple[dict, dict]:
+    source = snapshot["source_files"][key]
+    path = ENGINE_ROOT / source["path"]
+    if not path.is_file():
+        pytest.skip(f"Engine source is not available: {path}")
+    assert git_blob_sha(path.read_bytes()) == source["git_blob_sha"]
+    return json.loads(path.read_text(encoding="utf-8")), source
 
 
 def test_engine_snapshot_pins_current_engine_commit_and_sources():
@@ -45,27 +57,29 @@ def test_vendored_engine_catalogue_matches_exact_engine_blob_pin():
 
 def test_layer7_source_lineage_is_visible_and_never_approves_independence():
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    evidence = snapshot["readiness"]["layer7_evidence"]["official_source_lineage"]
-    source = snapshot["source_files"]["layer7_official_source_lineage"]
-    assert evidence["source"] == source["path"]
-    assert evidence["competitions_reviewed"] == 9
-    assert evidence["datasportsapi_upstream_identity"] == "UNKNOWN"
-    assert evidence["independence_verified"] == 0
-    assert "ALL_17_METRIC_FAMILIES_REMAIN_INELIGIBLE" in evidence["metric_eligibility_effect"]
+    lineage, source = _pinned_source(snapshot, "layer7_official_source_lineage")
+    assert source["path"].endswith("layer7_official_source_lineage_2026-11-30.json")
+    assert lineage["aggregate"]["competitions_reviewed"] == 9
+    assert lineage["datasportsapi_upstream"]["upstream_collector_identity"].startswith("UNKNOWN")
+    assert lineage["aggregate"]["independence_verified"] == 0
+    assert lineage["aggregate"]["metrics_approved"] == 0
+    assert "INDEPENDENCE_UNRESOLVED" in lineage["decision"]
+    assert lineage["controls"]["feature_activation"] is False
+    assert lineage["controls"]["prediction"] is False
 
 
 def test_layer6_rfef_rules_are_visible_but_not_prediction_eligible():
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    evidence = snapshot["readiness"]["layer6_evidence"]["rfef_circular84_rule_extract"]
-    assert evidence["source"] == snapshot["source_files"]["layer6_rfef_circular84_rule_extract"]["path"]
-    assert evidence["evaluator"] == snapshot["source_files"]["layer6_competition_rules_evaluator"]["path"]
-    assert evidence["competition"] == "Segunda División"
-    assert evidence["season"] == "2026/27"
-    assert evidence["articles"] == ["14", "16", "17", "18", "31"]
-    assert evidence["canonical_rule_eligible"] is False
-    assert evidence["provider_rule_equivalence_approved"] is False
-    assert evidence["official_publisher_as_of_verified"] is False
-    assert evidence["integrated_into_prediction"] is False
+    rfef, source = _pinned_source(snapshot, "layer6_rfef_circular84_rule_extract")
+    assert source["path"].endswith("layer6_rfef_circular84_rule_extract_2026-11-30.json")
+    assert snapshot["source_files"]["layer6_competition_rules_evaluator"]["path"] == "src/openfooty/layer6_competition_rules.py"
+    assert rfef["competition"] == "Segunda División"
+    assert rfef["season"] == "2026/27"
+    assert set(rfef["articles"]) == {"14", "16", "17", "18", "31"}
+    assert rfef["controls"]["canonical_rule_eligibility"] is False
+    assert rfef["evidence_limits"]["provider_rule_equivalence_approved"] is False
+    assert rfef["evidence_limits"]["official_publisher_asof_verified"] is False
+    assert rfef["controls"]["prediction"] is False
     assert snapshot["source_files"]["layer6_rfef_circular84_rule_extract"]["git_blob_sha"] == "c9503660bcd0b2ed899d5e96e6310600deeb4b29"
     assert snapshot["source_files"]["layer6_competition_rules_evaluator"]["git_blob_sha"] == "0e99bcd7e88956f263e3b1ab74a9c00d6b413268"
 

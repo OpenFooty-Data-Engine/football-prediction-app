@@ -86,6 +86,59 @@ class OpenFootyV3ContractTests(unittest.TestCase):
                 payload, expected_request_id=payload["request_correlation_id"]
             )
 
+    def _rule_scored_tactics(self):
+        return {
+            "assessment_basis": "rule_scored",
+            "matches_reviewed": 10,
+            "playing_style": 65.0,
+            "defensive_structure": 70.0,
+            "attacking_approach": 75.0,
+            "tactical_compatibility": 68.4,
+            "rules_version": "tactical-rank-rules-v1",
+            "cross_division": False,
+        }
+
+    def test_rule_scored_tactics_are_accepted(self):
+        payload = example()
+        payload["team_profiles"]["home"]["tactics"] = self._rule_scored_tactics()
+        validated = validate_openfooty_v3_response(
+            payload, expected_request_id=payload["request_correlation_id"]
+        )
+        self.assertEqual(
+            validated["team_profiles"]["home"]["tactics"]["assessment_basis"],
+            "rule_scored",
+        )
+
+    def test_rule_scored_tactics_require_a_rules_version(self):
+        payload = example()
+        tactics = self._rule_scored_tactics()
+        tactics["rules_version"] = None
+        payload["team_profiles"]["home"]["tactics"] = tactics
+        with self.assertRaisesRegex(OpenFootyV3ContractError, "rules version"):
+            validate_openfooty_v3_response(
+                payload, expected_request_id=payload["request_correlation_id"]
+            )
+
+    def test_rule_scored_tactics_require_numeric_sub_scores(self):
+        payload = example()
+        tactics = self._rule_scored_tactics()
+        tactics["tactical_compatibility"] = None
+        payload["team_profiles"]["home"]["tactics"] = tactics
+        with self.assertRaisesRegex(OpenFootyV3ContractError, "numeric tactical_compatibility"):
+            validate_openfooty_v3_response(
+                payload, expected_request_id=payload["request_correlation_id"]
+            )
+
+    def test_rule_scored_tactics_require_three_reviewed_matches(self):
+        payload = example()
+        tactics = self._rule_scored_tactics()
+        tactics["matches_reviewed"] = 2
+        payload["team_profiles"]["home"]["tactics"] = tactics
+        with self.assertRaisesRegex(OpenFootyV3ContractError, "three reviewed matches"):
+            validate_openfooty_v3_response(
+                payload, expected_request_id=payload["request_correlation_id"]
+            )
+
     def test_v2_payload_is_rejected(self):
         payload = v2_payload()
         with self.assertRaises(OpenFootyV3ContractError):

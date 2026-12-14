@@ -108,6 +108,20 @@ class PredictionStageEvidenceTests(unittest.TestCase):
         self.assertIn("home:tactics_provisional", result["flags"])
         self.assertIn("home:availability_unknown", result["flags"])
 
+    def test_rule_scored_tactics_count_as_measured(self):
+        payload = example()
+        for side in ("home", "away"):
+            _ready_team(
+                payload["team_profiles"][side],
+                basis="rule_scored",
+                reviewed=10,
+            )
+        evidence = evidence_for(payload)
+        self.assertEqual(evidence["home"]["tactics"], "rule_scored")
+        result = assess_stage_readiness(evidence, stage="early")
+        self.assertEqual(result["status"], "FULL")
+        self.assertNotIn("home:tactics_provisional", result["flags"])
+
     def test_unfitted_mapping_is_scores_only(self):
         payload = example()
         for side in ("home", "away"):

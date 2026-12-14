@@ -50,7 +50,7 @@ def _team_evidence(profile: Any) -> dict[str, Any] | None:
         "matches": _coverage_count(profile, "recent_matches"),
         "venue": _coverage_count(profile, "venue_matches"),
         "rated_opps": _coverage_count(profile, "rated_opponents"),
-        "tactics": basis if basis in {"measured", "provisional"} else None,
+        "tactics": basis if basis in {"measured", "provisional", "rule_scored"} else None,
         "tactics_matches_reviewed": (
             reviewed
             if isinstance(reviewed, int) and not isinstance(reviewed, bool)

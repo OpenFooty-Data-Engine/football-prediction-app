@@ -15,7 +15,7 @@ AVAILABILITY_STATUSES = {
     "doubtful",
     "unknown",
 }
-TACTICS_BASES = {"measured", "provisional", "unavailable"}
+TACTICS_BASES = {"measured", "provisional", "rule_scored", "unavailable"}
 TACTIC_SUB_SCORES = (
     "playing_style",
     "defensive_structure",
@@ -81,6 +81,21 @@ def _validate_v3_profile(side: str, profile: Mapping[str, Any]) -> None:
         tactics.get(name) is not None for name in TACTIC_SUB_SCORES
     ):
         raise OpenFootyV3ContractError(f"{side} unavailable tactics cannot carry sub-scores.")
+    if tactics["assessment_basis"] == "rule_scored":
+        if tactics["matches_reviewed"] < 3:
+            raise OpenFootyV3ContractError(
+                f"{side} rule-scored tactics require at least three reviewed matches."
+            )
+        if not tactics.get("rules_version"):
+            raise OpenFootyV3ContractError(
+                f"{side} rule-scored tactics require a rules version."
+            )
+        for name in TACTIC_SUB_SCORES:
+            value = tactics.get(name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise OpenFootyV3ContractError(
+                    f"{side} rule-scored tactics require numeric {name}."
+                )
 
     for item in matches:
         status = item.get("opponent_strength_status")

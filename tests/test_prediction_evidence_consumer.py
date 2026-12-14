@@ -78,6 +78,9 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         self.assertIsNone(record["probabilities"])
         self.assertIsNone(record["mapping_version"])
         self.assertEqual(record["model_version"], "V1")
+        self.assertEqual(record["policy_version"], "pdf-minimum-v1")
+        self.assertEqual(len(record["policy_sha256"]), 64)
+        self.assertIsNone(record["mapping_sha256"])
         self.assertIsNotNone(record["component_scores"])
         home = record["component_scores"]["home"]["components"]
         self.assertEqual(
@@ -227,6 +230,49 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
                 "rewritten": False,
             },
         )
+
+    def test_stage_store_rejects_a_rescheduled_fixture(self):
+        early = _consume(_package())
+        save_prediction_stage(self.database(), early)
+
+        rescheduled_package = _package()
+        rescheduled_package["fixture"]["kickoff_at_utc"] = "2026-12-08T19:45:00Z"
+        _rehash(rescheduled_package)
+        updated = _consume(
+            rescheduled_package,
+            stage="updated",
+            predicted_at_utc="2026-12-05T12:00:00Z",
+        )
+        with self.assertRaisesRegex(ImmutableStageConflict, "kickoff changed"):
+            save_prediction_stage(self.database(), updated)
+
+        records = load_prediction_stages(self.database(), fixture_id=early["fixture_id"])
+        self.assertEqual([record["stage"] for record in records], ["early"])
+        self.assertEqual(records[0]["record_sha256"], early["record_sha256"])
+
+    def test_stage_store_rejects_adding_an_earlier_stage_after_a_later_one(self):
+        updated = _consume(
+            _package(), stage="updated", predicted_at_utc="2026-12-05T12:00:00Z"
+        )
+        save_prediction_stage(self.database(), updated)
+        early = _consume(_package())
+        with self.assertRaisesRegex(ImmutableStageConflict, "lifecycle order"):
+            save_prediction_stage(self.database(), early)
+        records = load_prediction_stages(self.database(), fixture_id=early["fixture_id"])
+        self.assertEqual([record["stage"] for record in records], ["updated"])
+
+    def test_stage_store_rejects_a_stage_predicted_before_an_existing_stage(self):
+        early = _consume(_package())
+        save_prediction_stage(self.database(), early)
+        updated = _consume(
+            _package(),
+            stage="updated",
+            predicted_at_utc="2026-11-29T12:00:00Z",
+        )
+        with self.assertRaisesRegex(ImmutableStageConflict, "predicted after"):
+            save_prediction_stage(self.database(), updated)
+        records = load_prediction_stages(self.database(), fixture_id=early["fixture_id"])
+        self.assertEqual([record["stage"] for record in records], ["early"])
 
     def test_stage_store_rejects_rewriting_a_saved_stage(self):
         early = _consume(_package())

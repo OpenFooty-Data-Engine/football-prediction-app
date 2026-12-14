@@ -324,7 +324,7 @@ def main() -> int:
         output = Path("reports/layer2_real_history_parity")
         output.mkdir(parents=True, exist_ok=True)
         (output / "latest.json").write_text(
-            json.dumps(report, indent=2, sort_keys=True, default=str) + "\\n",
+            json.dumps(report, indent=2, sort_keys=True, default=str) + "\n",
             encoding="utf-8",
         )
         print(json.dumps({
@@ -427,7 +427,7 @@ def main() -> int:
     output = Path("reports/layer2_real_history_parity")
     output.mkdir(parents=True, exist_ok=True)
     (output / "latest.json").write_text(
-        json.dumps(report, indent=2, sort_keys=True, default=str) + "\\n",
+        json.dumps(report, indent=2, sort_keys=True, default=str) + "\n",
         encoding="utf-8",
     )
     print(json.dumps({

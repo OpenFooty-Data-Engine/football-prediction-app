@@ -1073,12 +1073,22 @@
           "enum": [
             "measured",
             "provisional",
+            "rule_scored",
             "unavailable"
           ]
         },
         "matches_reviewed": {
           "type": "integer",
           "minimum": 0
+        },
+        "rules_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cross_division": {
+          "type": "boolean"
         },
         "playing_style": {
           "type": [

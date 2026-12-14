@@ -11,7 +11,10 @@ import pandas as pd
 
 from openfooty_client import OpenFootyTriggerClient
 from openfooty_freshness_policy import load_openfooty_freshness_limits
-from openfooty_prediction_gate import assess_openfooty_prediction_action
+from openfooty_prediction_gate import (
+    assess_openfooty_prediction_action,
+    openfooty_stage_mapping_fitted,
+)
 
 
 def render_openfooty_picker(st):
@@ -467,6 +470,7 @@ def render_openfooty_picker(st):
                         freshness_limits_hours=load_openfooty_freshness_limits(os.environ, st.secrets),
                         now_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                         stage=of_stage,
+                        mapping_fitted=openfooty_stage_mapping_fitted(of_stage),
                     )
                     st.subheader("Prediction action gate")
                     st.json(of_gate)
