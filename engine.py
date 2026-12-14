@@ -1,10 +1,13 @@
 """Layer 1 prediction engine, extended for Layer 2 missing-data validation.
 When all inputs exist, original Layer 1 weights and calculations are preserved.
-Unknown components are excluded and remaining known weights are normalized.
+Unknown components are excluded and the remaining weights are never rescaled;
+the availability component follows the D3 three-branch rule.
 """
 from __future__ import annotations
 from math import exp, factorial, isfinite
 from typing import Dict, List
+
+from player_availability import LEAGUE_AVERAGE_AVAILABILITY, availability_difference
 
 WEIGHTS = {"recent_form": 0.20, "goals_scored": 0.10, "goals_conceded": 0.10,
            "home_away": 0.10, "strength_of_schedule": 0.15, "player_availability": 0.05, "tactical": 0.30}
@@ -181,13 +184,16 @@ def component_difference(
     *,
     tactical_compatibility: Dict[str, float] | None = None,
     availability_known: bool | None = None,
+    availability: Dict | None = None,
 ) -> Dict:
     """Return the home-minus-away weighted difference over 0-100 component scores.
 
-    This follows the approved rule that an unknown availability term is left out
-    of the difference and the remaining weights are *not* rescaled. When
-    ``availability_known`` is None it is inferred: the term is included only when
-    both teams supply a player-availability score.
+    Weights are never rescaled. With ``availability`` evidence (per-side player
+    news plus the forecast ``as_of_utc``), the availability term follows the D3
+    three branches: computed when both sides have fresh news, a flagged league
+    average for a side with none, and a zero term flagged ``UNKNOWN_BOTH`` when
+    neither side has news. Without evidence the legacy rule applies: the term is
+    left out and ``availability_known`` may force that explicitly.
     """
     overrides = tactical_compatibility or {}
     home_comp = _team_components(home, "home_rating")
@@ -213,17 +219,34 @@ def component_difference(
     else:
         terms["tactical"] = None
 
-    both_available = (
-        "player_availability" in home_comp and "player_availability" in away_comp
-    )
-    if availability_known is None:
-        availability_known = both_available
-    if availability_known and both_available:
-        terms["player_availability"] = WEIGHTS["player_availability"] * (
-            home_comp["player_availability"] - away_comp["player_availability"]
+    availability_flags: list[str] = []
+    availability_basis = "legacy"
+    availability_detail: Dict = {}
+    if availability is not None:
+        resolved = availability_difference(
+            availability.get("home"),
+            availability.get("away"),
+            as_of_utc=availability.get("as_of_utc"),
+            league_average=availability.get("league_average", LEAGUE_AVERAGE_AVAILABILITY),
+            version=availability.get("version", "V1"),
+            weight=WEIGHTS["player_availability"],
         )
+        terms["player_availability"] = resolved["term"]
+        availability_flags = resolved["flags"]
+        availability_basis = resolved["basis"]
+        availability_detail = {"home": resolved["home"], "away": resolved["away"]}
     else:
-        terms["player_availability"] = None
+        both_available = (
+            "player_availability" in home_comp and "player_availability" in away_comp
+        )
+        if availability_known is None:
+            availability_known = both_available
+        if availability_known and both_available:
+            terms["player_availability"] = WEIGHTS["player_availability"] * (
+                home_comp["player_availability"] - away_comp["player_availability"]
+            )
+        else:
+            terms["player_availability"] = None
 
     weights_used = {
         key: (0.0 if value is None else WEIGHTS[key]) for key, value in terms.items()
@@ -233,6 +256,9 @@ def component_difference(
         "terms": terms,
         "missing_components": [key for key, value in terms.items() if value is None],
         "availability_included": terms["player_availability"] is not None,
+        "availability_basis": availability_basis,
+        "availability_flags": availability_flags,
+        "availability_detail": availability_detail,
         "weights_used": weights_used,
         "weight_total_used": round(sum(weights_used.values()), 3),
         "weights_redistributed": False,

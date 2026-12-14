@@ -100,13 +100,18 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         )
         difference = record["component_difference"]
         self.assertFalse(difference["weights_redistributed"])
-        self.assertFalse(difference["availability_included"])
-        self.assertIsNone(difference["terms"]["player_availability"])
+        # Both sides have no player news: the D3 rule keeps the 5% weight and
+        # sets the term to zero, flagged UNKNOWN_BOTH rather than dropped.
+        self.assertTrue(difference["availability_included"])
+        self.assertEqual(difference["terms"]["player_availability"], 0.0)
+        self.assertEqual(difference["availability_basis"], "unknown_both")
+        self.assertEqual(difference["availability_flags"], ["UNKNOWN_BOTH"])
         self.assertIsNone(difference["terms"]["tactical"])
         self.assertIn("tactical", difference["missing_components"])
-        self.assertAlmostEqual(difference["weight_total_used"], 0.65, places=6)
+        self.assertAlmostEqual(difference["weight_total_used"], 0.70, places=6)
         self.assertIn("home:availability_unknown", record["flags"])
         self.assertIn("home:tactics_provisional", record["flags"])
+        self.assertIn("UNKNOWN_BOTH", record["flags"])
         self.assertFalse(record["weights_redistributed"])
         self.assertFalse(record["missing_data_imputed"])
         self.assertEqual(len(record["record_sha256"]), 64)
