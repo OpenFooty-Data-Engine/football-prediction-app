@@ -16,7 +16,14 @@ from typing import Any
 from engine import component_difference, component_scores
 from prediction_stage_readiness import assess_stage_readiness
 from probability_mapping import ProbabilityMappingError, build_probability_mapper
+from probability_mapping_ordered import (
+    MAPPING_SCHEMA_VERSION as ORDERED_MAPPING_SCHEMA_VERSION,
+    OrderedMappingError,
+    build_ordered_mapper,
+)
 from tactical_indicators import analyze_tactics
+
+STAGE_TO_ORDERED_MAPPING = {"early": "h7", "updated": "h2", "final": "h0"}
 
 PACKAGE_VERSION = "openfooty-prediction-evidence-package-v1"
 MODEL_VERSION = "V1"
@@ -247,10 +254,21 @@ def consume_prediction_evidence_package(
             "Provide either probability_mapping or probability_mapper, not both."
         )
     if probability_mapping is not None:
-        try:
-            probability_mapper = build_probability_mapper(probability_mapping)
-        except ProbabilityMappingError as error:
-            raise PredictionEvidenceError(str(error)) from error
+        if probability_mapping.get("mapping_schema_version") == ORDERED_MAPPING_SCHEMA_VERSION:
+            expected_stage = STAGE_TO_ORDERED_MAPPING.get(stage)
+            if expected_stage is not None and probability_mapping.get("stage") != expected_stage:
+                raise PredictionEvidenceError(
+                    f"The {stage} forecast cannot use the {probability_mapping.get('stage')} mapping."
+                )
+            try:
+                probability_mapper = build_ordered_mapper(probability_mapping)
+            except OrderedMappingError as error:
+                raise PredictionEvidenceError(str(error)) from error
+        else:
+            try:
+                probability_mapper = build_probability_mapper(probability_mapping)
+            except ProbabilityMappingError as error:
+                raise PredictionEvidenceError(str(error)) from error
         if mapping_version is None:
             mapping_version = probability_mapping["mapping_version"]
     elif probability_mapper is not None and mapping_version is None:
