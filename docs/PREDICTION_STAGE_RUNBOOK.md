@@ -73,6 +73,31 @@ PYTHONPATH=src python scripts/collect_espn_team_sheets.py \
 3. Run the shared package and stage steps with `--stage final`.
    The final stage is blocked unless both teams have eleven confirmed starters.
 
+## Dynamic team-strength experiment
+
+Build the snapshot (engine repo):
+
+```bash
+cd /workspace/repos/engine
+PYTHONPATH=src python scripts/build_dynamic_team_strength.py \
+  --snapshot /workspace/repos/app/data/espn_snapshot_2024_25 \
+  --as-of "$NOW" --updated-at "$NOW" \
+  --output /workspace/repos/app/data/espn_snapshot_2024_25/dynamic-team-strength.json
+```
+
+Compare it with the static model (app repo):
+
+```bash
+cd /workspace/repos/app
+python scripts/evaluate_dynamic_vs_static.py \
+  --snapshot data/espn_snapshot_2024_25 \
+  --dataset data/espn_snapshot_2024_25/component-dataset.json \
+  --mapping data/probability-mapping-v1.json \
+  --output data/espn_snapshot_2024_25/dynamic-vs-static.json
+```
+
+The dynamic input stays inactive while its Brier and log loss are worse than the static model.
+
 ## Post-match
 
 After the verified result, rebuild the snapshot with the result and run the
