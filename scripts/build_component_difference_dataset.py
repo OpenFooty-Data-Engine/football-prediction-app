@@ -17,6 +17,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from probability_mapping_ordered import STAGE_LEAD_HOURS, STAGES
+
 
 def _utc(value: str) -> datetime:
     return datetime.fromisoformat(value)
@@ -121,7 +125,7 @@ def build_rows(args: argparse.Namespace) -> list[dict[str, Any]]:
             skipped["no_identity"] += 1
             continue
         kickoff = _utc(f"{fixture['kickoff_date']}T{fixture['kickoff_time_local']}:00Z")
-        predicted = kickoff - timedelta(hours=1)
+        predicted = kickoff - timedelta(hours=STAGE_LEAD_HOURS[args.stage])
         predicted_iso = _stamp(predicted)
         profile_home, _, _ = build_team_history_profile(
             canonical_team_id=home_id,
@@ -209,6 +213,7 @@ def build_rows(args: argparse.Namespace) -> list[dict[str, Any]]:
         rows.append({
             "fixture_id": fixture["fixture_id"],
             "competition_id": fixture["competition_id"],
+            "stage": args.stage,
             "kickoff_at": _stamp(kickoff),
             "predicted_at": predicted_iso,
             "season_id": season,
@@ -241,23 +246,34 @@ def main() -> int:
     parser.add_argument("--engine-src", default="/workspace/repos/engine/src")
     parser.add_argument("--output", default="/tmp/espn_snapshot/component-dataset.json")
     parser.add_argument("--mapping-output", default="/tmp/espn_snapshot/probability-mapping.json")
-    parser.add_argument("--mapping-schema", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--mapping-schema", choices=("v1", "v2", "ordered"), default="v1")
+    parser.add_argument("--stage", choices=STAGES, default="h0")
+    parser.add_argument("--mapping-dir", default="/tmp/espn_snapshot/mappings")
+    parser.add_argument("--tactics-source", choices=("profile", "rule"), default="profile")
     parser.add_argument("--feature-set", choices=("component", "tactical"), default="component")
     parser.add_argument("--apply-package", default=None)
     parser.add_argument("--apply-predicted-at", default=None)
     parser.add_argument("--apply-output", default=None)
     args = parser.parse_args()
+    if args.tactics_source == "rule":
+        raise SystemExit("Rule-based tactics land in M5; use --tactics-source profile for now.")
 
     rows = build_rows(args)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
 
-    from probability_mapping import fit_probability_mapping, fit_probability_mapping_v2
-    feature_terms = V3_TERMS if args.feature_set == "tactical" else None
-    fit = fit_probability_mapping_v2 if args.mapping_schema == "v2" else fit_probability_mapping
-    mapping = fit(rows, train_fraction=0.9, **({"feature_terms": feature_terms} if feature_terms else {}))
-    Path(args.mapping_output).write_text(json.dumps(mapping, indent=2), encoding="utf-8")
+    if args.mapping_schema == "ordered":
+        from probability_mapping_ordered import fit_ordered_mapping, save_ordered_mapping, stage_mapping_path
+        mapping = fit_ordered_mapping(rows, stage=args.stage)
+        mapping_path = save_ordered_mapping(mapping, stage_mapping_path(args.stage, args.mapping_dir))
+    else:
+        from probability_mapping import fit_probability_mapping, fit_probability_mapping_v2
+        feature_terms = V3_TERMS if args.feature_set == "tactical" else None
+        fit = fit_probability_mapping_v2 if args.mapping_schema == "v2" else fit_probability_mapping
+        mapping = fit(rows, train_fraction=0.9, **({"feature_terms": feature_terms} if feature_terms else {}))
+        mapping_path = Path(args.mapping_output)
+        mapping_path.write_text(json.dumps(mapping, indent=2), encoding="utf-8")
     print(json.dumps({
         "rows": len(rows),
         "mapping_version": mapping["mapping_version"],
@@ -265,7 +281,8 @@ def main() -> int:
         "validation_rows": mapping["training"]["validation_rows"],
         "train_period": mapping["training"]["train_period"],
         "validation_period": mapping["training"]["validation_period"],
-        "validation_metrics": mapping["training"]["metrics"]["validation"],
+        "validation_metrics": mapping["training"]["metrics"].get("validation", mapping["training"]["metrics"].get("fitted")),
+        "mapping_path": str(mapping_path),
     }, indent=2, sort_keys=True))
 
     if args.apply_package:
