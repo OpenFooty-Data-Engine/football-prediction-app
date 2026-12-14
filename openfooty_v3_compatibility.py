@@ -1,0 +1,97 @@
+"""Loss-preserving compatibility bridge for OpenFooty prediction response v3."""
+from __future__ import annotations
+
+from typing import Any, Mapping
+
+from openfooty_home_away_evidence import adapt_openfooty_home_away_evidence
+from openfooty_v2_compatibility import _profile
+from openfooty_v3_contract import validate_openfooty_v3_response
+
+ADAPTER_VERSION = "openfooty-model-evidence-adapter-v3"
+MODEL_SCORE_FIELDS = (
+    "home_rating", "away_rating", "player_availability", "playing_style",
+    "defensive_structure", "attacking_approach", "tactical_compatibility",
+)
+
+
+def _v3_profile(profile: Mapping[str, Any] | None, side: str) -> dict[str, Any] | None:
+    mapped = _profile(profile, side)
+    if mapped is None:
+        return None
+    mapped["evidence_coverage"] = profile.get("evidence_coverage")
+    mapped["tactics"] = profile.get("tactics")
+    mapped["availability_evidence"] = profile.get("availability")
+    return mapped
+
+
+def adapt_openfooty_v3_response_to_model_profiles(
+    payload: Mapping[str, Any], *, expected_request_id: str
+) -> dict[str, Any]:
+    """Map v3 evidence without recomputing coverage or inventing scores."""
+    response = validate_openfooty_v3_response(
+        payload, expected_request_id=expected_request_id
+    )
+    fixture = response.get("fixture")
+    fixture_context = None
+    if isinstance(fixture, Mapping):
+        identity = fixture["canonical_identity"]
+        fixture_context = {
+            "id": identity.get("fixture_id"),
+            "fixture_id": identity.get("fixture_id"),
+            "competition_id": fixture.get("competition_id"),
+            "season_id": fixture.get("season_id"),
+            "home_team_id": identity.get("home_team_id"),
+            "away_team_id": identity.get("away_team_id"),
+            "home_team": fixture.get("home_team_name"),
+            "away_team": fixture.get("away_team_name"),
+            "starting_at": fixture.get("kickoff", {}).get("kickoff_at_utc"),
+            "status": fixture.get("lifecycle", {}).get("confirmed_status"),
+            "source_identity": dict(fixture.get("source_identity", {})),
+            "source_provenance": dict(fixture.get("provenance", {})),
+            "schedule_evidence": dict(fixture["schedule_evidence"]) if isinstance(fixture.get("schedule_evidence"), Mapping) else None,
+            "freshness": dict(fixture.get("freshness", {})),
+            "canonical_identity_status": identity.get("status"),
+        }
+    home_away_source = response.get("home_away_evidence")
+    home_away_evidence = None
+    if home_away_source is not None and fixture_context is not None:
+        home_away_evidence = adapt_openfooty_home_away_evidence(
+            home_away_source,
+            expected_fixture_id=fixture_context["fixture_id"],
+            expected_competition_id=fixture_context["competition_id"],
+            expected_season_id=fixture_context["season_id"],
+            expected_kickoff_utc=fixture_context["starting_at"],
+            expected_home_team_id=fixture_context["home_team_id"],
+            expected_away_team_id=fixture_context["away_team_id"],
+        )
+    available = response["response_status"] == "DATA_AVAILABLE"
+    source_profiles = response["team_profiles"]
+    profiles = (
+        {
+            "home": _v3_profile(source_profiles.get("home"), "home"),
+            "away": _v3_profile(source_profiles.get("away"), "away"),
+        }
+        if available else {"home": None, "away": None}
+    )
+    return {
+        "adapter_version": ADAPTER_VERSION,
+        "contract_version": response["contract_version"],
+        "policy_version": response["policy_version"],
+        "request_id": response["request_correlation_id"],
+        "request_correlation_id": response["request_correlation_id"],
+        "response_status": response["response_status"],
+        "status": "mapped_evidence" if available else "blocked_response",
+        "fixture_context": fixture_context,
+        "fixture_readiness": dict(response["fixture_readiness"]),
+        "model_readiness": dict(response["model_readiness"]),
+        "profiles": profiles,
+        "home_away_evidence": home_away_evidence,
+        "diagnostics": dict(response["diagnostics"]),
+        "model_score_fields_unavailable_from_v3": list(MODEL_SCORE_FIELDS),
+        "prediction_action_ready": response["prediction_action_ready"],
+        "prediction_execution_enabled": False,
+        "prediction_executed": False,
+        "ledger_write_performed": False,
+        "missing_data_imputed": False,
+        "weights_redistributed": False,
+    }

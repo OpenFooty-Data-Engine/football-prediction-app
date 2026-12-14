@@ -20,10 +20,11 @@ ENGINE_MAIN_SCHEMA_BLOBS = {
     "official-standings-comparison.v1.schema.json": "34b33040c0a2b3fdf742a39004283926d9bcb6c2",
     "prediction-data-response.v1.schema.json": "a3b6be818190d240705ba7550d4c25d3c0d2f237",
     "prediction-data-response.v2.schema.json": "e09fbc55759134a24ba91c3d7bdbd7607f881289",
+    "prediction-data-response.v3.schema.json": "19d2e2647d642d93769684516df3c9d6f1925646",
     "prediction-evidence-package.v1.schema.json": "fdecfce5461d19d477e96dcf5a3435736af46d8d",
     "prediction-feature-bundle.v1.schema.json": "1beb7b9673ddbb070fcb024ab477ce51a6edb3c6",
     "standings-reconstruction.v1.schema.json": "18d80616c6c80bf71974ae857b86e411005e8174",
-    "strength-of-schedule-feature.v1.schema.json": "883ecb3d7272dd77c5b0de1e92b9c5c1d7bc91ac",
+    "strength-of-schedule-feature.v1.schema.json": "6d831320197c5f06b0e0bb6ff9efc1de1dd80618",
     "table-ranking.v1.schema.json": "4901b4662f646c572579357948c9e30d9a64b6c3",
 }
 
