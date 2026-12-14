@@ -26,6 +26,7 @@ from typing import Any, Iterable, Mapping
 MAPPING_SCHEMA_VERSION = "probability-mapping-ordered-v1"
 CLASSES = ("home", "draw", "away")
 STAGES = ("h7", "h2", "h0")
+STAGE_TO_HORIZON = {"early": "h7", "updated": "h2", "final": "h0"}
 STAGE_LEAD_HOURS = {"h7": 168, "h2": 48, "h0": 1}
 DEFAULT_MINIMUM_TRAINING_ROWS = 380
 DEFAULT_TRAIN_FRACTION = 0.8
@@ -385,6 +386,21 @@ def _acceptance(
     return {"passed": all(checks.values()), "checks": checks}
 
 
+def default_mapping_configuration() -> dict[str, Any]:
+    """Return the exact configuration recorded in a frozen stage mapping."""
+    return {
+        "minimum_training_rows": DEFAULT_MINIMUM_TRAINING_ROWS,
+        "train_fraction": DEFAULT_TRAIN_FRACTION,
+        "learning_rate": DEFAULT_LEARNING_RATE,
+        "epochs": DEFAULT_EPOCHS,
+        "l2": DEFAULT_L2,
+        "bootstrap_samples": BOOTSTRAP_SAMPLES,
+        "calibration_band_tolerance": CALIBRATION_BAND_TOLERANCE,
+        "league_worse_tolerance": LEAGUE_WORSE_TOLERANCE,
+        "minimum_league_rows": MINIMUM_LEAGUE_ROWS,
+    }
+
+
 def fit_ordered_mapping(
     rows: Iterable[Mapping[str, Any]],
     *,
@@ -446,15 +462,9 @@ def fit_ordered_mapping(
         },
         "difference_scale": DIFFERENCE_SCALE,
         "configuration": {
+            **default_mapping_configuration(),
             "minimum_training_rows": minimum_training_rows,
             "train_fraction": train_fraction,
-            "learning_rate": DEFAULT_LEARNING_RATE,
-            "epochs": DEFAULT_EPOCHS,
-            "l2": DEFAULT_L2,
-            "bootstrap_samples": BOOTSTRAP_SAMPLES,
-            "calibration_band_tolerance": CALIBRATION_BAND_TOLERANCE,
-            "league_worse_tolerance": LEAGUE_WORSE_TOLERANCE,
-            "minimum_league_rows": MINIMUM_LEAGUE_ROWS,
         },
         "training": {
             "rows": len(normalised),

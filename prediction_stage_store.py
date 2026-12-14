@@ -86,6 +86,38 @@ def save_prediction_stage(
     created = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     connection = _connect(path)
     try:
+        existing_rows = connection.execute(
+            "SELECT record_json FROM prediction_stages WHERE fixture_id = ?",
+            (record["fixture_id"],),
+        ).fetchall()
+        existing_stage_indexes = []
+        existing_predicted = []
+        for existing_row in existing_rows:
+            existing = json.loads(existing_row["record_json"])
+            if existing.get("kickoff_at_utc") != record.get("kickoff_at_utc"):
+                raise ImmutableStageConflict(
+                    "The fixture kickoff changed; a rescheduled fixture needs a new "
+                    "fixture identity and a new forecast."
+                )
+            if (
+                existing.get("stage") == record["stage"]
+                and existing.get("record_sha256") == digest
+            ):
+                return existing
+            if existing.get("stage") in STAGES:
+                existing_stage_indexes.append(STAGES.index(existing["stage"]))
+            if existing.get("predicted_at_utc"):
+                existing_predicted.append(existing["predicted_at_utc"])
+        new_stage_index = STAGES.index(record["stage"])
+        if existing_stage_indexes and new_stage_index < max(existing_stage_indexes):
+            raise ImmutableStageConflict(
+                "Stage records must be saved in lifecycle order; an earlier stage "
+                "cannot be added after a later stage."
+            )
+        if existing_predicted and record["predicted_at_utc"] <= max(existing_predicted):
+            raise ImmutableStageConflict(
+                "A new stage must be predicted after every saved stage."
+            )
         connection.execute(
             """
             INSERT INTO prediction_stages
@@ -154,6 +186,9 @@ def verify_stage_chain(path: str | Path, *, fixture_id: str) -> dict[str, Any]:
     timestamps = [record["predicted_at_utc"] for record in records]
     if timestamps != sorted(timestamps):
         raise PredictionStageStoreError("Stage records are not in chronological order.")
+    stage_indexes = [STAGES.index(stage) for stage in stages]
+    if stage_indexes != sorted(stage_indexes):
+        raise PredictionStageStoreError("Stage records are not in lifecycle order.")
     kickoffs = {record.get("kickoff_at_utc") for record in records}
     if len(kickoffs) > 1:
         raise PredictionStageStoreError("Stage records disagree about the kickoff.")

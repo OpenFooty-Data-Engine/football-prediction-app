@@ -14,16 +14,18 @@ from pathlib import Path
 from typing import Any
 
 from engine import component_difference, component_scores
+from prediction_policy import load_policy, policy_sha256
 from prediction_stage_readiness import assess_stage_readiness
 from probability_mapping import ProbabilityMappingError, build_probability_mapper
 from probability_mapping_ordered import (
     MAPPING_SCHEMA_VERSION as ORDERED_MAPPING_SCHEMA_VERSION,
+    STAGE_TO_HORIZON,
     OrderedMappingError,
     build_ordered_mapper,
 )
 from tactical_indicators import analyze_tactics
 
-STAGE_TO_ORDERED_MAPPING = {"early": "h7", "updated": "h2", "final": "h0"}
+STAGE_TO_ORDERED_MAPPING = STAGE_TO_HORIZON
 
 PACKAGE_VERSION = "openfooty-prediction-evidence-package-v1"
 MODEL_VERSION = "V1"
@@ -129,6 +131,62 @@ def _opponent_strength_map(sos_team: Mapping[str, Any] | None) -> dict[str, floa
     return output
 
 
+TACTICAL_BASES = {"measured", "provisional", "rule_scored"}
+TACTICAL_FIELDS = (
+    "playing_style",
+    "defensive_structure",
+    "attacking_approach",
+    "tactical_compatibility",
+)
+
+
+def _engine_tactics(
+    profile: Mapping[str, Any],
+) -> tuple[dict[str, float | None] | None, dict[str, Any], bool]:
+    """Return Engine tactical values, evidence, and whether a tactics block exists."""
+    if "tactics" not in profile:
+        return None, {}, False
+    tactics = profile.get("tactics")
+    if not isinstance(tactics, Mapping):
+        return None, {"basis": "unavailable", "source": "engine", "reason": "malformed tactics block"}, True
+    basis = tactics.get("assessment_basis")
+    if basis == "unavailable":
+        return None, {
+            "basis": "unavailable",
+            "source": "engine",
+            "reason": tactics.get("reason") or "engine reported tactics unavailable",
+        }, True
+    if basis not in TACTICAL_BASES:
+        return None, {
+            "basis": "unavailable",
+            "source": "engine",
+            "reason": f"unsupported tactics assessment_basis: {basis!r}",
+        }, True
+    values: dict[str, float] = {}
+    for name in TACTICAL_FIELDS:
+        value = tactics.get(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None, {
+                "basis": "unavailable",
+                "source": "engine",
+                "reason": f"incomplete engine tactics: {name}",
+            }, True
+        if not 0.0 <= float(value) <= 100.0:
+            return None, {
+                "basis": "unavailable",
+                "source": "engine",
+                "reason": f"engine tactics out of range: {name}",
+            }, True
+        values[name] = float(value)
+    return values, {
+        "basis": basis,
+        "source": "engine_rule_score",
+        "rules_version": tactics.get("rules_version"),
+        "matches_reviewed": tactics.get("matches_reviewed"),
+        "cross_division": bool(tactics.get("cross_division", False)),
+    }, True
+
+
 def _team_profile(
     side: str,
     v2_profile: Mapping[str, Any],
@@ -152,7 +210,23 @@ def _team_profile(
         }
         for match in matches
     ]
-    tactical = analyze_tactics(model_matches)
+    engine_tactics, tactical_evidence, present = _engine_tactics(v2_profile)
+    if not present:
+        fallback = analyze_tactics(model_matches)
+        engine_tactics = {
+            "playing_style": fallback["playing_style"],
+            "defensive_structure": fallback["defensive_structure"],
+            "attacking_approach": fallback["attacking_approach"],
+            "tactical_compatibility": None,
+        }
+        tactical_evidence = {
+            **fallback,
+            "basis": "app_fallback",
+            "source": "tactical_indicators",
+            "fallback": True,
+        }
+    elif engine_tactics is None:
+        engine_tactics = {name: None for name in TACTICAL_FIELDS}
     venue = "home" if side == "home" else "away"
     return {
         "id": v2_profile.get("canonical_team_id"),
@@ -160,12 +234,9 @@ def _team_profile(
         "matches": model_matches,
         "home_rating": _venue_rating(model_matches, "home"),
         "away_rating": _venue_rating(model_matches, "away"),
-        "playing_style": tactical["playing_style"],
-        "defensive_structure": tactical["defensive_structure"],
-        "attacking_approach": tactical["attacking_approach"],
-        "tactical_compatibility": None,
+        **engine_tactics,
         "player_availability": None,
-        "tactical_evidence": tactical,
+        "tactical_evidence": tactical_evidence,
         "model_role": side,
         "venue": venue,
     }
@@ -197,7 +268,7 @@ def _readiness_evidence(
             "matches": team.get("recent_matches"),
             "venue": team.get("venue_matches"),
             "rated_opps": team.get("rated_opponents"),
-            "tactics": team.get("tactical_status") if team.get("tactical_status") in {"measured", "provisional"} else None,
+            "tactics": team.get("tactical_status") if team.get("tactical_status") in TACTICAL_BASES else None,
             "tactics_matches_reviewed": team.get("tactical_matches"),
             "availability": None if availability_status == "unknown" else availability_status,
             "xi": int(team.get("starting_xi_count") or 0) >= 11,
@@ -367,10 +438,17 @@ def consume_prediction_evidence_package(
         )
         if probabilities is not None:
             explanation += " Probabilities come from the app's fitted mapping."
+    policy = load_policy()
     record = {
         "fixture_id": fixture.get("fixture_id"),
         "model_version": MODEL_VERSION,
         "mapping_version": mapping_version,
+        "mapping_sha256": (
+            probability_mapping.get("mapping_sha256")
+            if isinstance(probability_mapping, Mapping) else None
+        ),
+        "policy_version": policy["policy_version"],
+        "policy_sha256": policy_sha256(),
         "stage": stage,
         "predicted_at_utc": predicted.isoformat(timespec="seconds").replace("+00:00", "Z"),
         "evidence_generated_at_utc": validated["generated_at_utc"],

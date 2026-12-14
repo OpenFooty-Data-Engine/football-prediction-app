@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from openfooty_prediction_gate import assess_openfooty_prediction_action
+from tests.test_prediction_stage_evidence import _ready_team
 
 EXAMPLE = (
     Path(__file__).parents[1]
@@ -34,7 +35,7 @@ def fixture_id(result_data):
     return result_data["data_response"]["fixture"]["canonical_identity"]["fixture_id"]
 
 
-def gate(result_data, *, stage="early", now_utc="2026-11-23T12:00:00Z", selected=None):
+def gate(result_data, *, stage="early", now_utc="2026-11-23T12:00:00Z", selected=None, mapping_fitted=False):
     return assess_openfooty_prediction_action(
         fixture_provider="openfooty",
         selected_fixture_id=selected if selected is not None else fixture_id(result_data),
@@ -42,6 +43,7 @@ def gate(result_data, *, stage="early", now_utc="2026-11-23T12:00:00Z", selected
         freshness_limits_hours={},
         now_utc=now_utc,
         stage=stage,
+        mapping_fitted=mapping_fitted,
     )
 
 
@@ -79,6 +81,41 @@ class OpenFootyV3GateTests(unittest.TestCase):
                 for blocker in result["blockers"]
             )
         )
+
+    def test_fitted_mapping_removes_the_mapping_blocker(self):
+        result_data = data_result()
+        result = gate(result_data, mapping_fitted=True)
+        self.assertNotIn(
+            "openfooty_v3_probability_mapping_not_supplied", result["blockers"]
+        )
+        self.assertFalse(result["prediction_action_enabled"])
+        self.assertIn("openfooty_v3_prediction_action_not_approved", result["blockers"])
+
+    def test_ready_fixture_with_fitted_mapping_enables_the_action(self):
+        result_data = data_result()
+        payload = result_data["data_response"]
+        payload["prediction_action_ready"] = True
+        payload["model_readiness"] = {
+            "status": "approved",
+            "approved_evidence_ref": "evidence:test-approved-model",
+            "blockers": [],
+        }
+        for side in ("home", "away"):
+            profile = payload["team_profiles"][side]
+            _ready_team(profile)
+            for match in profile["recent_matches"]:
+                match["opponent_strength"] = 50.0
+                match["opponent_strength_status"] = "rated"
+                match["opponent_strength_basis"] = "ppg38_x100"
+                match["opponent_strength_unavailable_reason"] = None
+            profile["evidence_coverage"]["rated_opponents"]["status"] = "full"
+        result = gate(result_data, mapping_fitted=True)
+        self.assertEqual(result["stage_readiness"]["status"], "FULL")
+        self.assertEqual(result["blockers"], [])
+        self.assertTrue(result["prediction_action_enabled"])
+        self.assertTrue(result["mapping_fitted"])
+        self.assertFalse(result["model_invoked"])
+        self.assertFalse(result["ledger_write_performed"])
 
 
 if __name__ == "__main__":

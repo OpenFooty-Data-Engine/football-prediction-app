@@ -22,7 +22,7 @@ from prediction_policy import (
 
 POSTPONED_STATES = frozenset({"postponed", "cancelled", "canceled", "abandoned", "suspended"})
 CONFIRMED_STATES = frozenset({"scheduled", "confirmed", "fixture_confirmed"})
-TACTICS_STATES = frozenset({"measured", "provisional"})
+TACTICS_STATES = frozenset({"measured", "provisional", "rule_scored"})
 
 
 def _utc(value: Any) -> datetime | None:

@@ -1,11 +1,28 @@
 """Fail-closed gate at the standard prediction action boundary for OpenFooty fixtures."""
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from openfooty_readiness import assess_openfooty_readiness
 
+
+def openfooty_stage_mapping_fitted(
+    stage: str, directory: str | os.PathLike[str] | None = None
+) -> bool:
+    """Check the frozen mapping for a UI stage without fitting or mutating it."""
+    from probability_mapping_ordered import (
+        STAGE_TO_HORIZON,
+        default_mapping_configuration,
+        stage_mapping_fitted,
+    )
+
+    horizon = STAGE_TO_HORIZON.get(stage)
+    if horizon is None:
+        return False
+    root = directory or os.environ.get("OPENFOOTY_MAPPING_DIR", "data")
+    return stage_mapping_fitted(horizon, root, default_mapping_configuration())
 
 
 def _assess_openfooty_v2_prediction_action(
@@ -100,8 +117,10 @@ def _assess_openfooty_v3_prediction_action(
 ) -> dict[str, Any]:
     """Assess v3 evidence through the horizon-aware readiness rules.
 
-    V3 carries evidence coverage, typed availability and tactics, but still no
-    fitted probability mapping, so standard prediction execution stays disabled.
+    V3 carries evidence coverage, typed availability and tactics. Execution is
+    enabled only when the response approves the action, the stage is FULL or
+    LIMITED, and the running stage has a frozen mapping whose hash and
+    configuration both match.
     """
     from openfooty_v3_contract import (
         OpenFootyV3ContractError, validate_openfooty_v3_response,
@@ -160,18 +179,26 @@ def _assess_openfooty_v3_prediction_action(
                 f"openfooty_v3_stage_readiness_failed:{type(error).__name__}"
             )
 
-    blockers.append("openfooty_v3_probability_mapping_not_supplied")
+    if not mapping_fitted:
+        blockers.append("openfooty_v3_probability_mapping_not_supplied")
+    blockers = sorted(set(blockers))
+    enabled = bool(
+        not blockers
+        and isinstance(stage_readiness, Mapping)
+        and stage_readiness.get("status") in {"FULL", "LIMITED"}
+    )
     return {
         "applicable": True,
-        "status": "blocked" if blockers else "eligible",
-        "prediction_action_enabled": False,
+        "status": "eligible" if enabled else "blocked",
+        "prediction_action_enabled": enabled,
         "selected_fixture_id": selected_fixture_id,
         "response_fixture_id": response_fixture_id,
         "response_contract_version": "openfooty-prediction-data-v3",
         "stage": stage,
+        "mapping_fitted": bool(mapping_fitted),
         "stage_readiness": stage_readiness,
         "readiness_status": (stage_readiness or {}).get("status", "unavailable"),
-        "blockers": sorted(set(blockers)),
+        "blockers": blockers,
         "missing_data_imputed": False,
         "weights_redistributed": False,
         "model_invoked": False,
