@@ -93,6 +93,92 @@ def _assess_openfooty_v2_prediction_action(
     }
 
 
+def _assess_openfooty_v3_prediction_action(
+    *, payload: Mapping[str, Any], request_id: str | None,
+    selected_fixture_id: str | None, initial_blockers: list[str],
+    stage: str, mapping_fitted: bool, predicted_at_utc: str,
+) -> dict[str, Any]:
+    """Assess v3 evidence through the horizon-aware readiness rules.
+
+    V3 carries evidence coverage, typed availability and tactics, but still no
+    fitted probability mapping, so standard prediction execution stays disabled.
+    """
+    from openfooty_v3_contract import (
+        OpenFootyV3ContractError, validate_openfooty_v3_response,
+    )
+    from prediction_stage_evidence import build_stage_readiness_evidence
+    from prediction_stage_readiness import assess_stage_readiness
+
+    blockers = list(initial_blockers)
+    response = None
+    if not request_id:
+        blockers.append("openfooty_preflight_request_id_missing")
+    if not blockers:
+        try:
+            response = validate_openfooty_v3_response(
+                payload, expected_request_id=request_id
+            )
+        except (OpenFootyV3ContractError, TypeError, ValueError, KeyError) as error:
+            blockers.append(
+                f"openfooty_v3_contract_validation_failed:{type(error).__name__}"
+            )
+
+    fixture = response.get("fixture") if isinstance(response, Mapping) else None
+    identity = fixture.get("canonical_identity", {}) if isinstance(fixture, Mapping) else {}
+    response_fixture_id = identity.get("fixture_id") if isinstance(identity, Mapping) else None
+    if not isinstance(selected_fixture_id, str) or not selected_fixture_id:
+        blockers.append("selected_openfooty_fixture_id_missing")
+    elif response_fixture_id != selected_fixture_id:
+        blockers.append("openfooty_fixture_identity_mismatch")
+
+    stage_readiness = None
+    if response is not None:
+        selection = response.get("fixture_readiness")
+        selection = selection if isinstance(selection, Mapping) else {}
+        blockers.extend(str(item) for item in selection.get("blockers", []))
+        diagnostics = response.get("diagnostics")
+        diagnostics = diagnostics if isinstance(diagnostics, Mapping) else {}
+        blockers.extend(str(item) for item in diagnostics.get("blockers", []))
+        if diagnostics.get("conflicts"):
+            blockers.append("openfooty_v3_diagnostics_contain_conflicts")
+        if diagnostics.get("invalid_observations"):
+            blockers.append("openfooty_v3_diagnostics_contain_invalid_observations")
+        if response.get("prediction_action_ready") is not True:
+            blockers.append("openfooty_v3_prediction_action_not_approved")
+        try:
+            evidence = build_stage_readiness_evidence(
+                response,
+                stage=stage,
+                predicted_at_utc=predicted_at_utc,
+                mapping_fitted=mapping_fitted,
+                selected_fixture_id=selected_fixture_id,
+            )
+            stage_readiness = assess_stage_readiness(evidence, stage=stage)
+            blockers.extend(stage_readiness.get("blockers", []))
+        except (TypeError, ValueError, KeyError) as error:
+            blockers.append(
+                f"openfooty_v3_stage_readiness_failed:{type(error).__name__}"
+            )
+
+    blockers.append("openfooty_v3_probability_mapping_not_supplied")
+    return {
+        "applicable": True,
+        "status": "blocked" if blockers else "eligible",
+        "prediction_action_enabled": False,
+        "selected_fixture_id": selected_fixture_id,
+        "response_fixture_id": response_fixture_id,
+        "response_contract_version": "openfooty-prediction-data-v3",
+        "stage": stage,
+        "stage_readiness": stage_readiness,
+        "readiness_status": (stage_readiness or {}).get("status", "unavailable"),
+        "blockers": sorted(set(blockers)),
+        "missing_data_imputed": False,
+        "weights_redistributed": False,
+        "model_invoked": False,
+        "ledger_write_performed": False,
+    }
+
+
 def assess_openfooty_prediction_action(
     *,
     fixture_provider: str | None,
@@ -100,6 +186,8 @@ def assess_openfooty_prediction_action(
     data_result: Mapping[str, Any] | None,
     freshness_limits_hours: Mapping[str, float] | None,
     now_utc: str | None = None,
+    stage: str = "early",
+    mapping_fitted: bool = False,
 ) -> dict[str, Any]:
     """Decide whether the standard prediction action may proceed for OpenFooty.
 
@@ -158,6 +246,19 @@ def assess_openfooty_prediction_action(
             request_id=request_id,
             selected_fixture_id=selected_fixture_id,
             initial_blockers=blockers,
+        )
+    if isinstance(payload, Mapping) and payload.get("contract_version") == "openfooty-prediction-data-v3":
+        return _assess_openfooty_v3_prediction_action(
+            payload=payload,
+            request_id=request_id,
+            selected_fixture_id=selected_fixture_id,
+            initial_blockers=blockers,
+            stage=stage,
+            mapping_fitted=mapping_fitted,
+            predicted_at_utc=(
+                now_utc
+                or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            ),
         )
 
     readiness = None
