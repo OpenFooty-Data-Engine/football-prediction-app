@@ -13,6 +13,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from dynamic_state import DynamicStateError, comparison_block, load_dynamic_state, validate_state
 from prediction_lab_data import (
     component_rows,
     evaluation_summary,
@@ -71,6 +72,9 @@ with st.sidebar:
     store_path = st.text_input("Stage store", "data/prediction-stages.sqlite3")
     mapping_path = st.text_input("Probability mapping", "data/probability-mapping-v1.json")
     dataset_path = st.text_input("Evaluation dataset", "data/espn_snapshot_2024_25/component-dataset.json")
+    dynamic_path = st.text_input(
+        "Dynamic state", "data/espn_snapshot_2024_25/dynamic-team-strength.json"
+    )
 
 records = load_stage_records(store_path)
 fixtures = fixture_ids(records)
@@ -134,6 +138,45 @@ with prediction_tab:
         summary = readiness_summary(record)
         if summary.get("flags"):
             st.warning("Missing or limited evidence: " + ", ".join(summary["flags"]))
+
+        if Path(dynamic_path).exists():
+            try:
+                dynamic = load_dynamic_state(dynamic_path)
+            except DynamicStateError as error:
+                st.warning(f"Dynamic state ignored: {error}")
+            else:
+                static_difference = record.get("component_difference")
+                block = comparison_block(
+                    dynamic,
+                    home_team_id=str(target.get("home_team_id") or ""),
+                    away_team_id=str(target.get("away_team_id") or ""),
+                    static_difference=(
+                        float(static_difference) if static_difference is not None else None
+                    ),
+                )
+                st.divider()
+                st.write(f"**Dynamic state** · {block['state_version']} · {block['updated_at_utc']}")
+                validation = block["validation"]
+                st.caption(
+                    f"valid={validation['valid']} · age={validation['age_hours']}h · "
+                    f"teams={validation['teams']}"
+                )
+                if block["dynamic"]:
+                    st.table(
+                        [
+                            {
+                                "": "Dynamic",
+                                "Net difference": block["dynamic"]["difference"],
+                                "Uncertainty": block["dynamic"]["uncertainty"],
+                            }
+                        ]
+                    )
+                    st.caption(
+                        "Dynamic strength is in log-goal-rate units; the stored static "
+                        "forecast is preserved and not recomputed."
+                    )
+                if validation["issues"]:
+                    st.warning("Dynamic state issues: " + ", ".join(validation["issues"]))
 
 with history_tab:
     st.subheader("Prediction history")
@@ -226,3 +269,19 @@ with health_tab:
     st.write(f"Stored forecast stages: **{len(records)}**")
     st.write(f"Distinct fixtures: **{len(fixtures)}**")
     st.write(f"Mapping: **{mapping_summary(mapping_path).get('mapping_version')}**")
+    if Path(dynamic_path).exists():
+        try:
+            dynamic = load_dynamic_state(dynamic_path)
+        except DynamicStateError as error:
+            st.warning(f"Dynamic state: {error}")
+        else:
+            validation = validate_state(dynamic)
+            st.write(
+                f"Dynamic state: **{validation['state_version']}** · "
+                f"valid={validation['valid']} · teams={validation['teams']} · "
+                f"age={validation['age_hours']}h"
+            )
+            if validation["issues"]:
+                st.warning("Dynamic state issues: " + ", ".join(validation["issues"]))
+    else:
+        st.caption("No dynamic state snapshot found.")
