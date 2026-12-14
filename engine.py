@@ -114,7 +114,10 @@ def _tactical_rating(team: Dict, compatibility: float | None) -> tuple[float | N
               "attacking_approach": team.get("attacking_approach"),
               "tactical_compatibility": compatibility if compatibility is not None else team.get("tactical_compatibility")}
     known = {k: float(v) for k, v in values.items() if v is not None}
-    if not known: return None, known
+    # A partial tactical set must not carry the full 30% weight; require all four
+    # subcomponents and report the present ones for diagnostics.
+    if len(known) < len(TACTICAL_WEIGHTS):
+        return None, known
     total_weight = sum(TACTICAL_WEIGHTS[k] for k in known)
     return sum(v * TACTICAL_WEIGHTS[k] for k, v in known.items()) / total_weight, known
 
@@ -160,12 +163,16 @@ def build_prediction_component_readiness(home: Dict, away: Dict, tactical_compat
             "weights_redistributed": False, "missing_data_imputed": False, "teams": teams}
 
 def _rating(components: dict, tactical: float | None) -> float:
-    weighted = sum(components[k] * WEIGHTS[k] for k in components)
-    known_weight = sum(WEIGHTS[k] for k in components)
-    if tactical is not None:
-        weighted += tactical * WEIGHTS["tactical"]
-        known_weight += WEIGHTS["tactical"]
-    return weighted / known_weight if known_weight else 50.0
+    """Weighted 0-100 team rating; refuses to renormalise incomplete profiles."""
+    missing = [key for key in WEIGHTS if key != "tactical" and key not in components]
+    if tactical is None:
+        missing.append("tactical")
+    if missing:
+        raise ValueError(
+            "cannot rate an incomplete profile without redistributing weights: "
+            + ", ".join(sorted(missing))
+        )
+    return sum(components[k] * WEIGHTS[k] for k in components) + tactical * WEIGHTS["tactical"]
 
 
 def component_difference(

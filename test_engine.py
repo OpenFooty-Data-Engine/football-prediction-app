@@ -232,7 +232,7 @@ class PredictionEngineTests(unittest.TestCase):
 
         self.assertIsNone(_weighted_optional([None] * 10))
 
-    def test_partial_tactical_inputs_are_renormalized_without_imputation(self):
+    def test_partial_tactical_inputs_do_not_carry_the_full_weight(self):
         from engine import _tactical_rating
 
         score, known = _tactical_rating({
@@ -240,8 +240,7 @@ class PredictionEngineTests(unittest.TestCase):
             "attacking_approach": 80,
             "defensive_structure": None,
         }, None)
-        expected = (60 * 0.06 + 80 * 0.07) / (0.06 + 0.07)
-        self.assertAlmostEqual(score, expected)
+        self.assertIsNone(score)
         self.assertEqual(set(known), {"playing_style", "attacking_approach"})
 
     def test_tactical_compatibility_override_changes_model_ratings(self):

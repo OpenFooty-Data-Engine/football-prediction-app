@@ -91,12 +91,20 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
             },
         )
         self.assertNotIn("player_availability", home)
-        self.assertIsNotNone(record["component_scores"]["home"]["tactical_rating"])
+        # The package has no tactical compatibility, so the partial tactical set
+        # must not carry the full 30% weight.
+        self.assertIsNone(record["component_scores"]["home"]["tactical_rating"])
+        self.assertEqual(
+            set(record["component_scores"]["home"]["tactical_subcomponents"]),
+            {"playing_style", "defensive_structure", "attacking_approach"},
+        )
         difference = record["component_difference"]
         self.assertFalse(difference["weights_redistributed"])
         self.assertFalse(difference["availability_included"])
         self.assertIsNone(difference["terms"]["player_availability"])
-        self.assertAlmostEqual(difference["weight_total_used"], 0.95, places=6)
+        self.assertIsNone(difference["terms"]["tactical"])
+        self.assertIn("tactical", difference["missing_components"])
+        self.assertAlmostEqual(difference["weight_total_used"], 0.65, places=6)
         self.assertIn("home:availability_unknown", record["flags"])
         self.assertIn("home:tactics_provisional", record["flags"])
         self.assertFalse(record["weights_redistributed"])
