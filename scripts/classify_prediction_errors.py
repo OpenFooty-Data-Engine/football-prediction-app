@@ -11,6 +11,7 @@ from typing import Any, Mapping
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from prediction_error_taxonomy import TAXONOMY_VERSION, classify_stage_records
+from prediction_stage_postgres import load_prediction_stages as load_postgres_stages
 from prediction_stage_store import load_prediction_stages
 
 
@@ -32,7 +33,12 @@ def build_report(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--store", required=True)
+    parser.add_argument("--store", default=None)
+    parser.add_argument(
+        "--database-url",
+        default=None,
+        help="Read from PostgreSQL instead of the SQLite store, e.g. \"$DATABASE_URL\".",
+    )
     parser.add_argument(
         "--results",
         required=True,
@@ -40,8 +46,14 @@ def main() -> int:
     )
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
+    if not args.store and not args.database_url:
+        parser.error("one of --store or --database-url is required")
 
-    records = load_prediction_stages(args.store)
+    records = (
+        load_postgres_stages(args.database_url)
+        if args.database_url
+        else load_prediction_stages(args.store)
+    )
     results = json.loads(Path(args.results).read_text(encoding="utf-8"))
     if not isinstance(results, Mapping):
         raise ValueError("results must be a JSON object keyed by fixture_id")

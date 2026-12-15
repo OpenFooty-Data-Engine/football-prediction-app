@@ -54,6 +54,24 @@ python scripts/run_prediction_stage.py \
 A blocked stage is reported and not saved, so the previous forecast remains
 the latest forecast.
 
+Production history lives in PostgreSQL. Pass the connection string instead of a
+SQLite path:
+
+```bash
+python scripts/run_prediction_stage.py \
+  --package data/espn_snapshot_2024_25/evidence-package.json \
+  --stage <early|updated|final> --predicted-at "$NOW" \
+  --database-url "$DATABASE_URL" \
+  --mapping data/probability-mapping-v1.json
+```
+
+The `prediction_stages` table is created on first write and enforces the same
+rules as the SQLite store: one row per fixture and stage, idempotent re-saves,
+lifecycle order, and no rewrites. `--store` remains supported for offline work.
+
+`pages/2_Prediction_Lab.py` reads PostgreSQL whenever `DATABASE_URL` is present
+in Streamlit Secrets. The SQLite path is a local-development fallback only.
+
 ## T-3 updated stage (2026-12-17)
 
 Run the shared steps with `--stage updated`. The early record is never

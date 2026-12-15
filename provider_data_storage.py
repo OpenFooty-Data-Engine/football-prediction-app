@@ -17,6 +17,8 @@ from pathlib import Path
 import psycopg
 from psycopg.types.json import Jsonb
 
+from database_connection import connect as connect_database
+
 
 def _connect(database_url: str):
     """Connect to CockroachDB using the CA certificate shipped with the app."""
@@ -27,11 +29,10 @@ def _connect(database_url: str):
         raise FileNotFoundError(
             f"CockroachDB CA certificate was not found at {cert_path}"
         )
-    return psycopg.connect(
+    return connect_database(
         database_url,
-        connect_timeout=10,
-        sslmode="verify-full",
-        sslrootcert=str(cert_path),
+        connector=psycopg.connect,
+        extra_options={"sslmode": "verify-full", "sslrootcert": str(cert_path)},
     )
 
 

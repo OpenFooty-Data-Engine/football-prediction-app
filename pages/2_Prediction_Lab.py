@@ -66,17 +66,41 @@ def _percent(value: float | None) -> str:
     return "—" if value is None else f"{value * 100:.1f}%"
 
 
+try:
+    database_url = str(st.secrets.get("DATABASE_URL", "") or "").strip()
+except Exception:
+    database_url = ""
+
 with st.sidebar:
     st.header("Evidence")
     snapshot_dir = st.text_input("Snapshot directory", "data/espn_snapshot_2024_25")
-    store_path = st.text_input("Stage store", "data/prediction-stages.sqlite3")
+    store_path = st.text_input(
+        "SQLite fallback store",
+        "data/prediction-stages.sqlite3",
+        help=(
+            "Local development only. When DATABASE_URL is configured, forecast "
+            "history is read from PostgreSQL and this path is ignored."
+        ),
+    )
     mapping_path = st.text_input("Probability mapping", "data/probability-mapping-v1.json")
     dataset_path = st.text_input("Evaluation dataset", "data/espn_snapshot_2024_25/component-dataset.json")
     dynamic_path = st.text_input(
         "Dynamic state", "data/espn_snapshot_2024_25/dynamic-team-strength.json"
     )
+    st.caption(
+        "History source: PostgreSQL"
+        if database_url
+        else "History source: SQLite fallback (local only)"
+    )
 
-records = load_stage_records(store_path)
+try:
+    records = load_stage_records(store_path, database_url=database_url or None)
+except Exception as error:
+    st.error(
+        "Prediction history could not be loaded from PostgreSQL: "
+        f"{type(error).__name__}"
+    )
+    records = []
 fixtures = fixture_ids(records)
 health = snapshot_health(snapshot_dir)
 target = health.get("target") or {}
@@ -88,7 +112,16 @@ upcoming_tab, prediction_tab, history_tab, performance_tab, health_tab = st.tabs
 with upcoming_tab:
     st.subheader("Upcoming fixtures")
     if not fixtures:
-        st.info("No forecast stages are stored yet. Build an evidence package and save an early stage.")
+        if database_url:
+            st.info(
+                "No forecast stages are stored yet. Save an early stage with "
+                "`scripts/run_prediction_stage.py --database-url`."
+            )
+        else:
+            st.info(
+                "Prediction history is stored in PostgreSQL. Configure DATABASE_URL "
+                "in Streamlit Secrets, or use the SQLite fallback for local development."
+            )
     else:
         fixture_id = st.selectbox(
             "Fixture", fixtures, format_func=lambda value: _fixture_label(records, value, target)

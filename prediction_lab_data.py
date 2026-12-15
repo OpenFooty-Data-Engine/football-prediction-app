@@ -11,19 +11,32 @@ from pathlib import Path
 from typing import Any
 
 from prediction_history_evaluation import evaluate_dataset
+from prediction_stage_postgres import load_prediction_stages as load_postgres_stages
 from probability_mapping import load_probability_mapping
 
 
-def load_stage_records(store_path: str | Path) -> list[dict[str, Any]]:
-    path = Path(store_path)
-    if not path.exists():
-        return []
-    connection = sqlite3.connect(path)
-    try:
-        rows = connection.execute("SELECT record_json FROM prediction_stages").fetchall()
-    finally:
-        connection.close()
-    records = [json.loads(row[0]) for row in rows]
+def load_stage_records(
+    store_path: str | Path | None = None,
+    *,
+    database_url: str | None = None,
+    postgres_loader=None,
+) -> list[dict[str, Any]]:
+    """Load stage history from PostgreSQL when configured, else a SQLite file."""
+    if database_url:
+        loader = postgres_loader or load_postgres_stages
+        records = loader(database_url)
+    else:
+        if not store_path:
+            return []
+        path = Path(store_path)
+        if not path.exists():
+            return []
+        connection = sqlite3.connect(path)
+        try:
+            rows = connection.execute("SELECT record_json FROM prediction_stages").fetchall()
+        finally:
+            connection.close()
+        records = [json.loads(row[0]) for row in rows]
     return sorted(records, key=lambda record: record.get("predicted_at_utc") or "")
 
 

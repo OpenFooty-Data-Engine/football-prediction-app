@@ -12,6 +12,7 @@ from typing import Any, Iterable, Mapping
 import psycopg
 from psycopg.types.json import Jsonb
 
+from database_connection import connect as connect_database
 from prediction_evaluation import merge_prediction_records
 
 
@@ -45,6 +46,10 @@ SET payload = EXCLUDED.payload,
 """
 
 
+def _connect(database_url: str):
+    return connect_database(database_url, connector=psycopg.connect)
+
+
 def _clean_record(record: Mapping[str, Any]) -> dict[str, Any]:
     """Convert pandas/numpy-compatible values to strict JSON-safe values."""
     cleaned = json.loads(json.dumps(dict(record), ensure_ascii=False, default=str, allow_nan=False))
@@ -59,7 +64,7 @@ def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
     """Create the table if needed and return all saved prediction records."""
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
-    with psycopg.connect(database_url, connect_timeout=10) as connection:
+    with _connect(database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(CREATE_TABLE_SQL)
             cursor.execute(SELECT_ALL_SQL)
@@ -80,7 +85,7 @@ def save_prediction_records(
         raise ValueError("DATABASE_URL is required.")
 
     cleaned_records = [_clean_record(row) for row in records]
-    with psycopg.connect(database_url, connect_timeout=10) as connection:
+    with _connect(database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(CREATE_TABLE_SQL)
 

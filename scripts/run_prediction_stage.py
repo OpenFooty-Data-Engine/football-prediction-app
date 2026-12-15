@@ -19,6 +19,10 @@ from prediction_evidence_consumer import (
     STAGE_TO_ORDERED_MAPPING,
     consume_prediction_evidence_package,
 )
+from prediction_stage_postgres import (
+    save_prediction_stage as save_prediction_stage_postgres,
+    verify_stage_chain as verify_stage_chain_postgres,
+)
 from prediction_stage_store import save_prediction_stage, verify_stage_chain
 from probability_mapping_ordered import (
     MAPPING_SCHEMA_VERSION,
@@ -55,6 +59,11 @@ def main() -> int:
     parser.add_argument("--stage", required=True, choices=("early", "updated", "final"))
     parser.add_argument("--predicted-at", required=True)
     parser.add_argument("--store", default="/tmp/espn_snapshot/prediction-stages.sqlite3")
+    parser.add_argument(
+        "--database-url",
+        default=None,
+        help="Write to PostgreSQL instead of the SQLite store, e.g. \"$DATABASE_URL\".",
+    )
     parser.add_argument("--mapping", default=None)
     parser.add_argument("--mapping-dir", default="/tmp/espn_snapshot/mappings")
     args = parser.parse_args()
@@ -90,10 +99,19 @@ def main() -> int:
             "message": "A blocked stage is not saved; the previous forecast remains the latest forecast.",
         }, indent=2, sort_keys=True))
         return 2
-    save_prediction_stage(args.store, record)
-    chain = verify_stage_chain(args.store, fixture_id=record["fixture_id"])
+    if args.database_url:
+        save_prediction_stage_postgres(args.database_url, record)
+        chain = verify_stage_chain_postgres(
+            args.database_url, fixture_id=record["fixture_id"]
+        )
+        store_label = "postgresql"
+    else:
+        save_prediction_stage(args.store, record)
+        chain = verify_stage_chain(args.store, fixture_id=record["fixture_id"])
+        store_label = str(args.store)
     print(json.dumps({
         "saved": True,
+        "store": store_label,
         "fixture_id": record["fixture_id"],
         "stage": record["stage"],
         "status": record["status"],

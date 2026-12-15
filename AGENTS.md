@@ -26,12 +26,19 @@ Repository knowledge for the football prediction app.
 ## Commands
 
 ```bash
-pip install -e /workspace/repos/engine -r requirements.txt pytest
+pip install -e /workspace/repos/engine -r requirements-dev.txt
 python -m pytest -q --ignore=test_app_default_settings.py --ignore=test_streamlit_app_smoke.py
 python scripts/run_prediction_stage.py --package <package> --stage early \
   --predicted-at <iso> --store data/prediction-stages.sqlite3 \
   --mapping data/probability-mapping-v1.json
+python scripts/run_prediction_stage.py --package <package> --stage early \
+  --predicted-at <iso> --database-url "$DATABASE_URL" \
+  --mapping data/probability-mapping-v1.json
 ```
+
+`--database-url` writes to PostgreSQL (`prediction_stages`) and is the production
+path. `--store` is the offline SQLite path. Both enforce the same immutability
+rules through `prediction_stage_store.validate_stage_record`.
 
 See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final team-sheet and post-match commands.
 
@@ -45,7 +52,16 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 
 - Prediction Lab: `pages/2_Prediction_Lab.py`, helpers in `prediction_lab_data.py`.
 - Screens: upcoming fixtures, fixture prediction, prediction history, performance dashboard, data health.
+- History source: PostgreSQL (`prediction_stage_postgres`) when `DATABASE_URL` is set; the SQLite store is a local-development fallback only.
+
+## Runtime surface
+
+- `app.py` is a 139-line entry point: startup-error capture, a redacting log handler, then `openfooty_picker_ui.render_openfooty_picker(st)`. The former legacy provider, ledger and dashboard code was removed on 2026-12-15.
+- `pages/2_Prediction_Lab.py` loads forecast history from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path.
+- Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
+- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Audit reports are never pruned; see `docs/REPORT_RETENTION.md`.
 
 ## Known test state
 
-- The full app suite has five pre-existing failures unrelated to the prediction pipeline: two in `tests/test_layer2_parity_audit_strictness.py`, two in `tests/test_prediction_response_v2.py`, and one other. The suite otherwise passes.
+- The full suite passes under pytest: 2199 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
+- `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.

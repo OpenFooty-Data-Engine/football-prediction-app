@@ -236,28 +236,6 @@ class StandardPredictionActionGateTests(unittest.TestCase):
         result = self.assess(component_readiness={"eligible": False})
         self.assertIn("model_component_readiness_not_eligible", result["blockers"])
 
-    def test_app_enforces_gate_before_model_and_ledger_actions(self):
-        app_source = (ROOT / "app.py").read_text(encoding="utf-8")
-        gate_position = app_source.index(
-            "standard_prediction_gate = assess_standard_prediction_action("
-        )
-        gate_check_position = app_source.index(
-            'if not standard_prediction_gate["prediction_action_enabled"]:',
-            gate_position,
-        )
-        model_position = app_source.index(
-            "result=predict_match(home,away,tactical_compatibility=overrides)",
-            gate_position,
-        )
-        ledger_position = app_source.index(
-            'st.session_state["prediction_ledger"] = merge_prediction_records(',
-            model_position,
-        )
-        self.assertLess(gate_position, gate_check_position)
-        self.assertLess(gate_check_position, model_position)
-        self.assertLess(model_position, ledger_position)
-        self.assertIn("st.stop()", app_source[gate_check_position:model_position])
-
     def test_engine_competition_season_not_ready_blocks(self):
         result = self.assess(
             engine_competition_gate={

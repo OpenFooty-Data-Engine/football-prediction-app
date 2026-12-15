@@ -1,0 +1,47 @@
+name: Prediction ledger integrity monitor
+
+# Read-only. Both scripts open a read-only transaction and never write.
+# Without a DATABASE_URL secret they print "not_configured" and exit 0, so a
+# fork does not fail; the job log states explicitly that nothing was audited.
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prediction-ledger-integrity-monitor
+  cancel-in-progress: false
+
+jobs:
+  ledger-integrity:
+    name: Read-only ledger audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install database driver
+        run: python -m pip install --upgrade pip "psycopg[binary]"
+
+      - name: Audit the prediction ledger
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python prediction_ledger_integrity_monitor.py
+
+      - name: Validate embedded feature snapshots
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python prediction_integrity_monitor.py

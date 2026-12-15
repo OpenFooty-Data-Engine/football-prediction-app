@@ -1,8 +1,9 @@
 """Deployment-time application smoke check.
 
-This checks the deployed entry point's syntax and imports the same internal
-modules used by app.py. It does not claim to authenticate to the live
-Streamlit session or exercise provider credentials/database connections.
+This checks the deployed entry points' syntax and imports the same internal
+modules used by app.py and the Prediction Lab page. It does not claim to
+authenticate to the live Streamlit session or exercise provider credentials or
+database connections.
 """
 from __future__ import annotations
 
@@ -14,7 +15,26 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 APP_MODULES = (
+    # Live OpenFooty-only runtime path (the only UI that runs in production).
+    "openfooty_client",
+    "openfooty_picker_ui",
+    "openfooty_prediction_gate",
+    "openfooty_readiness",
+    "openfooty_evidence_snapshot",
+    "openfooty_freshness_policy",
+    "openfooty_v2_contract",
+    "openfooty_v2_compatibility",
+    "openfooty_v3_contract",
+    "openfooty_v3_compatibility",
+    "openfooty_identity_bridge",
+    "openfooty_competition_readiness",
+    "app_report_persistence",
     "deployment_health_probe",
+    # Prediction Lab page and its PostgreSQL history path.
+    "prediction_lab_data",
+    "prediction_stage_postgres",
+    "database_connection",
+    "report_retention",
     "api_football",
     "api_ninjas",
     "highlightly",
@@ -61,6 +81,26 @@ APP_MODULES = (
 )
 
 APP_SYMBOLS = {
+    "openfooty_client": (
+        "OpenFootyTriggerClient", "OpenFootyTriggerError", "catalogue_status_message",
+    ),
+    "openfooty_picker_ui": ("render_openfooty_picker",),
+    "openfooty_prediction_gate": (
+        "assess_openfooty_prediction_action", "openfooty_stage_mapping_fitted",
+    ),
+    "openfooty_readiness": ("assess_openfooty_readiness",),
+    "openfooty_evidence_snapshot": ("build_openfooty_evidence_snapshot",),
+    "openfooty_freshness_policy": ("load_openfooty_freshness_limits",),
+    "app_report_persistence": (
+        "ledger_signature", "upload_report_to_github", "upload_fixture_diagnostic_to_github",
+        "upload_report_once", "upload_reports_once_parallel",
+    ),
+    "prediction_lab_data": ("load_stage_records",),
+    "prediction_stage_postgres": (
+        "load_prediction_stages", "save_prediction_stage", "verify_stage_chain",
+    ),
+    "database_connection": ("connect", "connection_options"),
+    "report_retention": ("prune_report_archives", "select_expired_archives"),
     "free_fixture_adapters": ("BzzoiroAdapter", "OpenLigaDBAdapter", "OpenFootballAdapter", "OpenMatchdayAdapter"),
     "livescore_football": ("LiveScoreFootballClient", "LiveScoreFootballError"),
     "provider_config": ("provider_readiness",),
@@ -197,9 +237,10 @@ def main() -> int:
         "checks_failed": len(failed),
         "checks": checks,
         "scope": (
-            "Entry-point syntax and imports of app.py internal modules. "
-            "Does not authenticate to the live Streamlit session or test "
-            "provider credentials, external APIs, or database connectivity."
+            "Entry-point syntax and imports of app.py and the Prediction Lab "
+            "page's internal modules. Does not authenticate to the live "
+            "Streamlit session or test provider credentials, external APIs, or "
+            "database connectivity."
         ),
     }
     print(json.dumps(report, indent=2))
