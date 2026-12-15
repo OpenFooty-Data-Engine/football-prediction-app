@@ -14,6 +14,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from database_connection import connect as connect_database
+from schema_migrations import PREDICTION_STAGES_DDL
 from prediction_stage_store import (
     STAGES,
     ImmutableStageConflict,
@@ -21,21 +22,7 @@ from prediction_stage_store import (
     verify_stage_records,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS prediction_stages (
-    id BIGSERIAL PRIMARY KEY,
-    fixture_id TEXT NOT NULL,
-    stage TEXT NOT NULL,
-    predicted_at_utc TEXT NOT NULL,
-    model_version TEXT NOT NULL,
-    mapping_version TEXT,
-    status TEXT NOT NULL,
-    record_sha256 TEXT NOT NULL,
-    record_json JSONB NOT NULL,
-    created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (fixture_id, stage)
-)
-"""
+SCHEMA_SQL = PREDICTION_STAGES_DDL
 
 SELECT_FIXTURE_SQL = """
 SELECT record_json

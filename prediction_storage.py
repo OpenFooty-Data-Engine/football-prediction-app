@@ -14,16 +14,10 @@ from psycopg.types.json import Jsonb
 
 from database_connection import connect as connect_database
 from prediction_evaluation import merge_prediction_records
+from schema_migrations import PREDICTION_LEDGER_DDL
 
 
-CREATE_TABLE_SQL = """
-CREATE TABLE IF NOT EXISTS prediction_ledger (
-    record_id TEXT PRIMARY KEY,
-    payload JSONB NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-)
-"""
+CREATE_TABLE_SQL = PREDICTION_LEDGER_DDL
 
 SELECT_ALL_SQL = """
 SELECT payload
