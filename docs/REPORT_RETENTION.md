@@ -1,10 +1,9 @@
 # Report retention
 
-The application commits generated reports to `reports/` through the GitHub
-contents API. Only diagnostic runtime logs are pruned. Audit, evaluation and
-integrity reports are evidence and keep their full history.
+The application and the audit scripts commit generated reports to `reports/`.
+Two kinds of archive grow without bound, and each has a policy.
 
-## Runtime logs
+## Runtime logs — pruned automatically
 
 - Location: `reports/streamlit_runtime_logs/archive/<timestamp>.json`
 - Policy: keep the **50** newest archives.
@@ -14,19 +13,10 @@ integrity reports are evidence and keep their full history.
 - Filenames are UTC timestamps, so lexical order is chronological order.
 
 The cap drains gradually: ten deletions per error event. A large backlog needs
-one manual run.
-
-## Manual drain
-
-Dry-run first; it lists what would be deleted and changes nothing:
+one manual run:
 
 ```bash
-python scripts/prune_runtime_logs.py --keep 50
-```
-
-Apply it, raising the per-run limit to clear a backlog in one pass:
-
-```bash
+python scripts/prune_runtime_logs.py --keep 50          # dry run, lists only
 GITHUB_REPORT_TOKEN=... python scripts/prune_runtime_logs.py \
   --keep 50 --max-deletions 500 --apply
 ```
@@ -34,13 +24,43 @@ GITHUB_REPORT_TOKEN=... python scripts/prune_runtime_logs.py \
 The token needs write access to repository contents. `GITHUB_REPORT_TOKEN` is
 preferred; `GITHUB_TOKEN` is accepted as a fallback.
 
+## Crosswalk audit archives — pruned by commit
+
+- Location: `reports/free_fixture_crosswalk_audit/archive/<timestamp>.json`
+- Policy: keep the **20** newest archives plus `latest.json`, which is a copy
+  of the newest archive.
+- Each archive is roughly 0.6 MB, so the directory reaches tens of megabytes
+  after a few dozen runs.
+
+Prune with a normal git commit so the deletion is reviewable:
+
+```bash
+python - <<'PY'
+from pathlib import Path
+import subprocess
+arch = sorted(Path("reports/free_fixture_crosswalk_audit/archive").glob("*.json"))
+subprocess.run(["git", "rm", "-q", "--"] + [str(p) for p in arch[:-20]], check=True)
+PY
+```
+
+Do not use `scripts/prune_runtime_logs.py` for this. The contents API creates
+one commit per deleted file, which is fine for ten log files and wrong for a
+hundred archives.
+
+## What pruning does and does not do
+
+Deleting from `HEAD` shrinks checkouts, tarballs and build times. It does not
+shrink `.git`, because the blobs remain in history. The repository pack is
+small (about 9 MB) because these JSON files compress well, so the visible cost
+is the working tree, not clone bandwidth.
+
+Full reclamation needs a history rewrite (`git filter-repo`) and a coordinated
+force-push. That is a separate decision and has not been done.
+
 ## Not pruned
 
-Everything else under `reports/` is retained deliberately:
+These are retained deliberately:
 
 - `reports/<report>/latest.json` and other mutable snapshots
-- audit and evaluation archives, which are cited as evidence in the Layer 6–8
-  audit and the prediction runbook
-
-The existing ~133 MB of committed reports stays until the owner decides
-otherwise. This policy stops growth; it does not rewrite history.
+- audit and evaluation archives other than the crosswalk directory above, which
+  are cited as evidence in the Layer 6–8 audit and the prediction runbook
