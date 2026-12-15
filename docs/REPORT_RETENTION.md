@@ -32,6 +32,9 @@ preferred; `GITHUB_TOKEN` is accepted as a fallback.
 - Each archive is roughly 0.6 MB, so the directory reaches tens of megabytes
   after a few dozen runs.
 
+The cap was applied on 2026-12-15: 144 archives became 20, and `reports/`
+went from 133 MB to 59 MB.
+
 Prune with a normal git commit so the deletion is reviewable:
 
 ```bash
