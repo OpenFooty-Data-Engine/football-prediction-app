@@ -53,5 +53,5 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 
 ## Known test state
 
-- The full suite passes: 2094 tests, 2 skipped because the engine checkout is absent. The earlier "five pre-existing failures" note no longer applies.
+- The full suite passes: 2112 tests, 2 skipped because the engine checkout is absent. The earlier "five pre-existing failures" note no longer applies.
 - `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.

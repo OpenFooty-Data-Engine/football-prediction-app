@@ -16,12 +16,13 @@ The first batch of independent work was implemented directly after this inventor
 |------|--------|--------------|
 | B1 | `render_openfooty_picker` accepts an injected `token` and `client_factory`; `tests/test_openfooty_picker_ui.py` renders the configured path with a fake client | 6 rendered-path tests pass |
 | B2 | Loading indicators around the three blocking client calls | covered by the refresh and inspect tests |
+| B6 | Real read-only ledger and feature-snapshot monitors, plus a daily workflow | 18 monitor tests pass |
 | B7 | `deployment_smoke_check.py` imports 13 live `openfooty_*` modules and symbol-checks 7 of them; `test_deployment_smoke_check.py` guards the coverage | smoke check 132/132 |
 | B9 | `.github/dependabot.yml` and `.github/workflows/security-scan.yml` (`pip-audit`, `contents: read`) | `pip-audit -r requirements.txt` reports no known vulnerabilities |
 
-Findings 6.2 (smoke check validated dead code) and 6.5 (no live UI tests) are closed. Findings 6.1, 6.3, 6.4 and 6.6 remain open.
+Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code) and 6.5 (no live UI tests) are closed. Findings 6.3, 6.4 and 6.6 remain open.
 
-Full suite after the changes: 2094 tests, all passing, 2 skipped.
+Full suite after the changes: 2112 tests, all passing, 2 skipped.
 
 ---
 
@@ -117,7 +118,7 @@ The genuinely independent Layer 6 backlog is smaller than the recorded plan impl
 | 7.9 | Error recovery | **Partial** | Fail-closed is consistent, but there is no retry or backoff in the DB layer. The scheduled parity audit is currently red for exactly this reason (section 6.3). |
 | 7.10 | API timeout handling | **Strong** | `timeout_seconds=20` per request, bounded polling, explicit timeout error (`openfooty_client.py:82-199`). Weakness is presentation, not behaviour: no progress feedback during the 180 s wait. |
 | 7.11 | Duplicate prediction prevention | **Strong** | `UNIQUE (fixture_id, stage)` plus a content hash and immutable-conflict error (`prediction_stage_store.py:38`, `:65-157`); ledger primary key with merge-on-upsert (`prediction_storage.py:32-46`). |
-| 7.12 | Data corruption protection | **Partial — misleading** | Hash chain verification exists (`prediction_stage_store.py:180`). But `prediction_integrity_monitor.py` and `prediction_ledger_integrity_monitor.py` are placeholders that always return `success` and are not wired into any workflow. |
+| 7.12 | Data corruption protection | **Partial** | Hash chain verification exists (`prediction_stage_store.py:180`). The ledger and feature-snapshot monitors now run real read-only checks in a daily workflow. The stage store still has no scheduled verification. |
 | 7.13 | Regression testing | **Strong** | `.github/workflows/tests.yml` runs compile, the full suite and the smoke check on every PR and push to `main`, with `contents: read`. |
 | 7.14 | Failure simulation | **Partial** | Artifact tampering, contract mismatch, wrong request ID, blocked gate and duplicate-stage cases are covered. Missing: client timeout, network drop mid-poll, malformed catalogue, and UI failure rendering. |
 
@@ -153,9 +154,9 @@ Deployment is real but thin: one platform, one verification workflow, no operati
 
 These are concrete, current and independent of the data pipeline.
 
-### 6.1 Documented monitor does not exist
+### 6.1 Documented monitor does not exist — closed
 
-`docs/operations/PREDICTION_LEDGER_MONITOR_COMPOSITION_2026-12-06.md:14` and `..._COMPARISON_2026-12-06.md:7` describe `.github/workflows/prediction-ledger-integrity-monitor.yml` and `test_prediction_ledger_integrity_monitor.py`. Neither file exists in the repository, and the two monitor scripts that do exist are placeholders.
+`docs/operations/PREDICTION_LEDGER_MONITOR_COMPOSITION_2026-12-06.md:14` and `..._COMPARISON_2026-12-06.md:7` described `.github/workflows/prediction-ledger-integrity-monitor.yml` and `test_prediction_ledger_integrity_monitor.py`. Neither file existed at the time of the audit, and the two monitor scripts were placeholders. The workflow now exists, the ledger monitor performs a real read-only audit (stable IDs, JSON-safe payloads, probability sums), and the feature-snapshot monitor validates the before-kickoff invariants. Tests live in `tests/test_prediction_ledger_integrity_monitor.py` and `tests/test_prediction_integrity_monitor.py`.
 
 ### 6.2 Smoke check validates dead code — closed
 
@@ -218,8 +219,8 @@ The design constraint from the recorded plan still holds and should be kept: bui
 
 ## 9. Recommended sequencing
 
-1. **Week 1 — close blind spots.** B1, B2, B7, B8, B9. These are independent, small and make the live path observable.
-2. **Week 2 — reliability.** B6, B10, B11. This also resolves the red scheduled audit.
+1. **Week 1 — close blind spots.** B1, B2, B7 and B9 are done; B8 remains. These are independent, small and make the live path observable.
+2. **Week 2 — reliability.** B6 is done. B10 and B11 remain; they also resolve the red scheduled audit.
 3. **Week 3 — UX depth.** B3, B4, B5.
 4. **After the contract lands.** Data-bearing screens, durable stage storage and performance views.
 

@@ -1,9 +1,162 @@
-def run_ledger_audit(database_url: str) -> dict:
-    """Performs a read-only audit of the prediction ledger integrity. Fails closed if DB unavailable."""
+"""Read-only integrity audit for the PostgreSQL prediction ledger.
+
+The monitor never writes. It opens a read-only transaction, reads every ledger
+row and checks the invariants the writer is supposed to guarantee: stable record
+IDs, JSON-safe payloads and model probability vectors that sum to 100.
+
+A monitor that cannot reach the database reports ``failed_closed``; it never
+reports success without having read the rows.
+"""
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+from typing import Any, Mapping
+
+SELECT_LEDGER_SQL = """
+SELECT record_id, payload, created_at, updated_at
+FROM prediction_ledger
+ORDER BY created_at ASC, record_id ASC
+"""
+
+PROBABILITY_FIELDS = ("model_home_win", "model_draw", "model_away_win")
+PROBABILITY_TOLERANCE = 0.01
+MAX_REPORTED_VIOLATIONS = 50
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _read_only_connect(database_url: str):
+    import psycopg
+
+    return psycopg.connect(
+        database_url,
+        connect_timeout=10,
+        options="-c default_transaction_read_only=on",
+    )
+
+
+def fetch_ledger_rows(database_url: str, *, connect=None) -> list[Any]:
+    """Return raw ``(record_id, payload, created_at, updated_at)`` rows."""
+    if not database_url:
+        raise ValueError("DATABASE_URL is required.")
+    connector = connect or _read_only_connect
+    with connector(database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(SELECT_LEDGER_SQL)
+            return list(cursor.fetchall())
+
+
+def _violation(record_id: str, code: str, detail: str) -> dict[str, str]:
+    return {"record_id": record_id, "code": code, "detail": detail}
+
+
+def _check_payload(record_id: str, payload: Any) -> list[dict[str, str]]:
+    if not isinstance(payload, Mapping):
+        return [_violation(record_id, "payload_not_object", type(payload).__name__)]
+
+    problems: list[dict[str, str]] = []
     try:
-        # Placeholder for read-only DB connection and ledger checks
-        print("Running ledger integrity check...")
-        return {"status": "success", "details": "Ledger verified against immutable snapshot rules."}
-    except Exception as e:
-        print(f"Ledger audit failed due to DB error: {e}")
-        return {"status": "failed_closed", "error": str(e)}
+        json.dumps(dict(payload), ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        problems.append(_violation(record_id, "payload_not_json_safe", str(exc)))
+
+    payload_id = str(payload.get("record_id") or "").strip()
+    if not payload_id:
+        problems.append(
+            _violation(record_id, "missing_payload_record_id", "payload has no record_id")
+        )
+    elif payload_id != record_id:
+        problems.append(
+            _violation(
+                record_id,
+                "record_id_mismatch",
+                f"payload record_id is {payload_id!r}",
+            )
+        )
+
+    values = [payload.get(field) for field in PROBABILITY_FIELDS]
+    if all(
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        for value in values
+    ):
+        total = float(sum(values))
+        if abs(total - 100.0) > PROBABILITY_TOLERANCE:
+            problems.append(
+                _violation(
+                    record_id,
+                    "probability_sum",
+                    f"model probabilities sum to {total:.4f}, expected 100",
+                )
+            )
+    return problems
+
+
+def run_ledger_audit(database_url: str, *, connect=None, now: str | None = None) -> dict:
+    """Audit every ledger row read-only and report violations."""
+    checked_at = now or utc_now()
+    try:
+        rows = fetch_ledger_rows(database_url, connect=connect)
+    except Exception as exc:
+        return {
+            "status": "failed_closed",
+            "checked_rows": 0,
+            "violation_count": 0,
+            "violations": [],
+            "error": f"{type(exc).__name__}: {exc}",
+            "checked_at_utc": checked_at,
+        }
+
+    violations: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) < 2:
+            violations.append(
+                _violation("", "malformed_row", f"unexpected row shape {type(row).__name__}")
+            )
+            continue
+        record_id = str(row[0] or "")
+        if not record_id:
+            violations.append(_violation("", "missing_record_id", "ledger row has no record_id"))
+        elif record_id in seen:
+            violations.append(
+                _violation(record_id, "duplicate_record_id", "record_id appears more than once")
+            )
+        seen.add(record_id)
+        violations.extend(_check_payload(record_id, row[1]))
+
+    return {
+        "status": "failed" if violations else "success",
+        "checked_rows": len(rows),
+        "violation_count": len(violations),
+        "violations": violations[:MAX_REPORTED_VIOLATIONS],
+        "checked_at_utc": checked_at,
+    }
+
+
+def main(environ: Mapping[str, str] | None = None, *, connect=None) -> int:
+    env = os.environ if environ is None else environ
+    database_url = str(env.get("DATABASE_URL") or "").strip()
+    if not database_url:
+        print(
+            json.dumps(
+                {
+                    "status": "not_configured",
+                    "reason": "DATABASE_URL is not configured for this repository.",
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return 0
+
+    result = run_ledger_audit(database_url, connect=connect)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["status"] == "success" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
