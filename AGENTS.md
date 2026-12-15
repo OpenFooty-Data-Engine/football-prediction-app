@@ -59,7 +59,7 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 - `app.py` is a 139-line entry point: startup-error capture, a redacting log handler, then `openfooty_picker_ui.render_openfooty_picker(st)`. The former legacy provider, ledger and dashboard code was removed on 2026-12-15.
 - `pages/2_Prediction_Lab.py` loads forecast history from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
-- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Audit reports are never pruned; see `docs/REPORT_RETENTION.md`.
+- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
 
 ## Known test state
 
