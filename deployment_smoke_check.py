@@ -14,6 +14,20 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 APP_MODULES = (
+    # Live OpenFooty-only runtime path (the only UI that runs in production).
+    "openfooty_client",
+    "openfooty_picker_ui",
+    "openfooty_prediction_gate",
+    "openfooty_readiness",
+    "openfooty_evidence_snapshot",
+    "openfooty_freshness_policy",
+    "openfooty_v2_contract",
+    "openfooty_v2_compatibility",
+    "openfooty_v3_contract",
+    "openfooty_v3_compatibility",
+    "openfooty_identity_bridge",
+    "openfooty_competition_readiness",
+    "app_report_persistence",
     "deployment_health_probe",
     "api_football",
     "api_ninjas",
@@ -61,6 +75,20 @@ APP_MODULES = (
 )
 
 APP_SYMBOLS = {
+    "openfooty_client": (
+        "OpenFootyTriggerClient", "OpenFootyTriggerError", "catalogue_status_message",
+    ),
+    "openfooty_picker_ui": ("render_openfooty_picker",),
+    "openfooty_prediction_gate": (
+        "assess_openfooty_prediction_action", "openfooty_stage_mapping_fitted",
+    ),
+    "openfooty_readiness": ("assess_openfooty_readiness",),
+    "openfooty_evidence_snapshot": ("build_openfooty_evidence_snapshot",),
+    "openfooty_freshness_policy": ("load_openfooty_freshness_limits",),
+    "app_report_persistence": (
+        "ledger_signature", "upload_report_to_github", "upload_fixture_diagnostic_to_github",
+        "upload_report_once", "upload_reports_once_parallel",
+    ),
     "free_fixture_adapters": ("BzzoiroAdapter", "OpenLigaDBAdapter", "OpenFootballAdapter", "OpenMatchdayAdapter"),
     "livescore_football": ("LiveScoreFootballClient", "LiveScoreFootballError"),
     "provider_config": ("provider_readiness",),

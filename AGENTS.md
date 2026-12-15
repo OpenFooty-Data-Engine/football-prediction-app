@@ -46,6 +46,12 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 - Prediction Lab: `pages/2_Prediction_Lab.py`, helpers in `prediction_lab_data.py`.
 - Screens: upcoming fixtures, fixture prediction, prediction history, performance dashboard, data health.
 
+## Runtime surface
+
+- `app.py` renders `openfooty_picker_ui.render_openfooty_picker(st)` and then calls `st.stop()` (`app.py:159-169`). The legacy provider, ledger and dashboard code below that point does not run in production.
+- `pages/2_Prediction_Lab.py` reads `data/prediction-stages.sqlite3`, which is gitignored and absent on Streamlit Cloud, so its history and performance tabs are empty in a fresh deployment.
+
 ## Known test state
 
-- The full app suite has five pre-existing failures unrelated to the prediction pipeline: two in `tests/test_layer2_parity_audit_strictness.py`, two in `tests/test_prediction_response_v2.py`, and one other. The suite otherwise passes.
+- The full suite passes: 2094 tests, 2 skipped because the engine checkout is absent. The earlier "five pre-existing failures" note no longer applies.
+- `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.

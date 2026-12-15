@@ -17,18 +17,28 @@ from openfooty_prediction_gate import (
 )
 
 
-def render_openfooty_picker(st):
-    """Render the existing read-only picker without changing its gate or side effects."""
+def render_openfooty_picker(st, *, token=None, client_factory=OpenFootyTriggerClient):
+    """Render the read-only picker.
+
+    ``token`` and ``client_factory`` let tests render the configured path without
+    Streamlit secrets or a live engine workflow.
+    """
+    def new_client():
+        return client_factory(openfooty_token, max_wait_seconds=180)
+
     with st.expander("OpenFooty canonical fixture picker — v2 read-only", expanded=True):
         st.caption(
             "Uses the engine's versioned v2 selection catalogue. Only fixtures with reviewed "
             "canonical identity, schedule confirmation, exact kickoff, valid provenance and "
             "freshness are selectable. No provider fallback or prediction execution occurs here."
         )
-        try:
-            openfooty_token = st.secrets.get("OPENFOOTY_GITHUB_TOKEN", "")
-        except Exception:
-            openfooty_token = ""
+        if token is None:
+            try:
+                openfooty_token = st.secrets.get("OPENFOOTY_GITHUB_TOKEN", "")
+            except Exception:
+                openfooty_token = ""
+        else:
+            openfooty_token = token
         if not openfooty_token:
             st.info(
                 "Add OPENFOOTY_GITHUB_TOKEN to Streamlit Secrets to enable the read-only "
@@ -56,22 +66,24 @@ def render_openfooty_picker(st):
                     st.session_state["openfooty_unmatched_candidate_pages"] = []
                     st.session_state.pop("openfooty_unmatched_candidate_error", None)
                     st.session_state.pop("openfooty_unmatched_candidate_result", None)
-                    of_client = OpenFootyTriggerClient(openfooty_token, max_wait_seconds=180)
+                    of_client = new_client()
                     of_request_id = f"catalogue-{time.time_ns()}"
-                    st.session_state["openfooty_catalogue_result"] = of_client.search_fixtures(
-                        request_id=of_request_id,
-                        search_term=of_search_term,
-                        window_days=int(of_window_days),
-                    )
-                    st.session_state["openfooty_unmatched_candidate_pages"] = []
-                    st.session_state.pop("openfooty_unmatched_candidate_error", None)
-                    st.session_state.pop("openfooty_unmatched_candidate_result", None)
-                    try:
-                        unmatched_result = of_client.search_unmatched_candidates(
+                    with st.spinner("Requesting the OpenFooty v2 fixture catalogue…"):
+                        st.session_state["openfooty_catalogue_result"] = of_client.search_fixtures(
                             request_id=of_request_id,
                             search_term=of_search_term,
                             window_days=int(of_window_days),
                         )
+                    st.session_state["openfooty_unmatched_candidate_pages"] = []
+                    st.session_state.pop("openfooty_unmatched_candidate_error", None)
+                    st.session_state.pop("openfooty_unmatched_candidate_result", None)
+                    try:
+                        with st.spinner("Requesting unmatched-candidate diagnostics…"):
+                            unmatched_result = of_client.search_unmatched_candidates(
+                                request_id=of_request_id,
+                                search_term=of_search_term,
+                                window_days=int(of_window_days),
+                            )
                         st.session_state["openfooty_unmatched_candidate_result"] = unmatched_result
                         st.session_state["openfooty_unmatched_candidate_pages"] = [unmatched_result]
                     except Exception as unmatched_error:
@@ -190,7 +202,7 @@ def render_openfooty_picker(st):
                     ):
                         of_client = None
                         try:
-                            of_client = OpenFootyTriggerClient(openfooty_token, max_wait_seconds=180)
+                            of_client = new_client()
                             of_request = {
                                 "request_id": f"fixture-{time.time_ns()}",
                                 "competition_id": of_selected_row["competition_id"],
@@ -199,9 +211,10 @@ def render_openfooty_picker(st):
                                 "away_team": of_selected_row["away_team_name"],
                                 "kickoff_date": of_selected_row["source_calendar_date"],
                             }
-                            st.session_state["openfooty_fixture_data_result"] = (
-                                of_client.request_fixture_data(of_request)
-                            )
+                            with st.spinner("Requesting the selected fixture's v2 evidence…"):
+                                st.session_state["openfooty_fixture_data_result"] = (
+                                    of_client.request_fixture_data(of_request)
+                                )
                         except Exception as of_error:
                             st.error(
                                 "OpenFooty v2 fixture inspection failed: "
@@ -296,18 +309,19 @@ def render_openfooty_picker(st):
                     if st.button("Load next unmatched-candidate page", key="openfooty_unmatched_next_page"):
                         next_client = None
                         try:
-                            next_client = OpenFootyTriggerClient(openfooty_token, max_wait_seconds=180)
-                            next_result = next_client.search_unmatched_candidates(
-                                request_id=unmatched_report["request_id"],
-                                search_term=of_search_term,
-                                window_days=int(unmatched_report["source_calendar_window"]["window_days"]),
-                                calendar_window=unmatched_report["source_calendar_window"],
-                                scope=unmatched_report["scope"],
-                                cursor=unmatched_pagination["next_cursor"],
-                                source_artifact_id=str(
-                                    unmatched_report["retained_source_artifact"]["artifact_id"]
-                                ),
-                            )
+                            next_client = new_client()
+                            with st.spinner("Loading the next unmatched-candidate page…"):
+                                next_result = next_client.search_unmatched_candidates(
+                                    request_id=unmatched_report["request_id"],
+                                    search_term=of_search_term,
+                                    window_days=int(unmatched_report["source_calendar_window"]["window_days"]),
+                                    calendar_window=unmatched_report["source_calendar_window"],
+                                    scope=unmatched_report["scope"],
+                                    cursor=unmatched_pagination["next_cursor"],
+                                    source_artifact_id=str(
+                                        unmatched_report["retained_source_artifact"]["artifact_id"]
+                                    ),
+                                )
                             st.session_state["openfooty_unmatched_candidate_pages"] = [
                                 *unmatched_pages, next_result
                             ]
