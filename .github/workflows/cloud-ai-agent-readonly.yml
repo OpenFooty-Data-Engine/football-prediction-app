@@ -48,7 +48,7 @@ jobs:
           repository-path: OpenFooty-Data-Engine
           artifact-name: readonly-engine-recon-${{ github.run_id }}
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 

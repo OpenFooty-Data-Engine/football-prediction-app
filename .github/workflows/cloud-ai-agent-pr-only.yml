@@ -155,12 +155,12 @@ jobs:
           artifact-name: cloud-agent-engine-recon-${{ github.run_id }}
       - name: Set up Python for app checks
         if: needs.resolve-request.outputs.target_repository == 'app'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Set up Python for engine checks
         if: needs.resolve-request.outputs.target_repository == 'engine'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Collect previous attempt failure context for corrective retries

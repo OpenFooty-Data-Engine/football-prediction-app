@@ -48,7 +48,7 @@ jobs:
           repository-path: .
           artifact-name: prediction-readiness-recon-${{ github.run_id }}
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Restore previous checkpoint artifact when available

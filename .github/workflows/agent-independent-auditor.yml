@@ -36,7 +36,7 @@ jobs:
           repository-path: target-repository
           artifact-name: auditor-recon-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Mint a repository-scoped Auditor review token

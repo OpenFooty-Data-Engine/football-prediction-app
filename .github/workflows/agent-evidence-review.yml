@@ -39,7 +39,7 @@ jobs:
           repository-path: target-repository
           artifact-name: evidence-recon-${{ github.event.workflow_run.head_sha }}
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Wait for project checks and publish SHA-bound evidence
