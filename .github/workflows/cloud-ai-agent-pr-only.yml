@@ -211,7 +211,7 @@ jobs:
           TARGET_REPOSITORY: ${{ needs.resolve-request.outputs.target_repository }}
         run: python football-prediction-app/scripts/cloud_agent/run_tests.py
       - name: Retain proposed patch and validation manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cloud-agent-patch-${{ github.run_id }}
           path: agent-patch.json

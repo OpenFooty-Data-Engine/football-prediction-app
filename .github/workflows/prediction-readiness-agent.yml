@@ -81,14 +81,14 @@ jobs:
           if [ -n "$FIXTURE_EVIDENCE_PATH" ]; then args+=(--fixture-evidence "$FIXTURE_EVIDENCE_PATH"); fi
           python -m scripts.prediction_readiness_agent.runner "${args[@]}"
       - name: Upload timestamped report and durable checkpoint
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prediction-readiness-${{ github.run_id }}
           path: reports/prediction_readiness_agent/latest.json
           if-no-files-found: error
           retention-days: 90
       - name: Upload resumable checkpoint
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prediction-readiness-checkpoint
           path: reports/prediction_readiness_agent/checkpoint.json

@@ -64,7 +64,7 @@ jobs:
         run: python football-prediction-app/scripts/cloud_agent/read_only_agent.py
 
       - name: Retain audit report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cloud-agent-read-only-audit
           path: agent-report.md

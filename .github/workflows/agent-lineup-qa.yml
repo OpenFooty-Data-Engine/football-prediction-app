@@ -73,7 +73,7 @@ jobs:
         run: python -m scripts.agent_roles.lineup_qa_runner
 
       - name: Archive exact-SHA Lineup QA report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lineup-qa-${{ github.event.workflow_run.head_sha }}
           path: lineup-qa-report.json
