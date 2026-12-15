@@ -41,7 +41,7 @@ jobs:
           python-version: '3.11'
       - name: Mint a repository-scoped Auditor review token
         id: auditor-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.OPENFOOTY_AUDITOR_APP_ID }}
           private-key: ${{ secrets.OPENFOOTY_AUDITOR_PRIVATE_KEY }}
