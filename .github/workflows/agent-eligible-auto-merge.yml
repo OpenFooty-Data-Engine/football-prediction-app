@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 8
     steps:
       - name: Check out trusted gate from default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false

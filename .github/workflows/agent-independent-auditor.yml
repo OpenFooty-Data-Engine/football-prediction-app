@@ -19,12 +19,12 @@ jobs:
       checks: read
     steps:
       - name: Check out trusted review code from the PR base
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
       - name: Check out exact PR target for reconnaissance
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}

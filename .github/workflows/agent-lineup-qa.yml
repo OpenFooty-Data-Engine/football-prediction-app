@@ -25,13 +25,13 @@ jobs:
       actions: read
     steps:
       - name: Check out trusted review protocol
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
 
       - name: Check out exact PR target for reconnaissance
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.event.workflow_run.head_sha }}

@@ -34,7 +34,7 @@ jobs:
       FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY: ${{ secrets.FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY }}
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
       - name: Set up Python
@@ -84,7 +84,7 @@ jobs:
 
       - name: Check out diagnostics archive branch
         if: always()
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: diagnostics-reports
           path: diagnostics-reports

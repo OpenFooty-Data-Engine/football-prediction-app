@@ -17,13 +17,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out public prediction app
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: football-prediction-app
           persist-credentials: false
 
       - name: Check out private data engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
           ref: main

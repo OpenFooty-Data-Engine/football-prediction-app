@@ -17,7 +17,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out project repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Mandatory repository reconnaissance before agent handoff

@@ -24,7 +24,7 @@ jobs:
       patch_payload: ${{ steps.run_codex.outputs.final-message }}
     steps:
       - name: Check out trusted development instructions
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
@@ -78,7 +78,7 @@ jobs:
       issues: write
     steps:
       - name: Check out current main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0

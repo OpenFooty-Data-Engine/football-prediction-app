@@ -63,7 +63,7 @@ jobs:
       runner_label: ${{ steps.request.outputs.runner_label }}
     steps:
       - name: Check out public prediction app
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Poll open PR conversations for owner commands
@@ -119,7 +119,7 @@ jobs:
     timeout-minutes: 240
     steps:
       - name: Check out public prediction app
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: football-prediction-app
           persist-credentials: false
@@ -134,7 +134,7 @@ jobs:
           echo "Runner OS/architecture: $RUNNER_OS / $RUNNER_ARCH"
           uname -a
       - name: Check out private data engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
           ref: main

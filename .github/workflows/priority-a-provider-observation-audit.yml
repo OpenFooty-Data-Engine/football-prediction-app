@@ -28,7 +28,7 @@ jobs:
       PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
       - name: Set up Python

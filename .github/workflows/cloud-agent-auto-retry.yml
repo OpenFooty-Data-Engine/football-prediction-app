@@ -18,7 +18,7 @@ jobs:
       # The quota inspector imports scripts.retry_run_logs. Check out the
       # trusted default-branch implementation before running repository code.
       - name: Check out trusted retry inspection code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
