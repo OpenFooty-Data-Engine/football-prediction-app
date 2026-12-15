@@ -34,11 +34,11 @@ jobs:
       FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY: ${{ secrets.FREE_FIXTURE_NONCOMMERCIAL_ACK_OPEN_MATCHDAY }}
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Install dependencies
@@ -71,7 +71,7 @@ jobs:
 
       - name: Upload read-only competition readiness reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: competition-readiness-audit-${{ github.run_id }}
           path: |
@@ -84,7 +84,7 @@ jobs:
 
       - name: Check out diagnostics archive branch
         if: always()
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: diagnostics-reports
           path: diagnostics-reports

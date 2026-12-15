@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -85,7 +86,9 @@ class CloudAgentAutoRetryWorkflowTests(unittest.TestCase):
         self.assertIn("CLOUDFLARE_MANUAL_DIAGNOSIS_REQUIRED", inspector)
 
     def test_checkout_precedes_repository_module_import(self):
-        checkout = self.source.index("uses: actions/checkout@v4")
+        match = re.search(r"uses: actions/checkout@v\d+", self.source)
+        self.assertIsNotNone(match)
+        checkout = match.start()
         inspector = self.source.index("run: python -m scripts.retry_quota_detection")
         self.assertLess(checkout, inspector)
         self.assertIn("persist-credentials: false", self.source)

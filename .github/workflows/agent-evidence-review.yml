@@ -22,12 +22,12 @@ jobs:
       actions: write
     steps:
       - name: Check out trusted review code from the PR base
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
       - name: Check out exact PR target for reconnaissance
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.event.workflow_run.head_sha }}
@@ -39,7 +39,7 @@ jobs:
           repository-path: target-repository
           artifact-name: evidence-recon-${{ github.event.workflow_run.head_sha }}
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Wait for project checks and publish SHA-bound evidence
@@ -52,7 +52,7 @@ jobs:
         run: python scripts/agent_roles/pr_review.py
       - name: Publish final SHA marker and dispatch auto-merge gate
         if: success()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           TARGET_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         with:
