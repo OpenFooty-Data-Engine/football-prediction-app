@@ -6,6 +6,7 @@ apply to connection establishment only; queries are never replayed here.
 """
 from __future__ import annotations
 
+import re
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -17,7 +18,13 @@ RETRY_BASE_DELAY_SECONDS = 0.25
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
 
+def _is_url(database_url: str) -> bool:
+    return "://" in database_url
+
+
 def _has_sslmode(database_url: str) -> bool:
+    if not _is_url(database_url):
+        return bool(re.search(r"(?:^|\s)sslmode\s*=", database_url))
     try:
         query = urlsplit(database_url).query
     except ValueError:
@@ -25,12 +32,24 @@ def _has_sslmode(database_url: str) -> bool:
     return "sslmode" in parse_qs(query)
 
 
+def _dsn_host(database_url: str) -> str:
+    """Host of a URL or libpq keyword DSN; empty when it cannot be determined."""
+    if _is_url(database_url):
+        try:
+            return (urlsplit(database_url).hostname or "").casefold()
+        except ValueError:
+            return ""
+    match = re.search(r"(?:^|\s)host\s*=\s*'?([^'\s]+)", database_url)
+    return match.group(1).casefold() if match else ""
+
+
 def _is_local(database_url: str) -> bool:
-    try:
-        host = (urlsplit(database_url).hostname or "").casefold()
-    except ValueError:
-        return False
-    return host in LOCAL_HOSTS
+    host = _dsn_host(database_url)
+    if host:
+        return host in LOCAL_HOSTS
+    # A URL without a host uses a unix socket, which is local. A keyword DSN
+    # without host= falls back to PGHOST, so treat it as remote to keep TLS on.
+    return _is_url(database_url)
 
 
 def connection_options(

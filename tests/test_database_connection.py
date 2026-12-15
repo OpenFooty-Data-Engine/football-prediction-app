@@ -48,6 +48,26 @@ class ConnectionOptionTests(unittest.TestCase):
         self.assertEqual(calls[0]["sslmode"], "verify-full")
         self.assertEqual(calls[0]["sslrootcert"], "/tmp/root.crt")
 
+    def test_keyword_dsn_with_a_remote_host_requires_tls(self):
+        options = connection_options("host=db.example.com dbname=football")
+
+        self.assertEqual(options["sslmode"], "require")
+
+    def test_keyword_dsn_with_a_local_host_skips_tls(self):
+        options = connection_options("host=localhost dbname=football")
+
+        self.assertNotIn("sslmode", options)
+
+    def test_keyword_dsn_respects_an_explicit_sslmode(self):
+        options = connection_options("host=db.example.com sslmode=verify-full")
+
+        self.assertNotIn("sslmode", options)
+
+    def test_url_without_a_host_is_treated_as_a_local_socket(self):
+        options = connection_options("postgresql:///football")
+
+        self.assertNotIn("sslmode", options)
+
 
 class ConnectRetryTests(unittest.TestCase):
     def test_transient_failures_are_retried(self):

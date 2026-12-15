@@ -26,7 +26,7 @@ Repository knowledge for the football prediction app.
 ## Commands
 
 ```bash
-pip install -e /workspace/repos/engine -r requirements.txt pytest
+pip install -e /workspace/repos/engine -r requirements-dev.txt
 python -m pytest -q --ignore=test_app_default_settings.py --ignore=test_streamlit_app_smoke.py
 python scripts/run_prediction_stage.py --package <package> --stage early \
   --predicted-at <iso> --store data/prediction-stages.sqlite3 \
@@ -63,5 +63,5 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 
 ## Known test state
 
-- The full suite passes under pytest: 2195 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
+- The full suite passes under pytest: 2199 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
 - `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.

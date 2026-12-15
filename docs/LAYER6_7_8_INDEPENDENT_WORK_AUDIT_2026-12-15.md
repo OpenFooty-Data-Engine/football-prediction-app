@@ -27,7 +27,7 @@ The first batch of independent work was implemented directly after this inventor
 
 Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code), 6.5 (no live UI tests) and 6.6 (empty Prediction Lab) are closed. Findings 6.3 and 6.4 remain open.
 
-Full suite after the changes: 2195 tests pass, 4 skipped, 595 subtests pass (pytest).
+Full suite after the changes: 2199 tests pass, 4 skipped, 595 subtests pass (pytest).
 
 ---
 
@@ -147,7 +147,7 @@ The core reliability posture is stronger than recorded. The real gaps are concen
 | 8.8 | Database migration management | **Absent** | Schema is created with `CREATE TABLE IF NOT EXISTS` only (`prediction_storage.py:19-26`, `prediction_stage_store.py:27-39`). No version table, no ordered migrations. |
 | 8.9 | Environment separation | **Partial** | One configuration and one deployment. The devcontainer no longer disables CORS or XSRF (`devcontainer.json:22`). |
 | 8.10 | Application restart recovery | **Partial** | The UI is stateless. Forecast history now survives a restart through PostgreSQL; the SQLite store remains a local fallback. |
-| 8.11 | Production security checks | **Partial** | CI uses `contents: read`; Dependabot, `pip-audit` and dependency review are in place. Missing: `SECURITY.md`, secret scanning, branch-protection enforcement evidence. |
+| 8.11 | Production security checks | **Partial** | CI uses `contents: read`; Dependabot, `pip-audit` and dependency review are in place, and `SECURITY.md` documents the disclosure path and existing controls. Missing: secret scanning, branch-protection enforcement evidence. |
 
 ### Layer 8 conclusion
 
