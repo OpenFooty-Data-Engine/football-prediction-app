@@ -59,8 +59,9 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 - `app.py` is a 139-line entry point: startup-error capture, a redacting log handler, then `openfooty_picker_ui.render_openfooty_picker(st)`. The former legacy provider, ledger and dashboard code was removed on 2026-12-15.
 - `pages/2_Prediction_Lab.py` loads forecast history from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
+- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Audit reports are never pruned; see `docs/REPORT_RETENTION.md`.
 
 ## Known test state
 
-- The full suite passes under pytest: 2184 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
+- The full suite passes under pytest: 2195 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
 - `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.

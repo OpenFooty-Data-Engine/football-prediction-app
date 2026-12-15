@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 import requests
 import streamlit as st
 
+from report_retention import prune_report_archives
+
 
 def _redact_runtime_trace(raw_trace):
     try:
@@ -77,6 +79,10 @@ def _upload_startup_failure(trace_text, event_name="streamlit_application_error"
         raise RuntimeError(f"GitHub latest-log lookup failed (HTTP {current.status_code}).")
     existing_sha = current.json().get("sha") if current.status_code == 200 else None
     latest_url = put(latest, "Update latest redacted Streamlit startup failure log", existing_sha)
+    try:
+        prune_report_archives(owner_repo, headers, "streamlit_runtime_logs")
+    except Exception:
+        pass
     return latest_url, f"https://github.com/{owner_repo}/tree/main/reports/streamlit_runtime_logs/archive"
 
 

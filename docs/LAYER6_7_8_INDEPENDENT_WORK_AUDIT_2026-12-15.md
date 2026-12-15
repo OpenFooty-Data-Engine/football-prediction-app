@@ -23,10 +23,11 @@ The first batch of independent work was implemented directly after this inventor
 | B13 | Deleted the legacy UI: `app.py` 4,559 → 139 lines; removed `automated_prediction_run.py` and its test, which existed only to drive the deleted widgets | AppTest boot test and picker tests pass |
 | B14 | Forecast history moved to PostgreSQL (`prediction_stage_postgres`); the Lab, stage writer and error classifier read or write it | 14 stage-store tests pass |
 | B8 | `.streamlit/config.toml` (headless, CORS/XSRF enabled); the devcontainer no longer disables transport protection | config test asserts both settings and the absence of the flags |
+| B11a | Bounded retention for `reports/streamlit_runtime_logs`: keep 50, prune at most 10 per upload, dry-run script | 11 retention tests pass; audit reports untouched |
 
 Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code), 6.5 (no live UI tests) and 6.6 (empty Prediction Lab) are closed. Findings 6.3 and 6.4 remain open.
 
-Full suite after the changes: 2184 tests pass, 4 skipped, 595 subtests pass (pytest).
+Full suite after the changes: 2195 tests pass, 4 skipped, 595 subtests pass (pytest).
 
 ---
 
@@ -140,7 +141,7 @@ The core reliability posture is stronger than recorded. The real gaps are concen
 | 8.2 | Application health checks | **Partial — blind spot** | `deployment_health_probe.py` plus `.github/workflows/streamlit-deployment-verification.yml` (every 30 min). The deployed `/_stcore/health` itself redirects to auth, so the workflow reports `protected_reachable` and passes without proving the Streamlit script executes. |
 | 8.3 | Database connection resilience | **Partial** | `database_connection.connect` retries transient `OperationalError` three times and requires TLS for remote hosts. `provider_data_storage`, `prediction_storage` and `tipmaster_storage` use it. There is still no connection pool. |
 | 8.4 | Deployment automation | **Partial** | Streamlit Cloud git integration plus verification. No deploy trigger, no rollback path, no release version endpoint. Branch protection could not be verified (API returned `403` for this token); `docs/DEPLOYMENT_AUTOMATION.md` states `main` was unprotected when the automation was added. |
-| 8.5 | Logging and error reporting | **Partial — unbounded** | Redacted runtime traces upload to the repository through the contents API (`app.py:45-100`). `print()` appears in 98 modules. `reports/` holds 1,608 files and 133 MB with no retention policy; `reports/streamlit_runtime_logs` grows with every failure. |
+| 8.5 | Logging and error reporting | **Partial — bounded for runtime logs** | Redacted runtime traces upload to the repository through the contents API (`app.py:45-105`). Retention keeps the 50 newest `streamlit_runtime_logs` archives and deletes at most 10 older ones per upload (`report_retention.py`). `print()` still appears in ~98 modules, and the existing ~133 MB of `reports/` needs a one-time manual prune. |
 | 8.6 | Resource monitoring | **Absent** | No CPU/memory/latency metrics, no thresholds, no alerting beyond workflow pass/fail. |
 | 8.7 | Backup and recovery | **Absent** | No backup job, no restore procedure, no tested recovery objective for the ledger or provider databases. |
 | 8.8 | Database migration management | **Absent** | Schema is created with `CREATE TABLE IF NOT EXISTS` only (`prediction_storage.py:19-26`, `prediction_stage_store.py:27-39`). No version table, no ordered migrations. |
@@ -200,7 +201,7 @@ Ordered by value per unit of effort. None of these require the engine, provider 
 | B8 | Add `.streamlit/config.toml` with production-safe server settings; remove `enableXsrfProtection false` from the devcontainer | Config committed; devcontainer flags corrected |
 | B9 | Add dependency and secret scanning as read-only CI (Dependabot or `pip-audit`, plus a secret scanner) | New workflow runs on PR and `main` with `contents: read` |
 | B10 | Add bounded retry/backoff and `sslmode` enforcement to the DB layer | Transient `OperationalError` retried three times; remote URLs without `sslmode` get `require`; tests use a fake connector |
-| B11 | Replace `print()` with structured logging and cap `reports/` growth with retention rules | One logging configuration; retention documented and enforced |
+| B11 | **Retention done** (`docs/REPORT_RETENTION.md`). Remaining: replace `print()` with structured logging | One logging configuration; `print()` removed from the app path |
 | B12 | Add resource metrics and an app-level readiness marker that the deployment probe can verify without a session | Probe distinguishes "running" from "reachable"; metrics exposed |
 
 B1, B2, B7, B8 and B9 are the highest-value first batch: they are small, they close known blind spots, and they do not depend on any Track A work.
