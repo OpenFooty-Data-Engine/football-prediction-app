@@ -17,12 +17,15 @@ The first batch of independent work was implemented directly after this inventor
 | B1 | `render_openfooty_picker` accepts an injected `token` and `client_factory`; `tests/test_openfooty_picker_ui.py` renders the configured path with a fake client | 6 rendered-path tests pass |
 | B2 | Loading indicators around the three blocking client calls | covered by the refresh and inspect tests |
 | B6 | Real read-only ledger and feature-snapshot monitors, plus a daily workflow | 18 monitor tests pass |
-| B7 | `deployment_smoke_check.py` imports 13 live `openfooty_*` modules and symbol-checks 7 of them; `test_deployment_smoke_check.py` guards the coverage | smoke check 132/132 |
+| B7 | `deployment_smoke_check.py` imports 13 live `openfooty_*` modules and symbol-checks 7 of them; `test_deployment_smoke_check.py` guards the coverage | smoke check 141/141 |
 | B9 | `.github/dependabot.yml` and `.github/workflows/security-scan.yml` (`pip-audit`, `contents: read`) | `pip-audit -r requirements.txt` reports no known vulnerabilities |
+| B10 | `database_connection.connect` retries transient `OperationalError` and enforces TLS; `provider_data_storage` uses it with `verify-full` and the CA certificate | retry, TLS and override tests pass |
+| B13 | Deleted the legacy UI: `app.py` 4,559 → 139 lines; removed `automated_prediction_run.py` and its test, which existed only to drive the deleted widgets | AppTest boot test and picker tests pass |
+| B14 | Forecast history moved to PostgreSQL (`prediction_stage_postgres`); the Lab, stage writer and error classifier read or write it | 14 stage-store tests pass |
 
-Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code) and 6.5 (no live UI tests) are closed. Findings 6.3, 6.4 and 6.6 remain open.
+Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code), 6.5 (no live UI tests) and 6.6 (empty Prediction Lab) are closed. Findings 6.3 and 6.4 remain open.
 
-Full suite after the changes: 2112 tests, all passing, 2 skipped.
+Full suite after the changes: 2121 tests, all passing, 2 skipped.
 
 ---
 
@@ -115,7 +118,7 @@ The genuinely independent Layer 6 backlog is smaller than the recorded plan impl
 | 7.6 | Secrets management | **Partial** | `st.secrets` usage and a redaction helper (`app.py:28-42`) cover startup logs. No secret scanning, no rotation policy, no least-privilege inventory in CI. |
 | 7.7 | Database security | **Partial** | SQL is parameterized; the only interpolated table names come from a fixed allowlist (`football_repository.py:195-210`) and the provider filter is a constant (`provider_data_storage.py:784-789`). `connect_timeout=10` is set. There is no `sslmode` enforcement and no documented least-privilege role. All DB code is unreachable in the live read-only mode. |
 | 7.8 | Input validation | **Strong** | Request validation in `openfooty_client.py:102-118`, artifact host and size checks (`:218-270`), schema validation via `openfooty_v2_contract` / `openfooty_v3_contract`. |
-| 7.9 | Error recovery | **Partial** | Fail-closed is consistent, but there is no retry or backoff in the DB layer. The scheduled parity audit is currently red for exactly this reason (section 6.3). |
+| 7.9 | Error recovery | **Partial** | Fail-closed is consistent. `database_connection.connect` now retries transient connection failures three times and enforces TLS, and the provider storage path uses it. `prediction_storage` and `tipmaster_storage` still call `psycopg.connect` directly. |
 | 7.10 | API timeout handling | **Strong** | `timeout_seconds=20` per request, bounded polling, explicit timeout error (`openfooty_client.py:82-199`). Weakness is presentation, not behaviour: no progress feedback during the 180 s wait. |
 | 7.11 | Duplicate prediction prevention | **Strong** | `UNIQUE (fixture_id, stage)` plus a content hash and immutable-conflict error (`prediction_stage_store.py:38`, `:65-157`); ledger primary key with merge-on-upsert (`prediction_storage.py:32-46`). |
 | 7.12 | Data corruption protection | **Partial** | Hash chain verification exists (`prediction_stage_store.py:180`). The ledger and feature-snapshot monitors now run real read-only checks in a daily workflow. The stage store still has no scheduled verification. |
@@ -164,7 +167,7 @@ Before the fix, `deployment_smoke_check.py:16-60` imported 44 legacy modules and
 
 ### 6.3 Scheduled audit is failing on `main`
 
-Run `49388084868` (`Read-only Layer 2 real-history parity audit`, 2026-12-14) failed at the comparison step with `OperationalError`, after the credential-presence check passed. There is no retry, and the failure is only visible in Actions.
+Run `49388084868` (`Read-only Layer 2 real-history parity audit`, 2026-12-14) failed at the comparison step with `OperationalError`, after the credential-presence check passed. The provider storage path now retries transient `OperationalError` three times through `database_connection.connect`, so a transient failure no longer ends the run immediately. The next scheduled run will show whether that was the whole cause; the failure is still only visible in Actions.
 
 ### 6.4 Production health check cannot detect a broken app
 
@@ -174,9 +177,9 @@ Because `/_stcore/health` is behind authentication, the 30-minute verification c
 
 Before the fix, `openfooty_picker_ui.py` had no test reference and the two AppTest tests exercised only the no-token branch. The configured path — catalogue table, selection, evidence, gate — had never been rendered under test. `tests/test_openfooty_picker_ui.py` now renders all of it with a fake client.
 
-### 6.6 Prediction Lab is empty in production by construction
+### 6.6 Prediction Lab is empty in production by construction — closed
 
-`pages/2_Prediction_Lab.py` defaults to `data/prediction-stages.sqlite3`, which is gitignored and ephemeral on Streamlit Cloud. Its history and performance tabs will show "No forecast stages are stored yet" in every fresh deployment.
+`pages/2_Prediction_Lab.py` defaulted to `data/prediction-stages.sqlite3`, which is gitignored and ephemeral on Streamlit Cloud. Forecast history now loads from PostgreSQL (`prediction_stage_postgres`) whenever `DATABASE_URL` is configured. The SQLite path remains an explicit local-development fallback, and the page states which source it used. The performance tab still depends on evaluation dataset files, which is Track A work.
 
 ---
 
@@ -195,7 +198,7 @@ Ordered by value per unit of effort. None of these require the engine, provider 
 | B7 | Extend `deployment_smoke_check.py` to import and symbol-check the live `openfooty_*` modules | Smoke check fails if any live module or symbol is missing |
 | B8 | Add `.streamlit/config.toml` with production-safe server settings; remove `enableXsrfProtection false` from the devcontainer | Config committed; devcontainer flags corrected |
 | B9 | Add dependency and secret scanning as read-only CI (Dependabot or `pip-audit`, plus a secret scanner) | New workflow runs on PR and `main` with `contents: read` |
-| B10 | Add bounded retry/backoff and `sslmode` enforcement to the DB layer | Transient `OperationalError` retried; insecure URL rejected; tests use a fake connector |
+| B10 | Add bounded retry/backoff and `sslmode` enforcement to the DB layer | Transient `OperationalError` retried three times; remote URLs without `sslmode` get `require`; tests use a fake connector |
 | B11 | Replace `print()` with structured logging and cap `reports/` growth with retention rules | One logging configuration; retention documented and enforced |
 | B12 | Add resource metrics and an app-level readiness marker that the deployment probe can verify without a session | Probe distinguishes "running" from "reachable"; metrics exposed |
 
@@ -220,7 +223,7 @@ The design constraint from the recorded plan still holds and should be kept: bui
 ## 9. Recommended sequencing
 
 1. **Week 1 — close blind spots.** B1, B2, B7 and B9 are done; B8 remains. These are independent, small and make the live path observable.
-2. **Week 2 — reliability.** B6 is done. B10 and B11 remain; they also resolve the red scheduled audit.
+2. **Week 2 — reliability.** B6 is done and B10 covers the connection layer. B11 remains; it also affects the red scheduled audit.
 3. **Week 3 — UX depth.** B3, B4, B5.
 4. **After the contract lands.** Data-bearing screens, durable stage storage and performance views.
 

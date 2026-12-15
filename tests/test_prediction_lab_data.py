@@ -123,5 +123,31 @@ class PredictionLabDataTests(unittest.TestCase):
             self.assertIn("accuracy_pct", summary["model"])
 
 
+class StageHistorySourceTests(unittest.TestCase):
+    def test_postgres_is_used_when_a_database_url_is_configured(self):
+        loaded_urls = []
+        records = [
+            {"fixture_id": "fx-1", "predicted_at_utc": "2026-12-02T00:00:00Z"},
+            {"fixture_id": "fx-1", "predicted_at_utc": "2026-12-01T00:00:00Z"},
+        ]
+
+        def loader(database_url):
+            loaded_urls.append(database_url)
+            return records
+
+        history = load_stage_records(
+            database_url="postgresql://example", postgres_loader=loader
+        )
+
+        self.assertEqual(loaded_urls, ["postgresql://example"])
+        self.assertEqual(
+            [record["predicted_at_utc"] for record in history],
+            ["2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z"],
+        )
+
+    def test_missing_source_returns_an_empty_history(self):
+        self.assertEqual(load_stage_records(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

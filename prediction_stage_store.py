@@ -48,7 +48,7 @@ class ImmutableStageConflict(PredictionStageStoreError):
     """A different record already exists for this fixture and stage."""
 
 
-def _canonical_sha256(payload: Any) -> str:
+def stage_record_digest(payload: Any) -> str:
     encoded = json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode("utf-8")
@@ -62,7 +62,7 @@ def _connect(path: str | Path) -> sqlite3.Connection:
     return connection
 
 
-def _validate(record: Mapping[str, Any]) -> str:
+def validate_stage_record(record: Mapping[str, Any]) -> str:
     if not isinstance(record, Mapping):
         raise PredictionStageStoreError("Stage record must be an object.")
     missing = [field for field in REQUIRED_FIELDS if not record.get(field)]
@@ -71,7 +71,7 @@ def _validate(record: Mapping[str, Any]) -> str:
     if record["stage"] not in STAGES:
         raise PredictionStageStoreError(f"Unsupported stage: {record['stage']!r}")
     body = {key: value for key, value in record.items() if key != "record_sha256"}
-    digest = _canonical_sha256(body)
+    digest = stage_record_digest(body)
     if record["record_sha256"] != digest:
         raise PredictionStageStoreError("record_sha256 does not match the record content.")
     return digest
@@ -81,7 +81,7 @@ def save_prediction_stage(
     path: str | Path, record: Mapping[str, Any]
 ) -> dict[str, Any]:
     """Insert one immutable stage record; never update an existing row."""
-    digest = _validate(record)
+    digest = validate_stage_record(record)
     payload = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     created = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     connection = _connect(path)
@@ -177,9 +177,8 @@ def load_prediction_stages(
     return [json.loads(row["record_json"]) for row in rows]
 
 
-def verify_stage_chain(path: str | Path, *, fixture_id: str) -> dict[str, Any]:
+def verify_stage_records(records: list[dict[str, Any]], *, fixture_id: str) -> dict[str, Any]:
     """Check that saved stages are chronological and never rewritten."""
-    records = load_prediction_stages(path, fixture_id=fixture_id)
     stages = [record["stage"] for record in records]
     if len(stages) != len(set(stages)):
         raise PredictionStageStoreError("Duplicate stage records exist for this fixture.")
@@ -199,6 +198,12 @@ def verify_stage_chain(path: str | Path, *, fixture_id: str) -> dict[str, Any]:
         "immutable": True,
         "rewritten": False,
     }
+
+
+def verify_stage_chain(path: str | Path, *, fixture_id: str) -> dict[str, Any]:
+    return verify_stage_records(
+        load_prediction_stages(path, fixture_id=fixture_id), fixture_id=fixture_id
+    )
 
 
 def main() -> int:

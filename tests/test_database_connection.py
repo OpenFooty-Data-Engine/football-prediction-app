@@ -1,0 +1,99 @@
+"""Offline tests for the shared PostgreSQL connection helper."""
+from __future__ import annotations
+
+import unittest
+
+import psycopg
+
+from database_connection import connect, connection_options
+
+REMOTE_URL = "postgresql://user:secret@db.example.com:5432/app"
+LOCAL_URL = "postgresql://user:secret@localhost:5432/app"
+
+
+class ConnectionOptionTests(unittest.TestCase):
+    def test_remote_hosts_require_tls(self):
+        options = connection_options(REMOTE_URL)
+
+        self.assertEqual(options["sslmode"], "require")
+
+    def test_explicit_sslmode_is_not_overridden(self):
+        options = connection_options(REMOTE_URL + "?sslmode=verify-full")
+
+        self.assertNotIn("sslmode", options)
+
+    def test_local_hosts_keep_the_driver_default(self):
+        options = connection_options(LOCAL_URL)
+
+        self.assertNotIn("sslmode", options)
+
+    def test_read_only_sets_the_transaction_default(self):
+        options = connection_options(REMOTE_URL, read_only=True)
+
+        self.assertEqual(options["options"], "-c default_transaction_read_only=on")
+
+    def test_extra_options_override_the_defaults(self):
+        calls = []
+
+        def connector(database_url, **options):
+            calls.append(options)
+            return "connection"
+
+        connect(
+            REMOTE_URL,
+            connector=connector,
+            extra_options={"sslmode": "verify-full", "sslrootcert": "/tmp/root.crt"},
+        )
+
+        self.assertEqual(calls[0]["sslmode"], "verify-full")
+        self.assertEqual(calls[0]["sslrootcert"], "/tmp/root.crt")
+
+
+class ConnectRetryTests(unittest.TestCase):
+    def test_transient_failures_are_retried(self):
+        calls = []
+        sleeps = []
+
+        def flaky(database_url, **options):
+            calls.append(options)
+            if len(calls) < 3:
+                raise psycopg.OperationalError("connection reset")
+            return "connection"
+
+        result = connect(REMOTE_URL, connector=flaky, sleep=sleeps.append)
+
+        self.assertEqual(result, "connection")
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sleeps, [0.25, 0.5])
+
+    def test_persistent_failure_raises_after_the_last_attempt(self):
+        calls = []
+
+        def failing(database_url, **options):
+            calls.append(options)
+            raise psycopg.OperationalError("unreachable")
+
+        with self.assertRaises(psycopg.OperationalError):
+            connect(REMOTE_URL, connector=failing, sleep=lambda seconds: None)
+
+        self.assertEqual(len(calls), 3)
+
+    def test_non_transient_errors_are_not_retried(self):
+        calls = []
+
+        def broken(database_url, **options):
+            calls.append(options)
+            raise ValueError("bad configuration")
+
+        with self.assertRaises(ValueError):
+            connect(REMOTE_URL, connector=broken, sleep=lambda seconds: None)
+
+        self.assertEqual(len(calls), 1)
+
+    def test_missing_database_url_is_rejected(self):
+        with self.assertRaises(ValueError):
+            connect("")
+
+
+if __name__ == "__main__":
+    unittest.main()

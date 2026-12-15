@@ -31,7 +31,14 @@ python -m pytest -q --ignore=test_app_default_settings.py --ignore=test_streamli
 python scripts/run_prediction_stage.py --package <package> --stage early \
   --predicted-at <iso> --store data/prediction-stages.sqlite3 \
   --mapping data/probability-mapping-v1.json
+python scripts/run_prediction_stage.py --package <package> --stage early \
+  --predicted-at <iso> --database-url "$DATABASE_URL" \
+  --mapping data/probability-mapping-v1.json
 ```
+
+`--database-url` writes to PostgreSQL (`prediction_stages`) and is the production
+path. `--store` is the offline SQLite path. Both enforce the same immutability
+rules through `prediction_stage_store.validate_stage_record`.
 
 See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final team-sheet and post-match commands.
 
@@ -45,13 +52,15 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 
 - Prediction Lab: `pages/2_Prediction_Lab.py`, helpers in `prediction_lab_data.py`.
 - Screens: upcoming fixtures, fixture prediction, prediction history, performance dashboard, data health.
+- History source: PostgreSQL (`prediction_stage_postgres`) when `DATABASE_URL` is set; the SQLite store is a local-development fallback only.
 
 ## Runtime surface
 
-- `app.py` renders `openfooty_picker_ui.render_openfooty_picker(st)` and then calls `st.stop()` (`app.py:159-169`). The legacy provider, ledger and dashboard code below that point does not run in production.
-- `pages/2_Prediction_Lab.py` reads `data/prediction-stages.sqlite3`, which is gitignored and absent on Streamlit Cloud, so its history and performance tabs are empty in a fresh deployment.
+- `app.py` is a 139-line entry point: startup-error capture, a redacting log handler, then `openfooty_picker_ui.render_openfooty_picker(st)`. The former legacy provider, ledger and dashboard code was removed on 2026-12-15.
+- `pages/2_Prediction_Lab.py` loads forecast history from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path.
+- Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
 
 ## Known test state
 
-- The full suite passes: 2112 tests, 2 skipped because the engine checkout is absent. The earlier "five pre-existing failures" note no longer applies.
+- The full suite passes: 2121 tests, 2 skipped because the engine checkout is absent. The earlier "five pre-existing failures" note no longer applies.
 - `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.
