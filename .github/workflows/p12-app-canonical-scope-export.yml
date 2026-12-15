@@ -19,10 +19,10 @@ jobs:
       PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: "pip"
@@ -50,7 +50,7 @@ jobs:
             --output reports/openfooty_crosswalk/app_canonical_scope_evidence_export.json
 
       - name: Upload read-only evidence export
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-canonical-scope-evidence-export-${{ github.run_id }}
           path: reports/openfooty_crosswalk/app_canonical_scope_evidence_export.json

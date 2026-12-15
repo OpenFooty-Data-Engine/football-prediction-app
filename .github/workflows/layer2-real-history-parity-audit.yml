@@ -24,11 +24,11 @@ jobs:
       PROVIDER_DATABASE_URL: ${{ secrets.PROVIDER_DATABASE_URL }}
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Install dependencies
@@ -47,7 +47,7 @@ jobs:
           stamp="$(date -u +%Y%m%dT%H%M%SZ)"
           cp reports/layer2_real_history_parity/latest.json "reports/layer2_real_history_parity/${stamp}.json"
       - name: Preserve audit report as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: layer2-real-history-parity-${{ github.run_id }}-${{ github.run_attempt }}
           path: reports/layer2_real_history_parity/

@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout trusted main snapshot
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -48,7 +48,7 @@ jobs:
           repository-path: .
           artifact-name: prediction-readiness-recon-${{ github.run_id }}
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Restore previous checkpoint artifact when available
@@ -81,14 +81,14 @@ jobs:
           if [ -n "$FIXTURE_EVIDENCE_PATH" ]; then args+=(--fixture-evidence "$FIXTURE_EVIDENCE_PATH"); fi
           python -m scripts.prediction_readiness_agent.runner "${args[@]}"
       - name: Upload timestamped report and durable checkpoint
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prediction-readiness-${{ github.run_id }}
           path: reports/prediction_readiness_agent/latest.json
           if-no-files-found: error
           retention-days: 90
       - name: Upload resumable checkpoint
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prediction-readiness-checkpoint
           path: reports/prediction_readiness_agent/checkpoint.json
@@ -96,7 +96,7 @@ jobs:
           retention-days: 90
       - name: Publish decision to tracking issue
         if: always() && hashFiles('reports/prediction_readiness_agent/latest.json') != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ github.token }}
           script: |

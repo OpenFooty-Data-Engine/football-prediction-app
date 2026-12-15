@@ -27,12 +27,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -52,7 +52,7 @@ jobs:
 
       - name: Upload bridge report artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: offline-engine-readiness-bridge-${{ github.run_id }}
           path: |
@@ -64,7 +64,7 @@ jobs:
 
       - name: Check out diagnostics archive branch
         if: success()
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: diagnostics-reports
           path: diagnostics-reports

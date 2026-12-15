@@ -21,7 +21,7 @@ class TestLayer2AuditArtifactArchivalWorkflow(unittest.TestCase):
             "python -m json.tool reports/layer2_real_history_parity/latest.json",
             self.workflow,
         )
-        self.assertIn("actions/upload-artifact@v4", self.workflow)
+        self.assertRegex(self.workflow, r"actions/upload-artifact@v\d+")
         self.assertIn("reports/layer2_real_history_parity/", self.workflow)
         self.assertIn("if-no-files-found: error", self.workflow)
         self.assertIn("retention-days: 90", self.workflow)

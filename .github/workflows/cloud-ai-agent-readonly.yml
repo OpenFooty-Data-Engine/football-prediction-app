@@ -23,13 +23,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out public prediction app
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: football-prediction-app
           persist-credentials: false
 
       - name: Check out private data engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: OpenFooty-Data-Engine/OpenFooty-Data-Engine
           ref: main
@@ -48,7 +48,7 @@ jobs:
           repository-path: OpenFooty-Data-Engine
           artifact-name: readonly-engine-recon-${{ github.run_id }}
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -64,7 +64,7 @@ jobs:
         run: python football-prediction-app/scripts/cloud_agent/read_only_agent.py
 
       - name: Retain audit report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cloud-agent-read-only-audit
           path: agent-report.md
