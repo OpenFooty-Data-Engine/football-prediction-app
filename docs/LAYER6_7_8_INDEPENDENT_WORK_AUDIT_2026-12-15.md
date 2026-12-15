@@ -25,10 +25,11 @@ The first batch of independent work was implemented directly after this inventor
 | B8 | `.streamlit/config.toml` (headless, CORS/XSRF enabled); the devcontainer no longer disables transport protection | config test asserts both settings and the absence of the flags |
 | B11a | Bounded retention for `reports/streamlit_runtime_logs`: keep 50, prune at most 10 per upload, dry-run script | 11 retention tests pass; audit reports untouched |
 | B11b | Capped `reports/free_fixture_crosswalk_audit/archive` at the 20 newest archives plus `latest.json`; 124 superseded files removed | `reports/` drops from 133 MB to 59 MB; crosswalk tests pass |
+| B14 | Ordered schema migrations with a version table and a dry-run runner; stores import the shared DDL | 11 migration tests pass; stores still create tables on first use |
 
 Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code), 6.5 (no live UI tests) and 6.6 (empty Prediction Lab) are closed. Findings 6.3 and 6.4 remain open.
 
-Full suite after the changes: 2199 tests pass, 4 skipped, 595 subtests pass (pytest).
+Full suite after the changes: 2210 tests pass, 4 skipped, 595 subtests pass (pytest).
 
 ---
 
