@@ -35,7 +35,7 @@ jobs:
         run: python -m scripts.retry_quota_detection
       - name: Validate origin and retry only failed agent jobs
         if: steps.quota.outputs.exhausted != 'true' && steps.quota.outputs.retryable == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const run = context.payload.workflow_run;

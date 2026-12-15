@@ -27,7 +27,7 @@ jobs:
           artifact-name: repository-reconnaissance-${{ github.event.pull_request.number }}
       - name: Fetch fresh PR snapshot
         id: snapshot
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { owner, repo } = context.repo;

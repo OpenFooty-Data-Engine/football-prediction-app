@@ -96,7 +96,7 @@ jobs:
           retention-days: 90
       - name: Publish decision to tracking issue
         if: always() && hashFiles('reports/prediction_readiness_agent/latest.json') != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ github.token }}
           script: |
