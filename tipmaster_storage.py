@@ -11,6 +11,8 @@ from typing import Any, Iterable, Mapping
 import psycopg
 from psycopg.types.json import Jsonb
 
+from database_connection import connect as connect_database
+
 
 CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS tipmaster_benchmark_records (
@@ -58,6 +60,10 @@ def _clean_record(record: Mapping[str, Any]) -> tuple[str, dict[str, Any], str, 
     return source_match_id, payload, kickoff_at, fetched_at
 
 
+def _connect(database_url: str):
+    return connect_database(database_url, connector=psycopg.connect)
+
+
 def save_tipmaster_benchmark_records(
     database_url: str, records: Iterable[Mapping[str, Any]]
 ) -> int:
@@ -69,7 +75,7 @@ def save_tipmaster_benchmark_records(
     ids = [item[0] for item in prepared]
     if len(ids) != len(set(ids)):
         raise ValueError("Duplicate TipMaster source_match_id values in one batch.")
-    with psycopg.connect(database_url, connect_timeout=10) as connection:
+    with _connect(database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(CREATE_TABLE_SQL)
             cursor.executemany(
@@ -82,7 +88,7 @@ def save_tipmaster_benchmark_records(
 def load_tipmaster_benchmark_records(database_url: str) -> list[dict[str, Any]]:
     if not database_url:
         raise ValueError("DATABASE_URL is required for TipMaster benchmark storage.")
-    with psycopg.connect(database_url, connect_timeout=10) as connection:
+    with _connect(database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(CREATE_TABLE_SQL)
             cursor.execute(SELECT_SQL)

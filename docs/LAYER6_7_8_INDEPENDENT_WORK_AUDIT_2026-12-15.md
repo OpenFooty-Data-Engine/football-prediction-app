@@ -22,10 +22,11 @@ The first batch of independent work was implemented directly after this inventor
 | B10 | `database_connection.connect` retries transient `OperationalError` and enforces TLS; `provider_data_storage` uses it with `verify-full` and the CA certificate | retry, TLS and override tests pass |
 | B13 | Deleted the legacy UI: `app.py` 4,559 → 139 lines; removed `automated_prediction_run.py` and its test, which existed only to drive the deleted widgets | AppTest boot test and picker tests pass |
 | B14 | Forecast history moved to PostgreSQL (`prediction_stage_postgres`); the Lab, stage writer and error classifier read or write it | 14 stage-store tests pass |
+| B8 | `.streamlit/config.toml` (headless, CORS/XSRF enabled); the devcontainer no longer disables transport protection | config test asserts both settings and the absence of the flags |
 
 Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code), 6.5 (no live UI tests) and 6.6 (empty Prediction Lab) are closed. Findings 6.3 and 6.4 remain open.
 
-Full suite after the changes: 2121 tests, all passing, 2 skipped.
+Full suite after the changes: 2184 tests pass, 4 skipped, 595 subtests pass (pytest).
 
 ---
 
@@ -135,17 +136,17 @@ The core reliability posture is stronger than recorded. The real gaps are concen
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 8.1 | Production configuration | **Partial** | Versioned pins in `config/` and `requirements.txt`. No `.streamlit/config.toml`, so server/theme/XSRF settings are whatever the platform defaults to. |
+| 8.1 | Production configuration | **Partial** | Versioned pins in `config/` and `requirements.txt`. `.streamlit/config.toml` now sets headless mode and keeps CORS and XSRF protection enabled. |
 | 8.2 | Application health checks | **Partial — blind spot** | `deployment_health_probe.py` plus `.github/workflows/streamlit-deployment-verification.yml` (every 30 min). The deployed `/_stcore/health` itself redirects to auth, so the workflow reports `protected_reachable` and passes without proving the Streamlit script executes. |
-| 8.3 | Database connection resilience | **Absent** | No retry, backoff or pool in `football_repository.py` or `prediction_storage.py`. Run `49388084868` (2026-12-14) failed with `audit_status: incomplete`, `catalogue_error_type: OperationalError` on `main`. |
+| 8.3 | Database connection resilience | **Partial** | `database_connection.connect` retries transient `OperationalError` three times and requires TLS for remote hosts. `provider_data_storage`, `prediction_storage` and `tipmaster_storage` use it. There is still no connection pool. |
 | 8.4 | Deployment automation | **Partial** | Streamlit Cloud git integration plus verification. No deploy trigger, no rollback path, no release version endpoint. Branch protection could not be verified (API returned `403` for this token); `docs/DEPLOYMENT_AUTOMATION.md` states `main` was unprotected when the automation was added. |
 | 8.5 | Logging and error reporting | **Partial — unbounded** | Redacted runtime traces upload to the repository through the contents API (`app.py:45-100`). `print()` appears in 98 modules. `reports/` holds 1,608 files and 133 MB with no retention policy; `reports/streamlit_runtime_logs` grows with every failure. |
 | 8.6 | Resource monitoring | **Absent** | No CPU/memory/latency metrics, no thresholds, no alerting beyond workflow pass/fail. |
 | 8.7 | Backup and recovery | **Absent** | No backup job, no restore procedure, no tested recovery objective for the ledger or provider databases. |
 | 8.8 | Database migration management | **Absent** | Schema is created with `CREATE TABLE IF NOT EXISTS` only (`prediction_storage.py:19-26`, `prediction_stage_store.py:27-39`). No version table, no ordered migrations. |
-| 8.9 | Environment separation | **Absent** | One configuration and one deployment. `.devcontainer/devcontainer.json:22` runs Streamlit with `--server.enableCORS false --server.enableXsrfProtection false`, which must never reach production. |
-| 8.10 | Application restart recovery | **Absent for UI state** | The app is stateless, but the only forecast history store is a local gitignored SQLite file that does not survive a Streamlit Cloud restart. |
-| 8.11 | Production security checks | **Partial** | CI uses `contents: read`. Missing: `SECURITY.md`, dependency vulnerability scanning, secret scanning, branch-protection enforcement evidence. |
+| 8.9 | Environment separation | **Partial** | One configuration and one deployment. The devcontainer no longer disables CORS or XSRF (`devcontainer.json:22`). |
+| 8.10 | Application restart recovery | **Partial** | The UI is stateless. Forecast history now survives a restart through PostgreSQL; the SQLite store remains a local fallback. |
+| 8.11 | Production security checks | **Partial** | CI uses `contents: read`; Dependabot, `pip-audit` and dependency review are in place. Missing: `SECURITY.md`, secret scanning, branch-protection enforcement evidence. |
 
 ### Layer 8 conclusion
 
