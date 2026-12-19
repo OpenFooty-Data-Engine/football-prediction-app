@@ -64,5 +64,5 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 
 ## Known test state
 
-- The full suite passes under pytest: 2210 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
+- The full suite passes under pytest: 2241 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
 - `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.

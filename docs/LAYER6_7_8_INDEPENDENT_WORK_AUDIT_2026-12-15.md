@@ -26,6 +26,7 @@ The first batch of independent work was implemented directly after this inventor
 | B11a | Bounded retention for `reports/streamlit_runtime_logs`: keep 50, prune at most 10 per upload, dry-run script | 11 retention tests pass; audit reports untouched |
 | B11b | Capped `reports/free_fixture_crosswalk_audit/archive` at the 20 newest archives plus `latest.json`; 124 superseded files removed | `reports/` drops from 133 MB to 59 MB; crosswalk tests pass |
 | B14 | Ordered schema migrations with a version table and a dry-run runner; stores import the shared DDL | 11 migration tests pass; stores still create tables on first use |
+| B15 | Layer 6 UI pass: dashboard shell, catalogue filters, empty states, fixture deep links | 13 new UI tests; 2241 total pass |
 
 Findings 6.1 (documented monitor did not exist), 6.2 (smoke check validated dead code), 6.5 (no live UI tests) and 6.6 (empty Prediction Lab) are closed. Findings 6.3 and 6.4 remain open.
 
@@ -92,17 +93,17 @@ This audit uses the project-layer meaning confirmed by `docs/LAYER10_STATUS_REPO
 
 | # | Item | Status | Evidence | Independent now? |
 |---|------|--------|----------|------------------|
-| 6.1 | Prediction dashboard | **Dead in live path** | Full dashboard at `app.py:4017-4270`, unreachable after `app.py:169`. Prediction Lab has a prediction tab, but no live data. | No — needs engine score vector + package bridge |
-| 6.2 | Fixture browsing and filtering | **Partial** | Team search, 3/7/14-day horizon and stage selector at `openfooty_picker_ui.py:38-51`; catalogue table at `:157-176`. No competition filter, no explicit date range, no result pagination. | Mostly yes — competition ID/season ID already in each row |
-| 6.3 | Prediction detail pages | **Absent** | Single-page Streamlit app; no routing, deep links or per-fixture URLs. | No — needs prediction data |
+| 6.1 | Prediction dashboard | **Partial** | `app.py` now opens with a status line (token configured, fixtures loaded, selectable count), a link to the Prediction Lab and an explanation of the three surfaces. The live prediction view still needs the engine score vector. | Shell done; live forecast still needs engine output |
+| 6.2 | Fixture browsing and filtering | **Done, minus pagination** | Engine-side team search and horizon, plus viewer-side competition filter, team filter, selectable-only toggle and four sort orders (`picker_filters.py`, rendered above the table). A `Showing X of Y` count and an empty state explain when filters exclude everything. No pagination yet. | Done |
+| 6.3 | Prediction detail pages | **Partial** | One fixture selector now drives every Lab tab and the URL keeps it (`?fixture=`), so a forecast has a shareable link (`pages/2_Prediction_Lab.py`). Still a single page, not a route per fixture. | Deep links done; separate routes not needed yet |
 | 6.4 | Display confidence and uncertainty | **Absent in live path** | No confidence field rendered by the picker. Dynamic-state uncertainty exists only in `pages/2_Prediction_Lab.py:146-179`, and its input file is gitignored. | No — needs calibrated model output |
 | 6.5 | Prediction explanations | **Partial, offline only** | Explanations are generated in `prediction_evidence_consumer.py:427-465` and rendered at `pages/2_Prediction_Lab.py:136-137`. The live picker never shows them. | No — needs package at runtime |
 | 6.6 | Historical prediction tracking | **Partial, dead in production** | History tab at `pages/2_Prediction_Lab.py:181-219`, backed by local SQLite (`prediction_lab_data.py:18-26`). Store absent on Streamlit Cloud. | No — needs durable stage storage |
 | 6.7 | Team comparison interface | **Absent** | The picker shows a per-fixture home/away split table (`openfooty_picker_ui.py:411-450`), not a two-team comparison view. | Yes, for the selected fixture's evidence |
-| 6.8 | Competition selection | **Absent as a control** | Competition-season readiness is displayed as a table (`openfooty_picker_ui.py:108-130`) but cannot be used to filter the catalogue. | Yes — `competition_id` and `season_id` are already in the response rows |
+| 6.8 | Competition selection | **Done as a filter** | The readiness table remains, and a Competition selector now filters the catalogue by `competition_id` (`picker_filters.competition_options`). Season is still display-only. | Done for competition; season filtering not exposed |
 | 6.9 | Prediction performance dashboard | **Dead / offline only** | `app.py:4270-4445` unreachable; Prediction Lab performance tab (`pages/2_Prediction_Lab.py:220-252`) needs `data/espn_snapshot_*` which is gitignored. | No — needs settled results + evaluation dataset |
-| 6.10 | Mobile-first interface | **Partial** | Prediction Lab is `layout="centered"` with a phone-first docstring (`pages/2_Prediction_Lab.py:1-31`). The live app is `layout="wide"` (`app.py:147`) and renders wide `st.dataframe` tables with no CSS. | Yes |
-| 6.11 | Error states and loading indicators | **Partial — error good, loading missing** | Fail-closed `st.error`/`st.warning` paths throughout the picker. But there is no `st.spinner` anywhere in `openfooty_picker_ui.py`, while three calls block for up to 180 s (`:59`, `:193`, `:299`). | Yes |
+| 6.10 | Mobile-first interface | **Partial** | The catalogue table now leads with Home / Away / Kickoff, drops the long fixture UUID, and the filter controls sit in two-column rows that stack on narrow screens. Prediction Lab stays `layout="centered"`. The app shell is still `layout="wide"`. | Further polish possible |
+| 6.11 | Error states and loading indicators | **Partial** | Fail-closed `st.error`/`st.warning` paths throughout the picker, and the three blocking calls do run inside `st.spinner` (the earlier claim that none existed was wrong). New empty states explain when filters exclude every fixture or when nothing in view is selectable. | Remaining gap: no retry button on a failed catalogue call |
 
 ### Layer 6 conclusion
 

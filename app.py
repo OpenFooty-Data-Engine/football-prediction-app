@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 import requests
 import streamlit as st
 
+from picker_filters import catalogue_counts
 from report_retention import prune_report_archives
 
 
@@ -130,13 +131,46 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
     _runtime_handler._football_github_runtime_handler = True
     _runtime_logger.addHandler(_runtime_handler)
 
+def _catalogue_status() -> str:
+    try:
+        configured = bool(str(st.secrets.get("OPENFOOTY_GITHUB_TOKEN", "") or "").strip())
+    except Exception:
+        configured = False
+    if not configured:
+        return "Data source: OpenFooty token not configured — the picker is disabled."
+    result = st.session_state.get("openfooty_catalogue_result")
+    if not isinstance(result, dict):
+        return "Data source: OpenFooty v2 catalogue ready — refresh to load fixtures."
+    catalogue = result.get("selection_catalogue_v2") or {}
+    rows = catalogue.get("fixtures") or []
+    total, selectable = catalogue_counts(rows)
+    return (
+        f"Data source: OpenFooty v2 catalogue — {total} fixture(s) loaded, "
+        f"{selectable} selectable."
+    )
+
+
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
 st.title("⚽ Football Prediction Lab")
 st.caption("Deployment build: openfooty-only-picker 2026-12-15")
-st.caption(
-    "Read-only OpenFooty v2 picker. No provider fallback, model execution or "
-    "ledger write occurs in this app."
+st.caption(_catalogue_status())
+st.page_link(
+    "pages/2_Prediction_Lab.py",
+    label="Prediction Lab: forecasts, stage history and measured performance",
+    icon="📊",
 )
+with st.expander("What this app shows", expanded=False):
+    st.markdown(
+        "- **Fixtures**: the read-only OpenFooty v2 catalogue below. Filter it by "
+        "competition, team or selectability; only fixtures with reviewed identity, "
+        "confirmed schedule, exact kickoff, valid provenance and acceptable freshness "
+        "are selectable.\n"
+        "- **Prediction Lab**: the forecast for a stored fixture, its immutable early / "
+        "updated / final stages, the change between stages, and the measured accuracy, "
+        "Brier score and log loss of each probability mapping.\n"
+        "- **Nothing here writes**: no provider collection, model execution or "
+        "prediction-ledger write happens in this app."
+    )
 if "github_runtime_log_upload_error" in st.session_state:
     st.warning(
         "Automatic GitHub runtime-log upload failed: "
