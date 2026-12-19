@@ -24,6 +24,7 @@ from prediction_lab_data import (
     probability_change,
     probability_rows,
     readiness_summary,
+    resolve_fixture_selection,
     snapshot_health,
     stage_history,
 )
@@ -105,6 +106,22 @@ fixtures = fixture_ids(records)
 health = snapshot_health(snapshot_dir)
 target = health.get("target") or {}
 
+requested_fixture = st.query_params.get("fixture", "")
+if isinstance(requested_fixture, list):
+    requested_fixture = requested_fixture[0] if requested_fixture else ""
+selected_fixture = resolve_fixture_selection(fixtures, requested_fixture)
+if fixtures:
+    selected_fixture = st.selectbox(
+        "Fixture",
+        fixtures,
+        index=fixtures.index(selected_fixture),
+        format_func=lambda value: _fixture_label(records, value, target),
+        key="lab_fixture",
+        help="The URL keeps this fixture, so a forecast can be shared as a link.",
+    )
+    if selected_fixture != requested_fixture:
+        st.query_params["fixture"] = selected_fixture
+
 upcoming_tab, prediction_tab, history_tab, performance_tab, health_tab = st.tabs(
     ["Upcoming", "Prediction", "History", "Performance", "Data health"]
 )
@@ -123,9 +140,7 @@ with upcoming_tab:
                 "in Streamlit Secrets, or use the SQLite fallback for local development."
             )
     else:
-        fixture_id = st.selectbox(
-            "Fixture", fixtures, format_func=lambda value: _fixture_label(records, value, target)
-        )
+        fixture_id = selected_fixture
         record = latest_record(records, fixture_id) or {}
         summary = readiness_summary(record)
         columns = st.columns(3)
@@ -146,10 +161,7 @@ with prediction_tab:
     if not fixtures:
         st.info("No forecast is available.")
     else:
-        fixture_id = st.selectbox(
-            "Fixture", fixtures, key="prediction_fixture",
-            format_func=lambda value: _fixture_label(records, value, target),
-        )
+        fixture_id = selected_fixture
         record = latest_record(records, fixture_id) or {}
         columns = st.columns(3)
         for column, (label, value) in zip(columns, probability_rows(record)):
@@ -216,10 +228,7 @@ with history_tab:
     if not fixtures:
         st.info("No forecast stages are stored yet.")
     else:
-        fixture_id = st.selectbox(
-            "Fixture", fixtures, key="history_fixture",
-            format_func=lambda value: _fixture_label(records, value, target),
-        )
+        fixture_id = selected_fixture
         history = stage_history(records, fixture_id)
         st.table(
             [

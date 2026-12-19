@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from prediction_history_evaluation import evaluate_dataset
 from prediction_stage_postgres import load_prediction_stages as load_postgres_stages
@@ -38,6 +38,13 @@ def load_stage_records(
             connection.close()
         records = [json.loads(row[0]) for row in rows]
     return sorted(records, key=lambda record: record.get("predicted_at_utc") or "")
+
+
+def resolve_fixture_selection(fixtures: Sequence[str], requested: str | None) -> str:
+    """Choose the fixture to show: the requested one when it still exists."""
+    if requested and requested in fixtures:
+        return requested
+    return fixtures[0] if fixtures else ""
 
 
 def fixture_ids(records: list[dict[str, Any]]) -> list[str]:

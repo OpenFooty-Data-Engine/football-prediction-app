@@ -14,6 +14,7 @@ from prediction_lab_data import (
     probability_change,
     probability_rows,
     readiness_summary,
+    resolve_fixture_selection,
     snapshot_health,
     stage_history,
 )
@@ -147,6 +148,22 @@ class StageHistorySourceTests(unittest.TestCase):
 
     def test_missing_source_returns_an_empty_history(self):
         self.assertEqual(load_stage_records(), [])
+
+
+
+class FixtureSelectionTests(unittest.TestCase):
+    def test_requested_fixture_is_kept_when_it_exists(self):
+        self.assertEqual(resolve_fixture_selection(["a", "b"], "b"), "b")
+
+    def test_unknown_fixture_falls_back_to_the_first(self):
+        self.assertEqual(resolve_fixture_selection(["a", "b"], "missing"), "a")
+
+    def test_missing_request_falls_back_to_the_first(self):
+        self.assertEqual(resolve_fixture_selection(["a", "b"], None), "a")
+        self.assertEqual(resolve_fixture_selection(["a", "b"], ""), "a")
+
+    def test_empty_catalogue_returns_an_empty_selection(self):
+        self.assertEqual(resolve_fixture_selection([], "a"), "")
 
 
 if __name__ == "__main__":

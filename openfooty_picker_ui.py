@@ -15,6 +15,14 @@ from openfooty_prediction_gate import (
     assess_openfooty_prediction_action,
     openfooty_stage_mapping_fitted,
 )
+from picker_filters import (
+    ALL_COMPETITIONS,
+    SORT_OPTIONS,
+    catalogue_counts,
+    competition_options,
+    filter_rows,
+    sort_rows,
+)
 
 
 def render_openfooty_picker(st, *, token=None, client_factory=OpenFootyTriggerClient):
@@ -106,7 +114,7 @@ def render_openfooty_picker(st, *, token=None, client_factory=OpenFootyTriggerCl
                 of_catalogue = of_catalogue_result.get("catalogue_response", {})
                 of_selection_catalogue = of_catalogue_result.get("selection_catalogue_v2", {})
                 of_rows = of_selection_catalogue.get("fixtures", [])
-                of_ready_rows = [row for row in of_rows if row.get("selection_ready") is True]
+                of_total, of_selectable = catalogue_counts(of_rows)
                 of_diagnostics = of_selection_catalogue.get("diagnostics", {})
                 try:
                     from openfooty_competition_readiness import (
@@ -150,7 +158,7 @@ def render_openfooty_picker(st, *, token=None, client_factory=OpenFootyTriggerCl
                     )
                 st.caption(
                     f"V2 catalogue: {of_selection_catalogue.get('response_status', 'unavailable')} · "
-                    f"{len(of_rows)} candidate(s) · {len(of_ready_rows)} selectable"
+                    f"{of_total} candidate(s) · {of_selectable} selectable"
                 )
                 of_snapshot = of_catalogue.get("diagnostics", {}).get("source_snapshot", {})
                 of_snapshot_age = of_snapshot.get("age_hours")
@@ -165,22 +173,75 @@ def render_openfooty_picker(st, *, token=None, client_factory=OpenFootyTriggerCl
                     f"artifact {of_snapshot.get('artifact_name') or 'unavailable'} · "
                     f"{of_snapshot_age_label}"
                 )
+                of_visible = []
                 if of_rows:
-                    st.dataframe(pd.DataFrame([
-                        {
-                            "Source date": row.get("source_calendar_date"),
-                            "Home": row.get("home_team_name"),
-                            "Away": row.get("away_team_name"),
-                            "Kickoff UTC": row.get("kickoff", {}).get("kickoff_at_utc"),
-                            "Canonical fixture UUID": row.get("canonical_identity", {}).get("fixture_id"),
-                            "Identity": row.get("canonical_identity", {}).get("status"),
-                            "Schedule": row.get("lifecycle", {}).get("confirmation_status"),
-                            "Freshness": row.get("freshness", {}).get("status"),
-                            "Selectable": row.get("selection_ready"),
-                            "Blockers": "; ".join(row.get("blockers", [])),
-                        }
-                        for row in of_rows
-                    ]), use_container_width=True, hide_index=True)
+                    of_filter_columns = st.columns(2)
+                    with of_filter_columns[0]:
+                        of_competition = st.selectbox(
+                            "Competition",
+                            [ALL_COMPETITIONS, *competition_options(of_rows)],
+                            key="openfooty_catalogue_competition_filter",
+                        )
+                    with of_filter_columns[1]:
+                        of_team_filter = st.text_input(
+                            "Filter loaded fixtures by team",
+                            key="openfooty_catalogue_team_filter",
+                        )
+                    of_toggle_columns = st.columns(2)
+                    with of_toggle_columns[0]:
+                        of_selectable_only = st.toggle(
+                            "Selectable only",
+                            key="openfooty_catalogue_selectable_only",
+                        )
+                    with of_toggle_columns[1]:
+                        of_sort_option = st.selectbox(
+                            "Sort fixtures",
+                            SORT_OPTIONS,
+                            key="openfooty_catalogue_sort",
+                        )
+                    of_visible = sort_rows(
+                        filter_rows(
+                            of_rows,
+                            competition=(
+                                None if of_competition == ALL_COMPETITIONS else of_competition
+                            ),
+                            team=of_team_filter,
+                            selectable_only=of_selectable_only,
+                        ),
+                        of_sort_option,
+                    )
+                    st.caption(f"Showing {len(of_visible)} of {of_total} fixture(s)")
+                    if of_visible:
+                        st.dataframe(pd.DataFrame([
+                            {
+                                "Home": row.get("home_team_name"),
+                                "Away": row.get("away_team_name"),
+                                "Kickoff UTC": row.get("kickoff", {}).get("kickoff_at_utc"),
+                                "Competition": row.get("competition_id"),
+                                "Source date": row.get("source_calendar_date"),
+                                "Selectable": row.get("selection_ready"),
+                                "Identity": row.get("canonical_identity", {}).get("status"),
+                                "Schedule": row.get("lifecycle", {}).get("confirmation_status"),
+                                "Freshness": row.get("freshness", {}).get("status"),
+                                "Blockers": "; ".join(row.get("blockers", [])),
+                            }
+                            for row in of_visible
+                        ]), use_container_width=True, hide_index=True)
+                    else:
+                        st.info(
+                            "No fixture matches these filters. Clear the team filter or choose "
+                            f"{ALL_COMPETITIONS}."
+                        )
+                else:
+                    st.info("The catalogue returned no fixtures for this search and horizon.")
+                of_ready_rows = [
+                    row for row in of_visible if row.get("selection_ready") is True
+                ]
+                if of_visible and not of_ready_rows:
+                    st.caption(
+                        "None of the fixtures in view are selectable yet. The Blockers column "
+                        "shows what the engine is still waiting for."
+                    )
                 if of_ready_rows:
                     of_options = {
                         (
