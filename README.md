@@ -16,13 +16,13 @@ In Streamlit Community Cloud → App → Settings → Secrets, configure:
 
 ```toml
 OPENFOOTY_GITHUB_TOKEN = "YOUR_ENGINE_WORKFLOW_TOKEN"
-OPENFOOTY_CANONICAL_DATABASE_URL = "YOUR_READ_ONLY_NEON_CONNECTION_STRING"
+OPENFOOTY_APP_READONLY_DATABASE_URL = "YOUR_READ_ONLY_NEON_CONNECTION_STRING"
 GITHUB_REPORT_TOKEN = "YOUR_APP_REPORT_ARCHIVE_TOKEN" # optional, for diagnostic report archival
 ```
 
 The OpenFooty token must be scoped to the `OpenFooty-Data-Engine/OpenFooty-Data-Engine` repository and permitted to dispatch the dedicated Engine workflows and read their run/artifact results. Do not place football-provider API keys in this app's secrets.
 
-`OPENFOOTY_CANONICAL_DATABASE_URL` must use the dedicated `openfooty_app_runtime` login on the Neon branch intended for this deployment. That login inherits SELECT-only access to `openfooty.v_prediction_*` views through `openfooty_app_readonly`; it must not be replaced with the database owner or ingestion role. The app forces read-only transactions, TLS for remote connections, and a bounded query timeout. The Neon Data page is an evidence browser only; it does not create predictions or change the model gate. The current populated database is on the isolated `rebuild-schema-dev` branch, so do not point the production deployment at it until the owner approves that branch for production.
+`OPENFOOTY_APP_READONLY_DATABASE_URL` must use the dedicated `openfooty_app_runtime` login on the Neon branch intended for this deployment. That login inherits SELECT-only access to `openfooty.v_prediction_*` views through `openfooty_app_readonly`; it must not be replaced with the database owner or ingestion role. The app forces read-only transactions, TLS for remote connections, and a bounded query timeout. The Neon Data page is an evidence browser only; it does not create predictions or change the model gate. The current populated database is on the isolated `rebuild-schema-dev` branch, so do not point the production deployment at it until the owner approves that branch for production.
 
 Provider credentials are configured only in the Engine repository's Actions secrets and are used by Engine-owned collection workflows.
 
