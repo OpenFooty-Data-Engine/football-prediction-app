@@ -21,7 +21,7 @@ ENGINE_MAIN_SCHEMA_BLOBS = {
     "prediction-data-response.v1.schema.json": "a3b6be818190d240705ba7550d4c25d3c0d2f237",
     "prediction-data-response.v2.schema.json": "e09fbc55759134a24ba91c3d7bdbd7607f881289",
     "prediction-data-response.v3.schema.json": "b618bf48c92584efb5db9736b214a5efcbc5a6a4",
-    "prediction-evidence-package.v1.schema.json": "fdecfce5461d19d477e96dcf5a3435736af46d8d",
+    "prediction-evidence-package.v1.schema.json": "f57a53cf0fa7e7934ad2d2965ca31d247cb83503",
     "prediction-feature-bundle.v1.schema.json": "1beb7b9673ddbb070fcb024ab477ce51a6edb3c6",
     "standings-reconstruction.v1.schema.json": "18d80616c6c80bf71974ae857b86e411005e8174",
     "strength-of-schedule-feature.v1.schema.json": "2cd8ec99beaae35fcb88540ce1f9301dc9692758",
