@@ -209,47 +209,6 @@ def load_fixture_catalogue(
     )
 
 
-def _read_many(
-    database_url: str,
-    statements: list[tuple[str, tuple[Any, ...]]],
-    *,
-    connect: Callable[[str], Any] | None = None,
-) -> list[list[dict[str, Any]]]:
-    if not isinstance(database_url, str) or not database_url.strip():
-        raise OpenFootyNeonReadError(
-            "OPENFOOTY_CANONICAL_DATABASE_URL is not configured."
-        )
-    connector = connect or (
-        lambda url: connect_database(
-            url,
-            read_only=True,
-            extra_options={
-                "options": (
-                    "-c default_transaction_read_only=on "
-                    "-c statement_timeout=10000"
-                )
-            },
-        )
-    )
-    connection = None
-    try:
-        connection = connector(database_url)
-        results = []
-        with connection.cursor(row_factory=dict_row) as cursor:
-            for statement, params in statements:
-                cursor.execute(statement, params)
-                results.append([dict(row) for row in cursor.fetchall()])
-        return results
-    except (psycopg.Error, OSError, TimeoutError) as error:
-        raise OpenFootyNeonReadError(
-            "The Neon read-only query failed. Check the app secret, database branch "
-            "availability, and prediction-view permissions."
-        ) from error
-    finally:
-        if connection is not None:
-            connection.close()
-
-
 def _read_fixture_bundle(
     database_url: str,
     fixture_id: str,
