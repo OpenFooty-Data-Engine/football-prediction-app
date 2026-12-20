@@ -55,7 +55,7 @@ The separate `pages/3_OpenFooty_Data.py` page is a read-only database browser, n
 - Upstream provider credentials belong only in the Engine repository's Actions secrets.
 - `OPENFOOTY_GITHUB_TOKEN` in Streamlit Secrets is transport access to the Engine's dedicated workflows and their run/artifact results; it is not an upstream football-provider credential.
 - `GITHUB_REPORT_TOKEN`, if configured, is used only for app diagnostic-report archival.
-- `OPENFOOTY_CANONICAL_DATABASE_URL` is a dedicated login that inherits SELECT-only permissions from `openfooty_app_readonly`; it is used only by the Neon Data page and never by client-side JavaScript.
+- `OPENFOOTY_APP_READONLY_DATABASE_URL` is a dedicated login that inherits SELECT-only permissions from `openfooty_app_readonly`; it is used only by the Neon Data page and never by client-side JavaScript.
 - The app's `DATABASE_URL`, if configured, remains separate and is used for prediction-stage history; do not reuse it as the canonical data connection unless it is explicitly provisioned for that purpose.
 - Do not add upstream provider keys to Streamlit Secrets, app workflow environments, app deployment settings or app source code.
 - Never copy Engine provider secrets into app workflows or report artifacts.
