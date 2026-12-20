@@ -10,9 +10,10 @@ import openfooty_neon_reader as reader
 
 
 class FakeCursor:
-    def __init__(self, rows, statements):
-        self.rows = rows
+    def __init__(self, responses, statements):
+        self.responses = list(responses)
         self.statements = statements
+        self.current = []
 
     def __enter__(self):
         return self
@@ -22,19 +23,20 @@ class FakeCursor:
 
     def execute(self, statement, params):
         self.statements.append((statement, params))
+        self.current = self.responses.pop(0) if self.responses else []
 
     def fetchall(self):
-        return self.rows
+        return self.current
 
 
 class FakeConnection:
-    def __init__(self, rows):
-        self.rows = rows
+    def __init__(self, responses):
+        self.responses = responses
         self.statements = []
         self.closed = False
 
     def cursor(self, *, row_factory=None):
-        return FakeCursor(self.rows, self.statements)
+        return FakeCursor(self.responses, self.statements)
 
     def close(self):
         self.closed = True
@@ -42,7 +44,7 @@ class FakeConnection:
 
 class NeonReaderTests(unittest.TestCase):
     def test_catalogue_reads_only_prediction_views_and_closes_connection(self):
-        connection = FakeConnection([{"fixture_id": "fixture-1"}])
+        connection = FakeConnection([[{"fixture_id": "fixture-1"}]])
         used = []
 
         def connect(url):
@@ -63,7 +65,7 @@ class NeonReaderTests(unittest.TestCase):
         self.assertEqual(connection.statements[0][1], (1000,))
 
     def test_catalogue_limit_is_bounded(self):
-        connection = FakeConnection([])
+        connection = FakeConnection([[]])
         reader.load_fixture_catalogue("postgresql://reader", limit=50000, connect=lambda _: connection)
         self.assertEqual(connection.statements[0][1], (1000,))
 
@@ -73,16 +75,16 @@ class NeonReaderTests(unittest.TestCase):
             "home_team_id": "home-1",
             "away_team_id": "away-1",
         }
-        responses = [
-            [fixture],
+        fixture_connection = FakeConnection([[fixture]])
+        evidence_connection = FakeConnection([
             [{"home_score": 1, "away_score": 0}],
             [{"metric_key": "shots"}],
             [{"metric_key": "goals"}],
             [{"player_name": "Player"}],
             [{"profile_version": "profile-v1"}],
             [{"dimension_key": "attacking-style"}],
-        ]
-        connections = [FakeConnection(rows) for rows in responses]
+        ])
+        connections = [fixture_connection, evidence_connection]
 
         def connect(_):
             return connections.pop(0)
@@ -98,6 +100,9 @@ class NeonReaderTests(unittest.TestCase):
         self.assertEqual(len(result["availability"]), 1)
         self.assertEqual(len(result["tactical_profiles"]), 1)
         self.assertEqual(len(result["tactical_assessments"]), 1)
+        self.assertTrue(fixture_connection.closed)
+        self.assertTrue(evidence_connection.closed)
+        self.assertEqual(len(evidence_connection.statements), 6)
 
     def test_missing_database_url_fails_without_connecting(self):
         with self.assertRaisesRegex(reader.OpenFootyNeonReadError, "not configured"):
