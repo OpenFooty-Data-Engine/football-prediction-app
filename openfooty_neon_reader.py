@@ -1,0 +1,248 @@
+"""Read-only Neon consumer for the OpenFooty prediction views.
+
+This module intentionally queries only the versioned v_prediction_* views.
+It never reads canonical base tables, writes to Neon, scores a fixture, or
+creates a prediction.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+import psycopg
+from psycopg.rows import dict_row
+
+from database_connection import connect as connect_database
+
+
+class OpenFootyNeonReadError(RuntimeError):
+    """A read-only Neon query could not be completed safely."""
+
+
+_FIXTURE_CATALOGUE_SQL = """
+SELECT
+    f.fixture_id::text AS fixture_id,
+    f.competition_id::text AS competition_id,
+    f.competition_key,
+    f.competition_name,
+    f.season_id::text AS season_id,
+    f.season_key,
+    f.season_name,
+    f.home_team_id::text AS home_team_id,
+    f.home_team,
+    f.away_team_id::text AS away_team_id,
+    f.away_team,
+    f.kickoff_utc,
+    f.lifecycle_status,
+    f.schedule_status,
+    f.has_exact_kickoff,
+    f.schedule_observed_at,
+    f.schedule_evidence_id::text AS schedule_evidence_id,
+    r.has_accepted_result,
+    r.team_statistic_count,
+    r.player_statistic_count,
+    r.home_tactical_profile_present,
+    r.away_tactical_profile_present,
+    r.core_input_status,
+    r.home_last10_result_matches,
+    r.home_last10_stat_matches,
+    r.away_last10_result_matches,
+    r.away_last10_stat_matches
+FROM openfooty.v_prediction_fixtures AS f
+JOIN openfooty.v_prediction_data_readiness AS r USING (fixture_id)
+WHERE f.competition_key NOT ILIKE 'test-%'
+  AND f.home_team NOT ILIKE 'test %'
+  AND f.away_team NOT ILIKE 'test %'
+ORDER BY f.kickoff_utc ASC
+LIMIT %s
+"""
+
+_FIXTURE_DETAIL_SQL = """
+SELECT
+    f.fixture_id::text AS fixture_id,
+    f.competition_id::text AS competition_id,
+    f.competition_key,
+    f.competition_name,
+    f.season_id::text AS season_id,
+    f.season_key,
+    f.season_name,
+    f.home_team_id::text AS home_team_id,
+    f.home_team,
+    f.away_team_id::text AS away_team_id,
+    f.away_team,
+    f.kickoff_utc,
+    f.lifecycle_status,
+    f.schedule_status,
+    f.has_exact_kickoff,
+    f.schedule_observed_at,
+    f.schedule_evidence_id::text AS schedule_evidence_id,
+    r.has_accepted_result,
+    r.team_statistic_count,
+    r.player_statistic_count,
+    r.home_tactical_profile_present,
+    r.away_tactical_profile_present,
+    r.core_input_status,
+    r.home_last10_result_matches,
+    r.home_last10_stat_matches,
+    r.away_last10_result_matches,
+    r.away_last10_stat_matches
+FROM openfooty.v_prediction_fixtures AS f
+JOIN openfooty.v_prediction_data_readiness AS r USING (fixture_id)
+WHERE f.fixture_id = %s
+LIMIT 1
+"""
+
+_RESULT_SQL = """
+SELECT fixture_id::text AS fixture_id, home_score, away_score, result_basis,
+       valid_at, recorded_at, evidence_id::text AS evidence_id, source_url, observed_at
+FROM openfooty.v_prediction_results
+WHERE fixture_id = %s
+ORDER BY recorded_at DESC
+LIMIT 10
+"""
+
+_TEAM_STATS_SQL = """
+SELECT fixture_id::text AS fixture_id, team_id::text AS team_id, team_name,
+       metric_key, metric_name, value_type, unit, semantics, numeric_value,
+       valid_at, recorded_at, evidence_id::text AS evidence_id, source_url, observed_at
+FROM openfooty.v_prediction_team_statistics
+WHERE fixture_id = %s
+ORDER BY team_name, metric_key
+LIMIT 250
+"""
+
+_PLAYER_STATS_SQL = """
+SELECT fixture_id::text AS fixture_id, player_id::text AS player_id, player_name,
+       team_id::text AS team_id, team_name, metric_key, metric_name, value_type,
+       unit, semantics, numeric_value, recorded_at,
+       evidence_id::text AS evidence_id, source_url, observed_at
+FROM openfooty.v_prediction_player_statistics
+WHERE fixture_id = %s
+ORDER BY team_name, player_name, metric_key
+LIMIT 500
+"""
+
+_AVAILABILITY_SQL = """
+SELECT availability_event_id::text AS availability_event_id,
+       player_id::text AS player_id, player_name, team_id::text AS team_id,
+       team_name, event_type, availability_status, reason, expected_return_from,
+       expected_return_to, valid_from, valid_to, recorded_at,
+       evidence_id::text AS evidence_id, source_url, observed_at
+FROM openfooty.v_prediction_availability
+WHERE team_id = %s OR team_id = %s
+ORDER BY recorded_at DESC
+LIMIT 250
+"""
+
+_TACTICAL_PROFILES_SQL = """
+SELECT profile_id::text AS profile_id, team_id::text AS team_id, team_name,
+       season_id::text AS season_id, season_key, profile_version, profile,
+       confidence, valid_from, valid_to, recorded_at,
+       evidence_id::text AS evidence_id, source_url, observed_at
+FROM openfooty.v_prediction_tactical_profiles
+WHERE team_id = %s OR team_id = %s
+ORDER BY recorded_at DESC
+LIMIT 50
+"""
+
+_TACTICAL_ASSESSMENTS_SQL = """
+SELECT assessment_id::text AS assessment_id, team_id::text AS team_id,
+       team_name, fixture_id::text AS fixture_id, dimension_key, dimension_name,
+       assessment_value, confidence, method_version, assessor, valid_from, valid_to,
+       recorded_at, evidence_id::text AS evidence_id, source_url, observed_at
+FROM openfooty.v_prediction_tactical_assessments
+WHERE fixture_id = %s
+   OR (fixture_id IS NULL AND (team_id = %s OR team_id = %s))
+ORDER BY recorded_at DESC
+LIMIT 150
+"""
+
+
+def _read_rows(
+    database_url: str,
+    statement: str,
+    params: tuple[Any, ...],
+    *,
+    connect: Callable[[str], Any] | None = None,
+) -> list[dict[str, Any]]:
+    if not isinstance(database_url, str) or not database_url.strip():
+        raise OpenFootyNeonReadError(
+            "OPENFOOTY_CANONICAL_DATABASE_URL is not configured."
+        )
+    connector = connect or (
+        lambda url: connect_database(
+            url,
+            read_only=True,
+            extra_options={
+                "options": (
+                    "-c default_transaction_read_only=on "
+                    "-c statement_timeout=10000"
+                )
+            },
+        )
+    )
+    connection = None
+    try:
+        connection = connector(database_url)
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(statement, params)
+            return [dict(row) for row in cursor.fetchall()]
+    except (psycopg.Error, OSError, TimeoutError) as error:
+        raise OpenFootyNeonReadError(
+            "The Neon read-only query failed. Check the app secret, database branch "
+            "availability, and prediction-view permissions."
+        ) from error
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def load_fixture_catalogue(
+    database_url: str,
+    *,
+    limit: int = 1000,
+    connect: Callable[[str], Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Load real fixture rows and their read-model readiness fields."""
+    safe_limit = max(1, min(int(limit), 1000))
+    return _read_rows(
+        database_url, _FIXTURE_CATALOGUE_SQL, (safe_limit,), connect=connect
+    )
+
+
+def load_fixture_evidence(
+    database_url: str,
+    fixture_id: str,
+    *,
+    connect: Callable[[str], Any] | None = None,
+) -> dict[str, Any]:
+    """Load one fixture and its evidence from prediction views only."""
+    if not isinstance(fixture_id, str) or not fixture_id.strip():
+        raise OpenFootyNeonReadError("A canonical fixture ID is required.")
+    fixture_rows = _read_rows(
+        database_url, _FIXTURE_DETAIL_SQL, (fixture_id,), connect=connect
+    )
+    if not fixture_rows:
+        raise OpenFootyNeonReadError("The selected fixture is not present in Neon.")
+    fixture = fixture_rows[0]
+    home_id = fixture["home_team_id"]
+    away_id = fixture["away_team_id"]
+    return {
+        "fixture": fixture,
+        "results": _read_rows(database_url, _RESULT_SQL, (fixture_id,), connect=connect),
+        "team_statistics": _read_rows(
+            database_url, _TEAM_STATS_SQL, (fixture_id,), connect=connect
+        ),
+        "player_statistics": _read_rows(
+            database_url, _PLAYER_STATS_SQL, (fixture_id,), connect=connect
+        ),
+        "availability": _read_rows(
+            database_url, _AVAILABILITY_SQL, (home_id, away_id), connect=connect
+        ),
+        "tactical_profiles": _read_rows(
+            database_url, _TACTICAL_PROFILES_SQL, (home_id, away_id), connect=connect
+        ),
+        "tactical_assessments": _read_rows(
+            database_url, _TACTICAL_ASSESSMENTS_SQL,
+            (fixture_id, home_id, away_id), connect=connect
+        ),
+    }
