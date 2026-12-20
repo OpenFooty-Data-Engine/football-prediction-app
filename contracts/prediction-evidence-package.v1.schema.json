@@ -204,7 +204,7 @@
         "rated_opponents": {"type": "integer", "minimum": 0},
         "full_rated_opponents": {"type": "integer", "minimum": 0},
         "tactical_matches": {"type": "integer", "minimum": 0},
-        "tactical_status": {"enum": ["none", "provisional", "measured"]},
+        "tactical_status": {"enum": ["none", "provisional", "rule_scored", "measured"]},
         "availability_status": {"type": "string"},
         "starting_xi_count": {"type": "integer", "minimum": 0},
         "missing_results": {"type": "integer", "minimum": 0}
