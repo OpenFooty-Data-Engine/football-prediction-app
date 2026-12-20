@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import patch
-
 import psycopg
 
 import openfooty_neon_reader as reader
@@ -75,8 +73,8 @@ class NeonReaderTests(unittest.TestCase):
             "home_team_id": "home-1",
             "away_team_id": "away-1",
         }
-        fixture_connection = FakeConnection([[fixture]])
-        evidence_connection = FakeConnection([
+        connection = FakeConnection([
+            [fixture],
             [{"home_score": 1, "away_score": 0}],
             [{"metric_key": "shots"}],
             [{"metric_key": "goals"}],
@@ -84,10 +82,9 @@ class NeonReaderTests(unittest.TestCase):
             [{"profile_version": "profile-v1"}],
             [{"dimension_key": "attacking-style"}],
         ])
-        connections = [fixture_connection, evidence_connection]
 
         def connect(_):
-            return connections.pop(0)
+            return connection
 
         result = reader.load_fixture_evidence(
             "postgresql://reader", "fixture-1", connect=connect
@@ -100,9 +97,8 @@ class NeonReaderTests(unittest.TestCase):
         self.assertEqual(len(result["availability"]), 1)
         self.assertEqual(len(result["tactical_profiles"]), 1)
         self.assertEqual(len(result["tactical_assessments"]), 1)
-        self.assertTrue(fixture_connection.closed)
-        self.assertTrue(evidence_connection.closed)
-        self.assertEqual(len(evidence_connection.statements), 6)
+        self.assertTrue(connection.closed)
+        self.assertEqual(len(connection.statements), 7)
 
     def test_missing_database_url_fails_without_connecting(self):
         with self.assertRaisesRegex(reader.OpenFootyNeonReadError, "not configured"):
