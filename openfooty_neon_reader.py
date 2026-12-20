@@ -166,7 +166,7 @@ def _read_rows(
 ) -> list[dict[str, Any]]:
     if not isinstance(database_url, str) or not database_url.strip():
         raise OpenFootyNeonReadError(
-            "OPENFOOTY_CANONICAL_DATABASE_URL is not configured."
+            "OPENFOOTY_APP_READONLY_DATABASE_URL is not configured."
         )
     connector = connect or (
         lambda url: connect_database(
@@ -217,7 +217,7 @@ def _read_fixture_bundle(
 ) -> dict[str, Any]:
     if not isinstance(database_url, str) or not database_url.strip():
         raise OpenFootyNeonReadError(
-            "OPENFOOTY_CANONICAL_DATABASE_URL is not configured."
+            "OPENFOOTY_APP_READONLY_DATABASE_URL is not configured."
         )
     connector = connect or (
         lambda url: connect_database(
