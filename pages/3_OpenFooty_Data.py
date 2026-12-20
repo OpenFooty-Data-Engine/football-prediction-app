@@ -22,7 +22,7 @@ st.caption(
 
 try:
     database_url = str(
-        st.secrets.get("OPENFOOTY_CANONICAL_DATABASE_URL", "") or ""
+        st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or ""
     ).strip()
 except Exception:
     database_url = ""
@@ -30,7 +30,7 @@ except Exception:
 if not database_url:
     st.warning(
         "The Neon data connection is not configured. Add "
-        "OPENFOOTY_CANONICAL_DATABASE_URL to Streamlit Secrets using the "
+        "OPENFOOTY_APP_READONLY_DATABASE_URL to Streamlit Secrets using the "
         "read-only OpenFooty app role."
     )
     st.stop()
