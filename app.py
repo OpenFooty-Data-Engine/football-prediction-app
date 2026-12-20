@@ -159,12 +159,19 @@ st.page_link(
     label="Prediction Lab: forecasts, stage history and measured performance",
     icon="📊",
 )
+st.page_link(
+    "pages/3_OpenFooty_Data.py",
+    label="OpenFooty Data: Neon fixtures and evidence",
+    icon="🗄️",
+)
 with st.expander("What this app shows", expanded=False):
     st.markdown(
         "- **Fixtures**: the read-only OpenFooty v2 catalogue below. Filter it by "
         "competition, team or selectability; only fixtures with reviewed identity, "
         "confirmed schedule, exact kickoff, valid provenance and acceptable freshness "
         "are selectable.\n"
+        "- **OpenFooty Data**: read-only fixture, result, team/player statistics, "
+        "availability and tactical evidence from Neon prediction views.\n"
         "- **Prediction Lab**: the forecast for a stored fixture, its immutable early / "
         "updated / final stages, the change between stages, and the measured accuracy, "
         "Brier score and log loss of each probability mapping.\n"
