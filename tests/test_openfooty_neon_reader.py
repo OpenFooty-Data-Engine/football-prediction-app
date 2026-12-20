@@ -1,0 +1,117 @@
+"""Offline tests for the read-only Neon prediction-view consumer."""
+from __future__ import annotations
+
+import unittest
+from unittest.mock import patch
+
+import psycopg
+
+import openfooty_neon_reader as reader
+
+
+class FakeCursor:
+    def __init__(self, rows, statements):
+        self.rows = rows
+        self.statements = statements
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+    def execute(self, statement, params):
+        self.statements.append((statement, params))
+
+    def fetchall(self):
+        return self.rows
+
+
+class FakeConnection:
+    def __init__(self, rows):
+        self.rows = rows
+        self.statements = []
+        self.closed = False
+
+    def cursor(self, *, row_factory=None):
+        return FakeCursor(self.rows, self.statements)
+
+    def close(self):
+        self.closed = True
+
+
+class NeonReaderTests(unittest.TestCase):
+    def test_catalogue_reads_only_prediction_views_and_closes_connection(self):
+        connection = FakeConnection([{"fixture_id": "fixture-1"}])
+        used = []
+
+        def connect(url):
+            used.append(url)
+            return connection
+
+        rows = reader.load_fixture_catalogue(
+            "postgresql://read-only@example.test/db", connect=connect
+        )
+
+        self.assertEqual(rows, [{"fixture_id": "fixture-1"}])
+        self.assertEqual(used, ["postgresql://read-only@example.test/db"])
+        self.assertTrue(connection.closed)
+        sql = connection.statements[0][0]
+        self.assertIn("openfooty.v_prediction_fixtures", sql)
+        self.assertIn("openfooty.v_prediction_data_readiness", sql)
+        self.assertNotIn("openfooty.fixtures ", sql)
+        self.assertEqual(connection.statements[0][1], (1000,))
+
+    def test_catalogue_limit_is_bounded(self):
+        connection = FakeConnection([])
+        reader.load_fixture_catalogue("postgresql://reader", limit=50000, connect=lambda _: connection)
+        self.assertEqual(connection.statements[0][1], (1000,))
+
+    def test_fixture_detail_reads_only_allowlisted_views(self):
+        fixture = {
+            "fixture_id": "fixture-1",
+            "home_team_id": "home-1",
+            "away_team_id": "away-1",
+        }
+        responses = [
+            [fixture],
+            [{"home_score": 1, "away_score": 0}],
+            [{"metric_key": "shots"}],
+            [{"metric_key": "goals"}],
+            [{"player_name": "Player"}],
+            [{"profile_version": "profile-v1"}],
+            [{"dimension_key": "attacking-style"}],
+        ]
+        connections = [FakeConnection(rows) for rows in responses]
+
+        def connect(_):
+            return connections.pop(0)
+
+        result = reader.load_fixture_evidence(
+            "postgresql://reader", "fixture-1", connect=connect
+        )
+
+        self.assertEqual(result["fixture"]["fixture_id"], "fixture-1")
+        self.assertEqual(len(result["results"]), 1)
+        self.assertEqual(len(result["team_statistics"]), 1)
+        self.assertEqual(len(result["player_statistics"]), 1)
+        self.assertEqual(len(result["availability"]), 1)
+        self.assertEqual(len(result["tactical_profiles"]), 1)
+        self.assertEqual(len(result["tactical_assessments"]), 1)
+
+    def test_missing_database_url_fails_without_connecting(self):
+        with self.assertRaisesRegex(reader.OpenFootyNeonReadError, "not configured"):
+            reader.load_fixture_catalogue("", connect=lambda _: self.fail("must not connect"))
+
+    def test_database_errors_are_redacted(self):
+        def connect(_):
+            raise psycopg.OperationalError("password=do-not-leak")
+
+        with self.assertRaises(reader.OpenFootyNeonReadError) as caught:
+            reader.load_fixture_catalogue("postgresql://reader", connect=connect)
+
+        self.assertNotIn("do-not-leak", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
