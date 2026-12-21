@@ -1,4 +1,4 @@
-""""Offline tests for the read-only Neon prediction-view consumer."""
+"""Offline tests for the read-only Neon prediction-view consumer."""
 from __future__ import annotations
 
 import unittest

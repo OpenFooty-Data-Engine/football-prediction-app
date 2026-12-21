@@ -87,6 +87,18 @@ def fixture_table_rows(rows: list[dict]) -> list[dict]:
     ]
 
 
+def _render_read_error(st, error: OpenFootyNeonReadError) -> None:
+    st.error(str(error))
+    diagnostics = getattr(error, "diagnostics", None)
+    if diagnostics:
+        with st.expander("Technical diagnostics (safe to share)", expanded=True):
+            st.json(diagnostics)
+            st.caption(
+                "These fields contain no password, full connection string, SQL text, "
+                "or raw database error message."
+            )
+
+
 def _render_evidence(st, detail: dict) -> None:
     fixture = detail["fixture"]
     st.subheader(f"{fixture.get('home_team')} vs {fixture.get('away_team')}")
@@ -180,7 +192,7 @@ def render_openfooty_neon_picker(
                     st.session_state[CATALOGUE_STATE] = catalogue_loader(url)
                 st.session_state.pop(SELECTED_STATE, None)
             except OpenFootyNeonReadError as error:
-                st.error(str(error))
+                _render_read_error(st, error)
             except Exception as error:
                 st.error(f"Neon fixture load failed ({type(error).__name__}).")
 
@@ -227,7 +239,7 @@ def render_openfooty_neon_picker(
             with st.spinner("Loading selected fixture evidence…"):
                 detail = evidence_loader(url, selected_id)
         except OpenFootyNeonReadError as error:
-            st.error(str(error))
+            _render_read_error(st, error)
             return
         except Exception as error:
             st.error(f"Neon evidence load failed ({type(error).__name__}).")
