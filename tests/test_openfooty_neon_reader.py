@@ -1,4 +1,4 @@
-"""Offline tests for the read-only Neon prediction-view consumer."""
+""""Offline tests for the read-only Neon prediction-view consumer."""
 from __future__ import annotations
 
 import unittest
@@ -131,7 +131,7 @@ class NeonReaderTests(unittest.TestCase):
             raise psycopg.OperationalError("password=do-not-leak")
 
         with self.assertRaises(reader.OpenFootyNeonReadError) as caught:
-            reader.load_fixture_catalogue("postgresql://reader", connect=connect)
+            reader.load_fixture_catalogue("postgresql://reader@example.test/db", connect=connect)
 
         self.assertNotIn("do-not-leak", str(caught.exception))
         self.assertEqual(caught.exception.diagnostics["stage"], "connection")
