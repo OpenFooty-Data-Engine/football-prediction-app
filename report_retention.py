@@ -11,7 +11,7 @@ import requests
 
 ARCHIVE_LIMIT = 50
 MAX_DELETIONS_PER_RUN = 10
-PRUNED_REPORTS = ("streamlit_runtime_logs",)
+PRUNED_REPORTS = ("streamlit_runtime_logs", "deployment_readiness")
 
 _ARCHIVE_NAME = re.compile(r"^\d{8}T\d+Z\.json$")
 
