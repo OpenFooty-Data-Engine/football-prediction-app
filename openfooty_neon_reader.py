@@ -6,6 +6,7 @@ creates a prediction.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
@@ -73,10 +74,18 @@ _SQLSTATE_GUIDANCE = {
 
 def _safe_diagnostics(database_url: str, error: Exception, stage: str) -> dict[str, str]:
     """Return useful failure metadata without exposing DSNs or driver messages."""
+    host = ""
+    role = "not parsed"
+    database = "not parsed"
+    password = ""
     try:
-        host = urlsplit(database_url).hostname or ""
+        parts = urlsplit(database_url)
+        host = parts.hostname or ""
+        role = parts.username or "not set"
+        database = (parts.path or "").lstrip("/") or "not set"
+        password = parts.password or ""
     except ValueError:
-        host = ""
+        pass
     sqlstate = str(getattr(error, "sqlstate", None) or "")
     cause, action = _SQLSTATE_GUIDANCE.get(
         sqlstate,
@@ -92,8 +101,17 @@ def _safe_diagnostics(database_url: str, error: Exception, stage: str) -> dict[s
         "exception_type": type(error).__name__,
         "sqlstate": sqlstate or "not provided",
         "host": host or "not parsed",
+        "database": database,
+        "role": role,
         "action": action,
     }
+    detail = str(error)
+    if password:
+        detail = detail.replace(password, "***")
+    detail = re.sub(r"postgres(?:ql)?://\S+", "postgresql://***", detail)
+    detail = re.sub(r"(?i)password\s*=\s*\S+", "password=***", detail)
+    if detail:
+        diagnostics["detail"] = detail[:400]
     diag = getattr(error, "diag", None)
     for field in ("schema_name", "table_name", "column_name"):
         value = getattr(diag, field, None)

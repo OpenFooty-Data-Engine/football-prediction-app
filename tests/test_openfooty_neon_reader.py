@@ -176,7 +176,9 @@ class NeonReaderTests(unittest.TestCase):
         self.assertEqual(caught.exception.diagnostics["stage"], "connection")
         self.assertEqual(caught.exception.diagnostics["exception_type"], "OperationalError")
         self.assertEqual(caught.exception.diagnostics["host"], "example.test")
-        self.assertNotIn("password", str(caught.exception.diagnostics).casefold())
+        self.assertEqual(caught.exception.diagnostics["role"], "reader")
+        self.assertEqual(caught.exception.diagnostics["database"], "db")
+        self.assertNotIn("do-not-leak", str(caught.exception.diagnostics))
 
 
 if __name__ == "__main__":
