@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
+
 import psycopg
 
 import openfooty_neon_reader as reader
@@ -61,6 +63,15 @@ class NeonReaderTests(unittest.TestCase):
         self.assertIn("openfooty.v_prediction_data_readiness", sql)
         self.assertNotIn("openfooty.fixtures ", sql)
         self.assertEqual(connection.statements[0][1], (1000,))
+
+    def test_catalogue_tolerates_pre_008_readiness_columns(self):
+        connection = FakeConnection([[]])
+        reader.load_fixture_catalogue(
+            "postgresql://read-only@example.test/db", connect=lambda _: connection
+        )
+        sql = connection.statements[0][0]
+        self.assertIn("to_jsonb(r)->>'home_last10_result_matches'", sql)
+        self.assertNotIn("r.home_last10_result_matches", sql)
 
     def test_catalogue_limit_is_bounded(self):
         connection = FakeConnection([[]])
@@ -125,6 +136,34 @@ class NeonReaderTests(unittest.TestCase):
         self.assertEqual(caught.exception.diagnostics["sqlstate"], "42501")
         self.assertEqual(caught.exception.diagnostics["stage"], "query execution")
         self.assertNotIn("sensitive server detail", str(caught.exception))
+
+    def test_schema_drift_reports_actionable_cause(self):
+        class UndefinedColumn(psycopg.Error):
+            sqlstate = "42703"
+            diag = SimpleNamespace(
+                schema_name="openfooty",
+                table_name="v_prediction_data_readiness",
+                column_name="home_last10_result_matches",
+            )
+
+        connection = FakeConnection([[]])
+        def fail_execute(self, statement, params):
+            raise UndefinedColumn("column does not exist")
+        connection.cursor = lambda *, row_factory=None: type("CursorContext", (), {
+            "__enter__": lambda self: type("Cursor", (), {
+                "execute": fail_execute,
+                "fetchall": lambda self: [],
+            })(),
+            "__exit__": lambda self, *args: False,
+        })()
+        with self.assertRaises(reader.OpenFootyNeonReadError) as caught:
+            reader.load_fixture_catalogue(
+                "postgresql://reader@example.test/db", connect=lambda _: connection
+            )
+        diagnostics = caught.exception.diagnostics
+        self.assertEqual(diagnostics["cause"], "schema_drift")
+        self.assertEqual(diagnostics["column_name"], "home_last10_result_matches")
+        self.assertIn("migrations", diagnostics["action"])
 
     def test_database_errors_are_redacted(self):
         def connect(_):

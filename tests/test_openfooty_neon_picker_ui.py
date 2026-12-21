@@ -94,7 +94,7 @@ class NeonPickerTests(unittest.TestCase):
             diagnostics={"stage": "query execution", "sqlstate": "42501", "host": "db.example"},
         )
         st = _FakeStreamlit()
-        picker._render_read_error(st, error)
+        picker.render_read_error(st, error)
         self.assertIn("Neon read-only query failed", st.errors[0])
         self.assertEqual(st.json_payloads[0]["sqlstate"], "42501")
         self.assertNotIn("postgresql://", str(st.json_payloads[0]))

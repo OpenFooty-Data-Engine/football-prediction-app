@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
 
+from openfooty_neon_picker_ui import render_read_error
 from openfooty_neon_reader import (
     OpenFootyNeonReadError,
     load_fixture_catalogue,
@@ -39,14 +40,7 @@ try:
     with st.spinner("Reading the OpenFooty database views…"):
         fixtures = load_fixture_catalogue(database_url)
 except OpenFootyNeonReadError as error:
-    st.error(str(error))
-    if error.diagnostics:
-        with st.expander("Technical diagnostics (safe to share)", expanded=True):
-            st.json(error.diagnostics)
-            st.caption(
-                "These fields contain no password, full connection string, SQL text, "
-                "or raw database error message."
-            )
+    render_read_error(st, error)
     st.stop()
 except Exception as error:
     st.error(f"Neon data could not be loaded ({type(error).__name__}).")
@@ -160,14 +154,7 @@ if visible:
         with st.spinner("Loading selected fixture evidence…"):
             detail = load_fixture_evidence(database_url, selected_id)
     except OpenFootyNeonReadError as error:
-        st.error(str(error))
-        if error.diagnostics:
-            with st.expander("Technical diagnostics (safe to share)", expanded=True):
-                st.json(error.diagnostics)
-                st.caption(
-                    "These fields contain no password, full connection string, SQL text, "
-                    "or raw database error message."
-                )
+        render_read_error(st, error)
         st.stop()
 
     fixture = detail["fixture"]
