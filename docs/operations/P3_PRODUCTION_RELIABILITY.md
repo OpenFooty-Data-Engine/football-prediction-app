@@ -13,4 +13,34 @@ This operational plan defines the production reliability standards, monitoring c
 - No secrets, credentials, or sensitive operational data are exposed in workflow logs or step summaries.
 
 ## Operational Verification
-- Every run publishes structured GitHub step summaries detailing the exact classification (`healthy` or `protected_reachable`), endpoint URL, HTTP status code, and final verification outcome.
+- Every run publishes structured GitHub step summaries detailing the exact classification (`running`, `degraded`, `reachable_unverified` or `unreachable`), the reason, the readiness-artifact status and age, the endpoint URL, HTTP status code, and the resource metrics the app published.
+
+## Readiness artifact and resource metrics
+
+The app writes `reports/deployment_readiness/latest.json`, plus a timestamped copy under `reports/deployment_readiness/archive/`, through the same `GITHUB_REPORT_TOKEN` path it already uses for runtime logs.
+
+- `status: "ready"` is written after a page renders completely. The timestamp is floored to a 30-minute bucket, `upload_report_once` dedups within a session, and the app skips the write when the published heartbeat is already fresh, so ordinary Streamlit reruns do not each create a commit.
+- `status: "startup_error"` is written on the startup-error path and carries the same redacted traceback that goes to `reports/streamlit_runtime_logs`. It is never bucketed, so an error marker is always newer than the last heartbeat.
+
+Each artifact carries `build_tag` and `resource_metrics`: `rss_mb`, `max_rss_mb`, `cpu_user_seconds`, `cpu_system_seconds`, `uptime_seconds`, `pid`, `python_version`, `streamlit_version` and `platform`. The metrics come from the standard library (`/proc/self/status`, `resource.getrusage`); when a reader is unavailable the field is `null` rather than an error. No football data, prediction record or secret is written.
+
+`report_retention.py` prunes this archive under the same keep-50 / prune-10 policy as the runtime logs: `python scripts/prune_runtime_logs.py --report deployment_readiness`.
+
+## Deployment classifications
+
+The verification workflow combines the unauthenticated HTTP probe with both artifacts and reports exactly one classification.
+
+| Classification | Meaning | Exit code |
+|---|---|---|
+| `running` | A fresh `ready` heartbeat, or a confirmed `200 ok` health endpoint, with no newer runtime error | 0 |
+| `degraded` | HTTP 5xx, a `startup_error` artifact, or a runtime error newer than the heartbeat | 1 |
+| `reachable_unverified` | The host answered but no fresh heartbeat exists, or the artifact could not be read | 0, with an explicit note in the summary |
+| `unreachable` | The host did not answer after 18 attempts | 1 |
+
+`READINESS_MAX_AGE_MINUTES` is a repository variable (default `180`) that sets how old a heartbeat may be and still count as running.
+
+## Freshness caveat
+
+The Streamlit script only executes when a session connects, so a heartbeat proves the app rendered successfully at that moment, not continuous liveness. A deployment with no recent visitors therefore reports `reachable_unverified` rather than failing, which is deliberate: silence is not evidence of a crash.
+
+Two blind spots remain, and this work does not close them. A syntax error in `app.py` itself prevents the app from starting before any artifact can be written, and a missing or expired `GITHUB_REPORT_TOKEN` stops all artifact writes. An unauthenticated probe cannot distinguish either case from an idle app.

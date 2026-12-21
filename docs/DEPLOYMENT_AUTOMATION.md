@@ -4,7 +4,9 @@
 
 The app already has a GitHub Actions workflow named **Python tests**. It runs on pull requests targeting `main` and on pushes to `main`. It installs the pinned dependency ranges, compiles the Python files, runs the full unittest suite, and executes `deployment_smoke_check.py`.
 
-The **Streamlit deployment verification** workflow added alongside this document runs after a successful `Python tests` workflow on a push to `main`. It waits for Streamlit Community Cloud to finish updating the app and polls the Streamlit health endpoint for up to six minutes. It can also be started manually from the Actions tab.
+The **Streamlit deployment verification** workflow added alongside this document runs after a successful `Python tests` workflow on a push to `main`. It waits for Streamlit Community Cloud to finish updating the app and polls the Streamlit health endpoint for up to six minutes. It can also be started manually from the Actions tab, and it runs every 30 minutes on a schedule.
+
+Because the health endpoint sits behind the Streamlit auth wall, the workflow also reads the readiness artifact the app commits to `reports/deployment_readiness/latest.json` and the runtime error log at `reports/streamlit_runtime_logs/latest.json`. It classifies the deployment as `running`, `degraded`, `reachable_unverified` or `unreachable`, publishes the app's resource metrics in the step summary, and fails only when the app is demonstrably broken. See `docs/operations/P3_PRODUCTION_RELIABILITY.md`.
 
 ## Deployment mechanism
 
@@ -16,13 +18,15 @@ The health check defaults to the currently documented app URL:
 
 If the app URL changes, set the GitHub Actions repository variable `STREAMLIT_APP_URL` to the new HTTPS origin (no path). The workflow uses that variable in preference to the default.
 
+The variable `READINESS_MAX_AGE_MINUTES` (default `180`) controls how old the app's readiness heartbeat may be and still count as `running`.
+
 ## Release path
 
 1. Changes are proposed through a pull request to `main`.
 2. **Python 3.11 checks** must pass before the PR is considered merge-ready.
 3. After the change reaches `main`, Streamlit Community Cloud performs its Git-connected deployment, provided the app is configured to track this repository's `main` branch.
-4. The deployment verification workflow checks `/_stcore/health` and records the result in the Actions run summary.
-5. A failed health check is visible as a failed GitHub Actions run; it does not modify application data or roll back a deployment.
+4. The deployment verification workflow checks `/_stcore/health`, reads the readiness artifact and the runtime error log, and records the combined classification plus resource metrics in the Actions run summary.
+5. A `degraded` or `unreachable` result is visible as a failed GitHub Actions run; it does not modify application data or roll back a deployment. `reachable_unverified` passes with an explicit note, because an idle app with no session cannot prove it rendered.
 
 ## Required repository setting
 

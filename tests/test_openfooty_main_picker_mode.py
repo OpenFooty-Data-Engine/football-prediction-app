@@ -23,9 +23,18 @@ class LegacyRuntimeRemovalTests(unittest.TestCase):
         for symbol in LEGACY_RUNTIME_SYMBOLS:
             self.assertNotIn(symbol, APP_SOURCE, msg=f"legacy runtime symbol returned: {symbol}")
 
-    def test_app_renders_the_picker_as_its_final_statement(self):
+    def test_app_renders_the_picker_as_its_final_surface(self):
         statements = [line for line in APP_SOURCE.splitlines() if line.strip()]
-        self.assertEqual(statements[-1], "render_openfooty_neon_picker(st)")
+        self.assertIn("render_openfooty_neon_picker(st)", statements)
+        trailing = [
+            line.strip()
+            for line in statements[
+                statements.index("render_openfooty_neon_picker(st)") + 1 :
+            ]
+        ]
+        self.assertIn("record_readiness(st)", trailing)
+        # Only the readiness heartbeat may follow the picker; no further UI.
+        self.assertFalse(any("st." in line for line in trailing), trailing)
 
 
 if __name__ == "__main__":

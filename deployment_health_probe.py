@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Mapping
 
 
 def classify_probe_response(
@@ -65,3 +66,143 @@ def classify_probe_response(
         "result": "reachable_but_health_unconfirmed",
         "note": f"HTTP {status} did not return the expected HTTP 200 and body 'ok'.",
     }
+
+
+_FUTURE_TOLERANCE_SECONDS = 300
+
+
+def _parse_moment(value: Any) -> datetime | None:
+    """Accept ``Z`` and offset timestamps; reject naive or malformed ones."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        moment = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        return None
+    return moment.astimezone(timezone.utc)
+
+
+def classify_readiness_artifact(
+    payload: Any,
+    *,
+    now: datetime,
+    max_age_seconds: int,
+) -> dict[str, Any]:
+    """Describe the app-written readiness heartbeat without trusting it blindly."""
+    report: dict[str, Any] = {
+        "artifact_present": False,
+        "artifact_status": "missing",
+        "artifact_age_seconds": None,
+        "artifact_fresh": False,
+        "resource_metrics": {},
+        "application_status": "missing",
+    }
+    if not isinstance(payload, Mapping) or not payload:
+        return report
+
+    report["artifact_present"] = True
+    metrics = payload.get("resource_metrics")
+    report["resource_metrics"] = dict(metrics) if isinstance(metrics, Mapping) else {}
+
+    status = str(payload.get("status") or "").strip().lower()
+    report["artifact_status"] = status if status in ("ready", "startup_error") else "unknown"
+
+    # Age is measured even for artifacts without a readiness status (the runtime
+    # error log is one) so the caller can compare the two timestamps.
+    moment = _parse_moment(payload.get("generated_at_utc"))
+    if moment is None:
+        report["application_status"] = "invalid"
+        return report
+
+    age = (now - moment).total_seconds()
+    report["artifact_age_seconds"] = round(age, 1)
+    if age < -_FUTURE_TOLERANCE_SECONDS:
+        report["application_status"] = "invalid"
+        return report
+
+    report["artifact_fresh"] = age <= max(0, int(max_age_seconds))
+    if report["artifact_status"] == "unknown":
+        report["application_status"] = "invalid"
+    elif status == "startup_error":
+        report["application_status"] = "startup_error"
+    elif report["artifact_fresh"]:
+        report["application_status"] = "running"
+    else:
+        report["application_status"] = "stale"
+    return report
+
+
+def combine_probe_and_readiness(
+    http_report: Mapping[str, Any],
+    readiness_report: Any,
+    runtime_error_report: Any = None,
+    *,
+    now: datetime,
+    max_age_seconds: int,
+) -> dict[str, Any]:
+    """Reduce HTTP reachability plus the two artifacts to one classification."""
+    readiness = classify_readiness_artifact(
+        readiness_report, now=now, max_age_seconds=max_age_seconds
+    )
+    runtime = classify_readiness_artifact(
+        runtime_error_report, now=now, max_age_seconds=max_age_seconds
+    )
+
+    readiness_age = readiness["artifact_age_seconds"]
+    runtime_age = runtime["artifact_age_seconds"]
+    runtime_error_newer = bool(
+        runtime["artifact_present"]
+        and runtime["artifact_fresh"]
+        and (
+            readiness_age is None
+            or (runtime_age is not None and runtime_age < readiness_age)
+        )
+    )
+
+    def result(health: str, reason: str) -> dict[str, Any]:
+        return {
+            "deployment_health": health,
+            "reason": reason,
+            "application_status": readiness["application_status"],
+            "artifact_status": readiness["artifact_status"],
+            "artifact_age_seconds": readiness_age,
+            "artifact_fresh": readiness["artifact_fresh"],
+            "resource_metrics": readiness["resource_metrics"],
+            "probe_health": http_report.get("deployment_health"),
+            "probe_result": http_report.get("result"),
+            "health_endpoint_confirmed": bool(http_report.get("health_endpoint_confirmed")),
+            "runtime_error_newer": runtime_error_newer,
+            "runtime_error_age_seconds": runtime_age,
+        }
+
+    if http_report.get("deployment_reachable") is False:
+        return result("unreachable", "The deployment host did not answer the probe.")
+    if http_report.get("deployment_health") == "degraded":
+        return result(
+            "degraded",
+            f"The deployment answered with {http_report.get('error') or 'a server error'}.",
+        )
+    if readiness["application_status"] == "startup_error":
+        return result(
+            "degraded",
+            "The app recorded a startup error in its readiness artifact.",
+        )
+    if runtime_error_newer:
+        return result(
+            "degraded",
+            "A runtime error was recorded after the last readiness heartbeat.",
+        )
+    if http_report.get("health_endpoint_confirmed") or readiness["application_status"] == "running":
+        return result("running", "The app confirmed a recent successful render.")
+    if readiness["application_status"] in ("stale", "missing"):
+        return result(
+            "reachable_unverified",
+            "The host answered but no recent readiness heartbeat exists; "
+            "the app may simply have had no session.",
+        )
+    return result(
+        "reachable_unverified",
+        "The readiness artifact could not be interpreted, so the app state is unverified.",
+    )

@@ -87,6 +87,14 @@ def _upload_startup_failure(trace_text, event_name="streamlit_application_error"
 
 
 try:
+    from readiness_artifact import record_readiness
+except Exception:
+    def record_readiness(*args, **kwargs):
+        """Telemetry is optional: a broken heartbeat must not break the app."""
+        return {}
+
+
+try:
     from openfooty_neon_picker_ui import render_openfooty_neon_picker
 except Exception:
     safe_trace = _redact_runtime_trace(traceback.format_exc())
@@ -100,6 +108,10 @@ except Exception:
         st.markdown(f"[Browse archived runtime logs]({archive_logs_url})")
     except Exception as upload_error:
         st.warning(f"Automatic GitHub log upload failed: {upload_error}")
+    try:
+        record_readiness(st, status="startup_error", traceback_redacted=safe_trace)
+    except Exception:
+        pass
     st.stop()
 
 
@@ -177,5 +189,15 @@ if "github_runtime_log_upload_error" in st.session_state:
         "Automatic GitHub runtime-log upload failed: "
         + str(st.session_state.pop("github_runtime_log_upload_error"))
     )
+if "github_readiness_upload_error" in st.session_state:
+    st.warning(
+        "Readiness heartbeat upload failed: "
+        + str(st.session_state.pop("github_readiness_upload_error"))
+    )
 
 render_openfooty_neon_picker(st)
+
+try:
+    record_readiness(st)
+except Exception:
+    pass
