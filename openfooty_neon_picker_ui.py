@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 
 import pandas as pd
 
+from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
 from openfooty_neon_reader import (
     OpenFootyNeonReadError,
     load_fixture_catalogue,
@@ -188,19 +189,31 @@ def render_openfooty_neon_picker(
             return
 
         if st.button("Refresh Neon fixtures", key="openfooty_neon_refresh"):
-            try:
-                with st.spinner("Reading the OpenFooty prediction views…"):
-                    st.session_state[CATALOGUE_STATE] = catalogue_loader(url)
-                st.session_state.pop(SELECTED_STATE, None)
-            except OpenFootyNeonReadError as error:
-                render_read_error(st, error)
-            except Exception as error:  # noqa: BLE001 - surface safe error class
-                st.error(f"Neon fixture load failed ({type(error).__name__}).")
+            clear_cache(st)
+            st.session_state.pop(CATALOGUE_STATE, None)
+            st.session_state.pop(SELECTED_STATE, None)
+        try:
+            with st.spinner("Reading the OpenFooty prediction views…"):
+                st.session_state[CATALOGUE_STATE] = cached_read(
+                    st,
+                    url,
+                    "fixture_catalogue",
+                    lambda: catalogue_loader(url),
+                    params={"limit": 1000},
+                )
+        except OpenFootyNeonReadError as error:
+            render_read_error(st, error)
+            return
+        except Exception as error:  # noqa: BLE001 - surface safe error class
+            st.error(f"Neon fixture load failed ({type(error).__name__}).")
+            return
 
         fixtures = st.session_state.get(CATALOGUE_STATE)
         if not isinstance(fixtures, list):
             st.info("Refresh to load the canonical fixture catalogue from Neon.")
             return
+        if last_fetched_at(st):
+            st.caption(f"Last fetched (UTC): {last_fetched_at(st)}")
         if not fixtures:
             st.info("The Neon prediction views returned no real fixtures.")
             return
@@ -241,7 +254,13 @@ def render_openfooty_neon_picker(
         selected_id = labels[selected_label]
         try:
             with st.spinner("Loading selected fixture evidence…"):
-                detail = evidence_loader(url, selected_id)
+                detail = cached_read(
+                    st,
+                    url,
+                    "fixture_evidence",
+                    lambda: evidence_loader(url, selected_id),
+                    params={"fixture_id": selected_id},
+                )
         except OpenFootyNeonReadError as error:
             render_read_error(st, error)
             return

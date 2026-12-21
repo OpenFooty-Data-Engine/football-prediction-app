@@ -13,6 +13,8 @@ from prediction_lab_data import (
     mapping_summary,
     probability_change,
     probability_rows,
+    provenance_summary,
+    readiness_preflight,
     readiness_summary,
     resolve_fixture_selection,
     resolve_stage_to_ledger,
@@ -57,6 +59,13 @@ class PredictionLabDataTests(unittest.TestCase):
 
             summary = readiness_summary(early)
             self.assertIn("status", summary)
+            preflight = readiness_preflight(early)
+            self.assertIn("gates", preflight)
+            self.assertEqual(preflight["status"], early["status"])
+            provenance = provenance_summary(early)
+            self.assertEqual(provenance["mapping_id"], early["mapping_id"])
+            self.assertEqual(provenance["feature_schema_version"], early["feature_schema_version"])
+            self.assertTrue(provenance["evidence_ids"])
             self.assertEqual(len(probability_rows(early)), 3)
             self.assertTrue(component_rows(early))
 

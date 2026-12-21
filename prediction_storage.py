@@ -7,7 +7,9 @@ previously saved non-empty fields.
 from __future__ import annotations
 
 import json
-from typing import Any, Iterable, Mapping
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
+from typing import Any
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -16,19 +18,18 @@ from database_connection import connect as connect_database
 from prediction_evaluation import merge_prediction_records
 from schema_migrations import PREDICTION_LEDGER_DDL
 
-
 CREATE_TABLE_SQL = PREDICTION_LEDGER_DDL
-
-SELECT_ALL_SQL = """
-SELECT payload
-FROM prediction_ledger
-ORDER BY created_at ASC, record_id ASC
-"""
 
 SELECT_MANY_SQL = """
 SELECT record_id, payload
 FROM prediction_ledger
 WHERE record_id = ANY(%s)
+"""
+
+SELECT_ALL_SQL = """
+SELECT record_id, payload
+FROM prediction_ledger
+ORDER BY created_at ASC, record_id ASC
 """
 
 UPSERT_SQL = """
@@ -42,6 +43,108 @@ SET payload = EXCLUDED.payload,
 
 def _connect(database_url: str):
     return connect_database(database_url, connector=psycopg.connect)
+
+
+def _utc(value: Any) -> datetime | None:
+    if isinstance(value, bool) or value in (None, ""):
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(UTC)
+
+
+def forecast_key(record: Mapping[str, Any]) -> tuple[str, str] | None:
+    """Return the stable ``(fixture_id, stage)`` forecast key when present."""
+    fixture_id = str(record.get("fixture_id") or "").strip()
+    stage = str(record.get("stage") or record.get("forecast_stage") or "").strip()
+    if not fixture_id or not stage:
+        return None
+    return fixture_id, stage
+
+
+def _forecast_kickoff(record: Mapping[str, Any]) -> datetime | None:
+    return _utc(record.get("kickoff_at_utc") or record.get("kickoff_at"))
+
+
+def _forecast_predicted_at(record: Mapping[str, Any]) -> datetime | None:
+    return _utc(record.get("predicted_at_utc") or record.get("predicted_at"))
+
+
+def _is_superseded(record: Mapping[str, Any]) -> bool:
+    return bool(
+        str(record.get("superseded_by_record_id") or "").strip()
+        or str(record.get("superseded_at_utc") or "").strip()
+    )
+
+
+def _validate_forecast_record(
+    record: Mapping[str, Any],
+    existing_by_key: Mapping[tuple[str, str], Mapping[str, Any]],
+) -> None:
+    """Fail closed on duplicate forecasts and post-kickoff writes."""
+    if _is_superseded(record):
+        return
+    key = forecast_key(record)
+    if key is None:
+        return
+    predicted_at = _forecast_predicted_at(record)
+    kickoff_at = _forecast_kickoff(record)
+    if (
+        predicted_at is not None
+        and kickoff_at is not None
+        and predicted_at >= kickoff_at
+        and not str(record.get("post_kickoff_exception") or "").strip()
+    ):
+        raise ValueError(
+            f"Forecast for {key[0]} {key[1]!r} was written at or after kickoff; "
+            "set post_kickoff_exception to record an approved exception."
+        )
+
+    existing = existing_by_key.get(key)
+    if not isinstance(existing, Mapping) or _is_superseded(existing):
+        return
+    existing_id = str(existing.get("record_id") or "").strip()
+    incoming_id = str(record.get("record_id") or "").strip()
+    if existing_id and incoming_id == existing_id:
+        return
+    if str(record.get("superseded_by_record_id") or "").strip():
+        return
+    supersedes = str(record.get("supersedes_record_id") or "").strip()
+    if supersedes != existing_id:
+        raise ValueError(
+            f"Forecast {key[0]} {key[1]!r} already exists as {existing_id!r}; "
+            "a replacement must set supersedes_record_id to that record_id."
+        )
+    existing_predicted_at = _forecast_predicted_at(existing)
+    if predicted_at is None or existing_predicted_at is None:
+        raise ValueError("A superseding forecast must include a comparable predicted_at.")
+    if predicted_at <= existing_predicted_at:
+        raise ValueError("A superseding forecast must be predicted after the record it replaces.")
+
+
+def _active_by_key(rows: Iterable[tuple[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]:
+    active: dict[tuple[str, str], dict[str, Any]] = {}
+    for record_id, payload in rows:
+        if not isinstance(payload, Mapping):
+            continue
+        candidate = dict(payload)
+        candidate.setdefault("record_id", str(record_id))
+        key = forecast_key(candidate)
+        if key is None or _is_superseded(candidate):
+            continue
+        current = active.get(key)
+        if current is None:
+            active[key] = candidate
+            continue
+        current_at = _forecast_predicted_at(current)
+        candidate_at = _forecast_predicted_at(candidate)
+        if candidate_at is not None and (current_at is None or candidate_at > current_at):
+            active[key] = candidate
+    return active
 
 
 def _clean_record(record: Mapping[str, Any]) -> dict[str, Any]:
@@ -58,14 +161,13 @@ def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
     """Create the table if needed and return all saved prediction records."""
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
-    with _connect(database_url) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(CREATE_TABLE_SQL)
-            cursor.execute(SELECT_ALL_SQL)
-            rows = cursor.fetchall()
+    with _connect(database_url) as connection, connection.cursor() as cursor:
+        cursor.execute(CREATE_TABLE_SQL)
+        cursor.execute(SELECT_ALL_SQL)
+        rows = cursor.fetchall()
     records = []
     for row in rows:
-        payload = row[0]
+        payload = row[1] if len(row) > 1 else row[0]
         if isinstance(payload, dict) and payload.get("record_id"):
             records.append(payload)
     return records
@@ -79,38 +181,100 @@ def save_prediction_records(
         raise ValueError("DATABASE_URL is required.")
 
     cleaned_records = [_clean_record(row) for row in records]
-    with _connect(database_url) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(CREATE_TABLE_SQL)
+    with _connect(database_url) as connection, connection.cursor() as cursor:
+        cursor.execute(CREATE_TABLE_SQL)
 
-            if cleaned_records:
-                record_ids = list(dict.fromkeys(row["record_id"] for row in cleaned_records))
-                cursor.execute(SELECT_MANY_SQL, (record_ids,))
-                existing_by_id = {
-                    str(record_id): payload
-                    for record_id, payload in cursor.fetchall()
-                    if isinstance(payload, dict)
-                }
+        if cleaned_records:
+            record_ids = list(dict.fromkeys(row["record_id"] for row in cleaned_records))
+            cursor.execute(SELECT_ALL_SQL)
+            existing_rows = [
+                (str(record_id), payload)
+                for record_id, payload in cursor.fetchall()
+                if isinstance(payload, dict)
+            ]
+            existing_by_id = dict(existing_rows)
+            active_by_key = _active_by_key(existing_rows)
 
-                merged_by_id = dict(existing_by_id)
-                for incoming in cleaned_records:
-                    existing = merged_by_id.get(incoming["record_id"])
-                    merged = merge_prediction_records(
-                        [existing] if isinstance(existing, dict) else [],
-                        [incoming],
-                    )
-                    if merged:
-                        merged_by_id[incoming["record_id"]] = merged[0]
-
-                cursor.executemany(
-                    UPSERT_SQL,
-                    [
-                        (record_id, Jsonb(merged_by_id[record_id]))
-                        for record_id in record_ids
-                        if record_id in merged_by_id
-                    ],
+            merged_by_id = dict(existing_by_id)
+            for incoming in cleaned_records:
+                _validate_forecast_record(incoming, active_by_key)
+                existing = merged_by_id.get(incoming["record_id"])
+                merged = merge_prediction_records(
+                    [existing] if isinstance(existing, dict) else [],
+                    [incoming],
                 )
+                if merged:
+                    merged_by_id[incoming["record_id"]] = merged[0]
+                    key = forecast_key(merged[0])
+                    if key is not None and not _is_superseded(merged[0]):
+                        active_by_key[key] = merged[0]
 
-            cursor.execute("SELECT COUNT(*) FROM prediction_ledger")
-            count = cursor.fetchone()[0]
+            cursor.executemany(
+                UPSERT_SQL,
+                [
+                    (record_id, Jsonb(merged_by_id[record_id]))
+                    for record_id in record_ids
+                    if record_id in merged_by_id
+                ],
+            )
+
+        cursor.execute("SELECT COUNT(*) FROM prediction_ledger")
+        count = cursor.fetchone()[0]
     return int(count)
+
+
+def plan_duplicate_supersessions(records: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """Map earlier duplicate record IDs to the latest active forecast for the key."""
+    groups: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
+    for record in records:
+        if _is_superseded(record):
+            continue
+        key = forecast_key(record)
+        if key is None:
+            continue
+        groups.setdefault(key, []).append(record)
+    plan: dict[str, str] = {}
+    for rows in groups.values():
+        if len(rows) < 2:
+            continue
+        ordered = sorted(
+            rows,
+            key=lambda row: _forecast_predicted_at(row) or datetime.min.replace(tzinfo=UTC),
+        )
+        latest = ordered[-1]
+        latest_id = str(latest.get("record_id") or "").strip()
+        if not latest_id:
+            continue
+        for row in ordered[:-1]:
+            record_id = str(row.get("record_id") or "").strip()
+            if record_id and record_id != latest_id:
+                plan[record_id] = latest_id
+    return plan
+
+
+def supersede_ledger_rows(
+    database_url: str,
+    supersessions: Mapping[str, str],
+    *,
+    superseded_at_utc: str | None = None,
+) -> int:
+    """Mark earlier duplicate forecasts as superseded without deleting rows."""
+    if not database_url:
+        raise ValueError("DATABASE_URL is required.")
+    if not supersessions:
+        return 0
+    records = load_prediction_ledger(database_url)
+    marked = []
+    timestamp = superseded_at_utc or datetime.now(UTC).isoformat()
+    for record in records:
+        record_id = str(record.get("record_id") or "")
+        replacement_id = str(supersessions.get(record_id) or "").strip()
+        if not replacement_id or record_id == replacement_id:
+            continue
+        updated = dict(record)
+        updated["superseded_by_record_id"] = replacement_id
+        updated["superseded_at_utc"] = timestamp
+        marked.append(updated)
+    if marked:
+        save_prediction_records(database_url, marked)
+    return len(marked)

@@ -86,7 +86,10 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         self.assertEqual(record["model_version"], "V1")
         self.assertEqual(record["policy_version"], "pdf-minimum-v1")
         self.assertEqual(len(record["policy_sha256"]), 64)
-        self.assertIsNone(record["mapping_sha256"])
+        self.assertEqual(record["mapping_id"], "unmapped:scores-only")
+        self.assertEqual(len(record["mapping_sha256"]), 64)
+        self.assertTrue(record["evidence_ids"])
+        self.assertEqual(record["feature_schema_version"], "openfooty-prediction-data-v2")
         self.assertIsNotNone(record["component_scores"])
         home = record["component_scores"]["home"]["components"]
         self.assertEqual(
@@ -234,6 +237,8 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
                 "record_count": 2,
                 "immutable": True,
                 "rewritten": False,
+                "mapping_id": "unmapped:scores-only",
+                "cross_mapping": False,
             },
         )
 

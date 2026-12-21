@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 import pandas as pd
 import streamlit as st
 
+from openfooty_contract_drift import check_contract_drift
+from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
 from openfooty_neon_picker_ui import render_read_error
 from openfooty_neon_reader import (
     OpenFootyNeonReadError,
@@ -36,9 +38,18 @@ if not database_url:
     )
     st.stop()
 
+if st.button("Refresh data", key="openfooty_data_refresh"):
+    clear_cache(st)
+
 try:
     with st.spinner("Reading the OpenFooty database views…"):
-        fixtures = load_fixture_catalogue(database_url)
+        fixtures = cached_read(
+            st,
+            database_url,
+            "fixture_catalogue",
+            lambda: load_fixture_catalogue(database_url),
+            params={"limit": 1000},
+        )
 except OpenFootyNeonReadError as error:
     render_read_error(st, error)
     st.stop()
@@ -49,6 +60,21 @@ except Exception as error:  # noqa: BLE001 - surface safe error class
 if not fixtures:
     st.info("The Neon prediction views returned no real fixtures.")
     st.stop()
+
+if last_fetched_at(st):
+    st.caption(f"Last fetched (UTC): {last_fetched_at(st)}")
+
+drift = check_contract_drift(database_url)
+if drift["status"] == "pass":
+    st.caption("Contract drift: pass")
+elif drift["status"] == "warn":
+    st.warning("Contract drift: warning — unexpected extra columns were found.")
+else:
+    st.error(
+        "Contract drift: fail — the Neon view columns do not match the app contract."
+    )
+    with st.expander("Contract drift details", expanded=True):
+        st.json(drift)
 
 now = datetime.now(UTC)
 upcoming = [
@@ -156,7 +182,13 @@ if visible:
     selected_id = labels[selected_label]
     try:
         with st.spinner("Loading selected fixture evidence…"):
-            detail = load_fixture_evidence(database_url, selected_id)
+            detail = cached_read(
+                st,
+                database_url,
+                "fixture_evidence",
+                lambda: load_fixture_evidence(database_url, selected_id),
+                params={"fixture_id": selected_id},
+            )
     except OpenFootyNeonReadError as error:
         render_read_error(st, error)
         st.stop()
@@ -174,6 +206,7 @@ if visible:
         f"Schedule: **{fixture.get('schedule_status')}** · "
         f"Core inputs: **{fixture.get('core_input_status')}**"
     )
+    st.subheader("Readiness preflight")
     readiness_rows = [
         {"Measure": "Home prior results", "Value": fixture.get("home_last10_result_matches")},
         {"Measure": "Home prior statistical matches", "Value": fixture.get("home_last10_stat_matches")},

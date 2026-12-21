@@ -9,16 +9,22 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from datetime import datetime, timezone
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 STAGES = ("early", "updated", "final")
 REQUIRED_FIELDS = (
     "fixture_id",
     "stage",
     "predicted_at_utc",
+    "kickoff_at_utc",
     "model_version",
+    "mapping_id",
+    "mapping_sha256",
+    "feature_schema_version",
+    "evidence_ids",
     "status",
     "record_sha256",
 )
@@ -70,6 +76,14 @@ def validate_stage_record(record: Mapping[str, Any]) -> str:
         raise PredictionStageStoreError("Stage record is missing: " + ", ".join(missing))
     if record["stage"] not in STAGES:
         raise PredictionStageStoreError(f"Unsupported stage: {record['stage']!r}")
+    digest_value = str(record["mapping_sha256"]).strip().lower()
+    if len(digest_value) != 64 or any(char not in "0123456789abcdef" for char in digest_value):
+        raise PredictionStageStoreError("mapping_sha256 must be a lowercase SHA-256 digest.")
+    evidence_ids = record["evidence_ids"]
+    if not isinstance(evidence_ids, list) or not evidence_ids:
+        raise PredictionStageStoreError("evidence_ids must be a non-empty array.")
+    if not all(isinstance(value, str) and value.strip() for value in evidence_ids):
+        raise PredictionStageStoreError("evidence_ids must contain non-empty strings.")
     body = {key: value for key, value in record.items() if key != "record_sha256"}
     digest = stage_record_digest(body)
     if record["record_sha256"] != digest:
@@ -83,7 +97,7 @@ def save_prediction_stage(
     """Insert one immutable stage record; never update an existing row."""
     digest = validate_stage_record(record)
     payload = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    created = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    created = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     connection = _connect(path)
     try:
         existing_rows = connection.execute(
@@ -177,8 +191,13 @@ def load_prediction_stages(
     return [json.loads(row["record_json"]) for row in rows]
 
 
-def verify_stage_records(records: list[dict[str, Any]], *, fixture_id: str) -> dict[str, Any]:
-    """Check that saved stages are chronological and never rewritten."""
+def verify_stage_records(
+    records: list[dict[str, Any]],
+    *,
+    fixture_id: str,
+    allow_cross_mapping: bool = False,
+) -> dict[str, Any]:
+    """Check that saved stages are chronological, immutable and comparable."""
     stages = [record["stage"] for record in records]
     if len(stages) != len(set(stages)):
         raise PredictionStageStoreError("Duplicate stage records exist for this fixture.")
@@ -191,12 +210,24 @@ def verify_stage_records(records: list[dict[str, Any]], *, fixture_id: str) -> d
     kickoffs = {record.get("kickoff_at_utc") for record in records}
     if len(kickoffs) > 1:
         raise PredictionStageStoreError("Stage records disagree about the kickoff.")
+    mapping_values = [str(record.get("mapping_id") or "").strip() for record in records]
+    mapping_ids = {value for value in mapping_values if value}
+    if len(mapping_ids) > 1 and not allow_cross_mapping:
+        raise PredictionStageStoreError(
+            "Stage records use different mapping_id values; label the comparison as cross-mapping."
+        )
     return {
         "fixture_id": fixture_id,
         "stages": stages,
         "record_count": len(records),
         "immutable": True,
         "rewritten": False,
+        "mapping_id": (
+            next(iter(mapping_ids))
+            if len(mapping_ids) == 1 and all(mapping_values)
+            else None
+        ),
+        "cross_mapping": len(mapping_ids) > 1,
     }
 
 

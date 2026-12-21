@@ -583,6 +583,17 @@ def _verified_actual_score(row: Mapping[str, Any]) -> tuple[int, int] | None:
         return None
 
 
+def _forecast_stage(row: Mapping[str, Any]) -> str:
+    return str(row.get("stage") or row.get("forecast_stage") or "unspecified").strip() or "unspecified"
+
+
+def _is_superseded(row: Mapping[str, Any]) -> bool:
+    return bool(
+        str(row.get("superseded_by_record_id") or "").strip()
+        or str(row.get("superseded_at_utc") or "").strip()
+    )
+
+
 def _is_before_kickoff(row: Mapping[str, Any], timestamp_field: str) -> bool:
     kickoff = _parse_datetime(row.get("kickoff_at"))
     observed = _parse_datetime(row.get(timestamp_field))
@@ -724,6 +735,7 @@ def _top_outcome_calibration(
 
 
 MINIMUM_DESCRIPTIVE_EVALUATION_FIXTURES = 30
+MIN_COMPETITION_SAMPLE = 30
 
 
 def _evaluation_sample_assessment(verified_fixture_count: int) -> dict[str, Any]:
@@ -754,6 +766,91 @@ def _evaluation_sample_assessment(verified_fixture_count: int) -> dict[str, Any]
     }
 
 
+def _competition_metrics(rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Return metrics only when the competition sample clears the minimum."""
+    metrics = _score_records(rows, "model")
+    matches = int(metrics.get("matches") or 0)
+    if matches < MIN_COMPETITION_SAMPLE:
+        return {
+            "matches": matches,
+            "sample_status": "insufficient_sample",
+            "minimum_matches": MIN_COMPETITION_SAMPLE,
+            "accuracy_pct": None,
+            "multiclass_brier": None,
+            "log_loss": None,
+            "mean_top_outcome_confidence_pct": None,
+            "top_outcome_hit_rate_pct": None,
+        }
+    return {**metrics, "sample_status": "eligible", "minimum_matches": MIN_COMPETITION_SAMPLE}
+
+
+def _error_attribution(rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Group incorrect forecasts by the evidence-backed taxonomy category."""
+    from prediction_error_taxonomy import classify_prediction_error
+
+    groups: dict[str, dict[str, Any]] = {}
+    incorrect = 0
+    for row in rows:
+        probabilities = _valid_probabilities({
+            "home_win": row.get("model_home_win"),
+            "draw": row.get("model_draw"),
+            "away_win": row.get("model_away_win"),
+        })
+        actual = outcome_from_score(
+            row.get("actual_home_goals"), row.get("actual_away_goals")
+        )
+        if probabilities is None or actual is None:
+            continue
+        predicted = max(probabilities, key=probabilities.get)
+        if {"home_win": "home", "draw": "draw", "away_win": "away"}[predicted] == actual:
+            continue
+        try:
+            home_goals = int(row.get("actual_home_goals"))
+            away_goals = int(row.get("actual_away_goals"))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        incorrect += 1
+        classification = classify_prediction_error(
+            {
+                **dict(row),
+                "probabilities": {
+                    "home": probabilities["home_win"],
+                    "draw": probabilities["draw"],
+                    "away": probabilities["away_win"],
+                },
+                "flags": list(row.get("flags") or []),
+                "blockers": list(row.get("blockers") or []),
+            },
+            actual_home_goals=home_goals,
+            actual_away_goals=away_goals,
+        )
+        for category in classification.get("categories") or []:
+            group = groups.setdefault(category, {"count": 0, "reasons": []})
+            group["count"] += 1
+            reason = (classification.get("reasons") or {}).get(category)
+            if reason and reason not in group["reasons"]:
+                group["reasons"].append(reason)
+    ordered = [
+        {"category": category, "count": data["count"], "reasons": data["reasons"][:3]}
+        for category, data in sorted(
+            groups.items(), key=lambda item: (-item[1]["count"], item[0])
+        )
+    ]
+    return {
+        "taxonomy_version": "prediction-error-taxonomy-v1",
+        "incorrect_forecasts": incorrect,
+        "sample_status": (
+            "insufficient_sample" if incorrect < MIN_COMPETITION_SAMPLE else "descriptive_sample"
+        ),
+        "minimum_matches": MIN_COMPETITION_SAMPLE,
+        "categories": ordered[:3],
+        "note": (
+            "Post-hoc attribution from saved evidence only. Small samples are not a "
+            "model-skill or causality claim."
+        ),
+    }
+
+
 def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Evaluate one latest valid pre-kickoff forecast per identifiable fixture.
 
@@ -767,10 +864,17 @@ def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str
         "missing_prediction_timestamp": 0,
         "missing_kickoff_timestamp": 0,
         "at_or_after_kickoff": 0,
+        "post_kickoff_forecast": 0,
+        "superseded_forecasts": 0,
+        "duplicate_forecast": 0,
+        "missing_verification": 0,
         "valid_pre_kickoff_records": 0,
     }
     timestamp_eligible = []
     for row in rows:
+        if _is_superseded(row):
+            eligibility_audit["superseded_forecasts"] += 1
+            continue
         probabilities = _valid_probabilities({
             "home_win": row.get("model_home_win"),
             "draw": row.get("model_draw"),
@@ -789,15 +893,32 @@ def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str
             continue
         if predicted_at >= kickoff_at:
             eligibility_audit["at_or_after_kickoff"] += 1
+            eligibility_audit["post_kickoff_forecast"] += 1
             continue
         eligibility_audit["valid_pre_kickoff_records"] += 1
         timestamp_eligible.append(row)
 
-    # Repeated runs for the same fixture must not inflate the backtest sample.
-    # Keep the latest valid pre-match forecast for each fixture identity.
-    latest_by_fixture: dict[str, dict[str, Any]] = {}
+    # One active forecast per (fixture, stage), then one scored forecast per
+    # fixture so early/updated/final stages do not inflate the model sample.
+    latest_by_fixture_stage: dict[tuple[str, str], dict[str, Any]] = {}
     unidentifiable: list[dict[str, Any]] = []
     for row in timestamp_eligible:
+        identity = _fixture_identity(row)
+        if identity is None:
+            unidentifiable.append(row)
+            continue
+        key = (identity, _forecast_stage(row))
+        previous = latest_by_fixture_stage.get(key)
+        current_time = _parse_datetime(row.get("predicted_at"))
+        previous_time = _parse_datetime(previous.get("predicted_at")) if previous else None
+        if previous is None or (current_time and (previous_time is None or current_time > previous_time)):
+            latest_by_fixture_stage[key] = row
+
+    eligibility_audit["duplicate_forecast"] = (
+        len(timestamp_eligible) - len(latest_by_fixture_stage) - len(unidentifiable)
+    )
+    latest_by_fixture: dict[str, dict[str, Any]] = {}
+    for row in latest_by_fixture_stage.values():
         identity = _fixture_identity(row)
         if identity is None:
             unidentifiable.append(row)
@@ -815,6 +936,7 @@ def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str
     ]
     completed = [row for row in score_present if _verified_actual_score(row) is not None]
     unverified_score_rows = [row for row in score_present if _verified_actual_score(row) is None]
+    eligibility_audit["missing_verification"] = len(unverified_score_rows)
     opta_rows = [
         row for row in completed
         if _valid_probabilities({
@@ -913,12 +1035,12 @@ def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str
                                         for row in player_snapshots})
         },
         "model_metrics_by_competition": {
-            competition: _score_records(
-                [row for row in completed if str(row.get("competition") or "") == competition],
-                "model",
+            competition: _competition_metrics(
+                [row for row in completed if str(row.get("competition") or "") == competition]
             )
             for competition in sorted({str(row.get("competition") or "") for row in completed})
         },
+        "error_attribution": _error_attribution(completed),
         "evaluation_sample_assessment": _evaluation_sample_assessment(len(completed)),
         "model": _score_records(completed, "model"),
         "market_metrics": {

@@ -29,6 +29,10 @@ def _record(stage: str, predicted_at: str, probabilities: dict[str, float] | Non
         "kickoff_at_utc": "2026-12-07T19:45:00Z",
         "model_version": "V1",
         "mapping_version": "mapping:test",
+        "mapping_id": "mapping:test",
+        "mapping_sha256": "a" * 64,
+        "feature_schema_version": "openfooty-prediction-data-v2",
+        "evidence_ids": ["source:fixture"],
         "status": "LIMITED",
         "probabilities": probabilities or {"home": 0.5, "draw": 0.3, "away": 0.2},
     }

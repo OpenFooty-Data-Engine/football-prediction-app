@@ -31,6 +31,8 @@ STAGE_TO_ORDERED_MAPPING = STAGE_TO_HORIZON
 
 PACKAGE_VERSION = "openfooty-prediction-evidence-package-v1"
 MODEL_VERSION = "V1"
+UNMAPPED_STAGE_ID = "unmapped:scores-only"
+UNMAPPED_STAGE_SHA256 = hashlib.sha256(UNMAPPED_STAGE_ID.encode("utf-8")).hexdigest()
 
 class PredictionEvidenceError(ValueError):
     """The engine evidence package cannot be safely consumed."""
@@ -441,6 +443,31 @@ def consume_prediction_evidence_package(
         if probabilities is not None:
             explanation += " Probabilities come from the app's fitted mapping."
     policy = load_policy()
+    mapping_sha256 = (
+        probability_mapping.get("mapping_sha256")
+        if isinstance(probability_mapping, Mapping) else None
+    )
+    source_rows = _sources(validated)
+    schedule_evidence = (
+        ((validated.get("response_v2") or {}).get("fixture") or {}).get("schedule_evidence")
+        or {}
+    )
+    evidence_ids = sorted({
+        value
+        for value in (
+            *[
+                f"{row.get('source_id')}:{row.get('source_fixture_id')}"
+                for row in source_rows
+                if row.get("source_id") and row.get("source_fixture_id")
+            ],
+            *(schedule_evidence.get("evidence_refs") or []),
+        )
+        if isinstance(value, str) and value.strip()
+    }) or [f"package:{validated['package_sha256']}"]
+    feature_schema_version = (
+        ((validated.get("response_v2") or {}).get("contract_version"))
+        or validated.get("contract_version")
+    )
     record = {
         "fixture_id": fixture.get("fixture_id"),
         "competition_id": fixture.get("competition_id"),
@@ -451,10 +478,10 @@ def consume_prediction_evidence_package(
         "away_team": fixture.get("away_team"),
         "model_version": MODEL_VERSION,
         "mapping_version": mapping_version,
-        "mapping_sha256": (
-            probability_mapping.get("mapping_sha256")
-            if isinstance(probability_mapping, Mapping) else None
-        ),
+        "mapping_id": mapping_version or UNMAPPED_STAGE_ID,
+        "mapping_sha256": mapping_sha256 or UNMAPPED_STAGE_SHA256,
+        "feature_schema_version": feature_schema_version or PACKAGE_VERSION,
+        "evidence_ids": evidence_ids,
         "policy_version": policy["policy_version"],
         "policy_sha256": policy_sha256(),
         "stage": stage,
@@ -469,7 +496,7 @@ def consume_prediction_evidence_package(
         "component_scores": scores,
         "component_difference": difference,
         "tactics_basis": tactics_basis,
-        "sources": _sources(validated),
+        "sources": source_rows,
         "explanation": explanation,
         "readiness": readiness,
         "package_sha256": validated["package_sha256"],

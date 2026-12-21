@@ -34,6 +34,8 @@ from prediction_lab_data import (
     mapping_summary,
     probability_change,
     probability_rows,
+    provenance_summary,
+    readiness_preflight,
     readiness_summary,
     resolve_data_path,
     resolve_fixture_selection,
@@ -205,10 +207,17 @@ with prediction_tab:
         columns = st.columns(3)
         for column, (label, value) in zip(columns, probability_rows(record)):
             column.metric(label, _percent(value))
+        provenance = provenance_summary(record)
         st.caption(
-            f"{record.get('model_version')} · {record.get('mapping_version')} · "
+            f"{provenance.get('model_version')} · {provenance.get('mapping_id')} · "
             f"{record.get('stage')} · {record.get('predicted_at_utc')}"
         )
+        st.caption(
+            f"Mapping SHA-256: {provenance.get('mapping_sha256') or '—'} · "
+            f"Feature schema: {provenance.get('feature_schema_version') or '—'}"
+        )
+        if provenance.get("evidence_ids"):
+            st.caption("Evidence IDs: " + ", ".join(provenance["evidence_ids"]))
         rows = component_rows(record)
         if rows:
             st.table(
@@ -222,6 +231,18 @@ with prediction_tab:
         readiness = readiness_summary(record)
         if readiness.get("flags"):
             st.warning("Missing or limited evidence: " + ", ".join(readiness["flags"]))
+        preflight = readiness_preflight(record)
+        with st.expander("Readiness preflight", expanded=bool(preflight["blockers"])):
+            st.table(
+                [
+                    {
+                        "Gate": gate["gate"],
+                        "Status": gate["status"],
+                        "Reason": gate["reason"],
+                    }
+                    for gate in preflight["gates"]
+                ]
+            )
 
         home_team_id = str(record.get("home_team_id") or "")
         away_team_id = str(record.get("away_team_id") or "")
@@ -280,7 +301,8 @@ with history_tab:
                     "Home": _percent((item.get("probabilities") or {}).get("home")),
                     "Draw": _percent((item.get("probabilities") or {}).get("draw")),
                     "Away": _percent((item.get("probabilities") or {}).get("away")),
-                    "Mapping": item.get("mapping_version"),
+                    "Mapping": item.get("mapping_id") or item.get("mapping_version"),
+                    "Evidence IDs": ", ".join(item.get("evidence_ids") or []),
                 }
                 for item in history
             ]
@@ -328,11 +350,18 @@ with performance_tab:
             _metric(sample.get("verified_unique_fixtures")),
         )
         st.caption(sample.get("message") or "")
-        model = ledger_result.get("model") or {}
-        columns = st.columns(3)
-        columns[0].metric("Accuracy", _metric(model.get("accuracy_pct"), "%"))
-        columns[1].metric("Brier", _metric(model.get("multiclass_brier")))
-        columns[2].metric("Log loss", _metric(model.get("log_loss")))
+        sample_status = sample.get("status")
+        if sample_status in {"insufficient_sample", "no_verified_results"}:
+            st.warning(
+                "No accuracy, Brier or log-loss claim is shown while the verified "
+                "sample is below the descriptive minimum."
+            )
+        else:
+            model = ledger_result.get("model") or {}
+            columns = st.columns(3)
+            columns[0].metric("Accuracy", _metric(model.get("accuracy_pct"), "%"))
+            columns[1].metric("Brier", _metric(model.get("multiclass_brier")))
+            columns[2].metric("Log loss", _metric(model.get("log_loss")))
 
         by_competition = ledger_result.get("model_metrics_by_competition") or {}
         if by_competition:
@@ -342,11 +371,31 @@ with performance_tab:
                     {
                         "Competition": competition,
                         "Matches": metrics.get("matches"),
+                        "Sample": metrics.get("sample_status", "unknown"),
                         "Accuracy": _metric(metrics.get("accuracy_pct"), "%"),
                         "Brier": _metric(metrics.get("multiclass_brier")),
                         "Log loss": _metric(metrics.get("log_loss")),
                     }
                     for competition, metrics in by_competition.items()
+                ]
+            )
+
+        attribution = ledger_result.get("error_attribution") or {}
+        categories = attribution.get("categories") or []
+        if categories:
+            st.write("**Error attribution**")
+            st.caption(
+                f"{attribution.get('incorrect_forecasts', 0)} incorrect forecasts · "
+                f"{attribution.get('sample_status', 'unknown')}"
+            )
+            st.table(
+                [
+                    {
+                        "Category": item.get("category"),
+                        "Count": item.get("count"),
+                        "Evidence": "; ".join(item.get("reasons") or []),
+                    }
+                    for item in categories
                 ]
             )
 
@@ -404,6 +453,8 @@ with health_tab:
                     "Stages": ", ".join(item.get("stages") or []),
                     "Latest": item.get("latest_stage"),
                     "Chain": item.get("chain_status"),
+                    "Mapping ID": item.get("mapping_id"),
+                    "Cross-mapping": item.get("cross_mapping"),
                 }
                 for item in summary["fixtures"]
             ]
@@ -414,6 +465,10 @@ with health_tab:
         st.write(
             f"Mapping: **{mapping.get('mapping_version')}** · "
             f"`{mapping.get('mapping_sha256')}`"
+        )
+        st.caption(
+            f"Mapping ID: {mapping.get('mapping_version')} · "
+            f"stage chains: {summary.get('chain_status')}"
         )
     if not database_url:
         st.info("Database not configured; ledger counts are unavailable.")
