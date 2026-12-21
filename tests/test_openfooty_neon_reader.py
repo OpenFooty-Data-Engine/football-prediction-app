@@ -69,6 +69,18 @@ class NeonReaderTests(unittest.TestCase):
         self.assertNotIn("openfooty.fixtures ", sql)
         self.assertEqual(connection.statements[1][1], (1000,))
 
+    def test_catalogue_scopes_to_the_latest_season_per_competition(self):
+        connection = FakeConnection([[]])
+        reader.load_fixture_catalogue(
+            "postgresql://read-only@example.test/db", connect=lambda _: connection
+        )
+        sql = connection.statements[1][0]
+
+        self.assertIn("DENSE_RANK() OVER", sql)
+        self.assertIn("PARTITION BY f.competition_id", sql)
+        self.assertIn("ORDER BY f.season_key DESC NULLS LAST", sql)
+        self.assertIn("WHERE f.season_rank = 1", sql)
+
     def test_catalogue_tolerates_pre_008_readiness_columns(self):
         connection = FakeConnection([[]])
         reader.load_fixture_catalogue(

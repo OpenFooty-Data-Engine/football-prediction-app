@@ -80,11 +80,13 @@ class NeonPickerTests(unittest.TestCase):
         rows = picker.fixture_table_rows([{
             "home_team": "Arsenal", "away_team": "Chelsea",
             "kickoff_utc": "2026-12-20T16:30:00Z", "competition_name": "Premier League",
+            "season_name": "2026/27",
             "lifecycle_status": "scheduled", "core_input_status": "core_inputs_present",
             "team_statistic_count": 12, "player_statistic_count": 30,
             "home_tactical_profile_present": True, "away_tactical_profile_present": False,
         }])
         self.assertEqual(rows[0]["Home"], "Arsenal")
+        self.assertEqual(rows[0]["Season"], "2026/27")
         self.assertEqual(rows[0]["Core inputs"], "core_inputs_present")
         self.assertFalse(rows[0]["Away profile"])
 

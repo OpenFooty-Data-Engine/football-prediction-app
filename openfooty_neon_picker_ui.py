@@ -7,7 +7,7 @@ to the database.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -27,7 +27,7 @@ def configured_database_url(st) -> str:
     """Return the app's read-only Neon URL without exposing it in the UI."""
     try:
         return str(st.secrets.get(DATABASE_SECRET, "") or "").strip()
-    except Exception:
+    except Exception:  # noqa: BLE001 - Streamlit secrets may raise any error
         return ""
 
 
@@ -50,7 +50,7 @@ def visible_fixtures(
             or needle in str(row.get("away_team") or "").casefold()
         ]
     if period == "Upcoming":
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         rows = [
             row for row in rows
             if row.get("kickoff_utc") is not None
@@ -76,6 +76,7 @@ def fixture_table_rows(rows: list[dict]) -> list[dict]:
             "Away": row.get("away_team"),
             "Kickoff UTC": row.get("kickoff_utc"),
             "Competition": row.get("competition_name"),
+            "Season": row.get("season_name"),
             "Lifecycle": row.get("lifecycle_status"),
             "Core inputs": row.get("core_input_status"),
             "Team stats": row.get("team_statistic_count"),
@@ -193,7 +194,7 @@ def render_openfooty_neon_picker(
                 st.session_state.pop(SELECTED_STATE, None)
             except OpenFootyNeonReadError as error:
                 render_read_error(st, error)
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - surface safe error class
                 st.error(f"Neon fixture load failed ({type(error).__name__}).")
 
         fixtures = st.session_state.get(CATALOGUE_STATE)
@@ -220,7 +221,10 @@ def render_openfooty_neon_picker(
         visible = visible_fixtures(
             fixtures, competition=competition, team=team, period=period
         )
-        st.caption(f"Showing {len(visible)} of {len(fixtures)} real fixtures")
+        st.caption(
+            f"Showing {len(visible)} of {len(fixtures)} real fixtures "
+            "from the latest season per competition"
+        )
         if not visible:
             st.info("No fixture matches the current filters.")
             return
@@ -241,7 +245,7 @@ def render_openfooty_neon_picker(
         except OpenFootyNeonReadError as error:
             render_read_error(st, error)
             return
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - surface safe error class
             st.error(f"Neon evidence load failed ({type(error).__name__}).")
             return
         _render_evidence(st, detail)
