@@ -15,7 +15,6 @@ from datetime import datetime, timezone
 import requests
 import streamlit as st
 
-from picker_filters import catalogue_counts
 from report_retention import prune_report_archives
 
 
@@ -88,7 +87,7 @@ def _upload_startup_failure(trace_text, event_name="streamlit_application_error"
 
 
 try:
-    from openfooty_picker_ui import render_openfooty_picker
+    from openfooty_neon_picker_ui import render_openfooty_neon_picker
 except Exception:
     safe_trace = _redact_runtime_trace(traceback.format_exc())
     st.set_page_config(page_title="Football Prediction Lab — Startup error", page_icon="⚠️", layout="wide")
@@ -133,26 +132,22 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
 
 def _catalogue_status() -> str:
     try:
-        configured = bool(str(st.secrets.get("OPENFOOTY_GITHUB_TOKEN", "") or "").strip())
+        configured = bool(
+            str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
+        )
     except Exception:
         configured = False
     if not configured:
-        return "Data source: OpenFooty token not configured — the picker is disabled."
-    result = st.session_state.get("openfooty_catalogue_result")
-    if not isinstance(result, dict):
-        return "Data source: OpenFooty v2 catalogue ready — refresh to load fixtures."
-    catalogue = result.get("selection_catalogue_v2") or {}
-    rows = catalogue.get("fixtures") or []
-    total, selectable = catalogue_counts(rows)
-    return (
-        f"Data source: OpenFooty v2 catalogue — {total} fixture(s) loaded, "
-        f"{selectable} selectable."
-    )
+        return "Data source: Neon read-only URL not configured — the picker is disabled."
+    fixtures = st.session_state.get("openfooty_neon_fixtures")
+    if not isinstance(fixtures, list):
+        return "Data source: Neon prediction views ready — refresh to load fixtures."
+    return f"Data source: Neon prediction views — {len(fixtures)} fixture(s) loaded."
 
 
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
 st.title("⚽ Football Prediction Lab")
-st.caption("Deployment build: openfooty-only-picker 2026-12-15")
+st.caption("Deployment build: openfooty-neon-picker 2026-12-21")
 st.caption(_catalogue_status())
 st.page_link(
     "pages/2_Prediction_Lab.py",
@@ -166,10 +161,9 @@ st.page_link(
 )
 with st.expander("What this app shows", expanded=False):
     st.markdown(
-        "- **Fixtures**: the read-only OpenFooty v2 catalogue below. Filter it by "
-        "competition, team or selectability; only fixtures with reviewed identity, "
-        "confirmed schedule, exact kickoff, valid provenance and acceptable freshness "
-        "are selectable.\n"
+        "- **Fixtures**: the read-only Neon prediction views below. Filter by "
+        "competition, team or period. Readiness is shown per fixture; prediction "
+        "execution remains blocked until the approved model inputs are present.\n"
         "- **OpenFooty Data**: read-only fixture, result, team/player statistics, "
         "availability and tactical evidence from Neon prediction views.\n"
         "- **Prediction Lab**: the forecast for a stored fixture, its immutable early / "
@@ -184,4 +178,4 @@ if "github_runtime_log_upload_error" in st.session_state:
         + str(st.session_state.pop("github_runtime_log_upload_error"))
     )
 
-render_openfooty_picker(st)
+render_openfooty_neon_picker(st)

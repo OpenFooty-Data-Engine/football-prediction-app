@@ -1,0 +1,93 @@
+"""Offline tests for the Neon-first picker's display logic."""
+from __future__ import annotations
+
+import unittest
+
+import openfooty_neon_picker_ui as picker
+
+
+class _Secrets(dict):
+    pass
+
+
+class _State(dict):
+    pass
+
+
+class _FakeStreamlit:
+    def __init__(self, *, secrets=None, button=True):
+        self.secrets = _Secrets(secrets or {})
+        self.session_state = _State()
+        self.info_messages = []
+        self.captions = []
+        self._button = button
+
+    def expander(self, *args, **kwargs):
+        return _Context()
+
+    def caption(self, value):
+        self.captions.append(str(value))
+
+    def info(self, value):
+        self.info_messages.append(str(value))
+
+    def button(self, *args, **kwargs):
+        return self._button
+
+
+class _Context:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+
+class NeonPickerTests(unittest.TestCase):
+    def test_configured_url_is_read_from_secrets(self):
+        st = _FakeStreamlit(secrets={picker.DATABASE_SECRET: " postgresql://reader "})
+        self.assertEqual(picker.configured_database_url(st), "postgresql://reader")
+
+    def test_missing_url_renders_configuration_message(self):
+        st = _FakeStreamlit(button=False)
+        picker.render_openfooty_neon_picker(st)
+        self.assertTrue(any(picker.DATABASE_SECRET in value for value in st.info_messages))
+
+    def test_visible_fixtures_filters_by_competition_team_and_completed(self):
+        rows = [
+            {"competition_name": "Premier League", "home_team": "Arsenal",
+             "away_team": "Chelsea", "lifecycle_status": "completed"},
+            {"competition_name": "La Liga", "home_team": "Real Madrid",
+             "away_team": "Barcelona", "lifecycle_status": "scheduled"},
+        ]
+        self.assertEqual(
+            picker.visible_fixtures(rows, competition="La Liga"), [rows[1]]
+        )
+        self.assertEqual(picker.visible_fixtures(rows, team="arsenal"), [rows[0]])
+        self.assertEqual(
+            picker.visible_fixtures(rows, period="Completed"), [rows[0]]
+        )
+
+    def test_fixture_table_rows_preserve_readiness_fields(self):
+        rows = picker.fixture_table_rows([{
+            "home_team": "Arsenal", "away_team": "Chelsea",
+            "kickoff_utc": "2026-12-20T16:30:00Z", "competition_name": "Premier League",
+            "lifecycle_status": "scheduled", "core_input_status": "core_inputs_present",
+            "team_statistic_count": 12, "player_statistic_count": 30,
+            "home_tactical_profile_present": True, "away_tactical_profile_present": False,
+        }])
+        self.assertEqual(rows[0]["Home"], "Arsenal")
+        self.assertEqual(rows[0]["Core inputs"], "core_inputs_present")
+        self.assertFalse(rows[0]["Away profile"])
+
+    def test_fixture_label_includes_identity_and_kickoff(self):
+        label = picker.fixture_label({
+            "fixture_id": "12345678-abcd", "home_team": "Arsenal",
+            "away_team": "Chelsea", "kickoff_utc": "2026-12-20T16:30:00Z",
+        })
+        self.assertIn("Arsenal vs Chelsea", label)
+        self.assertIn("12345678", label)
+
+
+if __name__ == "__main__":
+    unittest.main()

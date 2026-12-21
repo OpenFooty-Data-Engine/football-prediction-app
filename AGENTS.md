@@ -4,9 +4,9 @@ Repository knowledge for the football prediction app.
 
 ## Pipeline responsibilities
 
-- The engine (`OpenFooty-Data-Engine`) collects, verifies and supplies evidence.
-- This app decides readiness, scores V1/V2, maps scores to probabilities, stores immutable stage records and evaluates outcomes.
-- The app never rewrites the engine's source observations or canonical identities.
+- The engine (`OpenFooty-Data-Engine`) owns AI research, evidence, Neon ingestion and canonical promotion.
+- This app reads only `openfooty.v_prediction_*` views through `OPENFOOTY_APP_READONLY_DATABASE_URL`. It decides readiness, scores V1/V2, maps scores to probabilities, stores immutable stage records and evaluates outcomes.
+- The app never reads staging tables, writes to Neon, or rewrites canonical identities.
 
 ## Persistent artifacts
 
@@ -56,7 +56,8 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 
 ## Runtime surface
 
-- `app.py` is a 139-line entry point: startup-error capture, a redacting log handler, then `openfooty_picker_ui.render_openfooty_picker(st)`. The former legacy provider, ledger and dashboard code was removed on 2026-12-15.
+- `app.py` is the entry point: startup-error capture, a redacting log handler, then `openfooty_neon_picker_ui.render_openfooty_neon_picker(st)`. The legacy GitHub-workflow picker is not used by the runtime.
+- `openfooty_neon_reader.py` is the only database query layer. It reads `openfooty.v_prediction_*` only, forces read-only transactions and uses a bounded timeout.
 - `pages/2_Prediction_Lab.py` loads forecast history from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
 - Schema DDL lives in `schema_migrations.py`; the stores import it and `scripts/apply_schema_migrations.py` applies and records versions. See `docs/DATABASE_MIGRATIONS.md`.
