@@ -69,6 +69,10 @@ class PredictionLabDataTests(unittest.TestCase):
             self.assertEqual(len(probability_rows(early)), 3)
             self.assertTrue(component_rows(early))
 
+    def test_provenance_summary_keeps_legacy_missing_hash_unknown(self):
+        record = provenance_summary({"model_version": "V1", "mapping_id": "legacy"})
+        self.assertIsNone(record["mapping_sha256"])
+
     def test_readiness_preflight_keeps_same_named_blocker_and_fixture_check(self):
         record = {
             "status": "BLOCKED",
