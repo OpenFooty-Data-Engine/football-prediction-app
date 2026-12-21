@@ -161,6 +161,24 @@ EXPECTED_VIEWS: dict[str, dict[str, str]] = {
     },
 }
 
+TYPE_ALIASES = {
+    "timestamp": "timestamp without time zone",
+    "timestamptz": "timestamp with time zone",
+    "varchar": "character varying",
+    "float8": "double precision",
+    "int8": "bigint",
+    "int4": "integer",
+    "int2": "smallint",
+    "bool": "boolean",
+    "decimal": "numeric",
+}
+
+
+def normalize_data_type(value: str) -> str:
+    normalized = " ".join(str(value or "").strip().lower().split())
+    return TYPE_ALIASES.get(normalized, normalized)
+
+
 COLUMN_SQL = """
 SELECT table_name, column_name, data_type
 FROM information_schema.columns
@@ -210,7 +228,7 @@ def check_contract_drift(database_url: str, *, connect=None) -> dict[str, Any]:
         for column, expected_type in expected_columns.items():
             if column not in found:
                 missing.append({"view": view, "column": column})
-            elif found[column] != expected_type:
+            elif normalize_data_type(found[column]) != normalize_data_type(expected_type):
                 type_changed.append(
                     {
                         "view": view,

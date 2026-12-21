@@ -76,8 +76,13 @@ def validate_stage_record(record: Mapping[str, Any]) -> str:
         raise PredictionStageStoreError("Stage record is missing: " + ", ".join(missing))
     if record["stage"] not in STAGES:
         raise PredictionStageStoreError(f"Unsupported stage: {record['stage']!r}")
-    digest_value = str(record["mapping_sha256"]).strip().lower()
-    if len(digest_value) != 64 or any(char not in "0123456789abcdef" for char in digest_value):
+    digest_value = record["mapping_sha256"]
+    if (
+        not isinstance(digest_value, str)
+        or digest_value != digest_value.strip().lower()
+        or len(digest_value) != 64
+        or any(char not in "0123456789abcdef" for char in digest_value)
+    ):
         raise PredictionStageStoreError("mapping_sha256 must be a lowercase SHA-256 digest.")
     evidence_ids = record["evidence_ids"]
     if not isinstance(evidence_ids, list) or not evidence_ids:

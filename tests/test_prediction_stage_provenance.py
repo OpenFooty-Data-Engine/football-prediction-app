@@ -37,6 +37,11 @@ class StageProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(PredictionStageStoreError, "mapping_id"):
             validate_stage_record(payload)
 
+    def test_uppercase_mapping_sha256_is_rejected(self):
+        payload = record(mapping_sha256="A" * 64)
+        with self.assertRaisesRegex(PredictionStageStoreError, "lowercase"):
+            validate_stage_record(payload)
+
     def test_missing_evidence_ids_is_rejected(self):
         payload = record(evidence_ids=[])
         with self.assertRaisesRegex(PredictionStageStoreError, "evidence_ids"):

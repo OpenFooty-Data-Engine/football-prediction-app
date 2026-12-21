@@ -68,6 +68,22 @@ class ContractDriftTests(unittest.TestCase):
         self.assertEqual(result["status"], "warn")
         self.assertEqual(result["unexpected"][0]["column"], "new_optional_column")
 
+    def test_type_alias_is_not_a_change(self):
+        rows = [
+            (
+                view,
+                column,
+                (
+                    "timestamp"
+                    if (view, column) == ("v_prediction_fixtures", "local_kickoff")
+                    else data_type
+                ),
+            )
+            for view, column, data_type in expected_rows()
+        ]
+        result = check_contract_drift("postgresql://example", connect=connector(rows))
+        self.assertEqual(result["status"], "pass")
+
     def test_type_change_fails(self):
         rows = [
             (view, column, ("text" if (view, column) == ("v_prediction_results", "home_score") else data_type))
