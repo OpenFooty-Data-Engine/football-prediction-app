@@ -16,6 +16,9 @@ class AppImportSafetyTests(unittest.TestCase):
         self.assertIn("render_openfooty_neon_picker", APP_SYMBOLS["openfooty_neon_picker_ui"])
         self.assertIn("assess_openfooty_prediction_action", APP_SYMBOLS["openfooty_prediction_gate"])
 
+    def test_every_symbol_module_is_checked_for_import(self):
+        self.assertEqual(set(APP_SYMBOLS) - set(APP_MODULES), set())
+
     def test_crosswalk_review_import_inside_startup_try_is_rejected(self):
         source = """
 try:
