@@ -75,6 +75,12 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         record = _consume(_package())
 
         self.assertEqual(record["status"], "SCORES_ONLY")
+        self.assertEqual(record["competition_id"], "eng-pl")
+        self.assertEqual(record["season_id"], "eng-pl:2026-27")
+        self.assertEqual(record["home_team_id"], "10000000-0000-4000-8000-000000000000")
+        self.assertEqual(record["away_team_id"], "10000000-0000-4000-8000-000000000001")
+        self.assertEqual(record["home_team"], "Team 00")
+        self.assertEqual(record["away_team"], "Team 01")
         self.assertIsNone(record["probabilities"])
         self.assertIsNone(record["mapping_version"])
         self.assertEqual(record["model_version"], "V1")

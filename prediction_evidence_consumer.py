@@ -19,6 +19,8 @@ from prediction_stage_readiness import assess_stage_readiness
 from probability_mapping import ProbabilityMappingError, build_probability_mapper
 from probability_mapping_ordered import (
     MAPPING_SCHEMA_VERSION as ORDERED_MAPPING_SCHEMA_VERSION,
+)
+from probability_mapping_ordered import (
     STAGE_TO_HORIZON,
     OrderedMappingError,
     build_ordered_mapper,
@@ -441,6 +443,12 @@ def consume_prediction_evidence_package(
     policy = load_policy()
     record = {
         "fixture_id": fixture.get("fixture_id"),
+        "competition_id": fixture.get("competition_id"),
+        "season_id": fixture.get("season_id"),
+        "home_team_id": fixture.get("home_team_id"),
+        "away_team_id": fixture.get("away_team_id"),
+        "home_team": fixture.get("home_team"),
+        "away_team": fixture.get("away_team"),
         "model_version": MODEL_VERSION,
         "mapping_version": mapping_version,
         "mapping_sha256": (

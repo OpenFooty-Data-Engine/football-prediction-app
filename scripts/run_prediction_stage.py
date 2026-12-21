@@ -21,8 +21,8 @@ from prediction_evidence_consumer import (
 )
 from prediction_stage_postgres import (
     save_prediction_stage as save_prediction_stage_postgres,
-    verify_stage_chain as verify_stage_chain_postgres,
 )
+from prediction_stage_postgres import verify_stage_chain as verify_stage_chain_postgres
 from prediction_stage_store import save_prediction_stage, verify_stage_chain
 from probability_mapping_ordered import (
     MAPPING_SCHEMA_VERSION,
@@ -58,14 +58,14 @@ def main() -> int:
     parser.add_argument("--package", required=True)
     parser.add_argument("--stage", required=True, choices=("early", "updated", "final"))
     parser.add_argument("--predicted-at", required=True)
-    parser.add_argument("--store", default="/tmp/espn_snapshot/prediction-stages.sqlite3")
+    parser.add_argument("--store", default="data/prediction-stages.sqlite3")
     parser.add_argument(
         "--database-url",
         default=None,
         help="Write to PostgreSQL instead of the SQLite store, e.g. \"$DATABASE_URL\".",
     )
     parser.add_argument("--mapping", default=None)
-    parser.add_argument("--mapping-dir", default="/tmp/espn_snapshot/mappings")
+    parser.add_argument("--mapping-dir", default="data")
     args = parser.parse_args()
 
     package = json.loads(Path(args.package).read_text(encoding="utf-8"))

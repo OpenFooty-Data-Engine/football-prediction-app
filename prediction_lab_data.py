@@ -1,18 +1,51 @@
 """Read-only data helpers for the Prediction Lab page.
 
-The page renders engine evidence and immutable forecast stages. These helpers
-keep the file and database reads testable without importing Streamlit.
+The page renders immutable forecast stages and the retained evaluation ledger.
+These helpers keep the database reads and path checks testable without
+importing Streamlit.
 """
 from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterable, Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
-from prediction_history_evaluation import evaluate_dataset
+from prediction_evaluation import evaluate_prediction_ledger
 from prediction_stage_postgres import load_prediction_stages as load_postgres_stages
+from prediction_stage_store import PredictionStageStoreError, verify_stage_records
+from prediction_storage import load_prediction_ledger
 from probability_mapping import load_probability_mapping
+
+REPO_ROOT = Path(__file__).resolve().parent
+DATA_DIR = REPO_ROOT / "data"
+DEFAULT_MAPPING_PATH = "data/probability-mapping-v1.json"
+DEFAULT_STAGE_STORE_PATH = "data/prediction-stages.sqlite3"
+DEFAULT_DYNAMIC_STATE_PATH = "data/dynamic-team-strength.json"
+
+
+class PredictionLabPathError(ValueError):
+    """A configured path escapes the repository data directory."""
+
+
+def resolve_data_path(value: str | Path) -> Path:
+    """Resolve a path only when it stays inside the repository ``data/`` tree."""
+    raw = Path(str(value))
+    if raw.is_absolute():
+        candidate = raw
+    elif raw.parts and raw.parts[0] == "data":
+        candidate = REPO_ROOT / raw
+    else:
+        candidate = DATA_DIR / raw
+    resolved = candidate.resolve()
+    data_root = DATA_DIR.resolve()
+    if resolved != data_root and data_root not in resolved.parents:
+        raise PredictionLabPathError(
+            f"Prediction Lab paths must stay inside {data_root}."
+        )
+    return resolved
 
 
 def load_stage_records(
@@ -38,6 +71,137 @@ def load_stage_records(
             connection.close()
         records = [json.loads(row[0]) for row in rows]
     return sorted(records, key=lambda record: record.get("predicted_at_utc") or "")
+
+
+def ledger_evaluation(
+    database_url: str,
+    *,
+    ledger_loader=None,
+    evaluator=None,
+) -> dict[str, Any]:
+    """Load the retained ledger and score it without touching the model."""
+    if not database_url:
+        raise ValueError("DATABASE_URL is required for ledger evaluation.")
+    loader = ledger_loader or load_prediction_ledger
+    score = evaluator or evaluate_prediction_ledger
+    report = score(loader(database_url))
+    if isinstance(report, Mapping):
+        report = dict(report)
+        report.setdefault("rows", report.get("records_total"))
+    return report
+
+
+def stage_summary(
+    records: Iterable[Mapping[str, Any]] | None = None,
+    *,
+    database_url: str | None = None,
+    store_path: str | Path | None = None,
+    stage_loader=None,
+) -> dict[str, Any]:
+    """Summarise stored stages, the latest stage per fixture and chain status."""
+    if records is None:
+        records = load_stage_records(
+            store_path,
+            database_url=database_url,
+            postgres_loader=stage_loader,
+        )
+    materialized = [dict(record) for record in records]
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for record in materialized:
+        fixture_id = str(record.get("fixture_id") or "").strip()
+        if fixture_id:
+            grouped.setdefault(fixture_id, []).append(record)
+
+    fixtures: list[dict[str, Any]] = []
+    chain_status = "ok" if grouped else "empty"
+    for fixture_id in sorted(grouped):
+        history = sorted(
+            grouped[fixture_id],
+            key=lambda record: record.get("predicted_at_utc") or "",
+        )
+        error = None
+        try:
+            chain = verify_stage_records(history, fixture_id=fixture_id)
+        except PredictionStageStoreError as exc:
+            chain_status = "invalid"
+            error = str(exc)
+            chain = {
+                "fixture_id": fixture_id,
+                "stages": [record.get("stage") for record in history],
+                "record_count": len(history),
+                "immutable": False,
+                "rewritten": None,
+            }
+        latest = history[-1]
+        fixtures.append({
+            "fixture_id": fixture_id,
+            "stages": list(chain.get("stages") or []),
+            "record_count": len(history),
+            "latest_stage": latest.get("stage"),
+            "latest_predicted_at_utc": latest.get("predicted_at_utc"),
+            "chain_status": "invalid" if error else "ok",
+            "chain_error": error,
+        })
+
+    latest_at = max(
+        (record.get("predicted_at_utc") for record in materialized if record.get("predicted_at_utc")),
+        default=None,
+    )
+    return {
+        "database_configured": bool(database_url),
+        "stage_count": len(materialized),
+        "fixture_count": len(grouped),
+        "latest_stage_at_utc": latest_at,
+        "chain_status": chain_status,
+        "fixtures": fixtures,
+    }
+
+
+def stage_health(
+    records: Iterable[Mapping[str, Any]] | None = None,
+    *,
+    database_url: str | None = None,
+    store_path: str | Path | None = None,
+    stage_loader=None,
+) -> dict[str, Any]:
+    """Return a compact stage-health report for the Data health tab."""
+    if records is None:
+        records = load_stage_records(
+            store_path,
+            database_url=database_url,
+            postgres_loader=stage_loader,
+        )
+    materialized = [dict(record) for record in records]
+    summary = stage_summary(materialized)
+    latest = max(
+        materialized,
+        key=lambda record: record.get("predicted_at_utc") or "",
+        default={},
+    )
+    return {
+        "events": len(materialized),
+        "summary_failures": sum(
+            1 for item in summary["fixtures"] if item["chain_status"] != "ok"
+        ),
+        "target": latest,
+    }
+
+
+def resolve_stage_to_ledger(
+    stage: Mapping[str, Any], ledger_rows: Iterable[Mapping[str, Any]]
+) -> dict[str, Any] | None:
+    """Resolve one immutable stage to its ledger row by canonical UUID and stage."""
+    fixture_id = str(stage.get("fixture_id") or "").strip()
+    stage_name = str(stage.get("stage") or "").strip()
+    if not fixture_id or not stage_name:
+        return None
+    for row in ledger_rows:
+        if str(row.get("fixture_id") or "").strip() != fixture_id:
+            continue
+        if str(row.get("stage") or "").strip() != stage_name:
+            continue
+        return dict(row)
+    return None
 
 
 def resolve_fixture_selection(fixtures: Sequence[str], requested: str | None) -> str:
@@ -75,46 +239,19 @@ def readiness_summary(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def snapshot_health(snapshot_dir: str | Path) -> dict[str, Any]:
-    report_path = Path(snapshot_dir) / "snapshot-report.json"
-    if not report_path.exists():
-        return {}
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    return {
-        "generated_at_utc": report.get("generated_at_utc"),
-        "events": report.get("events"),
-        "completed": report.get("completed"),
-        "scheduled": report.get("scheduled"),
-        "statistic_rows": report.get("statistic_rows"),
-        "summary_failures": len(report.get("summary_failures") or []),
-        "result_retrieval_basis": report.get("result_retrieval_basis"),
-        "fixture_retrieval_basis": report.get("fixture_retrieval_basis"),
-        "target": report.get("target") or {},
-    }
-
-
 def mapping_summary(mapping_path: str | Path) -> dict[str, Any]:
-    mapping = load_probability_mapping(mapping_path)
+    path = resolve_data_path(mapping_path)
+    mapping = load_probability_mapping(path)
     training = mapping.get("training") or {}
     return {
+        "mapping_path": str(path.relative_to(REPO_ROOT)),
         "mapping_version": mapping.get("mapping_version"),
         "mapping_schema_version": mapping.get("mapping_schema_version"),
+        "mapping_sha256": mapping.get("mapping_sha256"),
         "terms": list((mapping.get("feature_spec") or {}).get("terms") or []),
         "train_rows": training.get("train_rows"),
         "validation_rows": training.get("validation_rows"),
         "validation": (training.get("metrics") or {}).get("validation") or {},
-    }
-
-
-def evaluation_summary(dataset_path: str | Path, mapping_path: str | Path) -> dict[str, Any]:
-    rows = json.loads(Path(dataset_path).read_text(encoding="utf-8"))
-    mapping = load_probability_mapping(mapping_path)
-    evaluation = evaluate_dataset(rows, mapping)
-    return {
-        "rows": len(rows),
-        "mapping_version": mapping.get("mapping_version"),
-        "model": evaluation.get("model") or {},
-        "actual": evaluation.get("actual") or {},
     }
 
 
@@ -135,18 +272,27 @@ def component_rows(record: dict[str, Any]) -> list[tuple[str, float | None, floa
     return [(key, home.get(key), away.get(key)) for key in keys]
 
 
+def _probability_delta(before: Any, after: Any) -> float | None:
+    if before is None or after is None:
+        return None
+    try:
+        return float(after) - float(before)
+    except (TypeError, ValueError):
+        return None
+
+
 def probability_change(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
     changes: list[dict[str, Any]] = []
-    for previous, current in zip(history, history[1:]):
+    for previous, current in pairwise(history):
         before = previous.get("probabilities") or {}
         after = current.get("probabilities") or {}
         changes.append(
             {
                 "from_stage": previous.get("stage"),
                 "to_stage": current.get("stage"),
-                "home": (after.get("home") or 0.0) - (before.get("home") or 0.0),
-                "draw": (after.get("draw") or 0.0) - (before.get("draw") or 0.0),
-                "away": (after.get("away") or 0.0) - (before.get("away") or 0.0),
+                "home": _probability_delta(before.get("home"), after.get("home")),
+                "draw": _probability_delta(before.get("draw"), after.get("draw")),
+                "away": _probability_delta(before.get("away"), after.get("away")),
             }
         )
     return changes

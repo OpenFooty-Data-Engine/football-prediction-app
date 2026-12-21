@@ -23,8 +23,22 @@ class PredictionLabPageTests(unittest.TestCase):
             any("PostgreSQL" in message and "DATABASE_URL" in message for message in messages),
             msg="The page did not explain that history needs DATABASE_URL.",
         )
-        captions = [str(item.value) for item in app.caption]
-        self.assertTrue(any("SQLite fallback" in caption for caption in captions))
+        self.assertTrue(
+            any("SQLite fallback" in message for message in messages),
+            msg="The page did not identify the local SQLite fallback.",
+        )
+        self.assertTrue(
+            any("Ledger evaluation is unavailable" in message for message in messages),
+            msg="The page did not make the missing ledger evaluation explicit.",
+        )
+
+    def test_page_has_no_free_text_path_inputs_or_provider_snapshot_default(self):
+        source = PAGE.read_text(encoding="utf-8")
+
+        self.assertNotIn("st.text_input", source)
+        self.assertNotIn("espn" + "_snapshot", source)
+        app = AppTest.from_file(str(PAGE)).run(timeout=60)
+        self.assertEqual(len(app.sidebar.text_input), 0)
 
 
 if __name__ == "__main__":

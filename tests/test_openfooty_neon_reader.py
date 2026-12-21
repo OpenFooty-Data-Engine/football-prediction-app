@@ -133,6 +133,38 @@ class NeonReaderTests(unittest.TestCase):
         self.assertTrue(connection.closed)
         self.assertEqual(len(connection.statements), 8)
 
+    def test_results_by_fixture_ids_query_only_the_result_view(self):
+        connection = FakeConnection([[{"fixture_id": "fixture-1", "home_score": 2}]])
+        rows = reader.load_openfooty_results(
+            "postgresql://reader",
+            ["fixture-1", "fixture-2"],
+            connect=lambda _: connection,
+        )
+
+        self.assertEqual(rows[0]["home_score"], 2)
+        sql, params = connection.statements[1]
+        self.assertIn("openfooty.v_prediction_results", sql)
+        self.assertEqual(params, (["fixture-1", "fixture-2"],))
+        self.assertTrue(connection.closed)
+
+    def test_fixtures_by_ids_query_only_the_fixture_view(self):
+        connection = FakeConnection([[{"fixture_id": "fixture-1"}]])
+        rows = reader.load_openfooty_fixtures(
+            "postgresql://reader", ["fixture-1"], connect=lambda _: connection
+        )
+
+        self.assertEqual(rows, [{"fixture_id": "fixture-1"}])
+        sql, params = connection.statements[1]
+        self.assertIn("openfooty.v_prediction_fixtures", sql)
+        self.assertEqual(params, (["fixture-1"],))
+
+    def test_empty_fixture_ids_do_not_connect(self):
+        def connect(_):
+            self.fail("must not connect")
+
+        self.assertEqual(reader.load_openfooty_results("postgresql://reader", [], connect=connect), [])
+        self.assertEqual(reader.load_openfooty_fixtures("postgresql://reader", [], connect=connect), [])
+
     def test_missing_database_url_fails_without_connecting(self):
         with self.assertRaisesRegex(reader.OpenFootyNeonReadError, "not configured"):
             reader.load_fixture_catalogue("", connect=lambda _: self.fail("must not connect"))
