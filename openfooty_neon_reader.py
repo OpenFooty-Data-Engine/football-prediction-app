@@ -7,6 +7,7 @@ creates a prediction.
 from __future__ import annotations
 
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 import psycopg
 from psycopg.rows import dict_row
@@ -16,6 +17,25 @@ from database_connection import connect as connect_database
 
 class OpenFootyNeonReadError(RuntimeError):
     """A read-only Neon query could not be completed safely."""
+
+    def __init__(self, message: str, *, diagnostics: dict[str, str] | None = None):
+        super().__init__(message)
+        self.diagnostics = diagnostics or {}
+
+
+def _safe_diagnostics(database_url: str, error: Exception, stage: str) -> dict[str, str]:
+    """Return useful failure metadata without exposing DSNs or driver messages."""
+    try:
+        host = urlsplit(database_url).hostname or ""
+    except ValueError:
+        host = ""
+    sqlstate = getattr(error, "sqlstate", None) or ""
+    return {
+        "stage": stage,
+        "exception_type": type(error).__name__,
+        "sqlstate": str(sqlstate) if sqlstate else "not provided",
+        "host": host or "not parsed",
+    }
 
 
 _FIXTURE_CATALOGUE_SQL = """
@@ -181,15 +201,18 @@ def _read_rows(
         )
     )
     connection = None
+    stage = "connection"
     try:
         connection = connector(database_url)
+        stage = "query execution"
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(statement, params)
             return [dict(row) for row in cursor.fetchall()]
     except (psycopg.Error, OSError, TimeoutError) as error:
         raise OpenFootyNeonReadError(
-            "The Neon read-only query failed. Check the app secret, database branch "
-            "availability, and prediction-view permissions."
+            "The Neon read-only query failed. Use the diagnostic details below to "
+            "identify the connection or query failure; credentials are never displayed.",
+            diagnostics=_safe_diagnostics(database_url, error, stage),
         ) from error
     finally:
         if connection is not None:
@@ -232,8 +255,10 @@ def _read_fixture_bundle(
         )
     )
     connection = None
+    stage = "connection"
     try:
         connection = connector(database_url)
+        stage = "fixture detail query"
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(_FIXTURE_DETAIL_SQL, (fixture_id,))
             fixture_rows = [dict(row) for row in cursor.fetchall()]
@@ -252,6 +277,7 @@ def _read_fixture_bundle(
             ]
             values = []
             for statement, params in statements:
+                stage = "fixture evidence query"
                 cursor.execute(statement, params)
                 values.append([dict(row) for row in cursor.fetchall()])
         return {
@@ -267,8 +293,9 @@ def _read_fixture_bundle(
         raise
     except (psycopg.Error, OSError, TimeoutError) as error:
         raise OpenFootyNeonReadError(
-            "The Neon read-only query failed. Check the app secret, database branch "
-            "availability, and prediction-view permissions."
+            "The Neon read-only query failed. Use the diagnostic details below to "
+            "identify the connection or query failure; credentials are never displayed.",
+            diagnostics=_safe_diagnostics(database_url, error, stage),
         ) from error
     finally:
         if connection is not None:
