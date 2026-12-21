@@ -86,10 +86,6 @@ APP_SYMBOLS = {
         "OpenFootyNeonReadError", "load_fixture_catalogue", "load_fixture_evidence",
     ),
     "openfooty_neon_picker_ui": ("render_openfooty_neon_picker",),
-    "openfooty_client": (
-        "OpenFootyTriggerClient", "OpenFootyTriggerError", "catalogue_status_message",
-    ),
-    "openfooty_picker_ui": ("render_openfooty_picker",),
     "openfooty_prediction_gate": (
         "assess_openfooty_prediction_action", "openfooty_stage_mapping_fitted",
     ),

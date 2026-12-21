@@ -19,6 +19,8 @@ class _FakeStreamlit:
         self.secrets = _Secrets(secrets or {})
         self.session_state = _State()
         self.info_messages = []
+        self.errors = []
+        self.json_payloads = []
         self.captions = []
         self._button = button
 
@@ -30,6 +32,12 @@ class _FakeStreamlit:
 
     def info(self, value):
         self.info_messages.append(str(value))
+
+    def error(self, value):
+        self.errors.append(str(value))
+
+    def json(self, value):
+        self.json_payloads.append(value)
 
     def button(self, *args, **kwargs):
         return self._button
@@ -79,6 +87,17 @@ class NeonPickerTests(unittest.TestCase):
         self.assertEqual(rows[0]["Home"], "Arsenal")
         self.assertEqual(rows[0]["Core inputs"], "core_inputs_present")
         self.assertFalse(rows[0]["Away profile"])
+
+    def test_read_errors_show_safe_diagnostics(self):
+        error = picker.OpenFootyNeonReadError(
+            "The Neon read-only query failed.",
+            diagnostics={"stage": "query execution", "sqlstate": "42501", "host": "db.example"},
+        )
+        st = _FakeStreamlit()
+        picker._render_read_error(st, error)
+        self.assertIn("Neon read-only query failed", st.errors[0])
+        self.assertEqual(st.json_payloads[0]["sqlstate"], "42501")
+        self.assertNotIn("postgresql://", str(st.json_payloads[0]))
 
     def test_fixture_label_includes_identity_and_kickoff(self):
         label = picker.fixture_label({

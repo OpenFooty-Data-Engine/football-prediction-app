@@ -40,6 +40,13 @@ try:
         fixtures = load_fixture_catalogue(database_url)
 except OpenFootyNeonReadError as error:
     st.error(str(error))
+    if error.diagnostics:
+        with st.expander("Technical diagnostics (safe to share)", expanded=True):
+            st.json(error.diagnostics)
+            st.caption(
+                "These fields contain no password, full connection string, SQL text, "
+                "or raw database error message."
+            )
     st.stop()
 except Exception as error:
     st.error(f"Neon data could not be loaded ({type(error).__name__}).")
@@ -154,6 +161,13 @@ if visible:
             detail = load_fixture_evidence(database_url, selected_id)
     except OpenFootyNeonReadError as error:
         st.error(str(error))
+        if error.diagnostics:
+            with st.expander("Technical diagnostics (safe to share)", expanded=True):
+                st.json(error.diagnostics)
+                st.caption(
+                    "These fields contain no password, full connection string, SQL text, "
+                    "or raw database error message."
+                )
         st.stop()
 
     fixture = detail["fixture"]

@@ -104,14 +104,40 @@ class NeonReaderTests(unittest.TestCase):
         with self.assertRaisesRegex(reader.OpenFootyNeonReadError, "not configured"):
             reader.load_fixture_catalogue("", connect=lambda _: self.fail("must not connect"))
 
+    def test_query_errors_include_sqlstate_without_raw_message(self):
+        class QueryFailure(psycopg.Error):
+            sqlstate = "42501"
+
+        connection = FakeConnection([[]])
+        def fail_execute(self, statement, params):
+            raise QueryFailure("sensitive server detail")
+        connection.cursor = lambda *, row_factory=None: type("CursorContext", (), {
+            "__enter__": lambda self: type("Cursor", (), {
+                "execute": fail_execute,
+                "fetchall": lambda self: [],
+            })(),
+            "__exit__": lambda self, *args: False,
+        })()
+        with self.assertRaises(reader.OpenFootyNeonReadError) as caught:
+            reader.load_fixture_catalogue(
+                "postgresql://reader@example.test/db", connect=lambda _: connection
+            )
+        self.assertEqual(caught.exception.diagnostics["sqlstate"], "42501")
+        self.assertEqual(caught.exception.diagnostics["stage"], "query execution")
+        self.assertNotIn("sensitive server detail", str(caught.exception))
+
     def test_database_errors_are_redacted(self):
         def connect(_):
             raise psycopg.OperationalError("password=do-not-leak")
 
         with self.assertRaises(reader.OpenFootyNeonReadError) as caught:
-            reader.load_fixture_catalogue("postgresql://reader", connect=connect)
+            reader.load_fixture_catalogue("postgresql://reader@example.test/db", connect=connect)
 
         self.assertNotIn("do-not-leak", str(caught.exception))
+        self.assertEqual(caught.exception.diagnostics["stage"], "connection")
+        self.assertEqual(caught.exception.diagnostics["exception_type"], "OperationalError")
+        self.assertEqual(caught.exception.diagnostics["host"], "example.test")
+        self.assertNotIn("password", str(caught.exception.diagnostics).casefold())
 
 
 if __name__ == "__main__":
