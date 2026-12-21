@@ -151,9 +151,9 @@ SELECT
     NULLIF(to_jsonb(r)->>'away_last10_stat_matches','')::bigint AS away_last10_stat_matches
 FROM openfooty.v_prediction_fixtures AS f
 JOIN openfooty.v_prediction_data_readiness AS r USING (fixture_id)
-WHERE f.competition_key NOT ILIKE 'test-%'
-  AND f.home_team NOT ILIKE 'test %'
-  AND f.away_team NOT ILIKE 'test %'
+WHERE f.competition_key NOT ILIKE 'test-%%'
+  AND f.home_team NOT ILIKE 'test %%'
+  AND f.away_team NOT ILIKE 'test %%'
 ORDER BY f.kickoff_utc ASC
 LIMIT %s
 """

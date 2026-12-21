@@ -78,6 +78,23 @@ class NeonReaderTests(unittest.TestCase):
         self.assertIn("to_jsonb(r)->>'home_last10_result_matches'", sql)
         self.assertNotIn("r.home_last10_result_matches", sql)
 
+    def test_sql_literals_escape_percent_signs(self):
+        sql = reader._FIXTURE_CATALOGUE_SQL
+        self.assertIn("test-%%", sql)
+        self.assertIn("test %%", sql)
+        unescaped = []
+        index = 0
+        while index < len(sql):
+            if sql[index] == "%":
+                following = sql[index + 1] if index + 1 < len(sql) else ""
+                if following == "%":
+                    index += 2
+                    continue
+                if following not in "sbt":
+                    unescaped.append(sql[index : index + 2])
+            index += 1
+        self.assertEqual(unescaped, [])
+
     def test_catalogue_limit_is_bounded(self):
         connection = FakeConnection([[]])
         reader.load_fixture_catalogue("postgresql://reader", limit=50000, connect=lambda _: connection)
