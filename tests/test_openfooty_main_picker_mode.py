@@ -25,7 +25,7 @@ class LegacyRuntimeRemovalTests(unittest.TestCase):
 
     def test_app_renders_the_picker_as_its_final_statement(self):
         statements = [line for line in APP_SOURCE.splitlines() if line.strip()]
-        self.assertEqual(statements[-1], "render_openfooty_picker(st)")
+        self.assertEqual(statements[-1], "render_openfooty_neon_picker(st)")
 
 
 if __name__ == "__main__":
