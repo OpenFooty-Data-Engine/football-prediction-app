@@ -259,6 +259,10 @@ LIMIT 150
 """
 
 
+def _apply_statement_timeout(connection: Any) -> None:
+    connection.execute("SET LOCAL statement_timeout = '10s'")
+
+
 def _read_rows(
     database_url: str,
     statement: str,
@@ -270,23 +274,13 @@ def _read_rows(
         raise OpenFootyNeonReadError(
             "OPENFOOTY_APP_READONLY_DATABASE_URL is not configured."
         )
-    connector = connect or (
-        lambda url: connect_database(
-            url,
-            read_only=True,
-            extra_options={
-                "options": (
-                    "-c default_transaction_read_only=on "
-                    "-c statement_timeout=10000"
-                )
-            },
-        )
-    )
+    connector = connect or (lambda url: connect_database(url, read_only=True))
     connection = None
     stage = "connection"
     try:
         connection = connector(database_url)
         stage = "query execution"
+        _apply_statement_timeout(connection)
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(statement, params)
             return [dict(row) for row in cursor.fetchall()]
@@ -324,23 +318,13 @@ def _read_fixture_bundle(
         raise OpenFootyNeonReadError(
             "OPENFOOTY_APP_READONLY_DATABASE_URL is not configured."
         )
-    connector = connect or (
-        lambda url: connect_database(
-            url,
-            read_only=True,
-            extra_options={
-                "options": (
-                    "-c default_transaction_read_only=on "
-                    "-c statement_timeout=10000"
-                )
-            },
-        )
-    )
+    connector = connect or (lambda url: connect_database(url, read_only=True))
     connection = None
     stage = "connection"
     try:
         connection = connector(database_url)
         stage = "fixture detail query"
+        _apply_statement_timeout(connection)
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(_FIXTURE_DETAIL_SQL, (fixture_id,))
             fixture_rows = [dict(row) for row in cursor.fetchall()]

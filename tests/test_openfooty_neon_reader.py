@@ -38,6 +38,10 @@ class FakeConnection:
     def cursor(self, *, row_factory=None):
         return FakeCursor(self.responses, self.statements)
 
+    def execute(self, statement, params=None):
+        self.statements.append((statement, params))
+        return self
+
     def close(self):
         self.closed = True
 
@@ -58,25 +62,26 @@ class NeonReaderTests(unittest.TestCase):
         self.assertEqual(rows, [{"fixture_id": "fixture-1"}])
         self.assertEqual(used, ["postgresql://read-only@example.test/db"])
         self.assertTrue(connection.closed)
-        sql = connection.statements[0][0]
+        self.assertEqual(connection.statements[0][0], "SET LOCAL statement_timeout = '10s'")
+        sql = connection.statements[1][0]
         self.assertIn("openfooty.v_prediction_fixtures", sql)
         self.assertIn("openfooty.v_prediction_data_readiness", sql)
         self.assertNotIn("openfooty.fixtures ", sql)
-        self.assertEqual(connection.statements[0][1], (1000,))
+        self.assertEqual(connection.statements[1][1], (1000,))
 
     def test_catalogue_tolerates_pre_008_readiness_columns(self):
         connection = FakeConnection([[]])
         reader.load_fixture_catalogue(
             "postgresql://read-only@example.test/db", connect=lambda _: connection
         )
-        sql = connection.statements[0][0]
+        sql = connection.statements[1][0]
         self.assertIn("to_jsonb(r)->>'home_last10_result_matches'", sql)
         self.assertNotIn("r.home_last10_result_matches", sql)
 
     def test_catalogue_limit_is_bounded(self):
         connection = FakeConnection([[]])
         reader.load_fixture_catalogue("postgresql://reader", limit=50000, connect=lambda _: connection)
-        self.assertEqual(connection.statements[0][1], (1000,))
+        self.assertEqual(connection.statements[1][1], (1000,))
 
     def test_fixture_detail_reads_only_allowlisted_views(self):
         fixture = {
@@ -109,7 +114,7 @@ class NeonReaderTests(unittest.TestCase):
         self.assertEqual(len(result["tactical_profiles"]), 1)
         self.assertEqual(len(result["tactical_assessments"]), 1)
         self.assertTrue(connection.closed)
-        self.assertEqual(len(connection.statements), 7)
+        self.assertEqual(len(connection.statements), 8)
 
     def test_missing_database_url_fails_without_connecting(self):
         with self.assertRaisesRegex(reader.OpenFootyNeonReadError, "not configured"):

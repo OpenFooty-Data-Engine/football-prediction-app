@@ -27,10 +27,21 @@ class ConnectionOptionTests(unittest.TestCase):
 
         self.assertNotIn("sslmode", options)
 
-    def test_read_only_sets_the_transaction_default(self):
-        options = connection_options(REMOTE_URL, read_only=True)
+    def test_session_settings_are_not_sent_as_startup_options(self):
+        options = connection_options(REMOTE_URL)
 
-        self.assertEqual(options["options"], "-c default_transaction_read_only=on")
+        self.assertNotIn("options", options)
+
+    def test_connect_sets_read_only_on_the_connection(self):
+        class FakeConnection:
+            read_only = False
+
+        connection = FakeConnection()
+
+        result = connect(REMOTE_URL, read_only=True, connector=lambda *args, **kwargs: connection)
+
+        self.assertIs(result, connection)
+        self.assertTrue(connection.read_only)
 
     def test_extra_options_override_the_defaults(self):
         calls = []
