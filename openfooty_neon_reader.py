@@ -23,19 +23,83 @@ class OpenFootyNeonReadError(RuntimeError):
         self.diagnostics = diagnostics or {}
 
 
+_SQLSTATE_GUIDANCE = {
+    "3F000": (
+        "schema_missing",
+        "The Neon login connected, but the openfooty schema is not present on "
+        "this branch. Point OPENFOOTY_APP_READONLY_DATABASE_URL at the branch "
+        "where the OpenFooty migrations were applied.",
+    ),
+    "42P01": (
+        "view_missing",
+        "The openfooty prediction views are missing. Apply migrations 007-010 "
+        "on the target Neon branch.",
+    ),
+    "42703": (
+        "schema_drift",
+        "The prediction views do not match the app's query contract. Apply the "
+        "latest OpenFooty migrations on the target Neon branch.",
+    ),
+    "42501": (
+        "permission_denied",
+        "The Neon login connected but cannot SELECT the prediction views. Grant "
+        "it membership in openfooty_app_readonly.",
+    ),
+    "28P01": (
+        "login_failed",
+        "Neon rejected the login. Rotate OPENFOOTY_APP_READONLY_DATABASE_URL.",
+    ),
+    "28000": (
+        "login_failed",
+        "Neon rejected the login or role. Use a LOGIN role that inherits "
+        "openfooty_app_readonly.",
+    ),
+    "08001": (
+        "connection_failed",
+        "The Neon endpoint could not be reached. Check that the branch exists "
+        "and is not suspended.",
+    ),
+    "08006": (
+        "connection_failed",
+        "The Neon connection closed unexpectedly. Check branch availability.",
+    ),
+    "57014": (
+        "query_timeout",
+        "The prediction-view query exceeded its timeout. Check branch load and "
+        "the view's query plan.",
+    ),
+}
+
+
 def _safe_diagnostics(database_url: str, error: Exception, stage: str) -> dict[str, str]:
     """Return useful failure metadata without exposing DSNs or driver messages."""
     try:
         host = urlsplit(database_url).hostname or ""
     except ValueError:
         host = ""
-    sqlstate = getattr(error, "sqlstate", None) or ""
-    return {
+    sqlstate = str(getattr(error, "sqlstate", None) or "")
+    cause, action = _SQLSTATE_GUIDANCE.get(
+        sqlstate,
+        (
+            "query_failed",
+            "The Neon query failed. Use the stage, SQLSTATE and object fields to "
+            "identify the failing view or connection.",
+        ),
+    )
+    diagnostics = {
+        "cause": cause,
         "stage": stage,
         "exception_type": type(error).__name__,
-        "sqlstate": str(sqlstate) if sqlstate else "not provided",
+        "sqlstate": sqlstate or "not provided",
         "host": host or "not parsed",
+        "action": action,
     }
+    diag = getattr(error, "diag", None)
+    for field in ("schema_name", "table_name", "column_name"):
+        value = getattr(diag, field, None)
+        if value:
+            diagnostics[field] = str(value)
+    return diagnostics
 
 
 _FIXTURE_CATALOGUE_SQL = """
@@ -63,10 +127,10 @@ SELECT
     r.home_tactical_profile_present,
     r.away_tactical_profile_present,
     r.core_input_status,
-    r.home_last10_result_matches,
-    r.home_last10_stat_matches,
-    r.away_last10_result_matches,
-    r.away_last10_stat_matches
+    NULLIF(to_jsonb(r)->>'home_last10_result_matches','')::bigint AS home_last10_result_matches,
+    NULLIF(to_jsonb(r)->>'home_last10_stat_matches','')::bigint AS home_last10_stat_matches,
+    NULLIF(to_jsonb(r)->>'away_last10_result_matches','')::bigint AS away_last10_result_matches,
+    NULLIF(to_jsonb(r)->>'away_last10_stat_matches','')::bigint AS away_last10_stat_matches
 FROM openfooty.v_prediction_fixtures AS f
 JOIN openfooty.v_prediction_data_readiness AS r USING (fixture_id)
 WHERE f.competition_key NOT ILIKE 'test-%'
@@ -101,10 +165,10 @@ SELECT
     r.home_tactical_profile_present,
     r.away_tactical_profile_present,
     r.core_input_status,
-    r.home_last10_result_matches,
-    r.home_last10_stat_matches,
-    r.away_last10_result_matches,
-    r.away_last10_stat_matches
+    NULLIF(to_jsonb(r)->>'home_last10_result_matches','')::bigint AS home_last10_result_matches,
+    NULLIF(to_jsonb(r)->>'home_last10_stat_matches','')::bigint AS home_last10_stat_matches,
+    NULLIF(to_jsonb(r)->>'away_last10_result_matches','')::bigint AS away_last10_result_matches,
+    NULLIF(to_jsonb(r)->>'away_last10_stat_matches','')::bigint AS away_last10_stat_matches
 FROM openfooty.v_prediction_fixtures AS f
 JOIN openfooty.v_prediction_data_readiness AS r USING (fixture_id)
 WHERE f.fixture_id = %s
