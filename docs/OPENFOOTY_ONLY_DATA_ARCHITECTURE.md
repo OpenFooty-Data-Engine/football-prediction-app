@@ -73,7 +73,7 @@ The current Neon read model does not yet supply the complete approved model-comp
 
 ## 6. Legacy files and records
 
-Historical provider adapter modules, tests, observations, reports and prediction history may remain for audit. Their presence does not make them active runtime sources. `openfooty_client.py` and `openfooty_picker_ui.py` are legacy and are not used by the runtime picker.
+The retired football-provider clients, adapters, tests, workflows and provider-era documentation have been deleted. `openfooty_client.py` and `openfooty_picker_ui.py` no longer exist. Historical prediction ledgers and retained report JSON remain as data; their provider labels are data-format compatibility, not clients. `tests/test_no_retired_provider_modules.py` and `tests/test_runtime_import_surface.py` prevent reintroduction.
 
 ## 7. Change-control rule
 

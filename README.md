@@ -8,7 +8,7 @@ A Streamlit application whose sole football-data source is **OpenFooty-Data-Engi
 - **football-prediction-app is an Engine consumer only.** The app reads only the Engine-owned `openfooty.v_prediction_*` views through a least-privilege Neon login. It never reads staging tables, canonical base tables, GitHub workflow artifacts or provider APIs.
 - The app must not call Sportmonks, API-Football, API Ninjas, Highlightly, LiveScoreFootball, OpenScores or any other football provider directly. It must not contain provider API credentials or a provider-specific fallback path.
 - If the Engine is unavailable, its snapshot is stale, or evidence is incomplete or mismatched, the app fails closed. It does not fall back to another provider or invent missing values.
-- Historical provider adapters, diagnostics and records may remain in the repository for audit/history. Their presence does not authorize runtime use from the app.
+- Retired football-provider clients, adapters, tests, workflows and provider-era documentation have been deleted. Historical prediction ledgers and retained report JSON remain as data; their provider labels are compatibility labels, not clients.
 
 ## Configure the Streamlit app
 
@@ -38,7 +38,6 @@ No missing feature is imputed, no model weight is redistributed, and no partial 
 - `app.py` — Streamlit interface; mandatory OpenFooty-only runtime
 - `openfooty_neon_picker_ui.py` — Neon-first read-only fixture and evidence picker (runtime entry)
 - `openfooty_neon_reader.py` — read-only query layer for `openfooty.v_prediction_*`
-- `openfooty_client.py` — legacy Engine workflow client, not used by the runtime picker
 - `openfooty_contract.py`, `openfooty_v2_contract.py` — response validation
 - `openfooty_evidence_snapshot.py` — deterministic evidence snapshot and readiness diagnostics
 - `openfooty_prediction_gate.py` — fail-closed prediction action gate
@@ -50,4 +49,4 @@ No missing feature is imputed, no model weight is redistributed, and no partial 
 
 See [OpenFooty-only data architecture](docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md) for the current app/Engine contract and migration rules.
 
-`MULTI_SOURCE_API_ARCHITECTURE.md` is retained as a historical record of the former app-owned provider design. It is not the current runtime architecture.
+The former app-owned provider design has been removed. Provider modules cannot be re-imported; `tests/test_no_retired_provider_modules.py` and `tests/test_runtime_import_surface.py` enforce the boundary.

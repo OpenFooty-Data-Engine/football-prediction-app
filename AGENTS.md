@@ -56,14 +56,20 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the snapshot, package, T-3, final tea
 
 ## Runtime surface
 
-- `app.py` is the entry point: startup-error capture, a redacting log handler, then `openfooty_neon_picker_ui.render_openfooty_neon_picker(st)`. The legacy GitHub-workflow picker is not used by the runtime.
+- `app.py` is the entry point: startup-error capture, a redacting log handler, then `openfooty_neon_picker_ui.render_openfooty_neon_picker(st)`. The legacy GitHub-workflow client and picker have been deleted.
 - `openfooty_neon_reader.py` is the only database query layer. It reads `openfooty.v_prediction_*` only, forces read-only transactions and uses a bounded timeout.
 - `pages/2_Prediction_Lab.py` loads forecast history from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
 - Schema DDL lives in `schema_migrations.py`; the stores import it and `scripts/apply_schema_migrations.py` applies and records versions. See `docs/DATABASE_MIGRATIONS.md`.
-- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
+- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
+
+## Retired provider boundary
+
+- Football-provider clients, adapters, pipelines, tests, workflows and provider-era docs are deleted. The app is a pure Neon read-model consumer.
+- `tests/test_no_retired_provider_modules.py` rejects provider files, imports and credentials. `tests/test_runtime_import_surface.py` imports the runtime path and rejects retired namespaces.
+- Historical prediction ledgers and retained report JSON keep provider labels for data compatibility. Those labels are not clients.
 
 ## Known test state
 
-- The full suite passes under pytest: 2241 tests, 4 skipped (the engine checkout is absent for some), 595 subtests. The earlier "five pre-existing failures" note no longer applies. `unittest discover` alone skips the pytest-function tests in `test_prediction_storage.py` and `test_tipmaster_storage.py`.
-- `docs/LAYER6_7_8_INDEPENDENT_WORK_AUDIT_2026-12-15.md` holds the verified Layer 6–8 inventory and the split between independent and pipeline-dependent work.
+- The full suite passes under pytest: 1164 tests, 4 skipped (the engine checkout is absent for some), 454 subtests.
+- `unittest discover` passes 1137 tests with 2 skips. `deployment_smoke_check.py` passes all 75 import/symbol checks.

@@ -7,14 +7,14 @@ The project-owner operating rule is public accessibility = blanket authorization
 
 ## Execution order
 
-### A0 — Finish the versioned OpenFooty consumer contract
+### A0 — Finish the versioned Neon read-model contract
 Related: Issue #626; engine PR #948; app PR #625.
-- Pin the engine repository, contract version and accepted response schema.
-- Validate collection workflow, run ID, commit SHA, UTC timestamps, artifact ID/name/digest, age and snapshot-selection policy.
-- Preserve source snapshot provenance through fixture catalogue, selected-fixture response and feature snapshot.
-- Reject missing, contradictory, stale or malformed provenance.
+- Pin the `openfooty.v_prediction_*` view contract version and accepted response schema.
+- Validate fixture identity, kickoff, lifecycle status, provenance, observation timestamps and readiness fields.
+- Preserve source evidence references through fixture catalogue, selected-fixture response and feature snapshot.
+- Reject missing, contradictory, stale or malformed evidence.
 - Add offline golden-contract and adversarial tests.
-Acceptance: identical fixture and provenance identity survives each consumer boundary; app remains read-only to engine storage.
+Acceptance: identical fixture and evidence identity survives each consumer boundary; app remains read-only to Neon.
 
 ### A1 — Build the model feature adapter
 - Convert validated engine evidence into the existing model's input schema without changing engine scoring semantics.
@@ -28,13 +28,13 @@ Acceptance: deterministic feature snapshot; no imputation, weight redistribution
 - Call the strict readiness assessment immediately before standard prediction execution.
 - Block if either team is missing any required model component or tactical subcomponent.
 - Require explicit operator-configured freshness thresholds; do not invent defaults.
-- Do not silently fall back to app-side providers for an engine-selected fixture.
+- Do not silently substitute missing evidence; the retired provider fallback no longer exists.
 - Persist readiness decision, fixture identity, engine snapshot provenance and exact feature snapshot with any accepted forecast.
 Acceptance: tests prove that every blocked readiness case prevents scoring and ledger writes; eligible path is covered with a complete synthetic golden fixture.
 
 ### A3 — Competition-level readiness
 Related: Issue #594.
-- Aggregate exact canonical competition/season/team mappings, history depth, stats coverage, tactical evidence, availability evidence and freshness.
+- Aggregate the Neon readiness views by competition, season and team.
 - Report not_ready / partially_ready / prediction_ready with machine-readable blockers.
 - Distinguish hard blockers from improvement targets.
 - Keep this audit read-only and do not auto-promote competitions.
@@ -50,7 +50,7 @@ Acceptance: reproducible evaluation report with exact denominators and no leakag
 
 ### A5 — Application reliability
 - Keep CI, import/compile checks and deployment smoke tests separate and clearly reported.
-- Test provider failure isolation and ensure engine contract errors cannot silently trigger alternate-source predictions.
+- Test Neon failure isolation and ensure read-model errors cannot silently trigger alternate-source predictions.
 - Verify report upload destinations, artifact manifests and runtime diagnostics.
 - Keep tests offline unless a separately authorized integration test is explicitly run.
 Acceptance: passing exact-head CI and reproducible diagnostics; no unsupported claim of live deployment success.
@@ -59,7 +59,7 @@ Acceptance: passing exact-head CI and reproducible diagnostics; no unsupported c
 OpenFooty owns retrieval, raw evidence, canonical football identities and validated data contracts. The app owns model feature construction, readiness decisions, prediction execution, forecast ledger and model evaluation. App-to-engine access is read-only. Prediction outputs and app database records are never written into OpenFooty's canonical datasets.
 
 ## Explicit exclusions
-- No natural collection dispatch or dependence on new collection artifacts.
+- No natural collection dispatch or dependence on provider collection artifacts.
 - No model-weight or TVD changes.
 - No changes to the ten-match window or 60/40 recency policy.
 - No imputation, missing-weight renormalization, partial standard prediction or silent direct-provider fallback.
