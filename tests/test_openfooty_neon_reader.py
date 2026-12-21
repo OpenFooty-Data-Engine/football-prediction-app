@@ -109,7 +109,7 @@ class NeonReaderTests(unittest.TestCase):
             sqlstate = "42501"
 
         connection = FakeConnection([[]])
-        def fail_execute(statement, params):
+        def fail_execute(self, statement, params):
             raise QueryFailure("sensitive server detail")
         connection.cursor = lambda *, row_factory=None: type("CursorContext", (), {
             "__enter__": lambda self: type("Cursor", (), {
