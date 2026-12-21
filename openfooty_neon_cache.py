@@ -46,24 +46,28 @@ class NeonReadCache:
     def key(self, database_url: str, query_name: str, params: Any = None) -> tuple[Any, ...]:
         return (database_fingerprint(database_url), str(query_name), _freeze(params))
 
-    def get(self, key: tuple[Any, ...]) -> Any | None:
+    def _fresh_entry(self, key: tuple[Any, ...]) -> tuple[float, Any, str] | None:
         entry = self._entries.get(key)
         if entry is None:
             return None
-        stored_at, value, _ = entry
+        stored_at, _, _ = entry
         if self._clock() - stored_at > self.ttl_seconds:
             self._entries.pop(key, None)
             return None
-        return value
+        return entry
+
+    def get(self, key: tuple[Any, ...]) -> Any | None:
+        entry = self._fresh_entry(key)
+        return entry[1] if entry is not None else None
 
     def get_or_load(
         self,
         key: tuple[Any, ...],
         loader: Callable[[], Any],
     ) -> Any:
-        cached = self.get(key)
-        if cached is not None:
-            return cached
+        entry = self._fresh_entry(key)
+        if entry is not None:
+            return entry[1]
         value = loader()
         self._entries[key] = (
             self._clock(),

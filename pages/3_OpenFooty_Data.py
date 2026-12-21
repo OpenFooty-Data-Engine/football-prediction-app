@@ -64,7 +64,12 @@ if not fixtures:
 if last_fetched_at(st):
     st.caption(f"Last fetched (UTC): {last_fetched_at(st)}")
 
-drift = check_contract_drift(database_url)
+drift = cached_read(
+    st,
+    database_url,
+    "contract_drift",
+    lambda: check_contract_drift(database_url),
+)
 if drift["status"] == "pass":
     st.caption("Contract drift: pass")
 elif drift["status"] == "warn":

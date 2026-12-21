@@ -46,6 +46,14 @@ class NeonReadCacheTests(unittest.TestCase):
         self.assertIsNone(cache.get(key))
         self.assertEqual(cache.get_or_load(key, lambda: "recovered"), "recovered")
 
+    def test_none_result_is_cached(self):
+        calls = []
+        cache = NeonReadCache()
+        key = cache.key("postgresql://example/db", "empty")
+        self.assertIsNone(cache.get_or_load(key, lambda: calls.append(1) or None))
+        self.assertIsNone(cache.get_or_load(key, lambda: calls.append(2) or None))
+        self.assertEqual(calls, [1])
+
     def test_cache_key_contains_no_raw_secret(self):
         url = "postgresql://user:super-secret@example/db"
         key = NeonReadCache().key(url, "fixtures", {"limit": 10})

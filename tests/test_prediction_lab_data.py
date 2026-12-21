@@ -69,6 +69,26 @@ class PredictionLabDataTests(unittest.TestCase):
             self.assertEqual(len(probability_rows(early)), 3)
             self.assertTrue(component_rows(early))
 
+    def test_readiness_preflight_keeps_same_named_blocker_and_fixture_check(self):
+        record = {
+            "status": "BLOCKED",
+            "blockers": ["fixture_identity"],
+            "prediction_input_quality": {
+                "fixture_checks": [
+                    {
+                        "check": "fixture_identity",
+                        "status": "blocked",
+                        "detail": "fixture identity is incomplete",
+                    }
+                ]
+            },
+        }
+        gates = readiness_preflight(record)["gates"]
+        self.assertEqual(
+            [(gate["gate"], gate["status"]) for gate in gates],
+            [("fixture_identity", "blocked"), ("fixture_identity", "blocked")],
+        )
+
     def test_missing_store_is_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(load_stage_records(Path(tmp) / "missing.sqlite3"), [])

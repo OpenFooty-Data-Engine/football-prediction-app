@@ -20,12 +20,6 @@ from schema_migrations import PREDICTION_LEDGER_DDL
 
 CREATE_TABLE_SQL = PREDICTION_LEDGER_DDL
 
-SELECT_MANY_SQL = """
-SELECT record_id, payload
-FROM prediction_ledger
-WHERE record_id = ANY(%s)
-"""
-
 SELECT_ALL_SQL = """
 SELECT record_id, payload
 FROM prediction_ledger
@@ -108,6 +102,8 @@ def _validate_forecast_record(
     if not isinstance(existing, Mapping) or _is_superseded(existing):
         return
     existing_id = str(existing.get("record_id") or "").strip()
+    if not existing_id:
+        raise ValueError("An existing forecast row is missing its record_id.")
     incoming_id = str(record.get("record_id") or "").strip()
     if existing_id and incoming_id == existing_id:
         return

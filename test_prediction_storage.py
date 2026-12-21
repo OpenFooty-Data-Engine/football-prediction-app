@@ -203,6 +203,19 @@ def test_duplicate_fixture_stage_requires_supersede_link(monkeypatch):
     assert set(fake_connection.rows) == {"first"}
 
 
+def test_existing_forecast_without_record_id_fails_closed(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+    fake_connection.rows["broken"] = {
+        "record_id": "",
+        "fixture_id": "fixture-1",
+        "stage": "early",
+        "predicted_at": "2026-12-01T00:00:00Z",
+        "kickoff_at": "2026-12-05T20:00:00Z",
+    }
+    with __import__("pytest").raises(ValueError, match="missing its record_id"):
+        save_prediction_records("postgresql://example", [_forecast("second")])
+
+
 def test_valid_supersede_chain_is_accepted(monkeypatch):
     fake_connection = _install_fake_database(monkeypatch)
     first = _forecast("first")

@@ -237,14 +237,14 @@ def readiness_preflight(record: Mapping[str, Any]) -> dict[str, Any]:
     blockers = list(record.get("blockers") or readiness.get("blockers") or [])
     flags = list(record.get("flags") or readiness.get("flags") or [])
     gates: list[dict[str, Any]] = []
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
     for blocker in blockers:
-        key = (str(blocker), "blocked")
+        key = ("blocker", str(blocker), "blocked")
         if key not in seen:
             gates.append({"gate": str(blocker), "status": "blocked", "reason": "hard gate failed"})
             seen.add(key)
     for flag in flags:
-        key = (str(flag), "warning")
+        key = ("flag", str(flag), "warning")
         if key not in seen:
             gates.append({"gate": str(flag), "status": "warning", "reason": "limited evidence"})
             seen.add(key)
@@ -253,10 +253,11 @@ def readiness_preflight(record: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(check, Mapping):
             continue
         status = str(check.get("status") or "unknown")
-        key = (str(check.get("check") or "fixture_check"), status)
+        gate = str(check.get("check") or "fixture_check")
+        key = ("fixture_check", gate, status)
         if key not in seen:
             gates.append({
-                "gate": key[0],
+                "gate": gate,
                 "status": status,
                 "reason": str(check.get("detail") or ""),
             })
@@ -269,7 +270,7 @@ def readiness_preflight(record: Mapping[str, Any]) -> dict[str, Any]:
                 continue
             status = str(check.get("status") or "unknown")
             gate = f"{side}:{check.get('check') or 'team_check'}"
-            key = (gate, status)
+            key = ("team_check", gate, status)
             if key not in seen:
                 gates.append({
                     "gate": gate,

@@ -21,6 +21,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database-url", default=os.environ.get("DATABASE_URL", ""))
     parser.add_argument("--csv", type=Path, help="Plan from an exported ledger CSV instead of the database.")
+    parser.add_argument(
+        "--stage",
+        default="unspecified",
+        help="Stage for CSV rows when the export has no stage column.",
+    )
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     if args.csv:
@@ -29,7 +34,7 @@ def main() -> int:
                 {
                     "record_id": row.get("record_id"),
                     "fixture_id": row.get("fixture_id"),
-                    "stage": "unspecified",
+                    "stage": row.get("stage") or args.stage,
                     "predicted_at": row.get("predicted_at"),
                     "kickoff_at": row.get("kickoff_at"),
                 }
