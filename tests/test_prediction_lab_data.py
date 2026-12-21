@@ -6,17 +6,18 @@ from pathlib import Path
 from prediction_evidence_consumer import consume_prediction_evidence_package
 from prediction_lab_data import (
     component_rows,
-    evaluation_summary,
     fixture_ids,
     latest_record,
+    ledger_evaluation,
     load_stage_records,
     mapping_summary,
     probability_change,
     probability_rows,
     readiness_summary,
     resolve_fixture_selection,
-    snapshot_health,
+    resolve_stage_to_ledger,
     stage_history,
+    stage_summary,
 )
 from prediction_stage_store import save_prediction_stage
 
@@ -32,33 +33,6 @@ def _records() -> tuple[dict, dict]:
         package, stage="updated", predicted_at_utc="2026-12-05T00:00:00Z"
     )
     return early, updated
-
-
-def _rows() -> list[dict]:
-    samples = [
-        ("fx-1", "Arsenal", "Chelsea", 24.0, 2, 0),
-        ("fx-2", "Everton", "Fulham", 1.0, 1, 1),
-        ("fx-3", "Leeds", "Liverpool", -18.0, 0, 2),
-        ("fx-4", "City", "Spurs", 15.0, 3, 1),
-        ("fx-5", "Brighton", "Ipswich", -2.0, 1, 1),
-        ("fx-6", "Wolves", "Villa", -22.0, 0, 2),
-    ]
-    return [
-        {
-            "fixture_id": fixture_id,
-            "competition_id": "eng-pl",
-            "season_id": "eng-pl:2025-26",
-            "home_team": home,
-            "away_team": away,
-            "kickoff_at": f"2026-0{index + 1}-01T15:00:00Z",
-            "predicted_at": f"2026-0{index + 1}-01T14:00:00Z",
-            "difference": difference,
-            "home_score": home_score,
-            "away_score": away_score,
-            "result_retrieved_at": f"2026-0{index + 1}-01T18:00:00Z",
-        }
-        for index, (fixture_id, home, away, difference, home_score, away_score) in enumerate(samples)
-    ]
 
 
 class PredictionLabDataTests(unittest.TestCase):
@@ -89,39 +63,69 @@ class PredictionLabDataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(load_stage_records(Path(tmp) / "missing.sqlite3"), [])
 
-    def test_snapshot_health_reads_report(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "snapshot-report.json").write_text(
-                json.dumps(
-                    {
-                        "events": 10,
-                        "completed": 9,
-                        "scheduled": 1,
-                        "statistic_rows": 100,
-                        "summary_failures": [],
-                        "target": {"home_team": "A", "away_team": "B"},
-                    }
-                ),
-                encoding="utf-8",
-            )
-            health = snapshot_health(tmp)
-            self.assertEqual(health["events"], 10)
-            self.assertEqual(health["summary_failures"], 0)
-            self.assertEqual(health["target"]["home_team"], "A")
-
     def test_mapping_summary_reads_frozen_mapping(self):
         summary = mapping_summary("data/probability-mapping-v1.json")
         self.assertEqual(summary["mapping_version"], "pm:v1:afe4b3f41f1a")
         self.assertEqual(summary["mapping_schema_version"], "probability-mapping-v1")
+        self.assertEqual(len(summary["mapping_sha256"]), 64)
         self.assertTrue(summary["validation"])
 
-    def test_evaluation_summary_scores_rows(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            dataset = Path(tmp) / "rows.json"
-            dataset.write_text(json.dumps(_rows()), encoding="utf-8")
-            summary = evaluation_summary(dataset, "data/probability-mapping-v1.json")
-            self.assertEqual(summary["rows"], 6)
-            self.assertIn("accuracy_pct", summary["model"])
+    def test_ledger_evaluation_uses_the_loader_and_evaluator(self):
+        loaded = []
+        evaluated = []
+
+        def loader(database_url):
+            loaded.append(database_url)
+            return [{"record_id": "row-1"}]
+
+        def evaluator(rows):
+            evaluated.append(rows)
+            return {"records_total": len(rows), "model": {"matches": 0}}
+
+        result = ledger_evaluation(
+            "postgresql://example",
+            ledger_loader=loader,
+            evaluator=evaluator,
+        )
+
+        self.assertEqual(loaded, ["postgresql://example"])
+        self.assertEqual(evaluated, [[{"record_id": "row-1"}]])
+        self.assertEqual(result["records_total"], 1)
+
+    def test_ledger_evaluation_requires_a_database_url(self):
+        with self.assertRaises(ValueError):
+            ledger_evaluation("")
+
+    def test_stage_summary_reports_latest_stage_and_chain(self):
+        early, updated = _records()
+        summary = stage_summary([early, updated], database_url="postgresql://example")
+
+        self.assertEqual(summary["stage_count"], 2)
+        self.assertEqual(summary["fixture_count"], 1)
+        self.assertEqual(summary["latest_stage_at_utc"], updated["predicted_at_utc"])
+        self.assertEqual(summary["chain_status"], "ok")
+        self.assertEqual(summary["fixtures"][0]["latest_stage"], "updated")
+        self.assertEqual(summary["fixtures"][0]["chain_status"], "ok")
+
+    def test_stage_summary_flags_a_duplicate_stage_chain(self):
+        early, _ = _records()
+        duplicate = dict(early)
+        duplicate["predicted_at_utc"] = "2026-12-02T00:00:00Z"
+        summary = stage_summary([early, duplicate])
+
+        self.assertEqual(summary["chain_status"], "invalid")
+        self.assertEqual(summary["fixtures"][0]["chain_status"], "invalid")
+        self.assertIn("Duplicate stage", summary["fixtures"][0]["chain_error"])
+
+    def test_resolve_stage_to_ledger_uses_uuid_and_stage(self):
+        early, updated = _records()
+        ledger = [
+            {"fixture_id": early["fixture_id"], "stage": "early", "record_id": "row-1"},
+            {"fixture_id": updated["fixture_id"], "stage": "updated", "record_id": "row-2"},
+        ]
+
+        self.assertEqual(resolve_stage_to_ledger(updated, ledger)["record_id"], "row-2")
+        self.assertIsNone(resolve_stage_to_ledger({"fixture_id": "missing", "stage": "early"}, ledger))
 
 
 class StageHistorySourceTests(unittest.TestCase):
@@ -148,7 +152,6 @@ class StageHistorySourceTests(unittest.TestCase):
 
     def test_missing_source_returns_an_empty_history(self):
         self.assertEqual(load_stage_records(), [])
-
 
 
 class FixtureSelectionTests(unittest.TestCase):

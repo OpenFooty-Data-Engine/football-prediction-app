@@ -7,7 +7,8 @@ creates a prediction.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlsplit
 
 import psycopg
@@ -27,24 +28,24 @@ class OpenFootyNeonReadError(RuntimeError):
 _SQLSTATE_GUIDANCE = {
     "3F000": (
         "schema_missing",
-        "The Neon login connected, but the openfooty schema is not present on "
+        ("The Neon login connected, but the openfooty schema is not present on "
         "this branch. Point OPENFOOTY_APP_READONLY_DATABASE_URL at the branch "
-        "where the OpenFooty migrations were applied.",
+        "where the OpenFooty migrations were applied."),
     ),
     "42P01": (
         "view_missing",
-        "The openfooty prediction views are missing. Apply migrations 007-010 "
-        "on the target Neon branch.",
+        ("The openfooty prediction views are missing. Apply migrations 007-010 "
+        "on the target Neon branch."),
     ),
     "42703": (
         "schema_drift",
-        "The prediction views do not match the app's query contract. Apply the "
-        "latest OpenFooty migrations on the target Neon branch.",
+        ("The prediction views do not match the app's query contract. Apply the "
+        "latest OpenFooty migrations on the target Neon branch."),
     ),
     "42501": (
         "permission_denied",
-        "The Neon login connected but cannot SELECT the prediction views. Grant "
-        "it membership in openfooty_app_readonly.",
+        ("The Neon login connected but cannot SELECT the prediction views. Grant "
+        "it membership in openfooty_app_readonly."),
     ),
     "28P01": (
         "login_failed",
@@ -52,13 +53,13 @@ _SQLSTATE_GUIDANCE = {
     ),
     "28000": (
         "login_failed",
-        "Neon rejected the login or role. Use a LOGIN role that inherits "
-        "openfooty_app_readonly.",
+        ("Neon rejected the login or role. Use a LOGIN role that inherits "
+        "openfooty_app_readonly."),
     ),
     "08001": (
         "connection_failed",
-        "The Neon endpoint could not be reached. Check that the branch exists "
-        "and is not suspended.",
+        ("The Neon endpoint could not be reached. Check that the branch exists "
+        "and is not suspended."),
     ),
     "08006": (
         "connection_failed",
@@ -66,8 +67,8 @@ _SQLSTATE_GUIDANCE = {
     ),
     "57014": (
         "query_timeout",
-        "The prediction-view query exceeded its timeout. Check branch load and "
-        "the view's query plan.",
+        ("The prediction-view query exceeded its timeout. Check branch load and "
+        "the view's query plan."),
     ),
 }
 
@@ -91,8 +92,8 @@ def _safe_diagnostics(database_url: str, error: Exception, stage: str) -> dict[s
         sqlstate,
         (
             "query_failed",
-            "The Neon query failed. Use the stage, SQLSTATE and object fields to "
-            "identify the failing view or connection.",
+            ("The Neon query failed. Use the stage, SQLSTATE and object fields to "
+            "identify the failing view or connection."),
         ),
     )
     diagnostics = {
@@ -202,6 +203,35 @@ ORDER BY recorded_at DESC
 LIMIT 10
 """
 
+_RESULTS_BY_FIXTURES_SQL = """
+SELECT fixture_id::text AS fixture_id, home_score, away_score, result_basis,
+       valid_at, recorded_at, evidence_id::text AS evidence_id, source_url, observed_at
+FROM openfooty.v_prediction_results
+WHERE fixture_id::text = ANY(%s)
+ORDER BY fixture_id, recorded_at DESC
+LIMIT 5000
+"""
+
+_FIXTURES_BY_IDS_SQL = """
+SELECT
+    fixture_id::text AS fixture_id,
+    competition_id::text AS competition_id,
+    competition_key,
+    competition_name,
+    season_id::text AS season_id,
+    season_key,
+    season_name,
+    home_team_id::text AS home_team_id,
+    home_team,
+    away_team_id::text AS away_team_id,
+    away_team,
+    kickoff_utc
+FROM openfooty.v_prediction_fixtures
+WHERE fixture_id::text = ANY(%s)
+LIMIT 5000
+"""
+
+
 _TEAM_STATS_SQL = """
 SELECT fixture_id::text AS fixture_id, team_id::text AS team_id, team_name,
        metric_key, metric_name, value_type, unit, semantics, numeric_value,
@@ -306,6 +336,33 @@ def load_fixture_catalogue(
     return _read_rows(
         database_url, _FIXTURE_CATALOGUE_SQL, (safe_limit,), connect=connect
     )
+
+
+def load_openfooty_results(
+    database_url: str,
+    fixture_ids: list[str] | tuple[str, ...],
+    *,
+    connect: Callable[[str], Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Load result rows for canonical fixture UUIDs from the prediction view."""
+    ids = [str(value) for value in fixture_ids if str(value).strip()]
+    if not ids:
+        return []
+    return _read_rows(database_url, _RESULTS_BY_FIXTURES_SQL, (ids,), connect=connect)
+
+
+def load_openfooty_fixtures(
+    database_url: str,
+    fixture_ids: list[str] | tuple[str, ...],
+    *,
+    connect: Callable[[str], Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Load fixture identity rows for canonical fixture UUIDs."""
+    ids = [str(value) for value in fixture_ids if str(value).strip()]
+    if not ids:
+        return []
+    return _read_rows(database_url, _FIXTURES_BY_IDS_SQL, (ids,), connect=connect)
+
 
 
 def _read_fixture_bundle(

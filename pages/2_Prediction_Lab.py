@@ -1,45 +1,57 @@
-"""Prediction Lab: engine evidence, immutable forecast stages and performance.
+"""Prediction Lab: immutable forecast stages and the retained evaluation ledger.
 
 The page is phone-first: each section keeps the essential forecast visible
-without long scrolling, and the sidebar only configures the evidence paths.
+without long scrolling. All sources are resolved server-side; the sidebar no
+longer accepts free-text paths.
 """
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from dynamic_state import DynamicStateError, comparison_block, load_dynamic_state, validate_state
+from dynamic_state import (
+    DynamicStateError,
+    comparison_block,
+    load_dynamic_state,
+    validate_state,
+)
 from prediction_lab_data import (
+    DEFAULT_DYNAMIC_STATE_PATH,
+    DEFAULT_MAPPING_PATH,
+    DEFAULT_STAGE_STORE_PATH,
+    REPO_ROOT,
+    PredictionLabPathError,
     component_rows,
-    evaluation_summary,
     fixture_ids,
     latest_record,
+    ledger_evaluation,
     load_stage_records,
     mapping_summary,
     probability_change,
     probability_rows,
     readiness_summary,
+    resolve_data_path,
     resolve_fixture_selection,
-    snapshot_health,
     stage_history,
+    stage_summary,
 )
 
 st.set_page_config(page_title="Prediction Lab", page_icon="⚽", layout="centered")
 st.title("⚽ Prediction Lab")
-st.caption("Engine evidence, immutable forecast stages and measured performance.")
+st.caption("Immutable forecast stages and measured performance.")
 
 
 def _parse_utc(value: str | None) -> datetime | None:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        return datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
         return None
 
 
@@ -47,7 +59,7 @@ def _days_until(value: str | None) -> str:
     kickoff = _parse_utc(value)
     if kickoff is None:
         return "unknown"
-    hours = (kickoff - datetime.now(timezone.utc)).total_seconds() / 3600
+    hours = (kickoff - datetime.now(UTC)).total_seconds() / 3600
     if hours < 0:
         return "started"
     if hours < 48:
@@ -55,56 +67,84 @@ def _days_until(value: str | None) -> str:
     return f"{hours / 24:.1f} days"
 
 
-def _fixture_label(records, fixture_id: str, target: dict) -> str:
+def _fixture_label(records, fixture_id: str) -> str:
     record = latest_record(records, fixture_id) or {}
-    if target and record.get("kickoff_at_utc") == target.get("kickoff_utc"):
-        return f"{target.get('home_team')} vs {target.get('away_team')}"
+    home = record.get("home_team") or record.get("home_team_name")
+    away = record.get("away_team") or record.get("away_team_name")
+    if home and away:
+        return f"{home} vs {away}"
     kickoff = (record.get("kickoff_at_utc") or "")[:10]
-    return f"{fixture_id[:8]} · {kickoff}"
+    return f"{fixture_id[:8]} · {kickoff}" if kickoff else fixture_id[:8]
 
 
 def _percent(value: float | None) -> str:
     return "—" if value is None else f"{value * 100:.1f}%"
 
 
+def _metric(value, suffix: str = "") -> str:
+    return "—" if value is None else f"{value}{suffix}"
+
+
+def _pp_delta(value: float | None) -> str:
+    return "—" if value is None else f"{value * 100:+.1f}"
+
+
+def _fixed(value, digits: int, suffix: str = "") -> str:
+    return "—" if value is None else f"{value:.{digits}f}{suffix}"
+
+
 try:
     database_url = str(st.secrets.get("DATABASE_URL", "") or "").strip()
-except Exception:
+except Exception:  # noqa: BLE001 - Streamlit secrets are optional
     database_url = ""
 
+try:
+    mapping_file = resolve_data_path(DEFAULT_MAPPING_PATH)
+    store_file = resolve_data_path(DEFAULT_STAGE_STORE_PATH)
+    dynamic_file = resolve_data_path(DEFAULT_DYNAMIC_STATE_PATH)
+except PredictionLabPathError as error:
+    st.error(str(error))
+    st.stop()
+
 with st.sidebar:
-    st.header("Evidence")
-    snapshot_dir = st.text_input("Snapshot directory", "data/espn_snapshot_2024_25")
-    store_path = st.text_input(
-        "SQLite fallback store",
-        "data/prediction-stages.sqlite3",
-        help=(
-            "Local development only. When DATABASE_URL is configured, forecast "
-            "history is read from PostgreSQL and this path is ignored."
-        ),
-    )
-    mapping_path = st.text_input("Probability mapping", "data/probability-mapping-v1.json")
-    dataset_path = st.text_input("Evaluation dataset", "data/espn_snapshot_2024_25/component-dataset.json")
-    dynamic_path = st.text_input(
-        "Dynamic state", "data/espn_snapshot_2024_25/dynamic-team-strength.json"
-    )
-    st.caption(
-        "History source: PostgreSQL"
-        if database_url
-        else "History source: SQLite fallback (local only)"
-    )
+    st.header("Data sources")
+    st.write("History: PostgreSQL" if database_url else "History: SQLite fallback (local only)")
+    st.caption(f"Mapping: {mapping_file.relative_to(REPO_ROOT)}")
+    st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
+    st.caption(f"Dynamic state: {dynamic_file.relative_to(REPO_ROOT)}")
+    if not database_url:
+        st.info(
+            "DATABASE_URL is not configured. The Lab is using the local SQLite "
+            "fallback; PostgreSQL is required for production history and ledger "
+            "evaluation."
+        )
 
 try:
-    records = load_stage_records(store_path, database_url=database_url or None)
-except Exception as error:
+    records = load_stage_records(store_file, database_url=database_url or None)
+except Exception as error:  # noqa: BLE001 - page boundary
     st.error(
         "Prediction history could not be loaded from PostgreSQL: "
         f"{type(error).__name__}"
     )
     records = []
+
 fixtures = fixture_ids(records)
-health = snapshot_health(snapshot_dir)
-target = health.get("target") or {}
+summary = stage_summary(records, database_url=database_url or None)
+
+try:
+    mapping = mapping_summary(DEFAULT_MAPPING_PATH)
+    mapping_error = None
+except Exception as error:  # noqa: BLE001 - page boundary
+    mapping = {}
+    mapping_error = f"{type(error).__name__}: {error}"
+
+ledger_result = None
+ledger_error = None
+if database_url:
+    try:
+        ledger_result = ledger_evaluation(database_url)
+    except Exception as error:  # noqa: BLE001 - page boundary
+        ledger_error = f"{type(error).__name__}: {error}"
 
 requested_fixture = st.query_params.get("fixture", "")
 if isinstance(requested_fixture, list):
@@ -115,7 +155,7 @@ if fixtures:
         "Fixture",
         fixtures,
         index=fixtures.index(selected_fixture),
-        format_func=lambda value: _fixture_label(records, value, target),
+        format_func=lambda value: _fixture_label(records, value),
         key="lab_fixture",
         help="The URL keeps this fixture, so a forecast can be shared as a link.",
     )
@@ -142,19 +182,17 @@ with upcoming_tab:
     else:
         fixture_id = selected_fixture
         record = latest_record(records, fixture_id) or {}
-        summary = readiness_summary(record)
+        readiness = readiness_summary(record)
         columns = st.columns(3)
         columns[0].metric("Kickoff", _days_until(record.get("kickoff_at_utc")))
         columns[1].metric("Stage", (record.get("stage") or "—").title())
-        columns[2].metric("Readiness", summary.get("status") or "—")
-        if target:
-            st.write(f"**{target.get('home_team')} vs {target.get('away_team')}**")
-            st.write(f"{target.get('competition_name')} · {target.get('kickoff_utc')}")
-            st.write(f"Venue: {target.get('venue') or 'unknown'}")
-        if summary.get("flags"):
-            st.warning("Limited evidence: " + ", ".join(summary["flags"]))
-        if summary.get("blockers"):
-            st.error("Blocked: " + ", ".join(summary["blockers"]))
+        columns[2].metric("Readiness", readiness.get("status") or "—")
+        st.write(f"**Fixture** `{fixture_id}`")
+        st.write(f"Kickoff: {record.get('kickoff_at_utc') or 'unknown'}")
+        if readiness.get("flags"):
+            st.warning("Limited evidence: " + ", ".join(readiness["flags"]))
+        if readiness.get("blockers"):
+            st.error("Blocked: " + ", ".join(readiness["blockers"]))
 
 with prediction_tab:
     st.subheader("Fixture prediction")
@@ -180,21 +218,23 @@ with prediction_tab:
             st.write(f"Tactics basis: {record['tactics_basis']}")
         if record.get("explanation"):
             st.write(record["explanation"])
-        summary = readiness_summary(record)
-        if summary.get("flags"):
-            st.warning("Missing or limited evidence: " + ", ".join(summary["flags"]))
+        readiness = readiness_summary(record)
+        if readiness.get("flags"):
+            st.warning("Missing or limited evidence: " + ", ".join(readiness["flags"]))
 
-        if Path(dynamic_path).exists():
+        home_team_id = str(record.get("home_team_id") or "")
+        away_team_id = str(record.get("away_team_id") or "")
+        if home_team_id and away_team_id and dynamic_file.exists():
             try:
-                dynamic = load_dynamic_state(dynamic_path)
+                dynamic = load_dynamic_state(dynamic_file)
             except DynamicStateError as error:
                 st.warning(f"Dynamic state ignored: {error}")
             else:
                 static_difference = record.get("component_difference")
                 block = comparison_block(
                     dynamic,
-                    home_team_id=str(target.get("home_team_id") or ""),
-                    away_team_id=str(target.get("away_team_id") or ""),
+                    home_team_id=home_team_id,
+                    away_team_id=away_team_id,
                     static_difference=(
                         float(static_difference) if static_difference is not None else None
                     ),
@@ -251,9 +291,9 @@ with history_tab:
                     {
                         "From": change["from_stage"],
                         "To": change["to_stage"],
-                        "Home Δ": f"{change['home'] * 100:+.1f}",
-                        "Draw Δ": f"{change['draw'] * 100:+.1f}",
-                        "Away Δ": f"{change['away'] * 100:+.1f}",
+                        "Home Δ": _pp_delta(change["home"]),
+                        "Draw Δ": _pp_delta(change["draw"]),
+                        "Away Δ": _pp_delta(change["away"]),
                     }
                     for change in changes
                 ]
@@ -261,59 +301,121 @@ with history_tab:
 
 with performance_tab:
     st.subheader("Performance dashboard")
-    mapping = mapping_summary(mapping_path)
-    st.write(f"Mapping **{mapping.get('mapping_version')}** · {mapping.get('mapping_schema_version')}")
-    validation = mapping.get("validation") or {}
-    if validation:
+    if mapping_error:
+        st.error(f"Probability mapping could not be read: {mapping_error}")
+    else:
+        st.write(
+            f"Mapping **{mapping.get('mapping_version')}** · "
+            f"{mapping.get('mapping_schema_version')} · "
+            f"`{mapping.get('mapping_sha256')}`"
+        )
+        validation = mapping.get("validation") or {}
+        if validation:
+            columns = st.columns(3)
+            columns[0].metric("Accuracy", _fixed(validation.get("accuracy_pct"), 2, "%"))
+            columns[1].metric("Brier", _fixed(validation.get("multiclass_brier"), 4))
+            columns[2].metric("Log loss", _fixed(validation.get("log_loss"), 4))
+
+    if not database_url:
+        st.info("DATABASE_URL is not configured. Ledger evaluation is unavailable.")
+    elif ledger_error:
+        st.error(f"Ledger evaluation failed: {ledger_error}")
+    elif ledger_result:
+        sample = ledger_result.get("evaluation_sample_assessment") or {}
+        st.metric(
+            "Verified unique fixtures",
+            _metric(sample.get("verified_unique_fixtures")),
+        )
+        st.caption(sample.get("message") or "")
+        model = ledger_result.get("model") or {}
         columns = st.columns(3)
-        columns[0].metric("Accuracy", f"{validation.get('accuracy_pct', 0):.2f}%")
-        columns[1].metric("Brier", f"{validation.get('multiclass_brier', 0):.4f}")
-        columns[2].metric("Log loss", f"{validation.get('log_loss', 0):.4f}")
-    if Path(dataset_path).exists():
-        comparison = []
-        for label, path in (
-            ("Frozen", "data/probability-mapping-v1.json"),
-            ("v2 component", "data/probability-mapping-v2.json"),
-            ("v3 tactical", "data/probability-mapping-v2-tactical.json"),
-        ):
-            if Path(path).exists():
-                summary = evaluation_summary(dataset_path, path)
-                model = summary["model"]
-                comparison.append(
+        columns[0].metric("Accuracy", _metric(model.get("accuracy_pct"), "%"))
+        columns[1].metric("Brier", _metric(model.get("multiclass_brier")))
+        columns[2].metric("Log loss", _metric(model.get("log_loss")))
+
+        by_competition = ledger_result.get("model_metrics_by_competition") or {}
+        if by_competition:
+            st.write("**By competition**")
+            st.table(
+                [
                     {
-                        "Mapping": label,
-                        "Rows": summary["rows"],
-                        "Accuracy": f"{model.get('accuracy_pct', 0):.2f}%",
-                        "Brier": f"{model.get('multiclass_brier', 0):.4f}",
-                        "Log loss": f"{model.get('log_loss', 0):.4f}",
+                        "Competition": competition,
+                        "Matches": metrics.get("matches"),
+                        "Accuracy": _metric(metrics.get("accuracy_pct"), "%"),
+                        "Brier": _metric(metrics.get("multiclass_brier")),
+                        "Log loss": _metric(metrics.get("log_loss")),
                     }
-                )
-        if comparison:
-            st.table(comparison)
+                    for competition, metrics in by_competition.items()
+                ]
+            )
+
+        calibration = ledger_result.get("top_outcome_calibration") or {}
+        bins = calibration.get("bins") or []
+        if bins:
+            st.write("**Top-outcome calibration**")
+            st.table(bins)
+
+        markets = ledger_result.get("market_metrics") or {}
+        if markets:
+            st.write("**Market metrics**")
+            st.table(
+                [
+                    {
+                        "Market": name,
+                        "Matches": metrics.get("matches"),
+                        "Accuracy": _metric(metrics.get("accuracy_pct"), "%"),
+                        "Brier": _metric(metrics.get("brier")),
+                        "Log loss": _metric(metrics.get("log_loss")),
+                    }
+                    for name, metrics in markets.items()
+                ]
+            )
+
+        audit = ledger_result.get("eligibility_audit") or {}
+        if audit:
+            st.write("**Eligibility audit**")
+            st.table([{"Metric": key, "Count": value} for key, value in audit.items()])
 
 with health_tab:
     st.subheader("Data health")
-    if health:
-        columns = st.columns(3)
-        columns[0].metric("Events", health.get("events") or 0)
-        columns[1].metric("Completed", health.get("completed") or 0)
-        columns[2].metric("Stat rows", health.get("statistic_rows") or 0)
-        st.write(
-            f"Generated {health.get('generated_at_utc')} · "
-            f"{health.get('summary_failures')} summary failures"
+    ledger_count = (ledger_result or {}).get("records_total")
+    verified_fixtures = (
+        (ledger_result or {}).get("evaluation_sample_assessment") or {}
+    ).get("verified_unique_fixtures")
+    columns = st.columns(4)
+    columns[0].metric("Stages", summary.get("stage_count", 0))
+    columns[1].metric("Fixtures", summary.get("fixture_count", 0))
+    columns[2].metric("Ledger rows", _metric(ledger_count))
+    columns[3].metric("Verified fixtures", _metric(verified_fixtures))
+    st.write(f"Latest stage: **{summary.get('latest_stage_at_utc') or '—'}**")
+    st.write(f"Stage chain: **{summary.get('chain_status')}**")
+    if summary.get("fixtures"):
+        st.table(
+            [
+                {
+                    "Fixture": item["fixture_id"],
+                    "Stages": ", ".join(item.get("stages") or []),
+                    "Latest": item.get("latest_stage"),
+                    "Chain": item.get("chain_status"),
+                }
+                for item in summary["fixtures"]
+            ]
         )
-        st.write(
-            f"Results: {health.get('result_retrieval_basis')} · "
-            f"Fixtures: {health.get('fixture_retrieval_basis')}"
-        )
+    if mapping_error:
+        st.error(f"Probability mapping could not be read: {mapping_error}")
     else:
-        st.warning("No snapshot report found at the configured directory.")
-    st.write(f"Stored forecast stages: **{len(records)}**")
-    st.write(f"Distinct fixtures: **{len(fixtures)}**")
-    st.write(f"Mapping: **{mapping_summary(mapping_path).get('mapping_version')}**")
-    if Path(dynamic_path).exists():
+        st.write(
+            f"Mapping: **{mapping.get('mapping_version')}** · "
+            f"`{mapping.get('mapping_sha256')}`"
+        )
+    if not database_url:
+        st.info("Database not configured; ledger counts are unavailable.")
+    elif ledger_error:
+        st.error(f"Ledger evaluation failed: {ledger_error}")
+
+    if dynamic_file.exists():
         try:
-            dynamic = load_dynamic_state(dynamic_path)
+            dynamic = load_dynamic_state(dynamic_file)
         except DynamicStateError as error:
             st.warning(f"Dynamic state: {error}")
         else:
@@ -326,4 +428,4 @@ with health_tab:
             if validation["issues"]:
                 st.warning("Dynamic state issues: " + ", ".join(validation["issues"]))
     else:
-        st.caption("No dynamic state snapshot found.")
+        st.caption("No dynamic state snapshot found at data/dynamic-team-strength.json.")

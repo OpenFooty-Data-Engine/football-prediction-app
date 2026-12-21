@@ -7,6 +7,7 @@ back into the prediction engine.
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
@@ -67,7 +68,7 @@ def _parse_datetime(value: Any) -> datetime | None:
     if not value:
         return None
     try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(str(value))
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             return None
         return parsed.astimezone(UTC)
@@ -454,7 +455,6 @@ def build_prediction_record(
         "fixture_identity_json": fixture_identity_json,
         "fixture_identity_status": identity_status,
         "fixture_identity_schema_version": "openfooty-fixture-identity-v1",
-        "fixture_identity_status": identity_status
     }
 
 
@@ -498,6 +498,33 @@ FREE_FIXTURE_RESULT_PROVIDERS = frozenset({
     "openligadb", "openfootball", "open_matchday", "livescore_football", "bzzoiro",
     "highlightly", "api_ninjas", "espn",
 })
+OPENFOOTY_RESULT_VERIFICATION = (
+    "exact_openfooty_fixture_team_competition_season_and_90_minute_score"
+)
+
+
+def _is_canonical_uuid(value: Any) -> bool:
+    text = str(value or "").strip()
+    if not text:
+        return False
+    try:
+        return str(uuid.UUID(text)) == text.lower()
+    except (ValueError, AttributeError):
+        return False
+
+
+def _is_utc_timestamp(value: Any) -> bool:
+    if not value:
+        return False
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return False
+    return bool(
+        parsed.tzinfo is not None
+        and parsed.utcoffset() is not None
+        and parsed.utcoffset().total_seconds() == 0
+    )
 
 
 def _verified_actual_score(row: Mapping[str, Any]) -> tuple[int, int] | None:
@@ -520,6 +547,29 @@ def _verified_actual_score(row: Mapping[str, Any]) -> tuple[int, int] | None:
             return None
         if fixture_id != f"{provider}:{verified_fixture_id}":
             return None
+    elif provider == "openfooty":
+        if result_provider != "openfooty":
+            return None
+        if verification != OPENFOOTY_RESULT_VERIFICATION:
+            return None
+        if not _is_canonical_uuid(fixture_id) or verified_fixture_id != fixture_id:
+            return None
+        if not str(row.get("actual_result_evidence_id") or "").strip():
+            return None
+        if not _is_utc_timestamp(row.get("actual_result_verified_at")):
+            return None
+        if not _is_utc_timestamp(row.get("actual_result_recorded_at")):
+            return None
+        for canonical, result in (
+            ("league_id", "actual_result_competition_id"),
+            ("season_id", "actual_result_season_id"),
+            ("home_team_id", "actual_result_home_team_id"),
+            ("away_team_id", "actual_result_away_team_id"),
+        ):
+            if not str(row.get(canonical) or "").strip():
+                return None
+            if str(row.get(canonical)) != str(row.get(result)):
+                return None
     else:
         return None
 
@@ -543,14 +593,16 @@ def _fixture_identity(row: Mapping[str, Any]) -> str | None:
     kickoff = _parse_datetime(row.get("kickoff_at"))
     if kickoff is None:
         return None
+    provider = str(row.get("fixture_provider") or "").strip().casefold()
+    fixture_id = str(row.get("fixture_id") or "").strip()
+    if provider == "openfooty":
+        return fixture_id if _is_canonical_uuid(fixture_id) else None
     canonical_parts = tuple(
         str(row.get(key) or "").strip()
         for key in ("league_id", "season_id", "home_team_id", "away_team_id")
     )
     if all(canonical_parts):
         return "canonical:" + "|".join((*canonical_parts, kickoff.isoformat()))
-    provider = str(row.get("fixture_provider") or "").strip().casefold()
-    fixture_id = str(row.get("fixture_id") or "").strip()
     if provider and fixture_id:
         return f"id:{provider}:{fixture_id}"
     parts = (
@@ -889,6 +941,187 @@ def evaluate_prediction_ledger(records: Iterable[Mapping[str, Any]]) -> dict[str
     }
 
 
+def _stage_probability_percentages(stage: Mapping[str, Any]) -> tuple[float, float, float] | None:
+    probabilities = stage.get("probabilities") or {}
+    try:
+        values = tuple(float(probabilities[key]) for key in ("home", "draw", "away"))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if any(not isfinite(value) or value < 0 or value > 1 for value in values):
+        return None
+    if abs(sum(values) - 1.0) > 1e-6:
+        return None
+    return tuple(round(value * 100.0, 6) for value in values)
+
+
+def _non_negative_score(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        score = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return score if score >= 0 else None
+
+
+def _latest_verified_result(rows: Iterable[Mapping[str, Any]]) -> dict[str, Any] | None:
+    valid = []
+    for row in rows:
+        recorded_at = _parse_datetime(row.get("recorded_at"))
+        if recorded_at is None or not _is_utc_timestamp(row.get("recorded_at")):
+            continue
+        if not str(row.get("evidence_id") or "").strip():
+            continue
+        if _non_negative_score(row.get("home_score")) is None:
+            continue
+        if _non_negative_score(row.get("away_score")) is None:
+            continue
+        valid.append((recorded_at, dict(row)))
+    if not valid:
+        return None
+    latest_at = max(recorded_at for recorded_at, _ in valid)
+    latest = [row for recorded_at, row in valid if recorded_at == latest_at]
+    scores = {
+        (_non_negative_score(row.get("home_score")), _non_negative_score(row.get("away_score")))
+        for row in latest
+    }
+    return latest[0] if len(scores) == 1 else None
+
+
+def load_openfooty_ledger_rows(
+    database_url: str,
+    *,
+    openfooty_database_url: str | None = None,
+    stage_loader=None,
+    result_loader=None,
+    fixture_loader=None,
+) -> list[dict[str, Any]]:
+    """Join immutable app stages to verified OpenFooty results.
+
+    ``database_url`` is the app database that owns ``prediction_stages``.
+    ``openfooty_database_url`` (or ``OPENFOOTY_APP_READONLY_DATABASE_URL``)
+    owns the ``openfooty.v_prediction_*`` views. The join is performed in
+    Python on the canonical fixture UUID; no cross-database SQL is attempted.
+    """
+    if not database_url:
+        raise ValueError("DATABASE_URL is required for OpenFooty ledger rows.")
+    if stage_loader is None:
+        from prediction_stage_postgres import load_prediction_stages
+
+        stage_loader = load_prediction_stages
+    if result_loader is None or fixture_loader is None:
+        from openfooty_neon_reader import (
+            load_openfooty_fixtures,
+            load_openfooty_results,
+        )
+
+        result_loader = result_loader or load_openfooty_results
+        fixture_loader = fixture_loader or load_openfooty_fixtures
+    neon_url = (
+        openfooty_database_url
+        or os.environ.get("OPENFOOTY_APP_READONLY_DATABASE_URL")
+        or ""
+    ).strip()
+    if not neon_url:
+        raise ValueError(
+            "OPENFOOTY_APP_READONLY_DATABASE_URL is required for OpenFooty results."
+        )
+
+    stages = [dict(stage) for stage in stage_loader(database_url)]
+    fixture_ids = sorted({
+        str(stage.get("fixture_id") or "").strip()
+        for stage in stages
+        if _is_canonical_uuid(stage.get("fixture_id"))
+    })
+    if not fixture_ids:
+        return []
+    fixtures = {
+        str(fixture.get("fixture_id") or "").strip(): dict(fixture)
+        for fixture in fixture_loader(neon_url, fixture_ids)
+    }
+    results: dict[str, list[dict[str, Any]]] = {}
+    for result in result_loader(neon_url, fixture_ids):
+        results.setdefault(str(result.get("fixture_id") or "").strip(), []).append(dict(result))
+
+    ledger: list[dict[str, Any]] = []
+    for stage in stages:
+        fixture_id = str(stage.get("fixture_id") or "").strip()
+        stage_name = str(stage.get("stage") or "").strip()
+        if not _is_canonical_uuid(fixture_id) or not stage_name:
+            continue
+        fixture = fixtures.get(fixture_id)
+        if fixture is None:
+            continue
+        result = _latest_verified_result(results.get(fixture_id, []))
+        if result is None:
+            continue
+        stage_kickoff = _parse_datetime(stage.get("kickoff_at_utc"))
+        fixture_kickoff = _parse_datetime(fixture.get("kickoff_utc"))
+        predicted_at = _parse_datetime(stage.get("predicted_at_utc"))
+        if (
+            stage_kickoff is None
+            or fixture_kickoff is None
+            or stage_kickoff != fixture_kickoff
+            or predicted_at is None
+            or predicted_at >= stage_kickoff
+        ):
+            continue
+        probabilities = _stage_probability_percentages(stage)
+        if probabilities is None:
+            continue
+        home_score = _non_negative_score(result.get("home_score"))
+        away_score = _non_negative_score(result.get("away_score"))
+        if home_score is None or away_score is None:
+            continue
+        competition_id = str(fixture.get("competition_id") or "").strip()
+        season_id = str(fixture.get("season_id") or "").strip()
+        home_team_id = str(fixture.get("home_team_id") or "").strip()
+        away_team_id = str(fixture.get("away_team_id") or "").strip()
+        if not all((competition_id, season_id, home_team_id, away_team_id)):
+            continue
+        ledger.append({
+            "record_id": f"openfooty:{fixture_id}:{stage_name}",
+            "fixture_id": fixture_id,
+            "fixture_provider": "openfooty",
+            "stage": stage_name,
+            "competition": (
+                fixture.get("competition_name")
+                or fixture.get("competition_key")
+                or competition_id
+            ),
+            "season": fixture.get("season_name") or fixture.get("season_key") or season_id,
+            "league_id": competition_id,
+            "season_id": season_id,
+            "home_team_id": home_team_id,
+            "away_team_id": away_team_id,
+            "home_team": fixture.get("home_team") or "",
+            "away_team": fixture.get("away_team") or "",
+            "kickoff_at": stage.get("kickoff_at_utc"),
+            "predicted_at": stage.get("predicted_at_utc"),
+            "model_version": stage.get("model_version"),
+            "mapping_version": stage.get("mapping_version"),
+            "model_home_win": probabilities[0],
+            "model_draw": probabilities[1],
+            "model_away_win": probabilities[2],
+            "actual_home_goals": home_score,
+            "actual_away_goals": away_score,
+            "actual_result_provider": "openfooty",
+            "actual_result_fixture_id": fixture_id,
+            "actual_result_verification": OPENFOOTY_RESULT_VERIFICATION,
+            "actual_result_verified_at": result.get("recorded_at"),
+            "actual_result_recorded_at": result.get("recorded_at"),
+            "actual_result_evidence_id": result.get("evidence_id"),
+            "actual_result_source_url": result.get("source_url"),
+            "actual_result_basis": result.get("result_basis"),
+            "actual_result_competition_id": competition_id,
+            "actual_result_season_id": season_id,
+            "actual_result_home_team_id": home_team_id,
+            "actual_result_away_team_id": away_team_id,
+        })
+    return ledger
+
+
+
 IMMUTABLE_PREDICTION_FIELDS = frozenset({
     "feature_snapshot_schema_version", "feature_snapshot_at",
     "feature_snapshot_before_kickoff", "feature_snapshot_json",
@@ -917,7 +1150,7 @@ def merge_prediction_records(
             if value is None or value == "":
                 continue
             try:
-                if value != value:  # pandas/numpy NaN from imported CSV cells
+                if value != value:  # noqa: PLR0124 - pandas/numpy NaN from imported CSV cells
                     continue
             except (TypeError, ValueError):
                 pass

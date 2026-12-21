@@ -1,26 +1,31 @@
-import unittest
 import json
+import unittest
+
 from prediction_evaluation import (
-    build_availability_snapshot, build_prediction_record,
-    evaluate_prediction_ledger, merge_prediction_records, outcome_from_score,
+    OPENFOOTY_RESULT_VERIFICATION,
+    build_availability_snapshot,
+    build_prediction_record,
+    evaluate_prediction_ledger,
+    merge_prediction_records,
+    outcome_from_score,
 )
 
 
 class PredictionEvaluationTests(unittest.TestCase):
     def _record(self, **overrides):
-        args = dict(
-            competition="Premier League", country="England", season=2026,
-            home_team="Arsenal", away_team="Chelsea", fixture_id="fixture-1", fixture_provider="sportmonks",
-            probabilities={"home_win": 60, "draw": 25, "away_win": 15},
-            predicted_at="2026-11-07T10:00:00+00:00",
-            kickoff_at="2026-11-07T12:00:00+00:00",
-            opta_probabilities={"home_win": 55, "draw": 25, "away_win": 20},
-            opta_source_url="https://theanalyst.com/example",
-            opta_captured_at="2026-11-07T09:00:00+00:00",
-            player_snapshot={"fetched_at": "2026-11-07T09:30:00+00:00",
+        args = {
+            "competition": "Premier League", "country": "England", "season": 2026,
+            "home_team": "Arsenal", "away_team": "Chelsea", "fixture_id": "fixture-1", "fixture_provider": "sportmonks",
+            "probabilities": {"home_win": 60, "draw": 25, "away_win": 15},
+            "predicted_at": "2026-11-07T10:00:00+00:00",
+            "kickoff_at": "2026-11-07T12:00:00+00:00",
+            "opta_probabilities": {"home_win": 55, "draw": 25, "away_win": 20},
+            "opta_source_url": "https://theanalyst.com/example",
+            "opta_captured_at": "2026-11-07T09:00:00+00:00",
+            "player_snapshot": {"fetched_at": "2026-11-07T09:30:00+00:00",
                              "availability": "collected",
                              "players": [{"id": 1}], "unknown_players": []},
-        )
+        }
         args.update(overrides)
         return build_prediction_record(**args)
 
@@ -336,6 +341,82 @@ class PredictionEvaluationTests(unittest.TestCase):
         self.assertEqual(report["completed_pre_match_predictions"], 0)
         self.assertEqual(report["unverified_score_records"], 1)
 
+    def _openfooty_row(self):
+        fixture_id = "20000000-0000-4000-8000-000000000001"
+        row = self._record(fixture_id=fixture_id, fixture_provider="openfooty")
+        row.update(
+            league_id="eng-pl",
+            season_id="eng-pl:2026-27",
+            home_team_id="10000000-0000-4000-8000-000000000000",
+            away_team_id="10000000-0000-4000-8000-000000000001",
+            actual_home_goals="2",
+            actual_away_goals="0",
+            actual_result_provider="openfooty",
+            actual_result_fixture_id=fixture_id,
+            actual_result_verified_at="2026-11-07T14:00:00+00:00",
+            actual_result_recorded_at="2026-11-07T14:00:00+00:00",
+            actual_result_evidence_id="evidence-1",
+            actual_result_competition_id="eng-pl",
+            actual_result_season_id="eng-pl:2026-27",
+            actual_result_home_team_id="10000000-0000-4000-8000-000000000000",
+            actual_result_away_team_id="10000000-0000-4000-8000-000000000001",
+            actual_result_verification=OPENFOOTY_RESULT_VERIFICATION,
+        )
+        return row
+
+    def test_verified_openfooty_score_is_included(self):
+        report = evaluate_prediction_ledger([self._openfooty_row()])
+        self.assertEqual(report["pre_match_predictions"], 1)
+        self.assertEqual(report["completed_pre_match_predictions"], 1)
+        self.assertEqual(report["model"]["matches"], 1)
+
+    def test_openfooty_score_without_evidence_is_rejected(self):
+        row = self._openfooty_row()
+        row["actual_result_evidence_id"] = ""
+        report = evaluate_prediction_ledger([row])
+        self.assertEqual(report["completed_pre_match_predictions"], 0)
+        self.assertEqual(report["unverified_score_records"], 1)
+
+    def test_openfooty_score_without_recorded_at_is_rejected(self):
+        row = self._openfooty_row()
+        row["actual_result_recorded_at"] = ""
+        report = evaluate_prediction_ledger([row])
+        self.assertEqual(report["completed_pre_match_predictions"], 0)
+
+    def test_openfooty_score_with_mismatched_identity_is_rejected(self):
+        row = self._openfooty_row()
+        row["actual_result_competition_id"] = "other-competition"
+        report = evaluate_prediction_ledger([row])
+        self.assertEqual(report["completed_pre_match_predictions"], 0)
+
+        row = self._openfooty_row()
+        row["actual_result_season_id"] = "other-season"
+        self.assertEqual(
+            evaluate_prediction_ledger([row])["completed_pre_match_predictions"], 0
+        )
+
+        row = self._openfooty_row()
+        row["actual_result_home_team_id"] = "10000000-0000-4000-8000-000000000099"
+        self.assertEqual(
+            evaluate_prediction_ledger([row])["completed_pre_match_predictions"], 0
+        )
+
+    def test_openfooty_score_requires_utc_verification_timestamp(self):
+        row = self._openfooty_row()
+        row["actual_result_verified_at"] = "2026-11-07T14:00:00+01:00"
+        report = evaluate_prediction_ledger([row])
+        self.assertEqual(report["completed_pre_match_predictions"], 0)
+
+    def test_openfooty_fixture_identity_is_the_canonical_uuid(self):
+        earlier = self._openfooty_row()
+        later = self._openfooty_row()
+        later["record_id"] = "later-openfooty-record"
+        later["predicted_at"] = "2026-11-07T11:00:00+00:00"
+        report = evaluate_prediction_ledger([earlier, later])
+        self.assertEqual(report["pre_match_predictions"], 1)
+        self.assertEqual(report["duplicate_records_excluded"], 1)
+        self.assertEqual(report["completed_pre_match_predictions"], 1)
+
     def test_manual_or_unverified_scores_are_not_included_in_metrics(self):
         row = self._record()
         row.update(actual_home_goals="2", actual_away_goals="0")
@@ -520,8 +601,9 @@ class PredictionEvaluationTests(unittest.TestCase):
             "season_id": "2026",
             "kickoff_at_utc": "2026-11-07T12:00:00+00:00"
         }
+        self.assertEqual(set(identity), set(ALLOWED_IDENTITY_KEYS))
         # Ensure all values are non-empty strings
-        for key, value in identity.items():
+        for value in identity.values():
             self.assertIsInstance(value, str)
             self.assertTrue(value)
 

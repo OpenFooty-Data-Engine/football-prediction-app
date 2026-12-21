@@ -1,5 +1,8 @@
 # Probability mapping V2 and the 2024-25 backtest
 
+> Historical record. The provider-snapshot commands in this note are retired
+> and are not an operating procedure. Use `docs/PREDICTION_STAGE_RUNBOOK.md`.
+
 This note records the 2024-25 data extension and the component-level mapping
 experiment. Neither replaced the frozen mapping.
 
