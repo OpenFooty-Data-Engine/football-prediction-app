@@ -84,7 +84,11 @@ def ledger_evaluation(
         raise ValueError("DATABASE_URL is required for ledger evaluation.")
     loader = ledger_loader or load_prediction_ledger
     score = evaluator or evaluate_prediction_ledger
-    return score(loader(database_url))
+    report = score(loader(database_url))
+    if isinstance(report, Mapping):
+        report = dict(report)
+        report.setdefault("rows", report.get("records_total"))
+    return report
 
 
 def stage_summary(
@@ -150,6 +154,36 @@ def stage_summary(
         "latest_stage_at_utc": latest_at,
         "chain_status": chain_status,
         "fixtures": fixtures,
+    }
+
+
+def stage_health(
+    records: Iterable[Mapping[str, Any]] | None = None,
+    *,
+    database_url: str | None = None,
+    store_path: str | Path | None = None,
+    stage_loader=None,
+) -> dict[str, Any]:
+    """Return a compact stage-health report for the Data health tab."""
+    if records is None:
+        records = load_stage_records(
+            store_path,
+            database_url=database_url,
+            postgres_loader=stage_loader,
+        )
+    materialized = [dict(record) for record in records]
+    summary = stage_summary(materialized)
+    latest = max(
+        materialized,
+        key=lambda record: record.get("predicted_at_utc") or "",
+        default={},
+    )
+    return {
+        "events": len(materialized),
+        "summary_failures": sum(
+            1 for item in summary["fixtures"] if item["chain_status"] != "ok"
+        ),
+        "target": latest,
     }
 
 

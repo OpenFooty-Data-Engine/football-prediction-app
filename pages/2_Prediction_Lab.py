@@ -37,6 +37,7 @@ from prediction_lab_data import (
     readiness_summary,
     resolve_data_path,
     resolve_fixture_selection,
+    stage_health,
     stage_history,
     stage_summary,
 )
@@ -382,13 +383,19 @@ with health_tab:
     verified_fixtures = (
         (ledger_result or {}).get("evaluation_sample_assessment") or {}
     ).get("verified_unique_fixtures")
+    health = stage_health(records)
     columns = st.columns(4)
-    columns[0].metric("Stages", summary.get("stage_count", 0))
+    columns[0].metric("Stages", health["events"])
     columns[1].metric("Fixtures", summary.get("fixture_count", 0))
     columns[2].metric("Ledger rows", _metric(ledger_count))
     columns[3].metric("Verified fixtures", _metric(verified_fixtures))
     st.write(f"Latest stage: **{summary.get('latest_stage_at_utc') or '—'}**")
     st.write(f"Stage chain: **{summary.get('chain_status')}**")
+    if health["summary_failures"]:
+        st.error(f"Stage chain failures: {health['summary_failures']}")
+    target = health.get("target") or {}
+    if target.get("home_team") and target.get("away_team"):
+        st.caption(f"Latest target: {target['home_team']} vs {target['away_team']}")
     if summary.get("fixtures"):
         st.table(
             [

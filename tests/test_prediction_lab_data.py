@@ -16,6 +16,7 @@ from prediction_lab_data import (
     readiness_summary,
     resolve_fixture_selection,
     resolve_stage_to_ledger,
+    stage_health,
     stage_history,
     stage_summary,
 )
@@ -69,6 +70,41 @@ class PredictionLabDataTests(unittest.TestCase):
         self.assertEqual(summary["mapping_schema_version"], "probability-mapping-v1")
         self.assertEqual(len(summary["mapping_sha256"]), 64)
         self.assertTrue(summary["validation"])
+
+    def test_snapshot_health_reads_report(self):
+        """The retired snapshot reader is replaced by the stage health report."""
+        records = [
+            {
+                "fixture_id": f"fx-{index}",
+                "stage": "early",
+                "predicted_at_utc": f"2026-12-{index + 1:02d}T00:00:00Z",
+                "kickoff_at_utc": "2026-12-20T15:00:00Z",
+                "home_team": "A" if index == 9 else "B",
+                "away_team": "C",
+            }
+            for index in range(10)
+        ]
+
+        health = stage_health(records)
+
+        self.assertEqual(health["events"], 10)
+        self.assertEqual(health["summary_failures"], 0)
+        self.assertEqual(health["target"]["home_team"], "A")
+
+    def test_evaluation_summary_scores_rows(self):
+        rows = [{"record_id": f"row-{index}"} for index in range(6)]
+
+        def evaluator(items):
+            return {"records_total": len(items), "model": {"accuracy_pct": 50.0}}
+
+        summary = ledger_evaluation(
+            "postgresql://example",
+            ledger_loader=lambda _: rows,
+            evaluator=evaluator,
+        )
+
+        self.assertEqual(summary["rows"], 6)
+        self.assertIn("accuracy_pct", summary["model"])
 
     def test_ledger_evaluation_uses_the_loader_and_evaluator(self):
         loaded = []
