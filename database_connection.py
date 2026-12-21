@@ -55,12 +55,11 @@ def _is_local(database_url: str) -> bool:
 def connection_options(
     database_url: str,
     *,
-    read_only: bool = False,
     connect_timeout: int = DEFAULT_CONNECT_TIMEOUT,
 ) -> dict:
+    # Pooled Neon (PgBouncer) rejects session settings sent as startup options.
+    # Read-only mode is applied to the returned connection instead.
     options = {"connect_timeout": connect_timeout}
-    if read_only:
-        options["options"] = "-c default_transaction_read_only=on"
     if not _has_sslmode(database_url) and not _is_local(database_url):
         options["sslmode"] = "require"
     return options
@@ -80,16 +79,17 @@ def connect(
     if not str(database_url or "").strip():
         raise ValueError("DATABASE_URL is required.")
     open_connection = connector or psycopg.connect
-    options = connection_options(
-        database_url, read_only=read_only, connect_timeout=connect_timeout
-    )
+    options = connection_options(database_url, connect_timeout=connect_timeout)
     if extra_options:
         options.update(extra_options)
     attempts = max(1, int(attempts))
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
-            return open_connection(database_url, **options)
+            connection = open_connection(database_url, **options)
+            if read_only:
+                connection.read_only = True
+            return connection
         except psycopg.OperationalError as error:
             last_error = error
             if attempt == attempts:
