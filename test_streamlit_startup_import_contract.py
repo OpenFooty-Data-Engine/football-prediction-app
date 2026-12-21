@@ -16,18 +16,23 @@ FORBIDDEN_STARTUP_IMPORTS = (
     "from provider_config ",
     "from football_repository ",
     "from temporary_fixture_store ",
+    "from canonical_data ",
+    "from canonical_repository ",
+    "from competition_crosswalk ",
+    "from competition_registry ",
+    "from data_layer2 ",
+    "from multi_source_reconciliation ",
+    "from prediction_readiness ",
+    "from sync_prediction_results ",
+    "from tipmaster_",
+    "from openfooty_client ",
+    "from openfooty_picker_ui ",
 )
 
 
 class StreamlitStartupImportContractTests(unittest.TestCase):
     def test_deployment_build_marker_is_present_for_live_revision_verification(self):
         self.assertIn("Deployment build: openfooty-neon-picker 2026-12-21", APP_SOURCE)
-
-    def test_grouped_crosswalk_loader_is_defined_before_repository_imports(self):
-        source = Path(__file__).with_name("provider_entity_crosswalk.py").read_text(encoding="utf-8")
-        loader = source.index("def load_provider_entity_links_by_type(")
-        repository_import = source.index("from football_repository import ensure_football_repository")
-        self.assertLess(loader, repository_import)
 
     def test_app_startup_imports_only_the_openfooty_picker(self):
         module_import = APP_SOURCE.index("from openfooty_neon_picker_ui import")

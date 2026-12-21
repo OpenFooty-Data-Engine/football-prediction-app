@@ -7,12 +7,12 @@ production inference.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
-from datetime import datetime, timezone
 import json
 import math
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from prediction_evaluation import (
     FREE_FIXTURE_RESULT_PROVIDERS,
@@ -23,6 +23,7 @@ from prediction_evaluation import (
     outcome_from_score,
 )
 
+# Historical ledger labels, not clients. Retained for retained-row compatibility.
 SUPPORTED_LEARNING_FIXTURE_PROVIDERS = frozenset({"sportmonks"}) | FREE_FIXTURE_RESULT_PROVIDERS
 
 DATASET_SCHEMA_VERSION = "football-learning-dataset-v2"

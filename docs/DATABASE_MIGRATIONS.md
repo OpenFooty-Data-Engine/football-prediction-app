@@ -61,10 +61,8 @@ python scripts/apply_schema_migrations.py --database-url "$DATABASE_URL" --apply
 Covered now: `prediction_ledger` and `prediction_stages`, the two tables that
 hold prediction history and are expected to evolve.
 
-Not yet covered: `tipmaster_storage`, `temporary_fixture_store`,
-`livescore_standings_evidence_stage` and `provider_official_team_scope_stage`.
-They still create their own tables on first use. They should adopt the same
-list when their schema changes.
+Provider-era stores are no longer part of the application. Only
+`prediction_ledger` and `prediction_stages` are covered here.
 
 ## Safety
 

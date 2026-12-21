@@ -18,9 +18,9 @@ database contents or a working exploit.
 ## What to report
 
 - Credential exposure: `GITHUB_REPORT_TOKEN`,
-  `OPENFOOTY_APP_READONLY_DATABASE_URL`, `DATABASE_URL`,
-  `PROVIDER_DATABASE_URL` or any Streamlit secret.
-- Access to prediction, provider or audit data that should not be reachable.
+  `OPENFOOTY_APP_READONLY_DATABASE_URL`, `DATABASE_URL` or any Streamlit
+  secret.
+- Access to prediction or audit data that should not be reachable.
 - Injection or request-forgery paths in the Streamlit app.
 - Weaknesses in the redaction applied to runtime traces before upload.
 - CI workflows that could be made to run untrusted code with repository secrets.
