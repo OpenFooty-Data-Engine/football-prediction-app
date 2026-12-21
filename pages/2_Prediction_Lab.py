@@ -109,7 +109,7 @@ except PredictionLabPathError as error:
 
 with st.sidebar:
     st.header("Data sources")
-    st.write("History: PostgreSQL" if database_url else "History: SQLite fallback (local only)")
+    st.caption("History: PostgreSQL" if database_url else "History: SQLite fallback (local only)")
     st.caption(f"Mapping: {mapping_file.relative_to(REPO_ROOT)}")
     st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
     st.caption(f"Dynamic state: {dynamic_file.relative_to(REPO_ROOT)}")
