@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 import streamlit as st
@@ -25,7 +25,7 @@ try:
     database_url = str(
         st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or ""
     ).strip()
-except Exception:
+except Exception:  # noqa: BLE001 - Streamlit secrets may raise any error
     database_url = ""
 
 if not database_url:
@@ -42,7 +42,7 @@ try:
 except OpenFootyNeonReadError as error:
     render_read_error(st, error)
     st.stop()
-except Exception as error:
+except Exception as error:  # noqa: BLE001 - surface safe error class
     st.error(f"Neon data could not be loaded ({type(error).__name__}).")
     st.stop()
 
@@ -50,7 +50,7 @@ if not fixtures:
     st.info("The Neon prediction views returned no real fixtures.")
     st.stop()
 
-now = datetime.now(timezone.utc)
+now = datetime.now(UTC)
 upcoming = [
     row for row in fixtures
     if row.get("kickoff_utc") is not None
@@ -119,7 +119,10 @@ if readiness_filter != "All statuses":
     ]
 
 st.subheader("Fixture catalogue")
-st.caption(f"Showing {len(visible)} of {len(fixtures)} real fixtures")
+st.caption(
+    f"Showing {len(visible)} of {len(fixtures)} real fixtures "
+    "from the latest season per competition"
+)
 if visible:
     st.dataframe(
         pd.DataFrame([
@@ -128,6 +131,7 @@ if visible:
                 "Away": row.get("away_team"),
                 "Kickoff UTC": row.get("kickoff_utc"),
                 "Competition": row.get("competition_name"),
+                "Season": row.get("season_name"),
                 "Lifecycle": row.get("lifecycle_status"),
                 "Core inputs": row.get("core_input_status"),
                 "Team stats": row.get("team_statistic_count"),

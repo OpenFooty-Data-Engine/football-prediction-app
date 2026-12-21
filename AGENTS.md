@@ -74,5 +74,5 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## Known test state
 
-- The full suite passes under pytest: 1196 tests, 4 skipped (the engine checkout is absent for some), 454 subtests.
-- `unittest discover` passes 1169 tests with 2 skips. `deployment_smoke_check.py` passes all 75 import/symbol checks.
+- The full suite passes under pytest: 1197 tests, 4 skipped (the engine checkout is absent for some), 454 subtests.
+- `unittest discover` passes 1170 tests with 2 skips. `deployment_smoke_check.py` passes all 75 import/symbol checks.

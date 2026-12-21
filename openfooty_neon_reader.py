@@ -122,6 +122,18 @@ def _safe_diagnostics(database_url: str, error: Exception, stage: str) -> dict[s
 
 
 _FIXTURE_CATALOGUE_SQL = """
+WITH scoped_fixtures AS (
+    SELECT
+        f.*,
+        DENSE_RANK() OVER (
+            PARTITION BY f.competition_id
+            ORDER BY f.season_key DESC NULLS LAST, f.season_name DESC NULLS LAST
+        ) AS season_rank
+    FROM openfooty.v_prediction_fixtures AS f
+    WHERE f.competition_key NOT ILIKE 'test-%%'
+      AND f.home_team NOT ILIKE 'test %%'
+      AND f.away_team NOT ILIKE 'test %%'
+)
 SELECT
     f.fixture_id::text AS fixture_id,
     f.competition_id::text AS competition_id,
@@ -150,11 +162,9 @@ SELECT
     NULLIF(to_jsonb(r)->>'home_last10_stat_matches','')::bigint AS home_last10_stat_matches,
     NULLIF(to_jsonb(r)->>'away_last10_result_matches','')::bigint AS away_last10_result_matches,
     NULLIF(to_jsonb(r)->>'away_last10_stat_matches','')::bigint AS away_last10_stat_matches
-FROM openfooty.v_prediction_fixtures AS f
+FROM scoped_fixtures AS f
 JOIN openfooty.v_prediction_data_readiness AS r USING (fixture_id)
-WHERE f.competition_key NOT ILIKE 'test-%%'
-  AND f.home_team NOT ILIKE 'test %%'
-  AND f.away_team NOT ILIKE 'test %%'
+WHERE f.season_rank = 1
 ORDER BY f.kickoff_utc ASC
 LIMIT %s
 """
