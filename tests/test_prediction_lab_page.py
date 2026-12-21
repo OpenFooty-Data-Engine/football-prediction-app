@@ -23,10 +23,8 @@ class PredictionLabPageTests(unittest.TestCase):
             any("PostgreSQL" in message and "DATABASE_URL" in message for message in messages),
             msg="The page did not explain that history needs DATABASE_URL.",
         )
-        self.assertTrue(
-            any("SQLite fallback" in message for message in messages),
-            msg="The page did not identify the local SQLite fallback.",
-        )
+        captions = [str(item.value) for item in app.caption]
+        self.assertTrue(any("SQLite fallback" in caption for caption in captions))
         self.assertTrue(
             any("Ledger evaluation is unavailable" in message for message in messages),
             msg="The page did not make the missing ledger evaluation explicit.",
