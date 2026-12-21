@@ -1,3 +1,5 @@
+> **Historical GitHub-workflow integration.** The runtime app now reads Neon prediction views only. `OPENFOOTY_GITHUB_TOKEN` is not required by the runtime picker.
+
 # OpenFooty request client
 
 The application has a small client for dispatching a selected-fixture request to

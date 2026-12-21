@@ -16,8 +16,8 @@ class AppDefaultSettingsTests(unittest.TestCase):
             "The app must not expose direct-provider fallback controls.",
         )
         self.assertTrue(
-            any("OPENFOOTY_GITHUB_TOKEN" in str(item.value) for item in app.info),
-            "When the engine token is absent, the app should explain the Engine-only configuration requirement.",
+            any("OPENFOOTY_APP_READONLY_DATABASE_URL" in str(item.value) for item in app.info),
+            "When the Neon read-only URL is absent, the app should explain the configuration requirement.",
         )
 
 

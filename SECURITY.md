@@ -17,8 +17,9 @@ database contents or a working exploit.
 
 ## What to report
 
-- Credential exposure: `GITHUB_REPORT_TOKEN`, `OPENFOOTY_GITHUB_TOKEN`,
-  `DATABASE_URL`, `PROVIDER_DATABASE_URL` or any Streamlit secret.
+- Credential exposure: `GITHUB_REPORT_TOKEN`,
+  `OPENFOOTY_APP_READONLY_DATABASE_URL`, `DATABASE_URL`,
+  `PROVIDER_DATABASE_URL` or any Streamlit secret.
 - Access to prediction, provider or audit data that should not be reachable.
 - Injection or request-forgery paths in the Streamlit app.
 - Weaknesses in the redaction applied to runtime traces before upload.
@@ -45,4 +46,4 @@ database contents or a working exploit.
 
 - Reports under `reports/` are generated artifacts; they contain no credentials
   by design, but treat them as public.
-- The read-only OpenFooty picker does not execute models or write to the ledger.
+- The read-only Neon picker does not execute models or write to the ledger.
