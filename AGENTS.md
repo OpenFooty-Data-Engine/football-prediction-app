@@ -60,8 +60,11 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 - `app.py` is the entry point: startup-error capture, a redacting log handler, then `openfooty_neon_picker_ui.render_openfooty_neon_picker(st)`. The legacy GitHub-workflow client and picker have been deleted.
 - `openfooty_neon_reader.py` is the only database query layer. It reads `openfooty.v_prediction_*` only, forces read-only transactions and uses a bounded timeout.
-- `pages/2_Prediction_Lab.py` loads forecast history and ledger evaluation from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path.
+- `openfooty_neon_cache.py` keeps a 60-second per-session TTL cache keyed by a SHA-256 database fingerprint, never by the raw URL. Failed reads are not cached; the refresh button clears the cache.
+- `openfooty_contract_drift.py` compares `information_schema.columns` for every `openfooty.v_prediction_*` view with the app contract. Missing columns or type changes fail; extra columns warn. `deployment_smoke_check.py` runs it when `OPENFOOTY_APP_READONLY_DATABASE_URL` is set.
+- `pages/2_Prediction_Lab.py` loads forecast history and ledger evaluation from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path. Performance metrics are hidden while the verified sample is below 30; per-competition metrics use the same gate and error attribution cites saved flags.
 - `prediction_evaluation.load_openfooty_ledger_rows` joins app stages to `openfooty.v_prediction_results` on the canonical fixture UUID; see `docs/PREDICTION_LEDGER_CONTRACT.md`.
+- `prediction_storage` rejects a second active forecast for the same `(fixture_id, stage)` unless the replacement sets `supersedes_record_id` and a later `predicted_at`. `scripts/backfill_ledger_duplicates.py` plans from `DATABASE_URL` or `--csv`, and `--apply` writes the marker without deleting rows.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
 - Schema DDL lives in `schema_migrations.py`; the stores import it and `scripts/apply_schema_migrations.py` applies and records versions. See `docs/DATABASE_MIGRATIONS.md`.
 - Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
@@ -74,5 +77,5 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## Known test state
 
-- The full suite passes under pytest: 1197 tests, 4 skipped (the engine checkout is absent for some), 454 subtests.
-- `unittest discover` passes 1170 tests with 2 skips. `deployment_smoke_check.py` passes all 75 import/symbol checks.
+- The full suite passes under pytest: 1229 tests, 4 skipped (the engine checkout is absent for some), 454 subtests.
+- `unittest discover` passes 1196 tests with 2 skips. `deployment_smoke_check.py` passes all 81 import/symbol checks.

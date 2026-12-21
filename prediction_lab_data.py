@@ -141,6 +141,8 @@ def stage_summary(
             "latest_predicted_at_utc": latest.get("predicted_at_utc"),
             "chain_status": "invalid" if error else "ok",
             "chain_error": error,
+            "mapping_id": chain.get("mapping_id"),
+            "cross_mapping": bool(chain.get("cross_mapping")),
         })
 
     latest_at = max(
@@ -227,6 +229,77 @@ def stage_history(records: list[dict[str, Any]], fixture_id: str) -> list[dict[s
 def latest_record(records: list[dict[str, Any]], fixture_id: str) -> dict[str, Any] | None:
     history = stage_history(records, fixture_id)
     return history[-1] if history else None
+
+
+def readiness_preflight(record: Mapping[str, Any]) -> dict[str, Any]:
+    """List every hard gate and stage status with its block reason."""
+    readiness = record.get("readiness") or {}
+    blockers = list(record.get("blockers") or readiness.get("blockers") or [])
+    flags = list(record.get("flags") or readiness.get("flags") or [])
+    gates: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    for blocker in blockers:
+        key = ("blocker", str(blocker), "blocked")
+        if key not in seen:
+            gates.append({"gate": str(blocker), "status": "blocked", "reason": "hard gate failed"})
+            seen.add(key)
+    for flag in flags:
+        key = ("flag", str(flag), "warning")
+        if key not in seen:
+            gates.append({"gate": str(flag), "status": "warning", "reason": "limited evidence"})
+            seen.add(key)
+    quality = record.get("prediction_input_quality") or {}
+    for check in quality.get("fixture_checks") or []:
+        if not isinstance(check, Mapping):
+            continue
+        status = str(check.get("status") or "unknown")
+        gate = str(check.get("check") or "fixture_check")
+        key = ("fixture_check", gate, status)
+        if key not in seen:
+            gates.append({
+                "gate": gate,
+                "status": status,
+                "reason": str(check.get("detail") or ""),
+            })
+            seen.add(key)
+    for side, team in (quality.get("teams") or {}).items():
+        if not isinstance(team, Mapping):
+            continue
+        for check in team.get("checks") or []:
+            if not isinstance(check, Mapping):
+                continue
+            status = str(check.get("status") or "unknown")
+            gate = f"{side}:{check.get('check') or 'team_check'}"
+            key = ("team_check", gate, status)
+            if key not in seen:
+                gates.append({
+                    "gate": gate,
+                    "status": status,
+                    "reason": str(check.get("detail") or ""),
+                })
+                seen.add(key)
+    if not gates:
+        gates.append({
+            "gate": "stage_readiness",
+            "status": str(record.get("status") or "unknown"),
+            "reason": "No explicit blocker was recorded.",
+        })
+    return {
+        "status": str(record.get("status") or readiness.get("status") or "unknown"),
+        "gates": gates,
+        "blockers": blockers,
+        "flags": flags,
+    }
+
+
+def provenance_summary(record: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "mapping_id": record.get("mapping_id") or record.get("mapping_version"),
+        "mapping_sha256": record.get("mapping_sha256"),
+        "model_version": record.get("model_version"),
+        "feature_schema_version": record.get("feature_schema_version"),
+        "evidence_ids": list(record.get("evidence_ids") or []),
+    }
 
 
 def readiness_summary(record: dict[str, Any]) -> dict[str, Any]:

@@ -13,6 +13,8 @@ from prediction_lab_data import (
     mapping_summary,
     probability_change,
     probability_rows,
+    provenance_summary,
+    readiness_preflight,
     readiness_summary,
     resolve_fixture_selection,
     resolve_stage_to_ledger,
@@ -57,8 +59,39 @@ class PredictionLabDataTests(unittest.TestCase):
 
             summary = readiness_summary(early)
             self.assertIn("status", summary)
+            preflight = readiness_preflight(early)
+            self.assertIn("gates", preflight)
+            self.assertEqual(preflight["status"], early["status"])
+            provenance = provenance_summary(early)
+            self.assertEqual(provenance["mapping_id"], early["mapping_id"])
+            self.assertEqual(provenance["feature_schema_version"], early["feature_schema_version"])
+            self.assertTrue(provenance["evidence_ids"])
             self.assertEqual(len(probability_rows(early)), 3)
             self.assertTrue(component_rows(early))
+
+    def test_provenance_summary_keeps_legacy_missing_hash_unknown(self):
+        record = provenance_summary({"model_version": "V1", "mapping_id": "legacy"})
+        self.assertIsNone(record["mapping_sha256"])
+
+    def test_readiness_preflight_keeps_same_named_blocker_and_fixture_check(self):
+        record = {
+            "status": "BLOCKED",
+            "blockers": ["fixture_identity"],
+            "prediction_input_quality": {
+                "fixture_checks": [
+                    {
+                        "check": "fixture_identity",
+                        "status": "blocked",
+                        "detail": "fixture identity is incomplete",
+                    }
+                ]
+            },
+        }
+        gates = readiness_preflight(record)["gates"]
+        self.assertEqual(
+            [(gate["gate"], gate["status"]) for gate in gates],
+            [("fixture_identity", "blocked"), ("fixture_identity", "blocked")],
+        )
 
     def test_missing_store_is_empty(self):
         with tempfile.TemporaryDirectory() as tmp:

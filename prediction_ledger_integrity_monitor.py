@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
-from typing import Any, Mapping
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import Any
 
 SELECT_LEDGER_SQL = """
 SELECT record_id, payload, created_at, updated_at
@@ -21,12 +22,35 @@ ORDER BY created_at ASC, record_id ASC
 """
 
 PROBABILITY_FIELDS = ("model_home_win", "model_draw", "model_away_win")
+
+
+def _timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(UTC)
+
+
+def _stage(payload: Mapping[str, Any]) -> str:
+    return str(payload.get("stage") or payload.get("forecast_stage") or "unspecified").strip() or "unspecified"
+
+
+def _superseded(payload: Mapping[str, Any]) -> bool:
+    return bool(
+        str(payload.get("superseded_by_record_id") or "").strip()
+        or str(payload.get("superseded_at_utc") or "").strip()
+    )
 PROBABILITY_TOLERANCE = 0.01
 MAX_REPORTED_VIOLATIONS = 50
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _read_only_connect(database_url: str):
@@ -44,10 +68,9 @@ def fetch_ledger_rows(database_url: str, *, connect=None) -> list[Any]:
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
     connector = connect or _read_only_connect
-    with connector(database_url) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(SELECT_LEDGER_SQL)
-            return list(cursor.fetchall())
+    with connector(database_url) as connection, connection.cursor() as cursor:
+        cursor.execute(SELECT_LEDGER_SQL)
+        return list(cursor.fetchall())
 
 
 def _violation(record_id: str, code: str, detail: str) -> dict[str, str]:
@@ -100,7 +123,7 @@ def run_ledger_audit(database_url: str, *, connect=None, now: str | None = None)
     checked_at = now or utc_now()
     try:
         rows = fetch_ledger_rows(database_url, connect=connect)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - fail closed on any database error
         return {
             "status": "failed_closed",
             "checked_rows": 0,
@@ -112,6 +135,7 @@ def run_ledger_audit(database_url: str, *, connect=None, now: str | None = None)
 
     violations: list[dict[str, str]] = []
     seen: set[str] = set()
+    forecast_keys: dict[tuple[str, str], str] = {}
     for row in rows:
         if not isinstance(row, (tuple, list)) or len(row) < 2:
             violations.append(
@@ -126,7 +150,44 @@ def run_ledger_audit(database_url: str, *, connect=None, now: str | None = None)
                 _violation(record_id, "duplicate_record_id", "record_id appears more than once")
             )
         seen.add(record_id)
-        violations.extend(_check_payload(record_id, row[1]))
+        payload = row[1]
+        violations.extend(_check_payload(record_id, payload))
+        if isinstance(payload, Mapping) and not _superseded(payload):
+            fixture_id = str(payload.get("fixture_id") or "").strip()
+            if fixture_id:
+                key = (fixture_id, _stage(payload))
+                if key in forecast_keys:
+                    violations.append(
+                        _violation(
+                            record_id,
+                            "duplicate_fixture_stage",
+                            f"another active forecast exists for {fixture_id} {key[1]!r}",
+                        )
+                    )
+                else:
+                    forecast_keys[key] = record_id
+            predicted_at = _timestamp(payload.get("predicted_at") or payload.get("predicted_at_utc"))
+            kickoff_at = _timestamp(payload.get("kickoff_at") or payload.get("kickoff_at_utc"))
+            if predicted_at is not None and kickoff_at is not None and predicted_at >= kickoff_at:
+                violations.append(
+                    _violation(
+                        record_id,
+                        "post_kickoff_prediction",
+                        f"predicted_at {predicted_at.isoformat()} is at or after kickoff",
+                    )
+                )
+            has_score = payload.get("actual_home_goals") not in (None, "") and payload.get("actual_away_goals") not in (None, "")
+            if has_score:
+                from prediction_evaluation import _verified_actual_score
+
+                if _verified_actual_score(payload) is None:
+                    violations.append(
+                        _violation(
+                            record_id,
+                            "unverified_completed_fixture",
+                            "a score is present without an accepted verification trail",
+                        )
+                    )
 
     return {
         "status": "failed" if violations else "success",

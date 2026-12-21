@@ -3,7 +3,12 @@ import sys
 import types
 
 import prediction_storage as storage
-from prediction_storage import _clean_record, save_prediction_records
+from prediction_storage import (
+    _clean_record,
+    plan_duplicate_supersessions,
+    save_prediction_records,
+    supersede_ledger_rows,
+)
 
 
 class FakeCursor:
@@ -16,12 +21,15 @@ class FakeCursor:
         normalized = " ".join(query.split())
         self.connection.execute_calls.append(normalized)
         if normalized.startswith("SELECT record_id, payload FROM prediction_ledger"):
-            wanted = set(params[0])
-            self.rows_result = [
-                (record_id, payload)
-                for record_id, payload in self.connection.rows.items()
-                if record_id in wanted
-            ]
+            if params is None:
+                self.rows_result = list(self.connection.rows.items())
+            else:
+                wanted = set(params[0])
+                self.rows_result = [
+                    (record_id, payload)
+                    for record_id, payload in self.connection.rows.items()
+                    if record_id in wanted
+                ]
         elif normalized.startswith("INSERT INTO prediction_ledger"):
             record_id, payload = params
             self.connection.rows[record_id] = payload.obj
@@ -168,3 +176,83 @@ def test_duplicate_ids_in_same_batch_merge_sequentially(monkeypatch):
     assert stored["actual_home_goals"] == 2
     assert stored["actual_away_goals"] == 1
     assert fake_connection.executemany_calls == 1
+
+
+def _forecast(record_id, *, stage="early", predicted="2026-12-01T00:00:00Z", kickoff="2026-12-05T20:00:00Z", **overrides):
+    record = {
+        "record_id": record_id,
+        "fixture_id": "fixture-1",
+        "stage": stage,
+        "predicted_at": predicted,
+        "kickoff_at": kickoff,
+        "model_home_win": 50,
+        "model_draw": 25,
+        "model_away_win": 25,
+    }
+    record.update(overrides)
+    return record
+
+
+def test_duplicate_fixture_stage_requires_supersede_link(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+    first = _forecast("first")
+    assert save_prediction_records("postgresql://example", [first]) == 1
+
+    with __import__("pytest").raises(ValueError, match="supersedes_record_id"):
+        save_prediction_records("postgresql://example", [_forecast("second", predicted="2026-12-02T00:00:00Z")])
+    assert set(fake_connection.rows) == {"first"}
+
+
+def test_existing_forecast_without_record_id_fails_closed(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+    fake_connection.rows["broken"] = {
+        "record_id": "",
+        "fixture_id": "fixture-1",
+        "stage": "early",
+        "predicted_at": "2026-12-01T00:00:00Z",
+        "kickoff_at": "2026-12-05T20:00:00Z",
+    }
+    with __import__("pytest").raises(ValueError, match="missing its record_id"):
+        save_prediction_records("postgresql://example", [_forecast("second")])
+
+
+def test_valid_supersede_chain_is_accepted(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+    first = _forecast("first")
+    assert save_prediction_records("postgresql://example", [first]) == 1
+
+    second = _forecast(
+        "second",
+        predicted="2026-12-02T00:00:00Z",
+        supersedes_record_id="first",
+    )
+    assert save_prediction_records("postgresql://example", [second]) == 2
+    assert fake_connection.rows["second"]["supersedes_record_id"] == "first"
+
+
+def test_post_kickoff_forecast_is_rejected_without_exception(monkeypatch):
+    _install_fake_database(monkeypatch)
+    with __import__("pytest").raises(ValueError, match="post_kickoff_exception"):
+        save_prediction_records(
+            "postgresql://example",
+            [_forecast("late", predicted="2026-12-05T20:00:00Z")],
+        )
+
+
+def test_duplicate_planner_keeps_latest_forecast():
+    records = [
+        _forecast("early", predicted="2026-12-01T00:00:00Z"),
+        _forecast("later", predicted="2026-12-02T00:00:00Z"),
+    ]
+    assert plan_duplicate_supersessions(records) == {"early": "later"}
+
+def test_supersede_ledger_rows_marks_without_deleting(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+    assert save_prediction_records("postgresql://example", [_forecast("old")]) == 1
+    assert supersede_ledger_rows(
+        "postgresql://example",
+        {"old": "new"},
+        superseded_at_utc="2026-12-06T00:00:00Z",
+    ) == 1
+    assert set(fake_connection.rows) == {"old"}
+    assert fake_connection.rows["old"]["superseded_by_record_id"] == "new"

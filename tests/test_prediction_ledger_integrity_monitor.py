@@ -102,6 +102,57 @@ class LedgerAuditTests(unittest.TestCase):
         codes = [violation["code"] for violation in result["violations"]]
         self.assertIn("duplicate_record_id", codes)
 
+    def test_duplicate_fixture_stage_is_reported(self):
+        rows = [
+            record("a", fixture_id="fx-1", stage="early"),
+            record("b", fixture_id="fx-1", stage="early"),
+        ]
+        result = run_ledger_audit("postgres://example", connect=connector(rows))
+        codes = [violation["code"] for violation in result["violations"]]
+        self.assertIn("duplicate_fixture_stage", codes)
+
+    def test_post_kickoff_prediction_is_reported(self):
+        rows = [
+            record(
+                "a",
+                fixture_id="fx-1",
+                stage="early",
+                predicted_at="2026-12-05T20:00:00Z",
+                kickoff_at="2026-12-05T20:00:00Z",
+            )
+        ]
+        result = run_ledger_audit("postgres://example", connect=connector(rows))
+        codes = [violation["code"] for violation in result["violations"]]
+        self.assertIn("post_kickoff_prediction", codes)
+
+    def test_unverified_completed_fixture_is_reported(self):
+        rows = [
+            record(
+                "a",
+                fixture_id="fx-1",
+                stage="early",
+                actual_home_goals=2,
+                actual_away_goals=0,
+            )
+        ]
+        result = run_ledger_audit("postgres://example", connect=connector(rows))
+        codes = [violation["code"] for violation in result["violations"]]
+        self.assertIn("unverified_completed_fixture", codes)
+
+    def test_superseded_row_does_not_create_duplicate_violation(self):
+        rows = [
+            record(
+                "a",
+                fixture_id="fx-1",
+                stage="early",
+                superseded_by_record_id="b",
+            ),
+            record("b", fixture_id="fx-1", stage="early"),
+        ]
+        result = run_ledger_audit("postgres://example", connect=connector(rows))
+        codes = [violation["code"] for violation in result["violations"]]
+        self.assertNotIn("duplicate_fixture_stage", codes)
+
     def test_database_failure_fails_closed(self):
         def failing_connect(database_url):
             raise RuntimeError("connection refused")

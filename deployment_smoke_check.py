@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,7 +16,9 @@ from pathlib import Path
 APP_MODULES = (
     # Neon-only runtime path.
     "openfooty_neon_reader",
+    "openfooty_neon_cache",
     "openfooty_neon_picker_ui",
+    "openfooty_contract_drift",
     "openfooty_prediction_gate",
     "openfooty_readiness",
     "openfooty_evidence_snapshot",
@@ -61,7 +64,9 @@ APP_SYMBOLS = {
         "load_fixture_catalogue",
         "load_fixture_evidence",
     ),
+    "openfooty_neon_cache": ("NeonReadCache", "cached_read", "clear_cache"),
     "openfooty_neon_picker_ui": ("render_openfooty_neon_picker",),
+    "openfooty_contract_drift": ("check_contract_drift",),
     "openfooty_prediction_gate": (
         "assess_openfooty_prediction_action",
         "openfooty_stage_mapping_fitted",
@@ -143,6 +148,24 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             checks.append({
                 "id": f"symbols:{module_name}",
+                "status": "fail",
+                "error_type": type(exc).__name__,
+            })
+
+    readonly_url = str(os.environ.get("OPENFOOTY_APP_READONLY_DATABASE_URL") or "").strip()
+    if readonly_url:
+        try:
+            from openfooty_contract_drift import check_contract_drift
+
+            drift = check_contract_drift(readonly_url)
+            checks.append({
+                "id": "openfooty_contract_drift",
+                "status": "pass" if drift["status"] in {"pass", "warn"} else "fail",
+                "drift_status": drift["status"],
+            })
+        except Exception as exc:  # noqa: BLE001
+            checks.append({
+                "id": "openfooty_contract_drift",
                 "status": "fail",
                 "error_type": type(exc).__name__,
             })
