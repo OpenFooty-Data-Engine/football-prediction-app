@@ -232,6 +232,33 @@ def test_valid_supersede_chain_is_accepted(monkeypatch):
     assert fake_connection.rows["second"]["supersedes_record_id"] == "first"
 
 
+def test_forecast_with_naive_kickoff_is_rejected(monkeypatch):
+    _install_fake_database(monkeypatch)
+    with __import__("pytest").raises(ValueError, match="timezone-aware kickoff_at"):
+        save_prediction_records(
+            "postgresql://example",
+            [_forecast("naive", kickoff="2026-12-05 20:00:00")],
+        )
+
+
+def test_forecast_with_missing_prediction_timestamp_is_rejected(monkeypatch):
+    _install_fake_database(monkeypatch)
+    with __import__("pytest").raises(ValueError, match="timezone-aware predicted_at"):
+        save_prediction_records(
+            "postgresql://example",
+            [_forecast("missing-predicted", predicted="")],
+        )
+
+
+def test_forecast_with_naive_prediction_timestamp_is_rejected(monkeypatch):
+    _install_fake_database(monkeypatch)
+    with __import__("pytest").raises(ValueError, match="timezone-aware predicted_at"):
+        save_prediction_records(
+            "postgresql://example",
+            [_forecast("naive-predicted", predicted="2026-12-01 00:00:00")],
+        )
+
+
 def test_post_kickoff_forecast_is_rejected_without_exception(monkeypatch):
     _install_fake_database(monkeypatch)
     with __import__("pytest").raises(ValueError, match="post_kickoff_exception"):
