@@ -91,8 +91,33 @@ def validate_prediction_evidence_package(
     readiness = package.get("readiness")
     if not isinstance(readiness, Mapping) or readiness.get("status") not in {"FULL", "LIMITED", "BLOCKED"}:
         raise PredictionEvidenceError("Package readiness is missing or invalid.")
-    if not isinstance(package.get("response_v2"), Mapping):
+    response = package.get("response_v2")
+    if not isinstance(response, Mapping):
         raise PredictionEvidenceError("response_v2 is required.")
+    if response.get("contract_version") != "openfooty-prediction-data-v2":
+        raise PredictionEvidenceError("response_v2 must use the exact v2 contract version.")
+    response_fixture = response.get("fixture")
+    canonical = (
+        response_fixture.get("canonical_identity")
+        if isinstance(response_fixture, Mapping) else None
+    )
+    if not isinstance(canonical, Mapping):
+        raise PredictionEvidenceError("response_v2 canonical fixture identity is required.")
+    identity_pairs = (
+        ("fixture_id", "fixture_id"),
+        ("home_team_id", "home_team_id"),
+        ("away_team_id", "away_team_id"),
+    )
+    for package_field, response_field in identity_pairs:
+        if canonical.get(response_field) != fixture.get(package_field):
+            raise PredictionEvidenceError(
+                f"Evidence package and response_v2 disagree on {package_field}."
+            )
+    for field in ("competition_id", "season_id"):
+        if response_fixture.get(field) != fixture.get(field):
+            raise PredictionEvidenceError(
+                f"Evidence package and response_v2 disagree on {field}."
+            )
     return dict(package)
 
 
@@ -355,6 +380,21 @@ def consume_prediction_evidence_package(
         validated, predicted_at_utc=predicted_at_utc, mapping_fitted=mapping_available
     )
     readiness = assess_stage_readiness(evidence, stage=stage)
+    response = validated["response_v2"]
+    model_readiness = response.get("model_readiness")
+    approved_model_contract = (
+        response.get("prediction_action_ready") is True
+        and isinstance(model_readiness, Mapping)
+        and model_readiness.get("status") == "approved"
+        and isinstance(model_readiness.get("approved_evidence_ref"), str)
+        and bool(model_readiness["approved_evidence_ref"].strip())
+    )
+    if not approved_model_contract:
+        readiness["blockers"] = sorted(
+            set(readiness["blockers"] + ["MODEL_INPUT_CONTRACT_NOT_APPROVED"])
+        )
+        readiness["status"] = "BLOCKED"
+        readiness["evidence_level"] = "blocked"
     sos_as_of = (validated.get("strength_of_schedule") or {}).get("as_of_kickoff_utc")
     if sos_as_of is not None:
         try:
@@ -374,10 +414,10 @@ def consume_prediction_evidence_package(
     scores = None
     difference = None
     if (
-        validated.get("response_status") == "DATA_AVAILABLE"
+        approved_model_contract
+        and validated.get("response_status") == "DATA_AVAILABLE"
         and isinstance(validated.get("fixture"), Mapping)
     ):
-        response = validated["response_v2"]
         team_profiles = response.get("team_profiles") or {}
         sos = validated.get("strength_of_schedule") or {}
         home = _team_profile("home", team_profiles.get("home"), sos.get("home_team"))
