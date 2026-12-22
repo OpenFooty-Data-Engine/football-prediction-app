@@ -19,7 +19,7 @@ from dynamic_state import (
     load_dynamic_state,
     validate_state,
 )
-from database_connection import environment_database_url
+from database_connection import environment_prediction_database_url
 from openfooty_neon_cache import cached_read, clear_cache
 from prediction_lab_data import (
     DEFAULT_DYNAMIC_STATE_PATH,
@@ -75,9 +75,9 @@ def _optional_streamlit_secret(name: str) -> str:
 
 
 database_url = resolve_database_url(
-    environment_database_url(),
+    environment_prediction_database_url(),
+    _optional_streamlit_secret("OPENFOOTY_PREDICTION_DATABASE_URL"),
     _optional_streamlit_secret("DATABASE_URL"),
-    _optional_streamlit_secret("OPENFOOTY_APP_READONLY_DATABASE_URL"),
 )
 
 try:
@@ -110,8 +110,8 @@ with st.sidebar:
             "This Lab is not connected to PostgreSQL. It is reading a local SQLite "
             "file, which is empty on a deployment, so everything below is a "
             "statement about that file and not about your stored history. Set "
-            "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL) to the app's "
-            "read-only credential; never the owner or ingestion role."
+            "OPENFOOTY_PREDICTION_DATABASE_URL (or the legacy DATABASE_URL Streamlit secret) to the separate "
+            "Prediction Lab database; never the canonical OpenFooty database."
         )
     if st.button("Refresh data", help="Drop the cached reads and reload everything."):
         clear_cache(st)
@@ -382,7 +382,7 @@ with performance_tab:
     if not database_url:
         st.info(
             "No database is configured, so ledger evaluation is unavailable. Set "
-            "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL)."
+            "OPENFOOTY_PREDICTION_DATABASE_URL (or the legacy DATABASE_URL Streamlit secret)."
         )
     elif ledger_error:
         st.error(f"Ledger evaluation failed: {ledger_error}")
