@@ -39,8 +39,12 @@ SET payload = EXCLUDED.payload,
 """
 
 
-def _connect(database_url: str):
-    return connect_database(database_url, connector=psycopg.connect)
+def _connect(database_url: str, *, read_only: bool = False):
+    return connect_database(database_url, read_only=read_only, connector=psycopg.connect)
+
+
+def _read_connect(database_url: str):
+    return _connect(database_url, read_only=True)
 
 
 def _utc(value: Any) -> datetime | None:
@@ -183,7 +187,7 @@ def ledger_store_state(database_url: str, *, connect_fn=None) -> dict[str, Any]:
     """
     if not str(database_url or "").strip():
         return {"state": LEDGER_STATE_UNCONFIGURED, "present": False, "error_type": None}
-    opener = connect_fn or _connect
+    opener = connect_fn or _read_connect
     try:
         with opener(database_url) as connection, connection.cursor() as cursor:
             cursor.execute(LEDGER_EXISTS_SQL)
@@ -208,10 +212,10 @@ def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
     """Return saved prediction records without changing database schema."""
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
-    # Reads must never attempt schema creation. The Prediction Lab may use a
-    # SELECT-only credential, and an absent ledger is an empty history rather
-    # than permission to mutate the database during page rendering.
-    with _connect(database_url) as connection, connection.cursor() as cursor:
+    # Reads must never attempt schema creation. The deployed credential may hold
+    # INSERT/UPDATE/DELETE grants for the writer scripts, so the transaction
+    # itself is read-only and a page render cannot mutate the ledger.
+    with _read_connect(database_url) as connection, connection.cursor() as cursor:
         try:
             cursor.execute(SELECT_ALL_SQL)
             rows = cursor.fetchall()

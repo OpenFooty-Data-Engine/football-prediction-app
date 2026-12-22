@@ -254,15 +254,20 @@ jobs:
                   f"`{commit_report['result']}`\n"
               )
           if combined["artifact_status"] == "missing":
+              # Two causes look identical from outside, and they need different
+              # fixes: a missing token, or a running build that predates the
+              # heartbeat code because the deploy never landed.
               print(
-                  "::notice::No readiness heartbeat has ever been published. The "
-                  "app writes one only when GITHUB_REPORT_TOKEN is configured, so "
-                  "the app-level signal below cannot fire until it is."
+                  "::notice::No readiness heartbeat is published. Either "
+                  "GITHUB_REPORT_TOKEN is not set on the host, or the running build "
+                  "predates the heartbeat code, which means the deployed commit is "
+                  "older than main and the deploy did not land."
               )
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
                   summary.write(
-                      "- Readiness heartbeat: `missing` (GITHUB_REPORT_TOKEN not "
-                      "configured, so the app cannot publish one)\n"
+                      "- Readiness heartbeat: `missing`. Either `GITHUB_REPORT_TOKEN` "
+                      "is unset on the host, or the running build predates the "
+                      "heartbeat code (the deploy did not land).\n"
                   )
 
           if commit_report["result"] == "mismatch":

@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest.mock import patch
 
@@ -167,3 +168,46 @@ class UploadReportToGithubTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReportTokenTests(unittest.TestCase):
+    """A container host supplies configuration as environment variables."""
+
+    class _St:
+        def __init__(self, secrets):
+            self.secrets = secrets
+
+    def test_the_environment_token_is_used_when_no_secret_is_configured(self):
+        from app_report_persistence import report_persistence_enabled, report_token
+
+        with patch.dict(os.environ, {"GITHUB_REPORT_TOKEN": "env-token"}, clear=False):
+            st = self._St({})
+            self.assertEqual(report_token(st), "env-token")
+            self.assertTrue(report_persistence_enabled(st))
+
+    def test_a_configured_secret_wins_over_the_environment(self):
+        from app_report_persistence import report_token
+
+        with patch.dict(os.environ, {"GITHUB_REPORT_TOKEN": "env-token"}, clear=False):
+            self.assertEqual(
+                report_token(self._St({"GITHUB_REPORT_TOKEN": "secret-token"})),
+                "secret-token",
+            )
+
+    def test_no_token_anywhere_disables_archiving(self):
+        from app_report_persistence import report_persistence_enabled
+
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GITHUB_REPORT_TOKEN", None)
+            self.assertFalse(report_persistence_enabled(self._St({})))
+
+    def test_an_unreadable_secrets_backend_still_falls_back(self):
+        from app_report_persistence import report_token
+
+        class _Broken:
+            @property
+            def secrets(self):
+                raise RuntimeError("no secrets backend")
+
+        with patch.dict(os.environ, {"GITHUB_REPORT_TOKEN": "env-token"}, clear=False):
+            self.assertEqual(report_token(_Broken()), "env-token")

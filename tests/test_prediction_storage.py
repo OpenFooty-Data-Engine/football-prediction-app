@@ -350,3 +350,28 @@ class LedgerStoreStateTests(unittest.TestCase):
         self.assertEqual(state["state"], "unavailable")
         self.assertEqual(state["error_type"], "OperationalError")
         self.assertFalse(state["present"])
+
+
+def test_ledger_reads_run_in_a_read_only_transaction(monkeypatch):
+    """The deployed role holds write grants, so a render must not be able to write."""
+    fake_connection = _install_fake_database(monkeypatch)
+
+    load_prediction_ledger("postgresql://example")
+
+    assert fake_connection.read_only is True
+
+
+def test_the_store_state_probe_runs_in_a_read_only_transaction(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+
+    storage.ledger_store_state("postgresql://example")
+
+    assert fake_connection.read_only is True
+
+
+def test_writes_keep_a_read_write_transaction(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+
+    save_prediction_records("postgresql://example", [{"record_id": "fixture-1"}])
+
+    assert getattr(fake_connection, "read_only", False) is False

@@ -6,6 +6,7 @@ gate. It does not collect provider data, execute a model or write to a store.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import traceback
 from collections.abc import Mapping
@@ -37,12 +38,33 @@ def _secret_values(node, found=None):
     return found
 
 
-def _redact_runtime_trace(raw_trace):
+SECRET_ENVIRONMENT_NAMES = (
+    "GITHUB_REPORT_TOKEN",
+    "OPENFOOTY_APP_READONLY_DATABASE_URL",
+    "OPENFOOTY_PREDICTION_DATABASE_URL",
+    "DATABASE_URL",
+)
+
+
+def _configured_secret_values():
+    """Secret values from st.secrets and from the host's environment.
+
+    A container host supplies configuration as environment variables, which
+    st.secrets never sees, so redacting only what st.secrets holds would leave
+    the deployed values unredacted in a captured startup trace.
+    """
     try:
-        for secret in sorted(set(_secret_values(st.secrets)), key=len, reverse=True):
-            raw_trace = raw_trace.replace(secret, "[REDACTED]")
+        values = _secret_values(st.secrets)
     except Exception:
-        pass
+        values = []
+    values.extend(str(os.environ[name]) for name in SECRET_ENVIRONMENT_NAMES if os.environ.get(name))
+    return values
+
+
+def _redact_runtime_trace(raw_trace):
+    for secret in sorted(set(_configured_secret_values()), key=len, reverse=True):
+        if secret:
+            raw_trace = raw_trace.replace(secret, "[REDACTED]")
     raw_trace = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+", r"\1[REDACTED]", raw_trace)
     raw_trace = re.sub(r"(postgres(?:ql)?://[^:/\s]+:)[^@/\s]+@", r"\1[REDACTED]@", raw_trace)
     raw_trace = re.sub(r"(?i)(api[_-]?key|token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", raw_trace)

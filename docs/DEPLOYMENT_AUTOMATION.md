@@ -32,6 +32,37 @@ The retired Streamlit Community Cloud address
 
 `deployment_smoke_check.py` keeps its default behaviour of checking code only. It reports `deployment_verified: false` unless it is given `--deployment-url`, and it refuses any origin other than the production one. A passing import check is therefore never readable as evidence that the deployment is healthy.
 
+## Render service settings
+
+These are dashboard settings, not files in this repository. They are recorded here so the deployed configuration can be checked against the code.
+
+- **Health check path**: `/_stcore/health`, which is the path Streamlit serves and the path `deployment_smoke_check.HEALTH_PATH` probes. Without a health check path Render decides liveness from the port alone, so a process that answers TCP but cannot render is reported healthy.
+- **Branch**: `main`, with auto-deploy enabled. A push to `main` starts a deploy; a deploy that fails leaves the previous commit running, which is why the verification workflow compares the deployed commit with `main` instead of trusting the push.
+- **Environment variables** (values are never copied into the repository): `OPENFOOTY_APP_READONLY_DATABASE_URL` for the canonical `openfooty.v_prediction_*` views, `OPENFOOTY_PREDICTION_DATABASE_URL` for the Prediction Lab store, and optionally `GITHUB_REPORT_TOKEN` to publish the readiness heartbeat.
+- **Platform `DATABASE_URL`**: Render also injects `DATABASE_URL` for an attached database. `database_connection.environment_database_url` deliberately ignores it, because that credential is usually the writable owner and the app advertises read-only access. Only the explicit read-only name is honoured, and the Prediction Lab reads `OPENFOOTY_PREDICTION_DATABASE_URL` first.
+
+### Confirming what production is running
+
+A successful push, a green workflow and even a passing health probe do not prove that the new commit is serving traffic. Render keeps the previous commit running when a deploy fails, so the only reliable check is to compare the running build with `main`:
+
+1. The readiness heartbeat carries the deployed commit in its `build` block, and the verification workflow compares it with `main`.
+2. With no heartbeat available, read the running commit from the Render dashboard (the service's **Events** tab lists each deploy and its commit) and compare it with `git rev-parse main`.
+3. The app's page caption shows the build tag derived from that commit, so a screenshot is enough to identify a build.
+
+If the heartbeat is missing while the host answers, the deployed build may predate the heartbeat code: that combination means the deploy never landed, not that the app is healthy.
+
+### Least-privilege grants
+
+The production role `openfooty_prediction_app` currently holds `SELECT`, `INSERT`, `UPDATE` and `DELETE` on all five Prediction Lab tables, because the writer scripts share its credential. The application does not need the write grants: no UI module reaches a write entry point (`tests/test_app_write_paths.py` enforces this) and every read path opens a read-only transaction.
+
+The narrower arrangement, to apply only after confirming the writer scripts use a different credential:
+
+- `SELECT` on `prediction_ledger`, `prediction_stages`, the benchmark table, the staging table and the migration table.
+- `INSERT`/`UPDATE`/`DELETE` only for a writer role used by `scripts/apply_schema_migrations.py`, `scripts/run_prediction_stage.py` and `scripts/backfill_ledger_duplicates.py`.
+- `prediction_ledger` is append-and-supersede, so the writer role needs `UPDATE` for the supersession marker; a `SELECT`-only application role is compatible with every page.
+
+Do not change these grants before checking that no scheduled automation connects with the application credential.
+
 ## Python runtime
 
 `.python-version` pins the interpreter the host installs. The **Python runtime checks** CI job installs that same file, so the deployment cannot run an interpreter the suite never tested. The **Python 3.11 checks** job stays as it is because branch protection requires that exact check name; it is the compatibility floor, not a description of production.

@@ -104,5 +104,26 @@ class VerificationWorkflowTests(unittest.TestCase):
             self.assertIn(signal, self.text)
 
 
+class RenderSettingsDocumentationTests(unittest.TestCase):
+    """The documented Render settings must match what the code probes."""
+
+    def test_the_documented_health_check_path_is_the_probed_one(self):
+        import deployment_smoke_check as smoke
+
+        source = (ROOT / "docs/DEPLOYMENT_AUTOMATION.md").read_text(encoding="utf-8")
+
+        self.assertIn(f"`{smoke.HEALTH_PATH}`", source)
+        self.assertIn(smoke.HEALTH_PATH, smoke.PRODUCTION_ORIGIN + smoke.HEALTH_PATH)
+
+    def test_the_documented_environment_names_match_the_code(self):
+        import database_connection as connection
+
+        source = (ROOT / "docs/DEPLOYMENT_AUTOMATION.md").read_text(encoding="utf-8")
+
+        self.assertIn(connection.READONLY_DATABASE_URL_ENV, source)
+        self.assertIn(connection.PREDICTION_DATABASE_URL_ENV, source)
+        self.assertIn("deliberately ignores", source)
+
+
 if __name__ == "__main__":
     unittest.main()
