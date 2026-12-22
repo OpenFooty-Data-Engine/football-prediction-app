@@ -139,7 +139,7 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
                 {"Measure": "Away prior statistical matches", "Value": fixture.get("away_last10_stat_matches")},
                 {"Measure": "Accepted team-stat rows", "Value": fixture.get("team_statistic_count")},
                 {"Measure": "Player-stat rows", "Value": fixture.get("player_statistic_count")},
-                {"Measure": "Schedule evidence ID", "Value": fixture.get("schedule_evidence_id")},
+                {"Measure": "Schedule evidence ID", "Value": str(fixture.get("schedule_evidence_id") or "—")},
             ]
         ),
         width="stretch",
