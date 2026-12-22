@@ -34,6 +34,20 @@ never put the owner or ingestion role here. With neither set the Lab reads a
 local SQLite file, which holds no data on a fresh deployment and is reported as
 an unconfigured database rather than as empty history.
 
+Before changing the app, check the credential itself where it already lives:
+
+```bash
+OPENFOOTY_APP_READONLY_DATABASE_URL='postgresql://...' \
+    python scripts/check_neon_readonly.py
+```
+
+It prints whether the role connects, whether it holds `SELECT` on each
+`openfooty.v_prediction_*` view and the stage tables, how many fixtures exist and
+how many have a kick-off after now. It never prints the URL or the password.
+A password failure and a missing role are reported identically by Neon, so a
+failure there means resetting the role password in the console, not editing the
+app.
+
 ## Prediction readiness
 
 The app reads fixture identity, schedule, results, statistics, availability and tactical evidence from the Neon prediction views. Readiness is reported per fixture from `v_prediction_data_readiness`.
