@@ -87,6 +87,32 @@ class PrecomputedPredictionBatchTests(unittest.TestCase):
         self.assertEqual(batch["prediction_count"], 0)
         self.assertEqual(batch["prediction_failure_count"], 1)
 
+    def test_non_finite_and_boolean_probabilities_are_rejected(self):
+        invalid_values = (
+            {"home_win": float("nan"), "draw": 0.25, "away_win": 0.75},
+            {"home_win": 0.5, "draw": float("nan"), "away_win": 0.5},
+            {"home_win": 0.5, "draw": 0.25, "away_win": float("nan")},
+            {"home_win": float("inf"), "draw": 0.0, "away_win": 0.0},
+            {"home_win": float("-inf"), "draw": 0.0, "away_win": 1.0},
+            {"home_win": "nan", "draw": 0.25, "away_win": 0.75},
+            {"home_win": True, "draw": 0.0, "away_win": 0.0},
+            {"home_win": 0.5, "draw": False, "away_win": 0.5},
+        )
+        for probabilities in invalid_values:
+            with self.subTest(probabilities=probabilities):
+                def invalid(_fixture):
+                    return {
+                        "readiness": {"prediction_allowed": True, "fixture": {"verified": True}},
+                        "probabilities": probabilities,
+                        "feature_snapshot": {"features": {"form": 0.5}},
+                    }
+                batch = build_precomputed_prediction_batch(
+                    [fixture()], competition_ids=SCOPE, predict_fixture=invalid,
+                    model_version="weighted-football-model-v1", now=NOW,
+                )
+                self.assertEqual(batch["prediction_count"], 0)
+                self.assertEqual(batch["prediction_failure_count"], 1)
+
     def test_invalid_probability_sum_is_rejected(self):
         def invalid(_fixture):
             return {

@@ -111,6 +111,33 @@ class LedgerAuditTests(unittest.TestCase):
         codes = [violation["code"] for violation in result["violations"]]
         self.assertIn("duplicate_fixture_stage", codes)
 
+    def test_missing_or_naive_kickoff_timestamp_is_reported(self):
+        rows = [
+            record(
+                "a",
+                fixture_id="fx-1",
+                stage="early",
+                predicted_at="2026-12-01T00:00:00Z",
+                kickoff_at="2026-12-05 20:00:00",
+            )
+        ]
+        result = run_ledger_audit("postgres://example", connect=connector(rows))
+        codes = [violation["code"] for violation in result["violations"]]
+        self.assertIn("missing_or_invalid_kickoff_timestamp", codes)
+
+    def test_missing_prediction_timestamp_is_reported(self):
+        rows = [
+            record(
+                "a",
+                fixture_id="fx-1",
+                stage="early",
+                kickoff_at="2026-12-05T20:00:00Z",
+            )
+        ]
+        result = run_ledger_audit("postgres://example", connect=connector(rows))
+        codes = [violation["code"] for violation in result["violations"]]
+        self.assertIn("missing_or_invalid_prediction_timestamp", codes)
+
     def test_post_kickoff_prediction_is_reported(self):
         rows = [
             record(
