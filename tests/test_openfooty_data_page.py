@@ -6,6 +6,7 @@ string would have reached production unobserved.
 """
 from __future__ import annotations
 
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -69,6 +70,28 @@ class OpenFootyDataPageTests(unittest.TestCase):
         self.assertIn("Neon rejected the read.", shown)
         self.assertIn("28P01", shown, "the safe diagnostics were dropped")
         self.assertNotIn(PASSWORD, shown, "the connection password reached the page")
+
+    def test_an_injected_environment_variable_enables_the_page(self):
+        # The reported deployment: the URL is set as an environment variable by
+        # the host, not in .streamlit/secrets.toml, so st.secrets is empty.
+        with mock.patch.dict(
+            os.environ, {SECRET: "postgresql://openfooty_app_runtime@db.example.com/openfooty"}
+        ), mock.patch(
+            "openfooty_neon_reader.load_fixture_catalogue", return_value=[dict(FIXTURE)]
+        ), mock.patch(
+            "openfooty_contract_drift.check_contract_drift",
+            return_value={"status": "pass"},
+        ), mock.patch(
+            "openfooty_neon_reader.load_fixture_evidence", return_value={}
+        ), mock.patch(
+            "openfooty_neon_picker_ui.render_fixture_evidence"
+        ):
+            app = AppTest.from_file(str(PAGE)).run(timeout=60)
+
+        self.assertEqual(len(app.exception), 0)
+        shown = _text(app)
+        self.assertIn("Showing 1 of 1 real fixtures", shown)
+        self.assertNotIn("not configured", shown)
 
     def test_a_populated_catalogue_renders_the_counts_and_the_table(self):
         with mock.patch(

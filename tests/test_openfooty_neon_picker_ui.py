@@ -1,7 +1,9 @@
 """Offline tests for the Neon-first picker's display logic."""
 from __future__ import annotations
 
+import os
 import unittest
+from unittest import mock
 
 import openfooty_neon_picker_ui as picker
 
@@ -130,6 +132,15 @@ class SharedEvidenceRendererTests(unittest.TestCase):
 
 
 class NeonPickerTests(unittest.TestCase):
+    def test_an_injected_environment_variable_wins_over_secrets(self):
+        # A container host supplies configuration as environment variables,
+        # which st.secrets never sees.
+        with mock.patch.dict(
+            os.environ, {picker.DATABASE_SECRET: "postgresql://injected"}
+        ):
+            st = _FakeStreamlit(secrets={picker.DATABASE_SECRET: "postgresql://secret"})
+            self.assertEqual(picker.configured_database_url(st), "postgresql://injected")
+
     def test_configured_url_is_read_from_secrets(self):
         st = _FakeStreamlit(secrets={picker.DATABASE_SECRET: " postgresql://reader "})
         self.assertEqual(picker.configured_database_url(st), "postgresql://reader")

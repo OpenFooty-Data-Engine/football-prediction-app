@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import pandas as pd
 import streamlit as st
 
+from database_connection import environment_database_url
 from openfooty_contract_drift import check_contract_drift
 from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
 from openfooty_neon_picker_ui import render_fixture_evidence, render_read_error
@@ -23,12 +24,14 @@ st.caption(
     "tactical evidence stored in Neon. This page does not score or predict matches."
 )
 
-try:
-    database_url = str(
-        st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or ""
-    ).strip()
-except Exception:  # noqa: BLE001 - Streamlit secrets may raise any error
-    database_url = ""
+database_url = environment_database_url()
+if not database_url:
+    try:
+        database_url = str(
+            st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or ""
+        ).strip()
+    except Exception:  # noqa: BLE001 - Streamlit secrets may raise any error
+        database_url = ""
 
 if not database_url:
     st.warning(

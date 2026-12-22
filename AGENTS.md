@@ -112,6 +112,7 @@ them without the move being recorded in that file:
 
 - `reports/` holds generated JSON. The app commits it through the GitHub API, not through `git`, so `.gitignore` lists `reports/*` and re-includes only the four families still produced: `competition_readiness`, `fixture_history`, `fixture_history_diagnostics` and `streamlit_runtime_logs`. Adding a family means adding a negation.
 - The other thirty families were audit output from the deleted provider pipeline: 1427 files and 54 MB with no writer and no reader, so they are not tracked. The suite passed unchanged before and after removing them.
+- Configuration precedence is environment, then `st.secrets`: `database_connection.environment_database_url()` reads only `OPENFOOTY_APP_READONLY_DATABASE_URL`, because a container host may set `DATABASE_URL` to a writable owner credential. Streamlit Community Cloud supplies secrets only; a container host supplies environment variables only, and `st.secrets` never sees those.
 - `report_retention.py` prunes every family except `EVIDENCE_REPORTS` (`competition_readiness`, `fixture_history`, `fixture_history_diagnostics`). A pruned archive is still readable in git history; a family that must survive belongs in that tuple.
 - `app_report_persistence.upload_report_to_github` writes the archive and `latest.json` in a single commit through the Git Data API, so the pair cannot diverge and one report costs one commit.
 

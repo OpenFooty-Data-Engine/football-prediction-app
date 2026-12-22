@@ -23,6 +23,13 @@ Do not place football-provider API keys or the canonical/ingestion database URL 
 
 For a local run, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill it in; that file is git-ignored.
 
+The app reads the read-only URL from the environment first and from Streamlit
+Secrets second, so the same image runs on Streamlit Community Cloud (secrets)
+and on a container host such as Render (environment variables). Only
+`OPENFOOTY_APP_READONLY_DATABASE_URL` is read from the environment: a host that
+attaches its own database sets `DATABASE_URL` to a writable owner credential,
+and the app must not pick that up by accident.
+
 `OPENFOOTY_APP_READONLY_DATABASE_URL` must use the dedicated `openfooty_app_runtime` login on the Neon branch intended for this deployment. That login inherits SELECT-only access to `openfooty.v_prediction_*` views through `openfooty_app_readonly`; it must not be replaced with the database owner or ingestion role. The app forces read-only transactions, TLS for remote connections, and a bounded query timeout. The Neon picker and Data page are evidence browsers only; they do not create predictions or change the model gate. The current populated database is on the isolated `rebuild-schema-dev` branch, so do not point the production deployment at it until the owner approves that branch for production.
 
 The app does not need a GitHub workflow token. The Engine owns research and ingestion; the app only reads the Neon prediction views.

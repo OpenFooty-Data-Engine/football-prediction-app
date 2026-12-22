@@ -14,6 +14,7 @@ import streamlit as st
 
 from app_report_persistence import ReportPersistenceDisabled, upload_report_to_github
 from build_info import BUILD_TAG
+from database_connection import environment_database_url
 
 
 def _secret_values(node, found=None):
@@ -129,7 +130,8 @@ def _catalogue_status() -> str:
     """Only an unconfigured data source is worth a line on the landing page."""
     try:
         configured = bool(
-            str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
+            environment_database_url()
+            or str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
         )
     except Exception:
         configured = False

@@ -19,6 +19,7 @@ from dynamic_state import (
     load_dynamic_state,
     validate_state,
 )
+from database_connection import environment_database_url
 from openfooty_neon_cache import cached_read, clear_cache
 from prediction_lab_data import (
     DEFAULT_DYNAMIC_STATE_PATH,
@@ -62,6 +63,7 @@ st.caption("Immutable forecast stages and measured performance.")
 
 try:
     database_url = resolve_database_url(
+        environment_database_url(),
         st.secrets.get("DATABASE_URL", ""),
         st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", ""),
     )
