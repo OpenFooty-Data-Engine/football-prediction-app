@@ -109,7 +109,7 @@ them without the move being recorded in that file:
 ## Report output
 
 - `reports/` holds generated JSON. The app commits it through the GitHub API, not through `git`, so `.gitignore` lists `reports/*` and re-includes only the four families still produced: `competition_readiness`, `fixture_history`, `fixture_history_diagnostics` and `streamlit_runtime_logs`. Adding a family means adding a negation.
-- The other thirty families were audit output from the deleted provider pipeline: 1427 files and 54 MB with no writer and no reader. They were removed; the suite passed unchanged before and after.
+- The other thirty families were audit output from the deleted provider pipeline: 1427 files and 54 MB with no writer and no reader, so they are not tracked. The suite passed unchanged before and after removing them.
 - `report_retention.py` prunes telemetry only. Audit and evaluation reports keep their history, which is why the four live families are committed rather than ignored.
 
 ## Timestamps
