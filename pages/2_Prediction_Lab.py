@@ -80,8 +80,9 @@ with st.sidebar:
     if not database_url:
         st.info(
             "DATABASE_URL is not configured. The Lab is using the local SQLite "
-            "fallback; PostgreSQL is required for production history and ledger "
-            "evaluation."
+            "fallback, which holds no data on a fresh deployment. Set it to the "
+            "same read-only credential the rest of the app uses; never the owner "
+            "or ingestion role."
         )
     if st.button("Refresh data", help="Drop the cached reads and reload everything."):
         clear_cache(st)

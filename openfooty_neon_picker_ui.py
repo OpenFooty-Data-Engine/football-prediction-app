@@ -102,9 +102,9 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
         f"{fixture.get('kickoff_utc')}"
     )
     st.write(
-        f"Lifecycle: **{fixture.get('lifecycle_status')}** · "
-        f"Schedule: **{fixture.get('schedule_status')}** · "
-        f"Core inputs: **{fixture.get('core_input_status')}**"
+        f"Match state: **{_status_label(fixture.get('lifecycle_status'))}** · "
+        f"Kick-off: **{_status_label(fixture.get('schedule_status'))}** · "
+        f"Model inputs: **{_status_label(fixture.get('core_input_status'))}**"
     )
     if fixture.get("core_input_status") == "core_inputs_present":
         st.info(
@@ -273,6 +273,14 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
 def catalogue_is_truncated(fixtures: list) -> bool:
     """True when the row cap was hit, so the view is missing older fixtures."""
     return len(fixtures) >= CATALOGUE_LIMIT
+
+
+def _status_label(value: Any) -> str:
+    """A stored status code as a short sentence; unknown values pass through."""
+    text = str(value or "").strip()
+    if not text:
+        return "unknown"
+    return text.replace("_", " ")
 
 
 def render_openfooty_neon_picker(

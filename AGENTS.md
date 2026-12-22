@@ -128,6 +128,6 @@ them without the move being recorded in that file:
 ## Known test state
 
 - Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
-- The full suite passes under pytest: 1382 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
-- `unittest discover` passes 1349 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
+- The full suite passes under pytest: 1384 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
+- `unittest discover` passes 1351 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.

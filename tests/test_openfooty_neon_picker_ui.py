@@ -194,6 +194,14 @@ class NeonPickerTests(unittest.TestCase):
         self.assertIn("Arsenal vs Chelsea", label)
         self.assertIn("12345678", label)
 
+    def test_status_codes_are_shown_as_words(self):
+        self.assertEqual(picker._status_label("core_inputs_present"), "core inputs present")
+        self.assertEqual(picker._status_label("confirmed"), "confirmed")
+
+    def test_a_missing_status_is_named_rather_than_blank(self):
+        for value in (None, "", "   "):
+            self.assertEqual(picker._status_label(value), "unknown", msg=repr(value))
+
 
 if __name__ == "__main__":
     unittest.main()

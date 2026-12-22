@@ -120,6 +120,7 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
     _runtime_logger.addHandler(_runtime_handler)
 
 def _catalogue_status() -> str:
+    """Only an unconfigured data source is worth a line on the landing page."""
     try:
         configured = bool(
             str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
@@ -128,16 +129,15 @@ def _catalogue_status() -> str:
         configured = False
     if not configured:
         return "Data source: Neon read-only URL not configured — the picker is disabled."
-    fixtures = st.session_state.get("openfooty_neon_fixtures")
-    if not isinstance(fixtures, list):
-        return "Data source: Neon prediction views ready — refresh to load fixtures."
-    return f"Data source: Neon prediction views — {len(fixtures)} fixture(s) loaded."
+    return ""
 
 
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
 st.title("⚽ Football Prediction Lab")
 st.caption(f"Deployment build: {BUILD_TAG}")
-st.caption(_catalogue_status())
+_catalogue_warning = _catalogue_status()
+if _catalogue_warning:
+    st.warning(_catalogue_warning)
 st.page_link(
     "pages/2_Prediction_Lab.py",
     label="Prediction Lab: forecasts, stage history and measured performance",
@@ -172,6 +172,11 @@ if "github_readiness_upload_error" in st.session_state:
         + str(st.session_state.pop("github_readiness_upload_error"))
     )
 
+st.caption(
+    "Model estimates, not guarantees. If you bet, 18+ and only what you can "
+    "afford to lose. A fixture with missing inputs shows no forecast rather than "
+    "a guessed one."
+)
 render_openfooty_neon_picker(st)
 
 try:
