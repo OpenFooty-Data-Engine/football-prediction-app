@@ -192,6 +192,10 @@ def validate_stage_record(record: Mapping[str, Any]) -> str:
         raise PredictionStageStoreError("Stage record is missing: " + ", ".join(missing))
     if record["stage"] not in STAGES:
         raise PredictionStageStoreError(f"Unsupported stage: {record['stage']!r}")
+    if str(record["status"]).upper() == "BLOCKED":
+        raise PredictionStageStoreError(
+            "Blocked records cannot be persisted as forecast stages."
+        )
     for field in ("predicted_at_utc", "kickoff_at_utc"):
         if utc_moment(record[field]) is None:
             raise PredictionStageStoreError(

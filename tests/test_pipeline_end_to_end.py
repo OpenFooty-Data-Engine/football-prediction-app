@@ -27,7 +27,15 @@ MAPPING = Path(__file__).parents[1] / "data" / "probability-mapping-v1.json"
 
 
 def package() -> dict:
-    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    response = payload["response_v2"]
+    response["prediction_action_ready"] = True
+    response["model_readiness"] = {
+        "status": "approved",
+        "approved_evidence_ref": "test-only:approved-model-input-contract",
+        "blockers": [],
+    }
+    return rehash(payload)
 
 
 def rehash(payload: dict) -> dict:

@@ -29,8 +29,22 @@ from probability_mapping import build_probability_mapper, load_probability_mappi
 FIXTURE = Path(__file__).parent / "fixtures" / "prediction_evidence_package_v1.json"
 
 
-def _package() -> dict:
+def _engine_package() -> dict:
+    """Return the unmodified Engine acceptance package (model gate is blocked)."""
     return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+def _package() -> dict:
+    """Synthetic approved-contract fixture for testing downstream scoring only."""
+    package = _engine_package()
+    response = package["response_v2"]
+    response["prediction_action_ready"] = True
+    response["model_readiness"] = {
+        "status": "approved",
+        "approved_evidence_ref": "test-only:approved-model-input-contract",
+        "blockers": [],
+    }
+    return _rehash(package)
 
 
 def _rehash(package: dict) -> dict:
@@ -65,6 +79,25 @@ def _consume(package: dict, **overrides):
 
 
 class PredictionEvidenceConsumerTests(unittest.TestCase):
+    def test_unapproved_engine_contract_blocks_before_component_scoring(self):
+        record = _consume(_engine_package())
+
+        self.assertEqual(record["status"], "BLOCKED")
+        self.assertIn("MODEL_INPUT_CONTRACT_NOT_APPROVED", record["blockers"])
+        self.assertIsNone(record["component_scores"])
+        self.assertIsNone(record["component_difference"])
+        self.assertIsNone(record["probabilities"])
+
+    def test_embedded_response_fixture_identity_must_match_package(self):
+        package = _package()
+        package["response_v2"]["fixture"]["canonical_identity"]["home_team_id"] = (
+            "10000000-0000-4000-8000-000000000099"
+        )
+        _rehash(package)
+
+        with self.assertRaisesRegex(PredictionEvidenceError, "home_team_id"):
+            _consume(package)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -214,6 +247,16 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         self.assertTrue(adapted["complete"])
         self.assertIsNone(adapted["prediction_score"])
         self.assertIsNone(adapted["prediction_probabilities"])
+
+    def test_stage_store_rejects_unapproved_blocked_records(self):
+        blocked = _consume(_engine_package())
+
+        self.assertEqual(blocked["status"], "BLOCKED")
+        with self.assertRaisesRegex(
+            PredictionStageStoreError, "Blocked records cannot be persisted"
+        ):
+            save_prediction_stage(self.database(), blocked)
+        self.assertEqual(load_prediction_stages(self.database()), [])
 
     def test_stage_store_keeps_every_stage_immutable_and_is_idempotent(self):
         package = _package()
