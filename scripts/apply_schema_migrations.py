@@ -32,7 +32,10 @@ def read_applied_versions(database_url: str) -> set[int]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--database-url", default=os.getenv("DATABASE_URL", ""))
+    parser.add_argument(
+        "--database-url",
+        default=os.getenv("OPENFOOTY_PREDICTION_DATABASE_URL") or os.getenv("DATABASE_URL", ""),
+    )
     parser.add_argument(
         "--apply",
         action="store_true",
@@ -41,7 +44,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     if not args.database_url:
-        print("Pass --database-url or set DATABASE_URL.", file=sys.stderr)
+        print("Pass --database-url or set OPENFOOTY_PREDICTION_DATABASE_URL.", file=sys.stderr)
         return 2
 
     if not args.apply:
