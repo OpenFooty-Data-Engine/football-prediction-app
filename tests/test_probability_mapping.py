@@ -172,7 +172,7 @@ class ProbabilityMappingTests(unittest.TestCase):
 
     def test_consumer_accepts_a_frozen_mapping(self):
         mapping = self.mapping
-        package = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        package = _approved_test_package()
         record = consume_prediction_evidence_package(
             package,
             stage="early",
