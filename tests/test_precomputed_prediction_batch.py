@@ -92,6 +92,9 @@ class PrecomputedPredictionBatchTests(unittest.TestCase):
             {"home_win": float("nan"), "draw": 0.25, "away_win": 0.75},
             {"home_win": 0.5, "draw": float("nan"), "away_win": 0.5},
             {"home_win": 0.5, "draw": 0.25, "away_win": float("nan")},
+            {"home_win": float("inf"), "draw": 0.0, "away_win": 0.0},
+            {"home_win": float("-inf"), "draw": 0.0, "away_win": 1.0},
+            {"home_win": "nan", "draw": 0.25, "away_win": 0.75},
             {"home_win": True, "draw": 0.0, "away_win": 0.0},
             {"home_win": 0.5, "draw": False, "away_win": 0.5},
         )
