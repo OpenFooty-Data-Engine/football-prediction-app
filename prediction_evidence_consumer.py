@@ -97,7 +97,13 @@ def validate_prediction_evidence_package(
     if response.get("contract_version") != "openfooty-prediction-data-v2":
         raise PredictionEvidenceError("response_v2 must use the exact v2 contract version.")
     if not isinstance(fixture, Mapping):
-        raise PredictionEvidenceError("A canonical fixture is required for consumption.")
+        # A missing canonical fixture is valid only for an explicitly blocked
+        # Engine package. Such a package can be recorded as BLOCKED, never scored.
+        if package.get("response_status") != "BLOCKED" or readiness.get("status") != "BLOCKED":
+            raise PredictionEvidenceError(
+                "A canonical fixture is required unless the evidence package is BLOCKED."
+            )
+        return dict(package)
     response_fixture = response.get("fixture")
     canonical = (
         response_fixture.get("canonical_identity")
