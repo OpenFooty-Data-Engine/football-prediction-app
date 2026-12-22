@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from deployment_health_probe import (
+    classify_deployed_commit,
     classify_probe_response,
     classify_readiness_artifact,
     combine_probe_and_readiness,
@@ -257,3 +258,71 @@ class CombineProbeAndReadinessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeployedCommitTests(unittest.TestCase):
+    """The heartbeat names the commit; the probe states whether it is current."""
+
+    def test_a_full_sha_match_is_reported(self):
+        commit = "8f7c006009152f838970097da8bfc5f098faf084"
+        report = classify_deployed_commit(commit, commit)
+
+        self.assertEqual(report["result"], "match")
+        self.assertTrue(report["deployed_commit_matches"])
+
+    def test_an_abbreviated_sha_matches_the_full_one(self):
+        report = classify_deployed_commit("8f7c006", "8f7c006009152f838970097da8bfc5f098faf084")
+
+        self.assertEqual(report["result"], "match")
+
+    def test_a_different_commit_is_a_mismatch_not_a_silent_pass(self):
+        report = classify_deployed_commit("deadbeefcafe", "8f7c006009152f838970097da8bfc5f098faf084")
+
+        self.assertEqual(report["result"], "mismatch")
+        self.assertFalse(report["deployed_commit_matches"])
+        self.assertIn("deployment may be pending or failed", report["note"])
+
+    def test_an_unknown_commit_is_unknown_not_a_match(self):
+        for pair in ((None, "8f7c006"), ("8f7c006", None), ("", ""), (None, None)):
+            report = classify_deployed_commit(*pair)
+            self.assertEqual(report["result"], "unknown", msg=str(pair))
+            self.assertIsNone(report["deployed_commit_matches"])
+
+    def test_the_heartbeat_build_block_is_read(self):
+        payload = readiness()
+        payload["build"] = {
+            "build_tag": "openfooty-neon-picker 8f7c00600915",
+            "commit": "8f7c006009152f838970097da8bfc5f098faf084",
+            "commit_short": "8f7c00600915",
+            "service": "openfooty-football-prediction-app",
+            "branch": "main",
+        }
+
+        report = classify_readiness_artifact(payload, now=NOW, max_age_seconds=MAX_AGE)
+
+        self.assertEqual(report["build_commit"], "8f7c006009152f838970097da8bfc5f098faf084")
+        self.assertEqual(report["build_service"], "openfooty-football-prediction-app")
+
+    def test_a_heartbeat_without_a_build_block_reports_no_commit(self):
+        report = classify_readiness_artifact(readiness(), now=NOW, max_age_seconds=MAX_AGE)
+
+        self.assertIsNone(report["build_commit"])
+        self.assertIsNone(report["build_service"])
+
+    def test_a_malformed_build_block_does_not_break_the_probe(self):
+        payload = readiness()
+        payload["build"] = {"commit": 123, "service": ["x"]}
+
+        report = classify_readiness_artifact(payload, now=NOW, max_age_seconds=MAX_AGE)
+
+        self.assertIsNone(report["build_commit"])
+        self.assertIsNone(report["build_service"])
+
+    def test_the_combined_report_carries_the_build_commit(self):
+        payload = readiness()
+        payload["build"] = {"commit": "8f7c006009152f838970097da8bfc5f098faf084"}
+        combined = combine_probe_and_readiness(
+            PROTECTED, payload, now=NOW, max_age_seconds=MAX_AGE
+        )
+
+        self.assertEqual(combined["build_commit"], "8f7c006009152f838970097da8bfc5f098faf084")

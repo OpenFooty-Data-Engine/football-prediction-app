@@ -46,6 +46,57 @@ class AppReadinessHeartbeatTests(unittest.TestCase):
         self.assertNotIn("Readiness heartbeat upload failed", warnings)
         self.assertNotIn("GITHUB_REPORT_TOKEN", warnings)
 
+    def test_a_disabled_heartbeat_is_stated_rather_than_silently_dropped(self):
+        """The published heartbeat is the only app-level signal the workflow has.
+
+        With no GITHUB_REPORT_TOKEN the upload is disabled by design, and it used
+        to be skipped without a word: `reports/deployment_readiness/` has never
+        been committed, so the verification workflow could only ever report a
+        missing heartbeat and nobody was told why.
+        """
+        from app_report_persistence import ReportPersistenceDisabled
+
+        with mock.patch(
+            "readiness_artifact.upload_report_once",
+            side_effect=ReportPersistenceDisabled("GITHUB_REPORT_TOKEN is not configured"),
+        ):
+            app = AppTest.from_file(str(APP), default_timeout=60).run()
+
+        self.assertFalse(app.exception)
+        captions = " ".join(str(item.value) for item in app.caption)
+        self.assertIn("Deployment heartbeat not published", captions)
+        self.assertIn("GITHUB_REPORT_TOKEN", captions)
+        self.assertIn("app itself is unaffected", captions)
+
+    def test_a_configured_token_suppresses_the_disabled_note(self):
+        from app_report_persistence import report_persistence_enabled
+
+        class _Secrets(dict):
+            pass
+
+        class _St:
+            def __init__(self, secrets):
+                self.secrets = secrets
+
+        self.assertFalse(report_persistence_enabled(_St(_Secrets())))
+        self.assertTrue(
+            report_persistence_enabled(_St(_Secrets(GITHUB_REPORT_TOKEN="ghp_example")))
+        )
+
+        class _Broken:
+            @property
+            def secrets(self):
+                raise RuntimeError("no secrets backend")
+
+        self.assertFalse(report_persistence_enabled(_Broken()))
+
+    def test_the_disabled_note_precedes_the_picker(self):
+        """The picker is the final surface, so the note cannot follow it."""
+        self.assertLess(
+            SOURCE.index('if not report_persistence_enabled(st):'),
+            SOURCE.index("render_openfooty_neon_picker(st)"),
+        )
+
     def test_startup_guard_writes_a_startup_error_marker(self):
         self.assertIn('record_readiness(st, status="startup_error"', SOURCE)
         self.assertIn("traceback_redacted=safe_trace", SOURCE)

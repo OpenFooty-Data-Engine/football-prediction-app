@@ -3,15 +3,29 @@
 This checks the deployed entry points' syntax and imports the internal modules
 used by the Neon runtime and the prediction path. It does not authenticate to
 the live Streamlit session or exercise database connections.
+
+Without ``--deployment-url`` it says nothing about any host, and the report
+records ``deployment_verified: false`` so a passing import check can never be
+read as proof that the deployment is healthy. With a URL it probes that host's
+Streamlit health endpoint, and it refuses any host other than the production
+origin: an obsolete deployment address must fail loudly instead of answering
+"ok" for a different app.
 """
 from __future__ import annotations
 
+import argparse
 import importlib
 import json
 import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+PRODUCTION_ORIGIN = "https://openfooty-football-prediction-app.onrender.com"
+HEALTH_PATH = "/_stcore/health"
 
 APP_MODULES = (
     # Neon-only runtime path.
@@ -117,7 +131,81 @@ APP_SYMBOLS = {
 }
 
 
-def main() -> int:
+def deployment_origin(value: str) -> str:
+    """The normalised HTTPS origin of a deployment URL, or an empty string."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    parsed = urlparse(text if "://" in text else f"https://{text}")
+    if parsed.scheme != "https" or not parsed.netloc:
+        return ""
+    return f"https://{parsed.netloc.lower()}"
+
+
+# A suspended Render service cold-starts in about a minute, so a shorter
+# timeout reports a healthy deployment as unreachable.
+DEFAULT_PROBE_TIMEOUT_SECONDS = 90
+
+
+def probe_deployment(url: str, *, timeout: int = DEFAULT_PROBE_TIMEOUT_SECONDS, opener=None) -> dict:
+    """Probe one host's Streamlit health endpoint; never raise."""
+    origin = deployment_origin(url)
+    if not origin:
+        return {
+            "check": "deployment:health",
+            "status": "fail",
+            "error_type": "InvalidDeploymentUrl",
+        }
+    if origin != PRODUCTION_ORIGIN:
+        # Checking a retired or staging address proves nothing about production,
+        # so it is a failure rather than a pass for "some host answered".
+        return {
+            "check": "deployment:health",
+            "status": "fail",
+            "error_type": "UnexpectedDeploymentHost",
+            "checked_origin": origin,
+            "expected_origin": PRODUCTION_ORIGIN,
+        }
+    request = Request(
+        f"{origin}{HEALTH_PATH}",
+        headers={"User-Agent": "OpenFooty-Deployment-Smoke-Check/1.3"},
+    )
+    open_url = opener or urlopen
+    try:
+        with open_url(request, timeout=timeout) as response:
+            status = response.status
+            body = response.read(256).decode("utf-8", errors="replace").strip()
+    except HTTPError as exc:
+        status = exc.code
+        body = exc.read(256).decode("utf-8", errors="replace").strip()
+    except (URLError, TimeoutError, OSError) as exc:
+        return {
+            "check": "deployment:health",
+            "status": "fail",
+            "error_type": type(exc).__name__,
+            "checked_origin": origin,
+        }
+    healthy = status == 200 and body.lower() == "ok"
+    return {
+        "check": "deployment:health",
+        "status": "pass" if healthy else "fail",
+        "checked_origin": origin,
+        "http_status": status,
+        **({} if healthy else {"error_type": "UnhealthyDeployment"}),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--deployment-url",
+        default=os.environ.get("OPENFOOTY_DEPLOYMENT_URL", ""),
+        help=(
+            "Probe this deployment's health endpoint. Only the production origin "
+            "is accepted."
+        ),
+    )
+    arguments = parser.parse_args(argv)
     checks = []
     app_path = Path(__file__).with_name("app.py")
     try:
@@ -179,18 +267,33 @@ def main() -> int:
                 "error_type": type(exc).__name__,
             })
 
+    requested_url = str(arguments.deployment_url or "").strip()
+    deployment_probe = None
+    if requested_url:
+        deployment_probe = probe_deployment(requested_url)
+        checks.append(
+            {key: value for key, value in deployment_probe.items() if key != "check"}
+            | {"id": deployment_probe["check"]}
+        )
+
     failed = [check for check in checks if check["status"] == "fail"]
+    # Health is only verified when a host was actually probed and answered.
+    deployment_verified = bool(deployment_probe and deployment_probe["status"] == "pass")
     report = {
         "operation": "application_code_smoke_check",
         "checked_at_utc": datetime.now(UTC).isoformat(),
         "status": "fail" if failed else "pass",
         "checks_passed": len(checks) - len(failed),
         "checks_failed": len(failed),
+        "deployment_url": requested_url or None,
+        "deployment_verified": deployment_verified,
         "checks": checks,
         "scope": (
             "Entry-point syntax and imports of app.py, the Neon runtime and the "
             "prediction path. Does not authenticate to the live Streamlit session "
-            "or test database connectivity."
+            "or test database connectivity. A passing import check is not evidence "
+            "that any deployment is healthy: read deployment_verified for that, "
+            "and the readiness heartbeat for the deployed commit."
         ),
     }
     print(json.dumps(report, indent=2))

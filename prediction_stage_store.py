@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sqlite3
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -54,6 +55,67 @@ class PredictionStageStoreError(ValueError):
 
 class ImmutableStageConflict(PredictionStageStoreError):
     """A different record already exists for this fixture and stage."""
+
+
+PROBABILITY_TRIPLES = (
+    ("home", "draw", "away"),
+    ("home_win", "draw", "away_win"),
+)
+PROBABILITY_SUM_TOLERANCE = 0.006
+
+
+def validate_probabilities(probabilities: Any) -> dict[str, float]:
+    """Three-way probabilities that are real numbers in [0, 1] and sum to one.
+
+    A record whose triple sums to 100 or to 0.8 is not a forecast of anything;
+    storing it would corrupt every later Brier and log-loss calculation.
+    """
+    if not isinstance(probabilities, Mapping):
+        raise PredictionStageStoreError("probabilities must be an object.")
+    triple = next(
+        (keys for keys in PROBABILITY_TRIPLES if all(key in probabilities for key in keys)),
+        None,
+    )
+    if triple is None:
+        raise PredictionStageStoreError(
+            "probabilities must contain home, draw and away."
+        )
+    values: dict[str, float] = {}
+    for key in triple:
+        value = probabilities[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise PredictionStageStoreError(
+                f"probability {key} must be a number, not {type(value).__name__}."
+            )
+        number = float(value)
+        if not math.isfinite(number) or number < 0.0 or number > 1.0:
+            raise PredictionStageStoreError(
+                f"probability {key} must be between 0 and 1."
+            )
+        values[key] = number
+    total = sum(values.values())
+    if abs(total - 1.0) > PROBABILITY_SUM_TOLERANCE:
+        raise PredictionStageStoreError(
+            f"probabilities must sum to 1.0, not {round(total, 6)}."
+        )
+    return values
+
+
+def validate_forecast_moment(predicted_at_utc: Any, kickoff_at_utc: Any) -> None:
+    """A forecast stamped at or after kickoff is hindsight, not a forecast.
+
+    Both moments are parsed, so ``…Z`` and ``…+01:00`` compare as instants rather
+    than as text.
+    """
+    predicted = utc_moment(predicted_at_utc)
+    kickoff = utc_moment(kickoff_at_utc)
+    if predicted is None or kickoff is None:
+        return
+    if predicted >= kickoff:
+        raise PredictionStageStoreError(
+            "predicted_at_utc must be before kickoff_at_utc; a forecast recorded "
+            "at or after kickoff cannot be scored as a prediction."
+        )
 
 
 def utc_moment(value: Any) -> datetime | None:
@@ -135,6 +197,9 @@ def validate_stage_record(record: Mapping[str, Any]) -> str:
             raise PredictionStageStoreError(
                 f"{field} must be an ISO-8601 timestamp with a UTC offset."
             )
+    validate_forecast_moment(record["predicted_at_utc"], record["kickoff_at_utc"])
+    if record.get("probabilities") is not None:
+        validate_probabilities(record["probabilities"])
     digest_value = record["mapping_sha256"]
     if (
         not isinstance(digest_value, str)

@@ -12,7 +12,11 @@ from collections.abc import Mapping
 
 import streamlit as st
 
-from app_report_persistence import ReportPersistenceDisabled, upload_report_to_github
+from app_report_persistence import (
+    ReportPersistenceDisabled,
+    report_persistence_enabled,
+    upload_report_to_github,
+)
 from build_info import BUILD_TAG
 from database_connection import environment_database_url
 
@@ -143,6 +147,15 @@ def _catalogue_status() -> str:
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
 st.title("⚽ Football Prediction Lab")
 st.caption(f"Deployment build: {BUILD_TAG}")
+# The published heartbeat is the only app-level signal the verification workflow
+# has. Without a token it is never written, and the workflow can then only report
+# a missing heartbeat, so the state is stated here rather than left implied.
+if not report_persistence_enabled(st):
+    st.caption(
+        "Deployment heartbeat not published: no GITHUB_REPORT_TOKEN is configured, "
+        "so the deployment verification workflow cannot see this app's renders. "
+        "The app itself is unaffected."
+    )
 _catalogue_warning = _catalogue_status()
 if _catalogue_warning:
     st.warning(_catalogue_warning)

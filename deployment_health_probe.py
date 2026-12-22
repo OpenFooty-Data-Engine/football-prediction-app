@@ -97,6 +97,8 @@ def classify_readiness_artifact(
         "artifact_age_seconds": None,
         "artifact_fresh": False,
         "build_tag": None,
+        "build_commit": None,
+        "build_service": None,
         "resource_metrics": {},
         "application_status": "missing",
     }
@@ -106,6 +108,12 @@ def classify_readiness_artifact(
     report["artifact_present"] = True
     build_tag = payload.get("build_tag")
     report["build_tag"] = build_tag if isinstance(build_tag, str) else None
+    build = payload.get("build")
+    if isinstance(build, Mapping):
+        commit = build.get("commit")
+        service = build.get("service")
+        report["build_commit"] = commit if isinstance(commit, str) and commit else None
+        report["build_service"] = service if isinstance(service, str) and service else None
     metrics = payload.get("resource_metrics")
     report["resource_metrics"] = dict(metrics) if isinstance(metrics, Mapping) else {}
 
@@ -175,6 +183,8 @@ def combine_probe_and_readiness(
             "artifact_age_seconds": readiness_age,
             "artifact_fresh": readiness["artifact_fresh"],
             "build_tag": readiness["build_tag"],
+            "build_commit": readiness["build_commit"],
+            "build_service": readiness["build_service"],
             "resource_metrics": readiness["resource_metrics"],
             "probe_health": http_report.get("deployment_health"),
             "probe_result": http_report.get("result"),
@@ -218,3 +228,37 @@ def combine_probe_and_readiness(
         "reachable_unverified",
         "The readiness artifact could not be interpreted, so the app state is unverified.",
     )
+
+
+def classify_deployed_commit(
+    deployed_commit: str | None,
+    expected_commit: str | None,
+) -> dict[str, Any]:
+    """Compare the commit that produced the heartbeat with the expected commit.
+
+    A mismatch is not automatically a fault: Render deploys asynchronously, so
+    for a few minutes after a merge the running build is legitimately older than
+    the branch head. The caller decides whether the age makes it stale.
+    """
+    deployed = str(deployed_commit or "").strip().lower()
+    expected = str(expected_commit or "").strip().lower()
+    if not deployed or not expected:
+        return {
+            "deployed_commit": deployed or None,
+            "expected_commit": expected or None,
+            "deployed_commit_matches": None,
+            "result": "unknown",
+            "note": "The heartbeat or the expected commit is unavailable.",
+        }
+    matches = expected.startswith(deployed) or deployed.startswith(expected)
+    return {
+        "deployed_commit": deployed,
+        "expected_commit": expected,
+        "deployed_commit_matches": matches,
+        "result": "match" if matches else "mismatch",
+        "note": (
+            "The heartbeat names the expected commit."
+            if matches
+            else "The running build is not the expected commit; a deployment may be pending or failed."
+        ),
+    }

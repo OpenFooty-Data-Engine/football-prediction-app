@@ -46,6 +46,7 @@ from prediction_lab_data import (
     stage_history,
     stage_summary,
 )
+from prediction_storage import ledger_store_state
 from prediction_lab_view import (
     days_until,
     fixed,
@@ -151,7 +152,17 @@ with st.spinner("Reading stored predictions and evidence…"):
 
     ledger_result = None
     ledger_error = None
+    ledger_state = None
     if database_url:
+        try:
+            ledger_state = cached_read(
+                st,
+                database_url,
+                "lab_ledger_state",
+                lambda: ledger_store_state(database_url),
+            )
+        except Exception as error:  # noqa: BLE001 - the read below reports failures
+            ledger_state = {"state": "unavailable", "error_type": type(error).__name__}
         try:
             ledger_result = cached_read(
                 st,
@@ -383,6 +394,19 @@ with performance_tab:
         st.info(
             "No database is configured, so ledger evaluation is unavailable. Set "
             "OPENFOOTY_PREDICTION_DATABASE_URL (or the legacy DATABASE_URL Streamlit secret)."
+        )
+    elif (ledger_state or {}).get("state") == "absent":
+        # An unprovisioned ledger and a ledger with no settled rows both load as
+        # zero records; only the first is a setup problem, and calling it
+        # "zero performance" would be wrong.
+        st.warning(
+            "The Prediction Lab database has no prediction_ledger table, so there "
+            "is nothing to evaluate yet. This is a setup state, not a performance "
+            "result of zero."
+        )
+        st.caption(
+            "Provision it with: python scripts/apply_schema_migrations.py "
+            "--database-url \"$OPENFOOTY_PREDICTION_DATABASE_URL\" --apply"
         )
     elif ledger_error:
         st.error(f"Ledger evaluation failed: {ledger_error}")

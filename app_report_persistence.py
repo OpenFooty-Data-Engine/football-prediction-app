@@ -120,6 +120,14 @@ def _commit_files(
     raise RuntimeError(f"GitHub ref update failed for {branch} (HTTP {last_status}).")
 
 
+def report_persistence_enabled(st) -> bool:
+    """Whether a report can be archived at all, decided without trying to write."""
+    try:
+        return bool(st.secrets.get("GITHUB_REPORT_TOKEN", ""))
+    except Exception:
+        return False
+
+
 def upload_report_to_github(st, report_name, report, latest_path=None, branch="main"):
     """Archive a generated report and maintain a latest copy in GitHub."""
     token = st.secrets.get("GITHUB_REPORT_TOKEN", "")

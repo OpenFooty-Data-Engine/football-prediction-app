@@ -165,6 +165,45 @@ def _ensure_ledger_table(cursor: Any, database_url: str) -> None:
     mark_schema_ensured(database_url)
 
 
+LEDGER_STATE_PRESENT = "present"
+LEDGER_STATE_ABSENT = "absent"
+LEDGER_STATE_UNAVAILABLE = "unavailable"
+LEDGER_STATE_UNCONFIGURED = "unconfigured"
+
+LEDGER_EXISTS_SQL = "SELECT to_regclass('prediction_ledger') IS NOT NULL"
+
+
+def ledger_store_state(database_url: str, *, connect_fn=None) -> dict[str, Any]:
+    """Whether the ledger table exists, without reading or creating anything.
+
+    ``load_prediction_ledger`` returns an empty list for an absent table so a
+    page render never fails. That makes "no ledger was ever provisioned" and
+    "a ledger exists with no settled rows" the same value, and they need
+    different fixes, so the caller asks this first.
+    """
+    if not str(database_url or "").strip():
+        return {"state": LEDGER_STATE_UNCONFIGURED, "present": False, "error_type": None}
+    opener = connect_fn or _connect
+    try:
+        with opener(database_url) as connection, connection.cursor() as cursor:
+            cursor.execute(LEDGER_EXISTS_SQL)
+            row = cursor.fetchone()
+    except psycopg.errors.UndefinedTable:
+        return {"state": LEDGER_STATE_ABSENT, "present": False, "error_type": None}
+    except (psycopg.Error, OSError) as error:
+        return {
+            "state": LEDGER_STATE_UNAVAILABLE,
+            "present": False,
+            "error_type": type(error).__name__,
+        }
+    present = bool(row[0]) if row else False
+    return {
+        "state": LEDGER_STATE_PRESENT if present else LEDGER_STATE_ABSENT,
+        "present": present,
+        "error_type": None,
+    }
+
+
 def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
     """Return saved prediction records without changing database schema."""
     if not database_url:

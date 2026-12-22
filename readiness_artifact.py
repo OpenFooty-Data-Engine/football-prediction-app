@@ -18,7 +18,7 @@ from typing import Any
 import requests
 
 from app_report_persistence import ReportPersistenceDisabled, upload_report_once
-from build_info import BUILD_TAG
+from build_info import BUILD_TAG, build_identity
 
 try:  # pragma: no cover - absent on non-Unix
     import resource as _resource
@@ -101,6 +101,7 @@ def build_readiness_payload(
         "status": status,
         "generated_at_utc": _iso(generated_at or datetime.now(timezone.utc)),
         "build_tag": BUILD_TAG,
+        "build": build_identity(),
         "resource_metrics": (
             resource_metrics if resource_metrics is not None else collect_resource_metrics()
         ),

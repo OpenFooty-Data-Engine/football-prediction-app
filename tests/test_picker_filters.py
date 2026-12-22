@@ -17,6 +17,7 @@ from picker_filters import (
     competition_options,
     filter_rows,
     sort_rows,
+    upcoming_count,
 )
 
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
@@ -158,3 +159,33 @@ class SortTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpcomingCountTests(unittest.TestCase):
+    """The UI must be able to tell "no upcoming fixtures" from "filtered out"."""
+
+    NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+
+    def _rows(self):
+        return [
+            {"kickoff_utc": "2026-12-10T20:00:00Z", "home_team": "A", "away_team": "B"},
+            {"kickoff_utc": "2026-12-20T20:00:00Z", "home_team": "C", "away_team": "D"},
+            {"kickoff_utc": "2026-12-20T20:00:00+00:00", "home_team": "E", "away_team": "F"},
+            {"kickoff_utc": None, "home_team": "G", "away_team": "H"},
+            "not-a-row",
+        ]
+
+    def test_future_kickoffs_are_counted_in_both_utc_spellings(self):
+        self.assertEqual(upcoming_count(self._rows(), now=self.NOW), 2)
+
+    def test_an_all_completed_catalogue_reports_no_upcoming_rows(self):
+        rows = [row for row in self._rows() if isinstance(row, dict)]
+        rows = [row for row in rows if upcoming_count([row], now=self.NOW) == 0]
+        self.assertEqual(upcoming_count(rows, now=self.NOW), 0)
+
+    def test_the_count_ignores_the_other_filters(self):
+        rows = self._rows()
+        self.assertEqual(
+            upcoming_count(rows, now=self.NOW),
+            len(filter_rows(rows, period=PERIOD_UPCOMING, now=self.NOW)),
+        )

@@ -30,7 +30,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      STREAMLIT_APP_URL: ${{ vars.STREAMLIT_APP_URL || 'https://football-prediction-app-keeycyggjqcdavewtugibm.streamlit.app' }}
+      # Production is the Render service. The retired Streamlit Community Cloud
+      # address is never a valid verification target: it answered for a different
+      # app, so a green run proved nothing about production.
+      DEPLOYMENT_URL: ${{ vars.OPENFOOTY_DEPLOYMENT_URL || 'https://openfooty-football-prediction-app.onrender.com' }}
+      PRODUCTION_ORIGIN: 'https://openfooty-football-prediction-app.onrender.com'
     steps:
       - name: Check out the readiness classifier
         uses: actions/checkout@v7
@@ -53,6 +57,7 @@ jobs:
           from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
           from deployment_health_probe import (
+              classify_deployed_commit,
               classify_probe_response,
               combine_probe_and_readiness,
           )
@@ -63,10 +68,20 @@ jobs:
                   return None
 
 
-          base_url = os.environ["STREAMLIT_APP_URL"].strip().rstrip("/")
+          base_url = os.environ["DEPLOYMENT_URL"].strip().rstrip("/")
           parsed = urlparse(base_url)
           if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/"):
-              raise SystemExit("STREAMLIT_APP_URL must be an HTTPS app origin without a path.")
+              raise SystemExit("DEPLOYMENT_URL must be an HTTPS app origin without a path.")
+          origin = f"https://{parsed.netloc.lower()}"
+          if origin.endswith(".streamlit.app"):
+              raise SystemExit(
+                  f"{origin} is the retired Streamlit Community Cloud host. "
+                  "Production is the Render service; set OPENFOOTY_DEPLOYMENT_URL "
+                  "to https://openfooty-football-prediction-app.onrender.com."
+              )
+          production_origin = os.environ.get("PRODUCTION_ORIGIN", "").strip().lower()
+          if production_origin and origin != production_origin:
+              print(f"::warning::Probing {origin}, not the production origin {production_origin}.")
 
           health_url = f"{base_url}/_stcore/health"
           opener = build_opener(NoRedirect())
@@ -202,6 +217,60 @@ jobs:
                       "heartbeat exists. The app may simply have had no session since "
                       "the last deploy.\n"
                   )
+
+          def fetch_main_commit():
+              """Head of main, so the running build can be compared with it."""
+              if not token:
+                  return None
+              request = Request(
+                  f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/main",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              try:
+                  with urlopen(request, timeout=20) as response:
+                      return json.loads(response.read().decode("utf-8")).get("sha")
+              except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+                  return None
+
+
+          commit_report = classify_deployed_commit(
+              combined.get("build_commit"), fetch_main_commit()
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("\n### Verification signals\n\n")
+              summary.write("- Workflow: `success` (this job reached the end)\n")
+              summary.write(f"- HTTP health probe: `{combined['probe_health']}`\n")
+              summary.write(
+                  f"- Application render (fresh heartbeat): "
+                  f"`{str(combined['artifact_fresh']).lower()}`\n"
+              )
+              summary.write(
+                  f"- Deployed commit: `{commit_report['deployed_commit'] or 'unknown'}` "
+                  f"vs main `{commit_report['expected_commit'] or 'unknown'}` -> "
+                  f"`{commit_report['result']}`\n"
+              )
+          if combined["artifact_status"] == "missing":
+              print(
+                  "::notice::No readiness heartbeat has ever been published. The "
+                  "app writes one only when GITHUB_REPORT_TOKEN is configured, so "
+                  "the app-level signal below cannot fire until it is."
+              )
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                  summary.write(
+                      "- Readiness heartbeat: `missing` (GITHUB_REPORT_TOKEN not "
+                      "configured, so the app cannot publish one)\n"
+                  )
+
+          if commit_report["result"] == "mismatch":
+              print(
+                  "::warning::The running build is not the head of main. Render may "
+                  "still be deploying, or the deployment failed: "
+                  f"{commit_report['note']}"
+              )
 
           print(f"Deployment health: {health} - {combined['reason']}")
           if health in ("degraded", "unreachable"):

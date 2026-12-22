@@ -61,6 +61,27 @@ def fixture_label(row: dict) -> str:
     )
 
 
+def numeric_column(values: list) -> list:
+    """One numeric dtype for a display column, or text when it is not numeric.
+
+    A NUMERIC column arrives from psycopg as ``Decimal``, and one column can mix
+    ``Decimal`` with ``None`` and text across metrics. Handing that to Arrow
+    raises a conversion error at render time, so each column is normalised once.
+    """
+    numbers: list[float | None] = []
+    for value in values:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            numbers.append(None)
+            continue
+        if isinstance(value, bool):
+            return [str(item) if item is not None else None for item in values]
+        try:
+            numbers.append(float(value))
+        except (TypeError, ValueError):
+            return [str(item) if item is not None else None for item in values]
+    return pd.array(numbers, dtype="Float64")
+
+
 def fixture_table_rows(rows: list[dict]) -> list[dict]:
     return [
         {
@@ -178,46 +199,42 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
     with team_tab:
         rows = detail.get("team_statistics") or []
         if rows:
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Team": row.get("team_name"),
-                            "Metric": row.get("metric_name"),
-                            "Value": row.get("numeric_value"),
-                            "Unit": row.get("unit"),
-                            "Observed": row.get("observed_at"),
-                            "Evidence": row.get("source_url"),
-                        }
-                        for row in rows
-                    ]
-                ),
-                width="stretch",
-                hide_index=True,
+            frame = pd.DataFrame(
+                [
+                    {
+                        "Team": row.get("team_name"),
+                        "Metric": row.get("metric_name"),
+                        "Value": row.get("numeric_value"),
+                        "Unit": row.get("unit"),
+                        "Observed": row.get("observed_at"),
+                        "Evidence": row.get("source_url"),
+                    }
+                    for row in rows
+                ]
             )
+            frame["Value"] = numeric_column(list(frame["Value"]))
+            st.dataframe(frame, width="stretch", hide_index=True)
         else:
             st.info("No team statistics are exposed for this fixture.")
     with player_tab:
         rows = detail.get("player_statistics") or []
         if rows:
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Player": row.get("player_name"),
-                            "Team": row.get("team_name"),
-                            "Metric": row.get("metric_name"),
-                            "Value": row.get("numeric_value"),
-                            "Unit": row.get("unit"),
-                            "Observed": row.get("observed_at"),
-                            "Evidence": row.get("source_url"),
-                        }
-                        for row in rows
-                    ]
-                ),
-                width="stretch",
-                hide_index=True,
+            frame = pd.DataFrame(
+                [
+                    {
+                        "Player": row.get("player_name"),
+                        "Team": row.get("team_name"),
+                        "Metric": row.get("metric_name"),
+                        "Value": row.get("numeric_value"),
+                        "Unit": row.get("unit"),
+                        "Observed": row.get("observed_at"),
+                        "Evidence": row.get("source_url"),
+                    }
+                    for row in rows
+                ]
             )
+            frame["Value"] = numeric_column(list(frame["Value"]))
+            st.dataframe(frame, width="stretch", hide_index=True)
         else:
             st.info("No player statistics are exposed for this fixture.")
     with availability_tab:
@@ -406,7 +423,16 @@ def render_openfooty_neon_picker(
                 "older fixtures are missing. Narrow the competition filter to see them."
             )
         if not visible:
-            st.info("No fixture matches the current filters.")
+            if period == picker_filters.PERIOD_UPCOMING and not picker_filters.upcoming_count(fixtures):
+                # An empty upcoming list is a statement about the catalogue, not
+                # about the filters, and the two need different fixes.
+                st.info(
+                    "The catalogue holds no upcoming fixtures for the current "
+                    "competition scope. Completed fixtures are listed under "
+                    "Fixture period: Completed."
+                )
+            else:
+                st.info("No fixture matches the current filters.")
             return
 
         st.dataframe(

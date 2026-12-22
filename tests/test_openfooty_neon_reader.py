@@ -79,7 +79,26 @@ class NeonReaderTests(unittest.TestCase):
         self.assertIn("DENSE_RANK() OVER", sql)
         self.assertIn("PARTITION BY f.competition_id", sql)
         self.assertIn("ORDER BY f.season_key DESC NULLS LAST", sql)
-        self.assertIn("WHERE f.season_rank = 1", sql)
+        self.assertIn("SELECT * FROM scoped_fixtures WHERE season_rank = 1", sql)
+
+    def test_catalogue_bounds_both_kickoff_cohorts(self):
+        """A single ascending slice of 1000 rows starved the Upcoming filter.
+
+        The oldest fixtures of the season filled the whole cap, so the newest
+        ones never reached the page and "Upcoming" was empty on real data.
+        """
+        connection = FakeConnection([[]])
+        reader.load_fixture_catalogue(
+            "postgresql://read-only@example.test/db", connect=lambda _: connection
+        )
+        sql = connection.statements[1][0]
+
+        self.assertIn("bounded_cohorts", sql)
+        self.assertIn(
+            "PARTITION BY (l.kickoff_utc IS NOT NULL AND l.kickoff_utc >= now())", sql
+        )
+        self.assertNotIn("LIMIT %s", sql)
+        self.assertEqual(connection.statements[1][1], (1000,))
 
     def test_catalogue_tolerates_pre_008_readiness_columns(self):
         connection = FakeConnection([[]])

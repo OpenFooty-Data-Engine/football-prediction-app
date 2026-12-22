@@ -102,6 +102,19 @@ def filter_rows(
     return visible
 
 
+def upcoming_count(rows: Iterable[Any], *, now: datetime | None = None) -> int:
+    """How many rows kick off in the future, ignoring every other filter."""
+    moment = now or datetime.now(UTC)
+    total = 0
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        kickoff = _kickoff(row)
+        if kickoff is not None and kickoff >= moment:
+            total += 1
+    return total
+
+
 def sort_rows(rows: Iterable[Any], option: str) -> list[Mapping[str, Any]]:
     """Sort without mutating the caller's list; rows without a kickoff go last."""
     materialized = [row for row in rows if isinstance(row, Mapping)]
