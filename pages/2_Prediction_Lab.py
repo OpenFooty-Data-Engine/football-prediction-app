@@ -78,12 +78,20 @@ except PredictionLabPathError as error:
 
 with st.sidebar:
     st.header("Data sources")
-    st.caption(
-        "History: PostgreSQL, read-only" if database_url
-        else "History: local SQLite file only"
-    )
+    # Naming the SQLite file unconditionally reads as "this is where stages
+    # live", but load_stage_records prefers PostgreSQL whenever a database is
+    # configured and only falls back to the file when there is none.
+    if database_url:
+        st.caption("History: PostgreSQL, read-only")
+        st.caption("Forecast stages: PostgreSQL, read-only")
+        st.caption(
+            "Stage store file (fallback, unused while PostgreSQL is configured): "
+            f"{store_file.relative_to(REPO_ROOT)}"
+        )
+    else:
+        st.caption("History: local SQLite file only")
+        st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
     st.caption(f"Mapping: {mapping_file.relative_to(REPO_ROOT)}")
-    st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
     st.caption(f"Dynamic state: {dynamic_file.relative_to(REPO_ROOT)}")
     if not database_url:
         st.warning(
@@ -335,10 +343,21 @@ with performance_tab:
         )
         validation = mapping.get("validation") or {}
         if validation:
+            # The provenance is in the labels, not only in the caption below:
+            # these are the mapping's fit-time figures, and a reader who scans
+            # tiles on a page headed "Performance dashboard" otherwise takes
+            # them for this app's measured prediction performance.
+            st.write("**Probability mapping validation (recorded at fit time)**")
             columns = st.columns(3)
-            columns[0].metric("Accuracy", fixed(validation.get("accuracy_pct"), 2, "%"))
-            columns[1].metric("Brier", fixed(validation.get("multiclass_brier"), 4))
-            columns[2].metric("Log loss", fixed(validation.get("log_loss"), 4))
+            columns[0].metric(
+                "Validation accuracy", fixed(validation.get("accuracy_pct"), 2, "%")
+            )
+            columns[1].metric(
+                "Validation Brier", fixed(validation.get("multiclass_brier"), 4)
+            )
+            columns[2].metric(
+                "Validation log loss", fixed(validation.get("log_loss"), 4)
+            )
             st.caption(
                 "Held-out validation of the probability mapping: "
                 f"{metric(mapping.get('validation_rows'))} matches, "

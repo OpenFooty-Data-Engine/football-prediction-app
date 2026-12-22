@@ -44,6 +44,12 @@ class PredictionLabPageTests(unittest.TestCase):
 
         captions = " ".join(str(item.value) for item in app.caption)
         self.assertIn("Held-out validation", captions)
+        # Provenance must survive a reader who only looks at the tiles: a page
+        # headed "Performance dashboard" showed "Accuracy 46.15%" beside
+        # "Verified unique fixtures 0" and was read as measured performance.
+        labels = [str(item.label) for item in app.metric]
+        self.assertIn("Validation accuracy", labels)
+        self.assertNotIn("Accuracy", labels)
         self.assertIn("39 matches", captions)
         self.assertIn("2026-11-27 to 2026-12-13", captions)
         self.assertIn("not live prediction performance", captions)
@@ -62,6 +68,21 @@ class PredictionLabCacheTests(unittest.TestCase):
 
     def _run(self, app):
         return app.run(timeout=60)
+
+    def test_the_sidebar_does_not_present_the_sqlite_fallback_as_the_stage_store(self):
+        # The sidebar used to name data/prediction-stages.sqlite3 in every state,
+        # which reads as "stages live in a local file" even though
+        # load_stage_records reads PostgreSQL whenever a database is configured.
+        with mock.patch(
+            "prediction_lab_data.load_stage_records", return_value=[]
+        ), mock.patch("prediction_lab_data.ledger_evaluation", return_value={}):
+            app = AppTest.from_file(str(PAGE))
+            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            self._run(app)
+
+        captions = " ".join(str(item.value) for item in app.sidebar.caption)
+        self.assertIn("Forecast stages: PostgreSQL", captions)
+        self.assertNotIn("Stage store: data/", captions)
 
     def test_reads_are_cached_between_reruns(self):
         calls = []
