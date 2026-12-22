@@ -38,7 +38,8 @@ never calls the mapper.
 Identical content is idempotent. Different content for an existing stage raises
 `ImmutableStageConflict`. Rows are never updated, so an early forecast cannot be
 rewritten by a later one. `verify_stage_chain` checks chronological order and a
-single kickoff.
+single kickoff. Records with `status=BLOCKED` are rejected by both SQLite and
+PostgreSQL stage stores; a failed model-input gate cannot become forecast history.
 
 ## Commands
 
