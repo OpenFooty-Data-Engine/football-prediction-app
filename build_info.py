@@ -8,8 +8,12 @@ that is no longer deployed.
 """
 from __future__ import annotations
 
+import json
 import os
+import platform
 from collections.abc import Mapping
+from datetime import UTC, datetime
+from pathlib import Path
 
 RELEASE_NAME = "openfooty-neon-picker"
 
@@ -52,3 +56,53 @@ def build_identity(environment: Mapping[str, str] | None = None) -> dict[str, st
 
 
 BUILD_TAG = build_identity()["build_tag"]
+
+BUILD_IDENTITY_SCHEMA = "openfooty.build.v1"
+BUILD_IDENTITY_FILE = Path("static") / "build.json"
+
+
+def build_identity_document(environment: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The public build document: identity only, never configuration.
+
+    The deployment verifier has to learn which commit is running. A health
+    endpoint answers liveness, a readiness heartbeat needs a write token, so the
+    running commit is published as a static file instead: it is read-only, it
+    contains no credential, and serving a file cannot execute anything.
+    """
+    env = os.environ if environment is None else environment
+    identity = build_identity(env)
+    return {
+        "schema": BUILD_IDENTITY_SCHEMA,
+        "application": "football-prediction-app",
+        "release": RELEASE_NAME,
+        "commit": identity["commit"],
+        "built_at_utc": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "environment": "render" if env.get("RENDER") or env.get("RENDER_GIT_COMMIT") else "local",
+        "python": platform.python_version(),
+    }
+
+
+PUBLIC_IDENTITY_KEYS = frozenset(build_identity_document({}))
+
+
+def write_build_identity(
+    directory: Path | str | None = None,
+    *,
+    environment: Mapping[str, str] | None = None,
+) -> Path | None:
+    """Publish the build document; a failure must never break the app.
+
+    The host filesystem is ephemeral and may be read-only, so an unwritable
+    directory leaves the verifier reporting a missing identity rather than
+    stopping the page from rendering.
+    """
+    target = Path(directory) / BUILD_IDENTITY_FILE if directory else BUILD_IDENTITY_FILE
+    document = build_identity_document(environment)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(document, sort_keys=True), encoding="utf-8")
+        temporary.replace(target)
+    except OSError:
+        return None
+    return target

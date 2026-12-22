@@ -1,5 +1,8 @@
 [server]
 headless = true
+# Serves ./static at /app/static, which is how the running commit is published
+# for the deployment verifier without a token or a writable endpoint.
+enableStaticServing = true
 enableCORS = true
 enableXsrfProtection = true
 

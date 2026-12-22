@@ -90,17 +90,22 @@ class VerificationWorkflowTests(unittest.TestCase):
         self.assertIn(PRODUCTION, self.text)
         self.assertNotIn(RETIRED, self.text)
 
-    def test_an_obsolete_streamlit_host_is_refused(self):
-        self.assertIn('origin.endswith(".streamlit.app")', self.text)
-        self.assertIn("retired Streamlit Community Cloud host", self.text)
+    def test_an_obsolete_streamlit_host_is_refused_by_the_verifier(self):
+        # The origin rule lives in the module the workflow calls, so the YAML
+        # cannot drift from it.
+        import deployment_smoke_check as smoke
 
-    def test_the_deployed_commit_is_compared_with_main(self):
-        self.assertIn("classify_deployed_commit", self.text)
-        self.assertIn("commits/main", self.text)
+        with self.assertRaises(ValueError):
+            smoke.resolve_expected_origin("https://openfooty-football-prediction.streamlit.app")
+        self.assertIn("deployment_smoke_check.py", self.text)
+
+    def test_the_deployed_commit_is_compared_with_the_expected_release(self):
+        self.assertIn("--expected-commit", self.text)
+        self.assertIn("release_verified", self.text)
         self.assertIn("Deployed commit", self.text)
 
     def test_the_signals_are_reported_separately(self):
-        for signal in ("HTTP health probe", "Application render", "Workflow"):
+        for signal in ("Release state", "Release verified", "Health endpoint answered"):
             self.assertIn(signal, self.text)
 
 

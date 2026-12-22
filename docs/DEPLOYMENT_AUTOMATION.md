@@ -43,13 +43,40 @@ These are dashboard settings, not files in this repository. They are recorded he
 
 ### Confirming what production is running
 
-A successful push, a green workflow and even a passing health probe do not prove that the new commit is serving traffic. Render keeps the previous commit running when a deploy fails, so the only reliable check is to compare the running build with `main`:
+A successful push, a green workflow and even a passing health probe do not prove that the new commit is serving traffic. Render keeps the previous commit running when a deploy fails, so the running commit has to be read from the host:
 
-1. The readiness heartbeat carries the deployed commit in its `build` block, and the verification workflow compares it with `main`.
-2. With no heartbeat available, read the running commit from the Render dashboard (the service's **Events** tab lists each deploy and its commit) and compare it with `git rev-parse main`.
-3. The app's page caption shows the build tag derived from that commit, so a screenshot is enough to identify a build.
+```bash
+curl -s https://openfooty-football-prediction-app.onrender.com/app/static/build.json
+```
 
-If the heartbeat is missing while the host answers, the deployed build may predate the heartbeat code: that combination means the deploy never landed, not that the app is healthy.
+The application writes that document at startup through `build_info.write_build_identity` and Streamlit serves it from `static/` because `server.enableStaticServing` is on. It holds identity only:
+
+| Field | Meaning |
+| --- | --- |
+| `commit` | the full 40-character commit from `RENDER_GIT_COMMIT` |
+| `built_at_utc` | when the process published the document |
+| `python` | the interpreter the deployed process is running |
+| `environment` | `render` or `local` |
+| `release`, `application`, `schema` | which build document and app this is |
+
+It never carries a credential, a connection string or any environment value. An unexpected field makes the verifier reject the document instead of trusting part of it.
+
+Streamlit runs the application script inside a session, so the document appears on the first page load. On a cold service that nobody has opened, the path answers with the application shell; the verifier reports `identity_missing` and the workflow opens the page once before deciding.
+
+### Release verification
+
+`streamlit-deployment-verification.yml` calls `deployment_smoke_check.verify_release`, which is fail-closed: only `verified` passes.
+
+| State | Meaning |
+| --- | --- |
+| `verified` | health answered and production serves the expected commit |
+| `wrong_origin` | the target is not the canonical HTTPS production origin, or it redirected elsewhere |
+| `unhealthy` | the health endpoint did not answer `ok` |
+| `identity_missing` | the build document is not published, so the commit cannot be established |
+| `identity_invalid` | a document exists but is malformed, carries unexpected fields or a short commit |
+| `commit_mismatch` / `timeout` | production serves a different commit and did not catch up within the window |
+
+The origin is defined once, in `deployment_smoke_check.PRODUCTION_ORIGIN`. `OPENFOOTY_DEPLOYMENT_URL` may only repeat it; any other value fails rather than probing somewhere else. Commits are compared as full 40-character identifiers, and a short SHA is not an identity. Redirects are never followed, so a 3xx is a failure that records only the redirect host.
 
 ### Least-privilege grants
 
@@ -88,3 +115,15 @@ At the time this automation was added, GitHub reported that the `main` branch wa
 - No secrets or provider credentials are copied into workflow files.
 - No predictions, prediction-ledger writes, identity approvals, provider-link changes, database migrations, or model-weight changes are part of deployment automation.
 - A successful health check confirms the Streamlit service responds; it does not prove provider credentials, database connectivity, fixture coverage, or prediction readiness.
+
+## Recovery steps
+
+| Symptom | What it means | What to do |
+| --- | --- | --- |
+| Prediction Lab says no database is configured | `OPENFOOTY_PREDICTION_DATABASE_URL` (or the legacy `DATABASE_URL` secret) is unset | Set it on the host to the Prediction Lab database. Do not point it at the canonical read-only database |
+| Prediction Lab says the credential was rejected | the role cannot authenticate | Check the role name and password on the host. The page never prints the driver message |
+| Prediction Lab says the schema does not match | migrations are behind | Run `python scripts/apply_schema_migrations.py --database-url "$OPENFOOTY_PREDICTION_DATABASE_URL" --apply` |
+| `identity_missing` | the build document is not published | Open the app once, then re-run the workflow. If it stays missing, the running build predates static serving, which means the deploy never landed |
+| `commit_mismatch` / `timeout` | production serves another commit | Read the Render service Events tab for the failed deploy, fix the build, and redeploy. Do not treat a green workflow as a deployment |
+| `wrong_origin` | the verification target is not production | Unset or correct `OPENFOOTY_DEPLOYMENT_URL`; the canonical origin lives in `deployment_smoke_check.py` |
+| Deployed `python` differs from `.python-version` | the host ignored the pin | Confirm the Render service uses the repository's Python version setting and that no `runtime.txt` overrides it |

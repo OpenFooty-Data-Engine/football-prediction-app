@@ -78,6 +78,82 @@ def _read_sqlite_stage_records(path: Path) -> list[dict[str, Any]]:
     return [json.loads(row[0]) for row in rows]
 
 
+LAB_DATABASE_URL_ENV = "OPENFOOTY_PREDICTION_DATABASE_URL"
+LAB_LEGACY_SECRET_NAME = "DATABASE_URL"
+
+CONNECTION_MISSING = "missing"
+CONNECTION_INVALID = "invalid"
+CONNECTION_UNAUTHORISED = "unauthorised"
+CONNECTION_UNAVAILABLE = "unavailable"
+CONNECTION_SCHEMA = "schema"
+
+_CONNECTION_TEXT = {
+    CONNECTION_MISSING: (
+        "No Prediction Lab database is configured, so the Lab cannot tell whether "
+        "any stored history exists."
+    ),
+    CONNECTION_INVALID: (
+        "The Prediction Lab connection setting is malformed, so no connection was "
+        "attempted."
+    ),
+    CONNECTION_UNAUTHORISED: (
+        "The Prediction Lab database rejected the credential. This is a "
+        "configuration fault, not an empty history."
+    ),
+    CONNECTION_UNAVAILABLE: (
+        "The Prediction Lab database could not be reached. This is an availability "
+        "fault, not an empty history."
+    ),
+    CONNECTION_SCHEMA: (
+        "The Prediction Lab database answered, but its schema does not match this "
+        "application. Run the migration script before reading history."
+    ),
+}
+
+
+def connection_source(*candidates: tuple[str, str] | str) -> str:
+    """Which configuration names a Prediction Lab URL came from.
+
+    ``candidates`` are ``(name, value)`` pairs in resolution order. The Lab
+    must never be pointed at the canonical read-only database, so the name that
+    actually supplied the URL is what the operator is told.
+    """
+    for candidate in candidates:
+        if isinstance(candidate, tuple):
+            name, value = candidate
+        else:
+            continue
+        if str(value or "").strip():
+            return str(name)
+    return ""
+
+
+def connection_message(state: str) -> str:
+    """Operator-facing text for a connection state, with no credential content."""
+    return _CONNECTION_TEXT.get(state, _CONNECTION_TEXT[CONNECTION_UNAVAILABLE])
+
+
+def classify_connection_error(error: BaseException) -> str:
+    """Classify a failure without reproducing its message.
+
+    Driver messages carry hostnames, usernames and SQL text, so the class and a
+    short category are all that is reported.
+    """
+    name = type(error).__name__
+    text = str(error or "").lower()
+    if isinstance(error, (ValueError, KeyError, TypeError)) and "missing" in text:
+        return CONNECTION_INVALID
+    if name in {"InvalidDSN", "InvalidConnection"} or "invalid dsn" in text:
+        return CONNECTION_INVALID
+    if "authentication" in text or "password" in text or "role" in text:
+        return CONNECTION_UNAUTHORISED
+    if name in {"UndefinedTable", "UndefinedColumn", "ProgrammingError", "DataError"}:
+        return CONNECTION_SCHEMA
+    if name in {"OperationalError", "InterfaceError", "TimeoutError", "OSError"}:
+        return CONNECTION_UNAVAILABLE
+    return CONNECTION_UNAVAILABLE
+
+
 def resolve_database_url(*candidates: str | None) -> str:
     """The first configured URL, so the Lab reads the same database as the app.
 
