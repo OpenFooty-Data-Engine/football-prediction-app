@@ -105,7 +105,7 @@ class PredictionLabErrorDisplayTests(unittest.TestCase):
     def test_only_the_error_class_is_shown(self):
         error = RuntimeError("password=hunter2 host=db.internal connection refused")
 
-        shown = self.page._safe_error(error)
+        shown = self.page.safe_error(error)
 
         self.assertEqual(shown, "RuntimeError")
         self.assertNotIn("hunter2", shown)

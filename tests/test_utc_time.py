@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 import openfooty_neon_picker_ui as picker
+from prediction_lab_view import days_until
 from utc_time import as_utc
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,21 +53,17 @@ class AsUtcTests(unittest.TestCase):
 
 
 class PredictionLabDateTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.page = _load_page("page2_utc_test", "pages/2_Prediction_Lab.py")
-
     def test_naive_kickoff_does_not_raise(self):
-        self.assertIn(self.page._days_until("2026-12-05T20:00:00"), {"started", "unknown"})
+        self.assertIn(days_until("2026-12-05T20:00:00"), {"started", "unknown"})
 
     def test_unknown_values_report_unknown(self):
-        self.assertEqual(self.page._days_until(None), "unknown")
-        self.assertEqual(self.page._days_until("not a time"), "unknown")
+        self.assertEqual(days_until(None), "unknown")
+        self.assertEqual(days_until("not a time"), "unknown")
 
     def test_future_aware_kickoff_is_measured_in_hours(self):
         future = (datetime.now(UTC) + timedelta(hours=5)).isoformat()
 
-        self.assertIn("hours", self.page._days_until(future))
+        self.assertIn("hours", days_until(future))
 
 
 class PickerUpcomingFilterTests(unittest.TestCase):

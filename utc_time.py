@@ -3,6 +3,17 @@
 The database columns are named ``*_utc``, so a timestamp without an offset is
 read as UTC. Reading it as naive instead raises a naive-vs-aware ``TypeError``
 in the middle of a render.
+
+This is the lenient half of a two-tier rule; ``tests/test_timestamp_policy.py``
+pins both halves:
+
+- Display code coerces: a missing offset means UTC, and an unparseable value
+  becomes ``None`` so the page can show a dash instead of crashing.
+- Contract code rejects: ``prediction_stage_store.utc_moment``,
+  ``prediction_evidence_consumer._utc`` and
+  ``prediction_ledger_integrity_monitor._timestamp`` return ``None`` or raise
+  when the offset is missing, because a stored forecast whose zone is unknown
+  must not be silently reinterpreted.
 """
 from __future__ import annotations
 

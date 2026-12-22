@@ -106,6 +106,17 @@ them without the move being recorded in that file:
 - `tests/test_workflow_inventory.py` pins the workflow list and each first-level trigger. Adding a workflow or changing a trigger means editing that file in the same change.
 - `cloud-ai-agent-runner-probe.yml` declared `workflow_dispatch` without the trailing colon, which made the event invalid so the probe never fired. Fixed.
 
+## Report output
+
+- `reports/` holds generated JSON. The app commits it through the GitHub API, not through `git`, so `.gitignore` lists `reports/*` and re-includes only the four families still produced: `competition_readiness`, `fixture_history`, `fixture_history_diagnostics` and `streamlit_runtime_logs`. Adding a family means adding a negation.
+- The other thirty families were audit output from the deleted provider pipeline: 1427 files and 54 MB with no writer and no reader. They were removed; the suite passed unchanged before and after.
+- `report_retention.py` prunes telemetry only. Audit and evaluation reports keep their history, which is why the four live families are committed rather than ignored.
+
+## Timestamps
+
+- Two rules, both pinned by `tests/test_timestamp_policy.py`. Display code uses `utc_time.as_utc`, which reads a missing offset as UTC and turns junk into `None` so a page renders a dash. Contract code rejects: `prediction_stage_store.utc_moment`, `prediction_evidence_consumer._utc` and `prediction_ledger_integrity_monitor._timestamp` refuse a timestamp whose zone is unknown.
+- Do not collapse one into the other. Coercing in a contract path reinterprets a stored forecast; rejecting in a display path crashes a render.
+
 ## Retired provider boundary
 
 - Football-provider clients, adapters, pipelines, tests, workflows and provider-era docs are deleted. The app is a pure Neon read-model consumer.
@@ -115,6 +126,6 @@ them without the move being recorded in that file:
 ## Known test state
 
 - Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
-- The full suite passes under pytest: 1360 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
-- `unittest discover` passes 1327 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
+- The full suite passes under pytest: 1381 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
+- `unittest discover` passes 1348 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.

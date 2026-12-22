@@ -1,11 +1,15 @@
-import unittest
-from engine import predict_match
 import json
+import unittest
+from pathlib import Path
+
+from engine import predict_match
+
+SAMPLE_TEAMS = Path(__file__).resolve().parents[1] / "tests" / "data" / "sample_teams.json"
 
 class PredictionEngineTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open("sample_teams.json", encoding="utf-8") as f:
+        with open(SAMPLE_TEAMS, encoding="utf-8") as f:
             cls.teams = json.load(f)
 
     def test_feature_snapshot_captures_inputs_and_model_calculations(self):

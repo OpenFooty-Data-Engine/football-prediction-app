@@ -6,9 +6,6 @@ on:
       - main
       - feature/multi-source-api-architecture
   pull_request:
-    branches:
-      - main
-      - feature/multi-source-api-architecture
 
 permissions:
   contents: read
