@@ -2,3 +2,16 @@ __pycache__/
 *.pyc
 data/espn_snapshot_*/
 data/prediction-stages.sqlite3
+
+# Local test and agent scratch
+.pytest_cache/
+.agents_tmp/
+
+# Report output is written at runtime. The app commits it through the GitHub
+# API, so a local run must not add it to a commit. A new report family is
+# tracked by adding a negation here, which keeps the set deliberate.
+reports/*
+!reports/competition_readiness/
+!reports/fixture_history/
+!reports/fixture_history_diagnostics/
+!reports/streamlit_runtime_logs/
