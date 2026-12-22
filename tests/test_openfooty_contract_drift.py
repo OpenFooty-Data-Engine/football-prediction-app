@@ -6,6 +6,7 @@ import unittest
 from openfooty_contract_drift import (
     EXPECTED_VIEWS,
     check_contract_drift,
+    drift_display_state,
     fetch_view_columns,
 )
 
@@ -115,6 +116,37 @@ class ContractDriftTests(unittest.TestCase):
         result = check_contract_drift("postgresql://example", connect=connector(rows))
         self.assertEqual(result["status"], "fail")
         self.assertEqual(result["type_changed"][0]["column"], "home_score")
+
+
+class DriftDisplayStateTests(unittest.TestCase):
+    """A failed probe and a schema mismatch need different messages."""
+
+    def test_a_passing_probe_is_a_caption(self):
+        self.assertEqual(drift_display_state({"status": "pass"})[0], "pass")
+
+    def test_extra_columns_warn(self):
+        self.assertEqual(drift_display_state({"status": "warn"})[0], "warn")
+
+    def test_a_real_mismatch_fails(self):
+        level, message = drift_display_state({"status": "fail", "missing": [1]})
+
+        self.assertEqual(level, "fail")
+        self.assertIn("do not match the app contract", message)
+
+    def test_an_unreachable_database_is_not_reported_as_schema_drift(self):
+        result = check_contract_drift(
+            "postgresql://example",
+            connect=lambda *args, **kwargs: (_ for _ in ()).throw(
+                RuntimeError("could not connect to server")
+            ),
+        )
+
+        level, message = drift_display_state(result)
+
+        self.assertEqual(level, "probe_failed")
+        self.assertNotIn("do not match the app contract", message)
+        self.assertIn("connection or permission problem", message)
+        self.assertIn("RuntimeError", message)
 
 
 if __name__ == "__main__":

@@ -100,7 +100,7 @@ category; it is not a causality claim.
 - optional dynamic state: `data/dynamic-team-strength.json`.
 
 `prediction_lab_data.resolve_data_path` rejects any path outside `data/`. The
-Performance tab reads `ledger_evaluation(DATABASE_URL)`; the Data health tab
+Performance tab reads `ledger_evaluation(DATABASE_URL)`; the Health tab
 reports stage counts, ledger counts, verified fixture counts, mapping version
 and hash, latest stage and chain status. Without `DATABASE_URL`, the page says
 that the database is not configured and does not read a provider snapshot.

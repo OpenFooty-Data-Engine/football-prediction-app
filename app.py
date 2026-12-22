@@ -5,6 +5,7 @@ gate. It does not collect provider data, execute a model or write to a store.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -130,6 +131,21 @@ except Exception:
 # Streamlit records uncaught script exceptions through its logger. Forward only
 # error-level exception records; the traceback is redacted before leaving the app.
 class _GitHubRuntimeLogHandler(logging.Handler):
+    """Upload error-level exceptions, once per distinct traceback, at most a few.
+
+    Streamlit logs the same exception on every rerun, so an unguarded upload
+    turned one broken widget into an unbounded stream of GitHub API writes, each
+    holding the script thread for the HTTP timeout. The budget is per handler,
+    i.e. per process, and a failed upload still spends its slot: retrying a
+    failure the API already rejected only repeats it.
+    """
+
+    max_uploads = 5
+
+    def __init__(self):
+        super().__init__()
+        self._uploaded: set[str] = set()
+
     def emit(self, record):
         if record.levelno < logging.ERROR:
             return
@@ -140,6 +156,10 @@ class _GitHubRuntimeLogHandler(logging.Handler):
             if record.exc_info:
                 details += "".join(traceback.format_exception(*record.exc_info))
             safe_details = _redact_runtime_trace(details)
+            fingerprint = hashlib.sha256(safe_details.encode("utf-8")).hexdigest()
+            if fingerprint in self._uploaded or len(self._uploaded) >= self.max_uploads:
+                return
+            self._uploaded.add(fingerprint)
             _upload_startup_failure(safe_details, "streamlit_runtime_exception")
         except Exception as upload_error:
             try:
@@ -180,16 +200,10 @@ if not report_persistence_enabled(st):
 _catalogue_warning = _catalogue_status()
 if _catalogue_warning:
     st.warning(_catalogue_warning)
-st.page_link(
-    "pages/2_Prediction_Lab.py",
-    label="Prediction Lab: forecasts, stage history and measured performance",
-    icon="📊",
-)
-st.page_link(
-    "pages/3_OpenFooty_Data.py",
-    label="OpenFooty Data: Neon fixtures and evidence",
-    icon="🗄️",
-)
+# Both labels must fit one line at 390 pixels: a longer one is clipped by the
+# navigation container, and the descriptions below already carry the detail.
+st.page_link("pages/2_Prediction_Lab.py", label="Prediction Lab", icon="📊")
+st.page_link("pages/3_OpenFooty_Data.py", label="OpenFooty Data", icon="🗄️")
 with st.expander("What this app shows", expanded=False):
     st.markdown(
         "- **Fixtures**: the read-only Neon prediction views below. Filter by "

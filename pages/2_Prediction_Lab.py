@@ -54,6 +54,7 @@ from prediction_lab_data import (
 from prediction_storage import ledger_store_state
 from prediction_lab_view import (
     days_until,
+    display_frame,
     fixed,
     fixture_label,
     metric,
@@ -65,6 +66,15 @@ from prediction_lab_view import (
 st.set_page_config(page_title="Prediction Lab", page_icon="⚽", layout="centered")
 st.title("⚽ Prediction Lab")
 st.caption("Immutable forecast stages and measured performance.")
+
+
+def _table(rows: list[dict[str, object]]) -> None:
+    """A dense grid that scrolls horizontally on a phone.
+
+    ``st.table`` renders a fixed HTML table: its right-hand columns fall outside
+    the viewport on a 390-pixel screen and nothing can scroll them into view.
+    """
+    st.dataframe(display_frame(rows), width="stretch", hide_index=True)
 
 
 def _optional_streamlit_secret(name: str) -> str:
@@ -209,7 +219,7 @@ if fixtures:
         st.query_params["fixture"] = selected_fixture
 
 upcoming_tab, prediction_tab, history_tab, performance_tab, health_tab = st.tabs(
-    ["Upcoming", "Prediction", "History", "Performance", "Data health"]
+    ["Upcoming", "Prediction", "History", "Performance", "Health"]
 )
 
 with upcoming_tab:
@@ -267,7 +277,7 @@ with prediction_tab:
             st.caption("Evidence IDs: " + ", ".join(provenance["evidence_ids"]))
         rows = component_rows(record)
         if rows:
-            st.table(
+            _table(
                 [{"Component": key.replace("_", " ").title(), "Home": home, "Away": away}
                  for key, home, away in rows]
             )
@@ -280,7 +290,7 @@ with prediction_tab:
             st.warning("Missing or limited evidence: " + ", ".join(readiness["flags"]))
         preflight = readiness_preflight(record)
         with st.expander("Readiness preflight", expanded=bool(preflight["blockers"])):
-            st.table(
+            _table(
                 [
                     {
                         "Gate": gate["gate"],
@@ -316,7 +326,7 @@ with prediction_tab:
                     f"teams={validation['teams']}"
                 )
                 if block["dynamic"]:
-                    st.table(
+                    _table(
                         [
                             {
                                 "": "Dynamic",
@@ -339,7 +349,7 @@ with history_tab:
     else:
         fixture_id = selected_fixture
         history = stage_history(records, fixture_id)
-        st.table(
+        _table(
             [
                 {
                     "Stage": (item.get("stage") or "—").title(),
@@ -356,7 +366,7 @@ with history_tab:
         )
         changes = probability_change(history)
         if changes:
-            st.table(
+            _table(
                 [
                     {
                         "From": change["from_stage"],
@@ -459,7 +469,7 @@ with performance_tab:
         by_competition = ledger_result.get("model_metrics_by_competition") or {}
         if by_competition:
             st.write("**By competition**")
-            st.table(
+            _table(
                 [
                     {
                         "Competition": competition,
@@ -481,7 +491,7 @@ with performance_tab:
                 f"{attribution.get('incorrect_forecasts', 0)} incorrect forecasts · "
                 f"{attribution.get('sample_status', 'unknown')}"
             )
-            st.table(
+            _table(
                 [
                     {
                         "Category": item.get("category"),
@@ -496,12 +506,12 @@ with performance_tab:
         bins = calibration.get("bins") or []
         if bins:
             st.write("**Top-outcome calibration**")
-            st.table(bins)
+            _table(bins)
 
         markets = ledger_result.get("market_metrics") or {}
         if markets:
             st.write("**Market metrics**")
-            st.table(
+            _table(
                 [
                     {
                         "Market": name,
@@ -517,10 +527,10 @@ with performance_tab:
         audit = ledger_result.get("eligibility_audit") or {}
         if audit:
             st.write("**Eligibility audit**")
-            st.table([{"Metric": key, "Count": value} for key, value in audit.items()])
+            _table([{"Metric": key, "Count": value} for key, value in audit.items()])
 
 with health_tab:
-    st.subheader("Data health")
+    st.subheader("Health")
     ledger_count = (ledger_result or {}).get("records_total")
     verified_fixtures = (
         (ledger_result or {}).get("evaluation_sample_assessment") or {}
@@ -539,7 +549,7 @@ with health_tab:
     if target.get("home_team") and target.get("away_team"):
         st.caption(f"Latest target: {target['home_team']} vs {target['away_team']}")
     if summary.get("fixtures"):
-        st.table(
+        _table(
             [
                 {
                     "Fixture": item["fixture_id"],

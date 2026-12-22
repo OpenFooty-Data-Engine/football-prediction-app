@@ -93,5 +93,5 @@ clients.
 1. Confirm the result is present in `openfooty.v_prediction_results` with an
    evidence ID and UTC `recorded_at`.
 2. Run `load_openfooty_ledger_rows` and `evaluate_prediction_ledger`.
-3. Check the Prediction Lab Performance and Data health tabs.
+3. Check the Prediction Lab Performance and Health tabs.
 4. Do not edit a saved stage. A later forecast is a new stage row.

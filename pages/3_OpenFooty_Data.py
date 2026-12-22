@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
-from openfooty_contract_drift import check_contract_drift
+from openfooty_contract_drift import check_contract_drift, drift_display_state
 from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
 from openfooty_neon_picker_ui import render_fixture_evidence, render_read_error
 from openfooty_neon_reader import (
@@ -66,14 +66,17 @@ drift = cached_read(
     "contract_drift",
     lambda: check_contract_drift(database_url),
 )
-if drift["status"] == "pass":
-    st.caption("Contract drift: pass")
-elif drift["status"] == "warn":
-    st.warning("Contract drift: warning — unexpected extra columns were found.")
+drift_level, drift_message = drift_display_state(drift)
+if drift_level == "pass":
+    st.caption(drift_message)
+elif drift_level == "warn":
+    st.warning(drift_message)
+elif drift_level == "probe_failed":
+    st.warning(drift_message)
+    with st.expander("Contract probe details", expanded=False):
+        st.json(drift)
 else:
-    st.error(
-        "Contract drift: fail — the Neon view columns do not match the app contract."
-    )
+    st.error(drift_message)
     with st.expander("Contract drift details", expanded=True):
         st.json(drift)
 

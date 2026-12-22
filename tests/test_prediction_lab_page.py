@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -182,6 +183,72 @@ class PredictionLabErrorDisplayTests(unittest.TestCase):
         self.assertNotIn("hunter2", errors)
         self.assertNotIn("db.internal", errors)
         self.assertIn("withheld", captions)
+
+
+class LabDatabaseUrlPrecedenceTests(unittest.TestCase):
+    """The README documents this order, so the page must keep it.
+
+    The Lab keeps its own setting and never reuses the dashboard's
+    OPENFOOTY_APP_READONLY_DATABASE_URL, and it never reads the environment's
+    DATABASE_URL: a container host injects that with an owner credential.
+    """
+
+    def _render(self, env=None, secrets=None):
+        base = {
+            key: value
+            for key, value in os.environ.items()
+            if key
+            not in (
+                "DATABASE_URL",
+                "OPENFOOTY_PREDICTION_DATABASE_URL",
+                "OPENFOOTY_APP_READONLY_DATABASE_URL",
+            )
+        }
+        base.update(env or {})
+        with mock.patch.dict(os.environ, base, clear=True), mock.patch(
+            "prediction_lab_data.load_stage_records", return_value=[]
+        ), mock.patch("prediction_lab_data.ledger_evaluation", return_value={}):
+            app = AppTest.from_file(str(PAGE))
+            for key, value in (secrets or {}).items():
+                app.secrets[key] = value
+            app.run(timeout=120)
+        self.assertEqual(len(app.exception), 0)
+        return " ".join(
+            str(item.value)
+            for item in list(app.caption) + list(app.warning) + list(app.info)
+        )
+
+    def test_the_lab_environment_variable_is_read_first(self):
+        shown = self._render(
+            {"OPENFOOTY_PREDICTION_DATABASE_URL": "postgresql://ro:pw@example/db"}
+        )
+
+        self.assertIn("environment", shown)
+
+    def test_the_lab_secret_is_read_when_the_environment_is_empty(self):
+        shown = self._render(
+            secrets={"OPENFOOTY_PREDICTION_DATABASE_URL": "postgresql://ro:pw@example/db"}
+        )
+
+        self.assertIn("(secrets)", shown)
+
+    def test_the_legacy_secret_is_still_honoured(self):
+        shown = self._render(secrets={"DATABASE_URL": "postgresql://ro:pw@example/db"})
+
+        self.assertIn("DATABASE_URL (secrets)", shown)
+
+    def test_the_environment_database_url_is_never_read(self):
+        shown = self._render({"DATABASE_URL": "postgresql://owner:pw@example/db"})
+
+        self.assertNotIn("environment", shown)
+        self.assertIn("No database is configured", shown)
+
+    def test_the_dashboard_read_only_url_is_never_reused(self):
+        shown = self._render(
+            {"OPENFOOTY_APP_READONLY_DATABASE_URL": "postgresql://ro:pw@example/db"}
+        )
+
+        self.assertIn("No database is configured", shown)
 
 
 if __name__ == "__main__":

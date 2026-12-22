@@ -155,11 +155,13 @@ def classify_connection_error(error: BaseException) -> str:
 
 
 def resolve_database_url(*candidates: str | None) -> str:
-    """The first configured URL, so the Lab reads the same database as the app.
+    """The first configured URL.
 
-    The dashboard reads OPENFOOTY_APP_READONLY_DATABASE_URL; the Lab used to read
-    only DATABASE_URL, so a deployment with one secret had two different data
-    sources. Both names are read-only credentials by contract.
+    The caller decides the precedence. The Lab passes its own dedicated names and
+    the legacy Secrets-only ``DATABASE_URL``; it never receives the dashboard's
+    ``OPENFOOTY_APP_READONLY_DATABASE_URL``, because the Lab reads a stage store
+    that is not the canonical prediction database. Every candidate is a read-only
+    credential by contract.
     """
     for candidate in candidates:
         text = str(candidate or "").strip()
@@ -286,7 +288,7 @@ def stage_health(
     store_path: str | Path | None = None,
     stage_loader=None,
 ) -> dict[str, Any]:
-    """Return a compact stage-health report for the Data health tab."""
+    """Return a compact stage-health report for the Health tab."""
     if records is None:
         records = load_stage_records(
             store_path,
