@@ -71,7 +71,6 @@ CONTRACT_ONLY_MODULES = frozenset({
     "openfooty_competition_readiness",
     "openfooty_contract",
     "openfooty_cross_source_fixture_identity",
-    "openfooty_data_contract",
     "openfooty_evidence_snapshot",
     "openfooty_feature_adapter",
     "openfooty_feature_bundle",

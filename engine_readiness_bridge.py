@@ -8,6 +8,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
+from utc_time import StrictUtcError, strict_utc
 
 PROJECT_OWNER_REVIEWER_ID = "github:jacksonader003-ship-it"
 
@@ -67,14 +68,16 @@ def validate_app_engine_crosswalk(
                 raise ValueError(
                     "approved crosswalk mappings require evidence and the authenticated project owner"
                 )
-            if not isinstance(reviewed_at, str) or not reviewed_at.endswith("Z"):
-                raise ValueError("approved crosswalk mappings require an explicit UTC review timestamp")
             try:
-                parsed_reviewed_at = datetime.fromisoformat(reviewed_at[:-1] + "+00:00")
-            except ValueError as error:
-                raise ValueError("approved crosswalk review timestamp must be ISO-8601 UTC") from error
-            if parsed_reviewed_at.utcoffset() != timezone.utc.utcoffset(parsed_reviewed_at):
-                raise ValueError("approved crosswalk review timestamp must be UTC")
+                strict_utc(reviewed_at, field="reviewed_at")
+            except StrictUtcError as error:
+                if error.reason == StrictUtcError.NOT_EXPLICIT:
+                    raise ValueError(
+                        "approved crosswalk mappings require an explicit UTC review timestamp"
+                    ) from error
+                raise ValueError(
+                    "approved crosswalk review timestamp must be ISO-8601 UTC"
+                ) from error
         elif reviewer_ids not in (None, []) or reviewed_at is not None:
             raise ValueError("pending or blocked crosswalk mappings cannot carry approval review metadata")
         by_app[app_key] = dict(item)

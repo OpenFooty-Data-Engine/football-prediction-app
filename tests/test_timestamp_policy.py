@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from prediction_evidence_consumer import PredictionEvidenceError, _utc
 from prediction_ledger_integrity_monitor import _timestamp
 from prediction_stage_store import utc_moment
-from utc_time import as_utc
+from utc_time import StrictUtcError, as_utc, strict_utc
 
 NAIVE = "2026-12-05T20:00:00"
 AWARE = "2026-12-05T20:00:00Z"
@@ -52,3 +52,56 @@ class ContractParsingRejectsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedStrictParserTests(unittest.TestCase):
+    """One implementation now backs every strict parser in the contract layer.
+
+    Seven modules used to carry their own copy of the ``endswith("Z")`` idiom.
+    The copies had already drifted: one leaked a bare ``ValueError`` from
+    ``fromisoformat`` with no field name. These tests pin the shared rule.
+    """
+
+    def test_a_zulu_timestamp_is_accepted(self):
+        self.assertEqual(strict_utc(AWARE, field="kickoff"), EXPECTED)
+
+    def test_an_offset_is_rejected_rather_than_rewritten(self):
+        with self.assertRaises(StrictUtcError) as raised:
+            strict_utc("2026-12-05T21:00:00+01:00", field="kickoff")
+        self.assertEqual(raised.exception.reason, StrictUtcError.NOT_EXPLICIT)
+
+    def test_a_missing_zone_is_rejected(self):
+        with self.assertRaises(StrictUtcError) as raised:
+            strict_utc(NAIVE, field="kickoff")
+        self.assertEqual(raised.exception.reason, StrictUtcError.NOT_EXPLICIT)
+
+    def test_a_malformed_zulu_value_is_distinguished_from_a_missing_zone(self):
+        with self.assertRaises(StrictUtcError) as raised:
+            strict_utc("not-a-dateZ", field="kickoff")
+        self.assertEqual(raised.exception.reason, StrictUtcError.MALFORMED)
+
+    def test_non_strings_are_rejected(self):
+        for value in (None, 0, True, [], {}):
+            with self.assertRaises(StrictUtcError, msg=repr(value)):
+                strict_utc(value, field="kickoff")
+
+    def test_the_field_name_reaches_every_caller(self):
+        with self.assertRaises(StrictUtcError) as raised:
+            strict_utc(NAIVE, field="reviewed_at")
+        self.assertEqual(raised.exception.field, "reviewed_at")
+
+    def test_the_contract_parsers_agree_on_every_rejection(self):
+        from openfooty_contract import OpenFootyContractError, _utc_timestamp
+        from openfooty_readiness import _parse_utc as readiness_parse
+        from openfooty_sos_freshness import (
+            OpenFootySoSFreshnessError,
+            _parse_utc as sos_parse,
+        )
+
+        for value in (NAIVE, "not-a-dateZ", "   ", None):
+            with self.assertRaises(OpenFootyContractError, msg=repr(value)):
+                _utc_timestamp(value, "ts")
+            with self.assertRaises(ValueError, msg=repr(value)):
+                readiness_parse(value)
+            with self.assertRaises(OpenFootySoSFreshnessError, msg=repr(value)):
+                sos_parse(value, "ts")

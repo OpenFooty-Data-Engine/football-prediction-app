@@ -14,7 +14,7 @@ This repository uses Streamlit Community Cloud, not a container deployment platf
 
 The health check defaults to the currently documented app URL:
 
-`https://football-prediction-app-evzek8cthsuavun8hanejj.streamlit.app`
+`https://football-prediction-app-keeycyggjqcdavewtugibm.streamlit.app`
 
 If the app URL changes, set the GitHub Actions repository variable `STREAMLIT_APP_URL` to the new HTTPS origin (no path). The workflow uses that variable in preference to the default.
 

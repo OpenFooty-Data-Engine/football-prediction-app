@@ -50,6 +50,8 @@ offset is rejected.
 
 See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-match commands.
 
+`ai-provider-runtime-smoke.yml` runs `scripts/provider_runtime_smoke_test.py` on the exact production NVIDIA/Gemini routes, and `ai-provider-live-smoke.yml` runs `scripts/provider_model_qualification.py`. Both need `NVIDIA_API_KEY` and `GEMINI_API_KEY`, print no credentials, and touch no football data. Use them when an agent run fails on a provider error and you need to tell a bad key from a retired model.
+
 ## Dynamic state (experimental)
 
 - Engine: `scripts/build_dynamic_team_strength.py` in the engine repo builds a timestamped snapshot from the persistent data. The model is a football-adapted Poisson state-space estimator with a Laplace/EKF update.
@@ -114,7 +116,7 @@ them without the move being recorded in that file:
 
 ## Timestamps
 
-- Two rules, both pinned by `tests/test_timestamp_policy.py`. Display code uses `utc_time.as_utc`, which reads a missing offset as UTC and turns junk into `None` so a page renders a dash. Contract code rejects: `prediction_stage_store.utc_moment`, `prediction_evidence_consumer._utc` and `prediction_ledger_integrity_monitor._timestamp` refuse a timestamp whose zone is unknown.
+- Two rules, both pinned by `tests/test_timestamp_policy.py`. Display code uses `utc_time.as_utc`, which reads a missing offset as UTC and turns junk into `None` so a page renders a dash. Contract code rejects: `utc_time.strict_utc` is the shared parser for the contract layer (the OpenFooty contract, readiness, SOS freshness, identity bridge, cross-source identity, unmatched report and engine readiness bridge all call it), and `prediction_stage_store.utc_moment`, `prediction_evidence_consumer._utc` and `prediction_ledger_integrity_monitor._timestamp` refuse a timestamp whose zone is unknown.
 - Do not collapse one into the other. Coercing in a contract path reinterprets a stored forecast; rejecting in a display path crashes a render.
 
 ## Retired provider boundary
@@ -126,6 +128,6 @@ them without the move being recorded in that file:
 ## Known test state
 
 - Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
-- The full suite passes under pytest: 1381 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
-- `unittest discover` passes 1348 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
+- The full suite passes under pytest: 1382 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
+- `unittest discover` passes 1349 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.

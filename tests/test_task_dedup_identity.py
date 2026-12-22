@@ -7,7 +7,6 @@ from scripts.task_dedup.task_identity import (
     build_task_identity,
     canonical_json_bytes,
     compute_task_sha256,
-    compute_task_key,
     normalize_task_text,
     task_key,
     validate_paths,

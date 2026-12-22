@@ -14,10 +14,6 @@ from utc_time import as_utc
 DASH = "—"
 
 
-def parse_utc(value: Any) -> datetime | None:
-    return as_utc(value)
-
-
 def safe_error(error: Exception) -> str:
     """The exception class only.
 
