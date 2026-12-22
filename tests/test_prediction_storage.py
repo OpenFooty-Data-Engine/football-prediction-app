@@ -263,7 +263,8 @@ def test_ledger_read_does_not_attempt_schema_creation(monkeypatch):
     fake_connection = _install_fake_database(monkeypatch)
     fake_connection.rows["saved"] = {"record_id": "saved"}
 
-    assert load_prediction_ledger("postgresql://example") == []
+    # The read returns what is stored; what it must not do is create the table.
+    assert load_prediction_ledger("postgresql://example") == [{"record_id": "saved"}]
     assert fake_connection.execute_calls == [
         "SELECT record_id, payload FROM prediction_ledger ORDER BY created_at ASC, record_id ASC"
     ]
