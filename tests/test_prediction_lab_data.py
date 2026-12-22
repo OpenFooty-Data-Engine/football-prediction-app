@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -32,6 +33,17 @@ FIXTURE = Path(__file__).parent / "fixtures" / "prediction_evidence_package_v1.j
 
 def _records() -> tuple[dict, dict]:
     package = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    response = package["response_v2"]
+    response["prediction_action_ready"] = True
+    response["model_readiness"] = {
+        "status": "approved",
+        "approved_evidence_ref": "test-only:approved-model-input-contract",
+        "blockers": [],
+    }
+    body = {key: value for key, value in package.items() if key != "package_sha256"}
+    package["package_sha256"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
     early = consume_prediction_evidence_package(
         package, stage="early", predicted_at_utc="2026-12-01T00:00:00Z"
     )
