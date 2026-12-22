@@ -10,14 +10,21 @@ record for one stage. `prediction_stage_store` stores those records immutably.
 
 The consumer:
 
-1. Validates the vendored package schema, the package hash and the exact
-   fixture identity.
-2. Builds the app team profiles from the v2 history and the engine
+1. Validates the vendored package schema, the package hash, exact v2 contract
+   version, and equality of the canonical fixture, team, competition and
+   season IDs in the outer package and embedded response.
+2. Requires both `prediction_action_ready=true` and
+   `model_readiness.status=approved` with a non-empty
+   `approved_evidence_ref` before invoking any V1 component scoring. An
+   unapproved Engine response is recorded as `BLOCKED` with
+   `MODEL_INPUT_CONTRACT_NOT_APPROVED`; it produces no component scores,
+   component differences or probabilities.
+3. Builds the app team profiles from the v2 history and the engine
    strength-of-schedule feature. Each match keeps its opponent rating.
-3. Computes tactical sub-scores from the returned match statistics with the
+4. Computes tactical sub-scores from the returned match statistics with the
    existing 60/40 recency weighting.
-4. Runs the horizon-aware readiness rules from `prediction_stage_readiness`.
-5. Computes component scores and the home-minus-away difference without
+5. Runs the horizon-aware readiness rules from `prediction_stage_readiness`.
+6. Computes component scores and the home-minus-away difference without
    redistributing weights or imputing a missing component.
 
 When `probability_mapper` is absent the record is `SCORES_ONLY` and
