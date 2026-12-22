@@ -27,7 +27,7 @@ Repository knowledge for the football prediction app.
 
 ```bash
 pip install -e /workspace/repos/engine -r requirements-dev.txt
-python -m pytest -q --ignore=test_app_default_settings.py --ignore=test_streamlit_app_smoke.py
+python -m pytest -q
 python scripts/run_prediction_stage.py --package <package> --stage early \
   --predicted-at <iso> --store data/prediction-stages.sqlite3 \
   --mapping data/probability-mapping-v1.json
@@ -40,10 +40,13 @@ python scripts/run_prediction_stage.py --package <package> --stage early \
 path. `--store` is the offline SQLite path. Both enforce the same immutability
 rules through `prediction_stage_store.validate_stage_record`.
 
-Stage timestamps are compared as parsed datetimes, never as text: `…Z` and
-`…+00:00` name the same instant and sort differently as strings. `utc_moment`
-parses, `canonical_utc_timestamp` writes one spelling, and `chronological`
-orders loaded rows. A timestamp without an offset is rejected.
+Stage timestamps are compared as parsed datetimes, never as text. `…Z` and
+`…+00:00` are the same instant, so text equality reported a reschedule that
+never happened; and a non-UTC offset sorts after `Z` for the same wall clock
+(`13:00+01:00` is 12:00 UTC), so text order can invert real order — it did let
+an earlier stage through. `utc_moment` parses, `canonical_utc_timestamp` writes
+one spelling, and `chronological` orders loaded rows. A timestamp without an
+offset is rejected.
 
 See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-match commands.
 
@@ -77,6 +80,32 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 - `app.py` also writes a readiness heartbeat to `reports/deployment_readiness/latest.json` (`status: ready` after a full render, `startup_error` with the redacted traceback on the guard path) with stdlib resource metrics. `deployment_health_probe.combine_probe_and_readiness` turns that plus the runtime log into `running` / `degraded` / `reachable_unverified` / `unreachable` for the 30-minute verification workflow. See `docs/operations/P3_PRODUCTION_RELIABILITY.md`.
 - Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
 
+## Module boundary
+
+Every root module belongs to exactly one bucket, and `tests/test_module_boundary.py`
+recomputes the buckets from the import graph, so a module cannot drift between
+them without the move being recorded in that file:
+
+- **App (21 modules)** — reachable from `app.py` or `pages/`.
+- **Operations (17)** — reachable from `scripts/`, a `__main__` entry point or a
+  workflow, but not from the app.
+- **Contract-only (33)** — reachable only from tests or from each other. These
+  encode the OpenFooty data contract (`openfooty_v2_contract`,
+  `openfooty_v3_contract`, `openfooty_feature_bundle`, `openfooty_readiness`,
+  `prediction_results`, `tvd`, …) and are deliberately not wired into the app:
+  the runtime reads the versioned Neon views instead. They are not dead code.
+- `form_analyzer` and `strength_analyzer` had no importer at all and were
+  deleted. Anything else with no importer belongs in the contract-only list with
+  a reason, or it should be deleted.
+
+## Workflows
+
+- 20 workflows. Six are dispatch-only operations tools, started by a human on purpose: the auto-merge gate, the two AI-provider smokes, the cloud-agent connectivity check, the read-only audit and the runner probe.
+- `agent-evidence-review.yml` and `agent-independent-auditor.yml` are not duplicates: both run `scripts/agent_roles/pr_review.py` and differ only by `ROLE_MODE` (`evidence` / `auditor`) and by what they do afterwards.
+- `ai-provider-live-smoke` qualifies live models; `ai-provider-runtime-smoke` checks the read-only production path. `cloud-ai-agent-connectivity` pings the runner; `cloud-ai-agent-runner-probe` proves the Blacksmith label boots. Neither pair is redundant.
+- `tests/test_workflow_inventory.py` pins the workflow list and each first-level trigger. Adding a workflow or changing a trigger means editing that file in the same change.
+- `cloud-ai-agent-runner-probe.yml` declared `workflow_dispatch` without the trailing colon, which made the event invalid so the probe never fired. Fixed.
+
 ## Retired provider boundary
 
 - Football-provider clients, adapters, pipelines, tests, workflows and provider-era docs are deleted. The app is a pure Neon read-model consumer.
@@ -85,6 +114,7 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## Known test state
 
-- The full suite passes under pytest: 1327 tests, 4 skipped (the engine checkout is absent for some), 454 subtests. CI runs `python -m pytest -q`, which collects the `unittest.TestCase` classes and the module-level test functions that `unittest discover` skipped.
-- `unittest discover` passes 1294 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
+- Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
+- The full suite passes under pytest: 1360 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
+- `unittest discover` passes 1327 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.

@@ -46,6 +46,53 @@ class PredictionLabPageTests(unittest.TestCase):
         self.assertEqual(len(app.sidebar.text_input), 0)
 
 
+class PredictionLabCacheTests(unittest.TestCase):
+    """A rerun must not re-query the ledger; the refresh button must."""
+
+    def _run(self, app):
+        return app.run(timeout=60)
+
+    def test_reads_are_cached_between_reruns(self):
+        calls = []
+
+        def records(*args, **kwargs):
+            calls.append("records")
+            return []
+
+        def ledger(*args, **kwargs):
+            calls.append("ledger")
+            return {"records_total": 0}
+
+        with mock.patch(
+            "prediction_lab_data.load_stage_records", side_effect=records
+        ), mock.patch("prediction_lab_data.ledger_evaluation", side_effect=ledger):
+            app = AppTest.from_file(str(PAGE))
+            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            self._run(app)
+            self._run(app)
+
+        self.assertEqual(calls.count("records"), 1)
+        self.assertEqual(calls.count("ledger"), 1)
+
+    def test_the_refresh_button_drops_the_cache(self):
+        calls = []
+
+        def records(*args, **kwargs):
+            calls.append("records")
+            return []
+
+        with mock.patch("prediction_lab_data.load_stage_records", side_effect=records):
+            app = AppTest.from_file(str(PAGE))
+            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            self._run(app)
+            self._run(app)
+            self.assertEqual(calls.count("records"), 1)
+
+            app.sidebar.button[0].click().run(timeout=60)
+
+        self.assertEqual(calls.count("records"), 2)
+
+
 class PredictionLabErrorDisplayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

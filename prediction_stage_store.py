@@ -14,6 +14,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from schema_migrations import mark_schema_ensured, schema_already_ensured
+
 STAGES = ("early", "updated", "final")
 REQUIRED_FIELDS = (
     "fixture_id",
@@ -110,10 +112,13 @@ def stage_record_digest(payload: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _connect(path: str | Path) -> sqlite3.Connection:
+def _connect(path: str | Path, *, ensure_schema: bool = True) -> sqlite3.Connection:
+    """Open the store; the schema is created once per process, not per call."""
     connection = sqlite3.connect(str(path))
     connection.row_factory = sqlite3.Row
-    connection.execute(SCHEMA)
+    if ensure_schema and not schema_already_ensured(str(path)):
+        connection.execute(SCHEMA)
+        mark_schema_ensured(str(path))
     return connection
 
 
@@ -237,7 +242,7 @@ def load_prediction_stages(
 ) -> list[dict[str, Any]]:
     if not Path(path).is_file():
         return []
-    connection = _connect(path)
+    connection = _connect(path, ensure_schema=False)
     try:
         if fixture_id is None:
             rows = connection.execute(

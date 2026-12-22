@@ -5,7 +5,7 @@ import unittest
 
 class AppSyntaxTests(unittest.TestCase):
     def test_app_compiles(self):
-        source = Path(__file__).with_name("app.py").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         compile(source, "app.py", "exec")
 
 

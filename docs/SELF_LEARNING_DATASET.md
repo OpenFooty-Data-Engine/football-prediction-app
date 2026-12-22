@@ -1,5 +1,11 @@
 # Layer 5 — Leakage-Safe Learning Dataset
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`sportmonks`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 **Implementation:** `learning_dataset.py`  
 **Dataset schema:** `football-learning-dataset-v2`  
 **Accepted feature schemas:** `prediction-features-v1` and `prediction-features-v2`

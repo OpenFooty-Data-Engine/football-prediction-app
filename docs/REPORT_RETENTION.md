@@ -1,5 +1,11 @@
 # Report retention
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`free_fixture`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 The application and the audit scripts commit generated reports to `reports/`.
 Two kinds of archive grow without bound, and each has a policy.
 

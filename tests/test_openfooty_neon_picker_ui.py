@@ -22,6 +22,7 @@ class _FakeStreamlit:
         self.errors = []
         self.json_payloads = []
         self.captions = []
+        self.warnings = []
         self._button = button
 
     def expander(self, *args, **kwargs):
@@ -36,6 +37,9 @@ class _FakeStreamlit:
     def error(self, value):
         self.errors.append(str(value))
 
+    def warning(self, value):
+        self.warnings.append(str(value))
+
     def json(self, value):
         self.json_payloads.append(value)
 
@@ -49,6 +53,80 @@ class _Context:
 
     def __exit__(self, exc_type, exc, traceback):
         return False
+
+
+class _RenderSt(_FakeStreamlit):
+    """Enough of the Streamlit surface to render one evidence panel."""
+
+    def __init__(self):
+        super().__init__()
+        self.subheaders = []
+        self.writes = []
+        self.markdowns = []
+        self.dataframes = []
+        self.jsons = []
+        self.tab_labels = []
+
+    def subheader(self, value):
+        self.subheaders.append(str(value))
+
+    def write(self, value):
+        self.writes.append(str(value))
+
+    def markdown(self, value):
+        self.markdowns.append(str(value))
+
+    def dataframe(self, value, **kwargs):
+        self.dataframes.append(value)
+
+    def json(self, value):
+        self.jsons.append(value)
+
+    def tabs(self, labels):
+        self.tab_labels.append(list(labels))
+        return [_Context() for _ in labels]
+
+
+class SharedEvidenceRendererTests(unittest.TestCase):
+    """The picker and pages/3 must render one fixture the same way."""
+
+    def test_it_renders_every_tab_and_the_readiness_preflight(self):
+        st = _RenderSt()
+        detail = {
+            "fixture": {
+                "home_team": "Arsenal",
+                "away_team": "Chelsea",
+                "core_input_status": "core_inputs_present",
+            },
+            "results": [{"home_score": 2, "away_score": 1}],
+            "team_statistics": [{"team_name": "Arsenal", "metric_name": "shots"}],
+            "player_statistics": [{"player_name": "Saka"}],
+            "availability": [{"player_name": "Saka"}],
+            "tactical_profiles": [{"team_name": "Arsenal", "profile": {"shape": "4-3-3"}}],
+            "tactical_assessments": [{"team_name": "Arsenal", "dimension_key": "press"}],
+        }
+
+        picker.render_fixture_evidence(st, detail)
+
+        self.assertEqual(
+            st.tab_labels[0],
+            ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"],
+        )
+        self.assertIn("Arsenal vs Chelsea", st.subheaders)
+        self.assertIn("**Readiness preflight**", st.markdowns)
+        self.assertTrue(any("Core inputs are present" in message for message in st.info_messages))
+        self.assertGreaterEqual(len(st.dataframes), 6)
+        self.assertTrue(st.jsons)
+
+    def test_it_survives_a_partial_payload(self):
+        st = _RenderSt()
+
+        picker.render_fixture_evidence(st, {"fixture": {}})
+
+        self.assertTrue(any("No accepted result" in message for message in st.info_messages))
+        self.assertTrue(
+            any("mandatory inputs are not present" in message for message in st.warnings)
+        )
 
 
 class NeonPickerTests(unittest.TestCase):
@@ -100,6 +178,13 @@ class NeonPickerTests(unittest.TestCase):
         self.assertIn("Neon read-only query failed", st.errors[0])
         self.assertEqual(st.json_payloads[0]["sqlstate"], "42501")
         self.assertNotIn("postgresql://", str(st.json_payloads[0]))
+
+    def test_the_row_cap_is_reported_as_truncation(self):
+        rows = [{"fixture_id": str(index)} for index in range(picker.CATALOGUE_LIMIT)]
+
+        self.assertTrue(picker.catalogue_is_truncated(rows))
+        self.assertFalse(picker.catalogue_is_truncated(rows[:-1]))
+        self.assertFalse(picker.catalogue_is_truncated([]))
 
     def test_fixture_label_includes_identity_and_kickoff(self):
         label = picker.fixture_label({

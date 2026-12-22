@@ -1,5 +1,11 @@
 # Layer 5 — Self-Learning Data Audit
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`sportmonks`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 **Audit date:** 2026-11-10  
 **Audited branch:** `main` at `6d3d5326b9c52c627078837ef9e288bd5a4e3e55`
 

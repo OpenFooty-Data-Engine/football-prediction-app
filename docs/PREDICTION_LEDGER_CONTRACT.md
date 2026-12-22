@@ -1,5 +1,11 @@
 # Prediction stage and ledger contract
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`sportmonks`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 **Status:** Required contract for the app's forecast and evaluation records.
 
 ## Source of truth

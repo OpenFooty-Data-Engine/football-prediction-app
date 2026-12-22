@@ -1,7 +1,6 @@
 """Read-only browser for the canonical OpenFooty Neon prediction views."""
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 
 import pandas as pd
@@ -9,7 +8,7 @@ import streamlit as st
 
 from openfooty_contract_drift import check_contract_drift
 from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
-from openfooty_neon_picker_ui import render_read_error
+from openfooty_neon_picker_ui import render_fixture_evidence, render_read_error
 from openfooty_neon_reader import (
     OpenFootyNeonReadError,
     load_fixture_catalogue,
@@ -198,135 +197,7 @@ if visible:
         render_read_error(st, error)
         st.stop()
 
-    fixture = detail["fixture"]
-    st.subheader(
-        f"{fixture.get('home_team')} vs {fixture.get('away_team')}"
-    )
-    st.write(
-        f"{fixture.get('competition_name')} · {fixture.get('season_name')} · "
-        f"{fixture.get('kickoff_utc')}"
-    )
-    st.write(
-        f"Lifecycle: **{fixture.get('lifecycle_status')}** · "
-        f"Schedule: **{fixture.get('schedule_status')}** · "
-        f"Core inputs: **{fixture.get('core_input_status')}**"
-    )
-    st.subheader("Readiness preflight")
-    readiness_rows = [
-        {"Measure": "Home prior results", "Value": fixture.get("home_last10_result_matches")},
-        {"Measure": "Home prior statistical matches", "Value": fixture.get("home_last10_stat_matches")},
-        {"Measure": "Away prior results", "Value": fixture.get("away_last10_result_matches")},
-        {"Measure": "Away prior statistical matches", "Value": fixture.get("away_last10_stat_matches")},
-        {"Measure": "Accepted team-stat rows", "Value": fixture.get("team_statistic_count")},
-        {"Measure": "Player-stat rows", "Value": fixture.get("player_statistic_count")},
-        {"Measure": "Schedule evidence ID", "Value": fixture.get("schedule_evidence_id")},
-    ]
-    st.dataframe(pd.DataFrame(readiness_rows), width="stretch", hide_index=True)
-
-    result_tab, team_tab, player_tab, availability_tab, tactical_tab = st.tabs(
-        ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"]
-    )
-    with result_tab:
-        rows = detail["results"]
-        if rows:
-            st.dataframe(pd.DataFrame([
-                {
-                    "Score": f"{row.get('home_score')}–{row.get('away_score')}",
-                    "Basis": row.get("result_basis"),
-                    "Valid at": row.get("valid_at"),
-                    "Observed": row.get("observed_at"),
-                    "Evidence": row.get("source_url"),
-                    "Evidence ID": row.get("evidence_id"),
-                }
-                for row in rows
-            ]), width="stretch", hide_index=True)
-        else:
-            st.info("No accepted result is exposed for this fixture.")
-    with team_tab:
-        rows = detail["team_statistics"]
-        if rows:
-            st.dataframe(pd.DataFrame([
-                {
-                    "Team": row.get("team_name"),
-                    "Metric": row.get("metric_name"),
-                    "Value": row.get("numeric_value"),
-                    "Unit": row.get("unit"),
-                    "Observed": row.get("observed_at"),
-                    "Evidence": row.get("source_url"),
-                }
-                for row in rows
-            ]), width="stretch", hide_index=True)
-        else:
-            st.info("No team statistics are exposed for this fixture.")
-    with player_tab:
-        rows = detail["player_statistics"]
-        if rows:
-            st.dataframe(pd.DataFrame([
-                {
-                    "Player": row.get("player_name"),
-                    "Team": row.get("team_name"),
-                    "Metric": row.get("metric_name"),
-                    "Value": row.get("numeric_value"),
-                    "Unit": row.get("unit"),
-                    "Observed": row.get("observed_at"),
-                    "Evidence": row.get("source_url"),
-                }
-                for row in rows
-            ]), width="stretch", hide_index=True)
-        else:
-            st.info("No player statistics are exposed for this fixture.")
-    with availability_tab:
-        rows = detail["availability"]
-        if rows:
-            st.dataframe(pd.DataFrame([
-                {
-                    "Player": row.get("player_name"),
-                    "Team": row.get("team_name"),
-                    "Event": row.get("event_type"),
-                    "Status": row.get("availability_status"),
-                    "Reason": row.get("reason"),
-                    "Return from": row.get("expected_return_from"),
-                    "Return to": row.get("expected_return_to"),
-                    "Observed": row.get("observed_at"),
-                    "Evidence": row.get("source_url"),
-                }
-                for row in rows
-            ]), width="stretch", hide_index=True)
-        else:
-            st.info("No availability events are exposed for either team.")
-    with tactical_tab:
-        profiles = detail["tactical_profiles"]
-        if profiles:
-            for profile in profiles:
-                st.markdown(
-                    f"**{profile.get('team_name')}** · "
-                    f"{profile.get('profile_version')} · "
-                    f"confidence {profile.get('confidence')}"
-                )
-                st.json(profile.get("profile") or {})
-                st.caption(
-                    f"Observed: {profile.get('observed_at')} · "
-                    f"Evidence: {profile.get('source_url') or 'not supplied'}"
-                )
-        else:
-            st.info("No tactical team profiles are exposed for either team.")
-        assessments = detail["tactical_assessments"]
-        st.markdown("**Tactical assessments**")
-        if assessments:
-            st.dataframe(pd.DataFrame([
-                {
-                    "Team": row.get("team_name"),
-                    "Dimension": row.get("dimension_name") or row.get("dimension_key"),
-                    "Assessment": json.dumps(row.get("assessment_value"), ensure_ascii=False),
-                    "Confidence": row.get("confidence"),
-                    "Method": row.get("method_version"),
-                    "Observed": row.get("observed_at"),
-                    "Evidence": row.get("source_url"),
-                }
-                for row in assessments
-            ]), width="stretch", hide_index=True)
-        else:
-            st.info("No tactical assessments are exposed for this fixture.")
+    render_fixture_evidence(st, detail)
 else:
     st.info("No fixtures match the current filters.")
 

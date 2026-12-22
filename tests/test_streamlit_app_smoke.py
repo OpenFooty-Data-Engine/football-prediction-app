@@ -1,13 +1,16 @@
 """Streamlit application boot smoke test in OpenFooty-only mode."""
 
 import unittest
+from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
+
+APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 
 
 class StreamlitApplicationSmokeTests(unittest.TestCase):
     def test_app_imports_and_stops_cleanly_when_neon_read_only_url_is_unconfigured(self):
-        app = AppTest.from_file("app.py").run(timeout=60)
+        app = AppTest.from_file(str(APP_PATH)).run(timeout=60)
 
         self.assertEqual(
             len(app.exception),

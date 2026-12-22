@@ -5,7 +5,7 @@ from pathlib import Path
 
 from build_info import BUILD_TAG
 
-APP_SOURCE = Path(__file__).with_name("app.py").read_text(encoding="utf-8")
+APP_SOURCE = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
 
 FORBIDDEN_STARTUP_IMPORTS = (
     "from api_football ",

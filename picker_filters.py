@@ -6,9 +6,16 @@ raise on a malformed row.
 """
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any, Iterable, Mapping
+
+from utc_time import as_utc
 
 ALL_COMPETITIONS = "All competitions"
+ALL_PERIODS = "All fixtures"
+PERIOD_UPCOMING = "Upcoming"
+PERIOD_COMPLETED = "Completed"
+PERIODS = (ALL_PERIODS, PERIOD_UPCOMING, PERIOD_COMPLETED)
 
 SORT_KICKOFF_EARLIEST = "Kickoff, earliest first"
 SORT_KICKOFF_LATEST = "Kickoff, latest first"
@@ -21,34 +28,35 @@ SORT_OPTIONS = (
     SORT_TEAM,
     SORT_COMPETITION,
 )
+DEFAULT_SORT = SORT_KICKOFF_EARLIEST
 
 
 def _text(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _kickoff(row: Mapping[str, Any]) -> str:
-    kickoff = row.get("kickoff")
-    if isinstance(kickoff, Mapping):
-        return _text(kickoff.get("kickoff_at_utc"))
-    return ""
-
-
 def _teams(row: Mapping[str, Any]) -> str:
-    home = _text(row.get("home_team_name"))
-    away = _text(row.get("away_team_name"))
-    return f"{home} {away}".strip()
+    return f"{_text(row.get('home_team'))} {_text(row.get('away_team'))}".strip()
+
+
+def _kickoff(row: Mapping[str, Any]) -> datetime | None:
+    """Parsed kickoff: text order is not instant order across UTC spellings."""
+    return as_utc(row.get("kickoff_utc"))
+
+
+def _kickoff_key(row: Mapping[str, Any]) -> datetime:
+    return _kickoff(row) or datetime.max.replace(tzinfo=UTC)
 
 
 def competition_options(rows: Iterable[Any]) -> list[str]:
-    """Sorted competition identifiers present in the rows, blanks excluded."""
-    identifiers = {
-        _text(row.get("competition_id"))
+    """Sorted competition names present in the rows, blanks excluded."""
+    names = {
+        _text(row.get("competition_name"))
         for row in rows
         if isinstance(row, Mapping)
     }
-    identifiers.discard("")
-    return sorted(identifiers)
+    names.discard("")
+    return sorted(names)
 
 
 def catalogue_counts(rows: Iterable[Any]) -> tuple[int, int]:
@@ -63,21 +71,33 @@ def filter_rows(
     *,
     competition: str | None = None,
     team: str | None = None,
+    period: str | None = None,
     selectable_only: bool = False,
+    now: datetime | None = None,
 ) -> list[Mapping[str, Any]]:
     """Apply the viewer filters; an empty filter value matches everything."""
     wanted_competition = _text(competition)
+    if wanted_competition == ALL_COMPETITIONS:
+        wanted_competition = ""
     needle = _text(team).strip().casefold()
+    moment = now or datetime.now(UTC)
     visible: list[Mapping[str, Any]] = []
     for row in rows:
         if not isinstance(row, Mapping):
             continue
-        if wanted_competition and _text(row.get("competition_id")) != wanted_competition:
+        if wanted_competition and _text(row.get("competition_name")) != wanted_competition:
             continue
         if needle and needle not in _teams(row).casefold():
             continue
         if selectable_only and row.get("selection_ready") is not True:
             continue
+        if period == PERIOD_COMPLETED:
+            if row.get("lifecycle_status") != "completed":
+                continue
+        elif period == PERIOD_UPCOMING:
+            kickoff = _kickoff(row)
+            if kickoff is None or kickoff < moment:
+                continue
         visible.append(row)
     return visible
 
@@ -85,25 +105,21 @@ def filter_rows(
 def sort_rows(rows: Iterable[Any], option: str) -> list[Mapping[str, Any]]:
     """Sort without mutating the caller's list; rows without a kickoff go last."""
     materialized = [row for row in rows if isinstance(row, Mapping)]
+    dated = [row for row in materialized if _kickoff(row)]
+    undated = [row for row in materialized if not _kickoff(row)]
     if option == SORT_KICKOFF_LATEST:
-        dated = sorted(
-            (row for row in materialized if _kickoff(row)),
-            key=_kickoff,
-            reverse=True,
-        )
-        return dated + [row for row in materialized if not _kickoff(row)]
+        return sorted(dated, key=_kickoff, reverse=True) + undated
+    if option == SORT_KICKOFF_EARLIEST:
+        return sorted(dated, key=_kickoff) + undated
     if option == SORT_TEAM:
-        return sorted(
-            materialized,
-            key=lambda row: (_teams(row).casefold(), _kickoff(row)),
-        )
+        return sorted(materialized, key=lambda row: (_teams(row).casefold(), _kickoff_key(row)))
     if option == SORT_COMPETITION:
         return sorted(
             materialized,
             key=lambda row: (
-                _text(row.get("competition_id")),
-                _kickoff(row),
+                _text(row.get("competition_name")),
+                _kickoff_key(row),
                 _teams(row).casefold(),
             ),
         )
-    return sorted(materialized, key=lambda row: (_kickoff(row) == "", _kickoff(row)))
+    return sorted(dated, key=_kickoff) + undated

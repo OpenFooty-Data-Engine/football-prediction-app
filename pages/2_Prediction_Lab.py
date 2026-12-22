@@ -20,6 +20,7 @@ from dynamic_state import (
     load_dynamic_state,
     validate_state,
 )
+from openfooty_neon_cache import cached_read, clear_cache
 from prediction_lab_data import (
     DEFAULT_DYNAMIC_STATE_PATH,
     DEFAULT_MAPPING_PATH,
@@ -126,9 +127,18 @@ with st.sidebar:
             "fallback; PostgreSQL is required for production history and ledger "
             "evaluation."
         )
+    if st.button("Refresh data", help="Drop the cached reads and reload everything."):
+        clear_cache(st)
+        st.rerun()
 
 try:
-    records = load_stage_records(store_file, database_url=database_url or None)
+    records = cached_read(
+        st,
+        database_url,
+        "lab_stage_records",
+        lambda: load_stage_records(store_file, database_url=database_url or None),
+        params=str(store_file),
+    )
 except Exception as error:  # noqa: BLE001 - page boundary
     st.error(
         "Prediction history could not be loaded from PostgreSQL: "
@@ -140,7 +150,13 @@ fixtures = fixture_ids(records)
 summary = stage_summary(records, database_url=database_url or None)
 
 try:
-    mapping = mapping_summary(DEFAULT_MAPPING_PATH)
+    mapping = cached_read(
+        st,
+        "",
+        "lab_probability_mapping",
+        lambda: mapping_summary(DEFAULT_MAPPING_PATH),
+        params=DEFAULT_MAPPING_PATH,
+    )
     mapping_error = None
 except Exception as error:  # noqa: BLE001 - page boundary
     mapping = {}
@@ -150,7 +166,12 @@ ledger_result = None
 ledger_error = None
 if database_url:
     try:
-        ledger_result = ledger_evaluation(database_url)
+        ledger_result = cached_read(
+            st,
+            database_url,
+            "lab_ledger_evaluation",
+            lambda: ledger_evaluation(database_url),
+        )
     except Exception as error:  # noqa: BLE001 - page boundary
         ledger_error = _safe_error(error)
 

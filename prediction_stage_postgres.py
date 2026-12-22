@@ -14,7 +14,11 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from database_connection import connect as connect_database
-from schema_migrations import PREDICTION_STAGES_DDL
+from schema_migrations import (
+    PREDICTION_STAGES_DDL,
+    mark_schema_ensured,
+    schema_already_ensured,
+)
 from prediction_stage_store import (
     STAGES,
     ImmutableStageConflict,
@@ -116,7 +120,9 @@ def save_prediction_stage(
     try:
         cursor = connection.cursor()
         try:
-            cursor.execute(SCHEMA_SQL)
+            if not schema_already_ensured(database_url):
+                cursor.execute(SCHEMA_SQL)
+                mark_schema_ensured(database_url)
             cursor.execute(SELECT_FIXTURE_SQL, (record["fixture_id"],))
             existing = _evaluate_existing(cursor.fetchall(), record, digest)
             if existing is not None:
