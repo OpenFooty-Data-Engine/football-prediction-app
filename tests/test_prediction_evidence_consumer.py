@@ -248,6 +248,16 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         self.assertIsNone(adapted["prediction_score"])
         self.assertIsNone(adapted["prediction_probabilities"])
 
+    def test_stage_store_rejects_unapproved_blocked_records(self):
+        blocked = _consume(_engine_package())
+
+        self.assertEqual(blocked["status"], "BLOCKED")
+        with self.assertRaisesRegex(
+            PredictionStageStoreError, "Blocked records cannot be persisted"
+        ):
+            save_prediction_stage(self.database(), blocked)
+        self.assertEqual(load_prediction_stages(self.database()), [])
+
     def test_stage_store_keeps_every_stage_immutable_and_is_idempotent(self):
         package = _package()
         early = _consume(package)
