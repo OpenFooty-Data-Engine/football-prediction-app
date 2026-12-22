@@ -192,32 +192,6 @@ def run_ledger_audit(database_url: str, *, connect=None, now: str | None = None)
                             f"predicted_at {predicted_at.isoformat()} is at or after kickoff",
                         )
                     )
-                predicted_at = _timestamp(payload.get("predicted_at") or payload.get("predicted_at_utc"))
-                kickoff_at = _timestamp(payload.get("kickoff_at") or payload.get("kickoff_at_utc"))
-                if predicted_at is None:
-                    violations.append(
-                        _violation(
-                            record_id,
-                            "missing_or_invalid_prediction_timestamp",
-                            "active forecast has no timezone-aware prediction timestamp",
-                        )
-                    )
-                if kickoff_at is None:
-                    violations.append(
-                        _violation(
-                            record_id,
-                            "missing_or_invalid_kickoff_timestamp",
-                            "active forecast has no timezone-aware kickoff timestamp",
-                        )
-                    )
-                if predicted_at is not None and kickoff_at is not None and predicted_at >= kickoff_at:
-                    violations.append(
-                        _violation(
-                            record_id,
-                            "post_kickoff_prediction",
-                            f"predicted_at {predicted_at.isoformat()} is at or after kickoff",
-                        )
-                    )
             has_score = payload.get("actual_home_goals") not in (None, "") and payload.get("actual_away_goals") not in (None, "")
             if has_score:
                 from prediction_evaluation import _verified_actual_score
