@@ -21,189 +21,143 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify Streamlit deployment health
+    name: Verify the deployed release
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     env:
-      STREAMLIT_APP_URL: ${{ vars.STREAMLIT_APP_URL || 'https://football-prediction-app-keeycyggjqcdavewtugibm.streamlit.app' }}
+      # The canonical production origin lives in deployment_smoke_check.py. This
+      # variable may only confirm it; an override that names another host fails.
+      OPENFOOTY_DEPLOYMENT_URL: ${{ vars.OPENFOOTY_DEPLOYMENT_URL }}
+      OPENFOOTY_EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # Age window for the resource-metrics block only. The release decision
+      # reads the public build identity document and never this value.
+      READINESS_MAX_AGE_MINUTES: ${{ vars.READINESS_MAX_AGE_MINUTES }}
     steps:
-      - name: Check out the readiness classifier
+      - name: Check out the verifier
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Probe the deployment and combine it with the readiness artifact
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          READINESS_MAX_AGE_MINUTES: ${{ vars.READINESS_MAX_AGE_MINUTES || '180' }}
+      - name: Set up the pinned runtime
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install the verifier dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Verify the release
+        id: release
         run: |
+          set +e
+          python deployment_smoke_check.py \
+            --deployment-url "${OPENFOOTY_DEPLOYMENT_URL}" \
+            --expected-commit "${OPENFOOTY_EXPECTED_COMMIT}" \
+            --max-wait-seconds 120 \
+            --interval-seconds 30 > release-report.json
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
           python - <<'PY'
-          import base64
           import json
           import os
-          import time
-          from datetime import datetime, timezone
-          from urllib.error import HTTPError, URLError
-          from urllib.parse import urlparse
-          from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-          from deployment_health_probe import (
-              classify_probe_response,
-              combine_probe_and_readiness,
-          )
-
-
-          class NoRedirect(HTTPRedirectHandler):
-              def redirect_request(self, request, response, code, message, headers, new_url):
-                  return None
-
-
-          base_url = os.environ["STREAMLIT_APP_URL"].strip().rstrip("/")
-          parsed = urlparse(base_url)
-          if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/"):
-              raise SystemExit("STREAMLIT_APP_URL must be an HTTPS app origin without a path.")
-
-          health_url = f"{base_url}/_stcore/health"
-          opener = build_opener(NoRedirect())
-          last_error = "no response"
-          http_report = None
-
-          for attempt in range(1, 19):
-              try:
-                  request = Request(
-                      health_url,
-                      headers={"User-Agent": "OpenFooty-Deployment-Health-Check/1.2"},
-                  )
-                  try:
-                      response = opener.open(request, timeout=15)
-                      status = response.status
-                      body = response.read(512).decode("utf-8", errors="replace").strip()
-                      location = response.headers.get("Location", "")
-                  except HTTPError as exc:
-                      status = exc.code
-                      body = exc.read(512).decode("utf-8", errors="replace").strip()
-                      location = exc.headers.get("Location", "")
-
-                  http_report = classify_probe_response(
-                      status, body=body, redirect_location=location
-                  )
-                  if http_report["deployment_health"] in ("healthy", "protected_reachable"):
-                      break
-                  if 500 <= status <= 599:
-                      last_error = f"HTTP {status}: {body[:160]}"
-                      print(f"Attempt {attempt}/18: {last_error}")
-                      time.sleep(20)
-                      continue
-                  break
-              except (URLError, TimeoutError, OSError) as exc:
-                  last_error = f"{type(exc).__name__}: {exc}"
-                  print(f"Attempt {attempt}/18: {last_error}")
-                  time.sleep(20)
-
-          if http_report is None:
-              http_report = {
-                  "deployment_reachable": False,
-                  "deployment_health": "unreachable",
-                  "result": "no_response",
-                  "error": last_error,
-              }
-
-          token = os.environ.get("GITHUB_TOKEN", "")
-
-
-          def fetch_artifact(report_path):
-              """Read one committed report; a missing or unreadable one is simply absent."""
-              if not token:
-                  return None
-              url = (
-                  f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}"
-                  f"/contents/{report_path}"
-              )
-              request = Request(
-                  url,
-                  headers={
-                      "Accept": "application/vnd.github+json",
-                      "Authorization": f"Bearer {token}",
-                      "X-GitHub-Api-Version": "2022-11-28",
-                  },
-              )
-              try:
-                  with urlopen(request, timeout=20) as response:
-                      payload = json.loads(response.read().decode("utf-8"))
-              except HTTPError as exc:
-                  if exc.code != 404:
-                      print(f"Artifact {report_path} unavailable: HTTP {exc.code}")
-                  return None
-              except (URLError, TimeoutError, OSError, ValueError) as exc:
-                  print(f"Artifact {report_path} unreadable: {type(exc).__name__}")
-                  return None
-              try:
-                  return json.loads(base64.b64decode(payload["content"]).decode("utf-8"))
-              except (KeyError, ValueError, TypeError):
-                  return None
-
-
-          max_age_seconds = int(float(os.environ.get("READINESS_MAX_AGE_MINUTES", "180")) * 60)
-          combined = combine_probe_and_readiness(
-              http_report,
-              fetch_artifact("reports/deployment_readiness/latest.json"),
-              fetch_artifact("reports/streamlit_runtime_logs/latest.json"),
-              now=datetime.now(timezone.utc),
-              max_age_seconds=max_age_seconds,
-          )
-
-          health = combined["deployment_health"]
-          metrics = combined.get("resource_metrics") or {}
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("## Streamlit deployment verification\n\n")
-              summary.write(f"- Classification: `{health}`\n")
-              summary.write(f"- Reason: {combined['reason']}\n")
-              summary.write(
-                  f"- Probe: `{combined['probe_health']}` "
-                  f"(health endpoint confirmed: `{str(combined['health_endpoint_confirmed']).lower()}`)\n"
-              )
-              summary.write(
-                  f"- Readiness artifact: `{combined['artifact_status']}`, "
-                  f"age `{combined['artifact_age_seconds']}` s, "
-                  f"fresh `{str(combined['artifact_fresh']).lower()}`\n"
-              )
-              summary.write(
-                  f"- Runtime error newer than heartbeat: "
-                  f"`{str(combined['runtime_error_newer']).lower()}`\n"
-              )
-              summary.write(f"- Endpoint: `{health_url}`\n")
-              if combined.get("build_tag"):
-                  summary.write(f"- Build tag: `{combined['build_tag']}`\n")
-              summary.write("\n### Resource metrics\n\n")
-              if metrics:
-                  for key in (
-                      "rss_mb",
-                      "max_rss_mb",
-                      "uptime_seconds",
-                      "cpu_user_seconds",
-                      "cpu_system_seconds",
-                      "python_version",
-                      "streamlit_version",
-                      "platform",
-                      "pid",
-                  ):
-                      if key in metrics:
-                          summary.write(f"- {key}: `{metrics[key]}`\n")
-              else:
-                  summary.write("- No readiness metrics were published.\n")
-              if health == "reachable_unverified":
-                  summary.write(
-                      "\n> Unverified, not failed: the host answered but no recent "
-                      "heartbeat exists. The app may simply have had no session since "
-                      "the last deploy.\n"
-                  )
-
-          print(f"Deployment health: {health} - {combined['reason']}")
-          if health in ("degraded", "unreachable"):
-              raise SystemExit(f"Deployment health is {health}: {combined['reason']}")
+          report = json.load(open("release-report.json", encoding="utf-8"))
+          release = report.get("release") or {}
+          print(f"state: {release.get('state')}")
+          print(f"release_verified: {report.get('release_verified')}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"state={release.get('state')}\n")
+              output.write(f"verified={str(bool(report.get('release_verified'))).lower()}\n")
           PY
+
+      - name: Open the app once to publish its build identity
+        # Streamlit runs the application script inside a session, so the published
+        # identity appears at /app/static/build.json on the first page load. A cold
+        # service with no visitor reports identity_missing until something opens a
+        # page.
+        if: steps.release.outputs.verified != 'true' && steps.release.outputs.state == 'identity_missing'
+        continue-on-error: true
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python - <<'PY'
+          import asyncio
+
+          from playwright.async_api import async_playwright
+
+          ORIGIN = "https://openfooty-football-prediction-app.onrender.com"
+
+          async def main():
+              async with async_playwright() as playwright:
+                  browser = await playwright.chromium.launch()
+                  page = await browser.new_page()
+                  await page.goto(ORIGIN, wait_until="domcontentloaded", timeout=120000)
+                  await page.wait_for_timeout(20000)
+                  await browser.close()
+
+          asyncio.run(main())
+          print(f"opened {ORIGIN}")
+          PY
+
+      - name: Decide
+        run: |
+          set -e
+          python deployment_smoke_check.py \
+            --deployment-url "${OPENFOOTY_DEPLOYMENT_URL}" \
+            --expected-commit "${OPENFOOTY_EXPECTED_COMMIT}" > release-report.json || true
+          python - <<'PY'
+          import json
+          import os
+
+          report = json.load(open("release-report.json", encoding="utf-8"))
+          release = report.get("release") or {}
+          observations = release.get("observations") or []
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Deployment release verification\n\n")
+              summary.write(f"- Release state: `{release.get('state')}`\n")
+              summary.write(f"- Release verified: `{str(report.get('release_verified')).lower()}`\n")
+              summary.write(
+                  f"- Health endpoint answered: `{str(report.get('deployment_verified')).lower()}`\n"
+              )
+              summary.write(f"- Expected commit: `{report.get('expected_commit')}`\n")
+              summary.write(f"- Deployed commit: `{release.get('deployed_commit') or 'unknown'}`\n")
+              summary.write(f"- Waited: `{release.get('waited_seconds')}` s\n")
+              if release.get("python"):
+                  summary.write(f"- Deployed Python: `{release['python']}`\n")
+              if observations:
+                  summary.write("\n### Observations\n\n")
+                  for observation in observations[-5:]:
+                      summary.write(f"- {observation}\n")
+              if release.get("state") != "verified":
+                  summary.write(
+                      "\n> A reachable host is not a verified release. This run fails "
+                      "unless production serves the expected commit.\n"
+                  )
+          print(json.dumps(release, indent=2)[:4000])
+          if not report.get("release_verified"):
+              raise SystemExit(
+                  f"Release not verified: state={release.get('state')} "
+                  f"error={release.get('error_type') or (release.get('last') or {}).get('error_type')}"
+              )
+          PY
+
+      - name: Publish resource metrics
+        # Secondary telemetry from the heartbeat the app commits, never a gate.
+        # It runs even when the release failed, so an absent heartbeat is shown
+        # as unavailable instead of silently missing from the summary. No token
+        # is required: the heartbeat is a repository file.
+        if: always()
+        continue-on-error: true
+        run: |
+          python deployment_smoke_check.py \
+            --readiness-artifact reports/deployment_readiness/latest.json \
+            --max-readiness-age-minutes "${READINESS_MAX_AGE_MINUTES:-180}" \
+            --metrics-summary "$GITHUB_STEP_SUMMARY"

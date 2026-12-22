@@ -21,3 +21,6 @@ reports/*
 !reports/fixture_history/
 !reports/fixture_history_diagnostics/
 !reports/streamlit_runtime_logs/
+
+# Written at startup: the running commit is published here for the verifier.
+/static/build.json

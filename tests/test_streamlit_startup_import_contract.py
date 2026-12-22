@@ -35,7 +35,11 @@ FORBIDDEN_STARTUP_IMPORTS = (
 class StreamlitStartupImportContractTests(unittest.TestCase):
     def test_deployment_build_marker_is_present_for_live_revision_verification(self):
         self.assertIn('st.caption(f"Deployment build: {BUILD_TAG}")', APP_SOURCE)
-        self.assertEqual(BUILD_TAG, "openfooty-neon-picker 2026-12-21")
+        # The tag names the commit the host deployed, never a hand-written date:
+        # a literal goes stale on the next commit and then the caption identifies
+        # a build that is no longer running.
+        self.assertRegex(BUILD_TAG, r"^openfooty-neon-picker (unknown-commit|[0-9a-f]{12})$")
+        self.assertNotIn("2026-12-21", BUILD_TAG)
 
     def test_startup_log_upload_reuses_the_shared_reporter(self):
         self.assertIn("from app_report_persistence import", APP_SOURCE)

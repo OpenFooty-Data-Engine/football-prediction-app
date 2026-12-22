@@ -39,8 +39,12 @@ SET payload = EXCLUDED.payload,
 """
 
 
-def _connect(database_url: str):
-    return connect_database(database_url, connector=psycopg.connect)
+def _connect(database_url: str, *, read_only: bool = False):
+    return connect_database(database_url, read_only=read_only, connector=psycopg.connect)
+
+
+def _read_connect(database_url: str):
+    return _connect(database_url, read_only=True)
 
 
 def _utc(value: Any) -> datetime | None:
@@ -165,14 +169,53 @@ def _ensure_ledger_table(cursor: Any, database_url: str) -> None:
     mark_schema_ensured(database_url)
 
 
+LEDGER_STATE_PRESENT = "present"
+LEDGER_STATE_ABSENT = "absent"
+LEDGER_STATE_UNAVAILABLE = "unavailable"
+LEDGER_STATE_UNCONFIGURED = "unconfigured"
+
+LEDGER_EXISTS_SQL = "SELECT to_regclass('prediction_ledger') IS NOT NULL"
+
+
+def ledger_store_state(database_url: str, *, connect_fn=None) -> dict[str, Any]:
+    """Whether the ledger table exists, without reading or creating anything.
+
+    ``load_prediction_ledger`` returns an empty list for an absent table so a
+    page render never fails. That makes "no ledger was ever provisioned" and
+    "a ledger exists with no settled rows" the same value, and they need
+    different fixes, so the caller asks this first.
+    """
+    if not str(database_url or "").strip():
+        return {"state": LEDGER_STATE_UNCONFIGURED, "present": False, "error_type": None}
+    opener = connect_fn or _read_connect
+    try:
+        with opener(database_url) as connection, connection.cursor() as cursor:
+            cursor.execute(LEDGER_EXISTS_SQL)
+            row = cursor.fetchone()
+    except psycopg.errors.UndefinedTable:
+        return {"state": LEDGER_STATE_ABSENT, "present": False, "error_type": None}
+    except (psycopg.Error, OSError) as error:
+        return {
+            "state": LEDGER_STATE_UNAVAILABLE,
+            "present": False,
+            "error_type": type(error).__name__,
+        }
+    present = bool(row[0]) if row else False
+    return {
+        "state": LEDGER_STATE_PRESENT if present else LEDGER_STATE_ABSENT,
+        "present": present,
+        "error_type": None,
+    }
+
+
 def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
     """Return saved prediction records without changing database schema."""
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
-    # Reads must never attempt schema creation. The Prediction Lab may use a
-    # SELECT-only credential, and an absent ledger is an empty history rather
-    # than permission to mutate the database during page rendering.
-    with _connect(database_url) as connection, connection.cursor() as cursor:
+    # Reads must never attempt schema creation. The deployed credential may hold
+    # INSERT/UPDATE/DELETE grants for the writer scripts, so the transaction
+    # itself is read-only and a page render cannot mutate the ledger.
+    with _read_connect(database_url) as connection, connection.cursor() as cursor:
         try:
             cursor.execute(SELECT_ALL_SQL)
             rows = cursor.fetchall()

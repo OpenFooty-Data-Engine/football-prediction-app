@@ -40,6 +40,24 @@ def environment_database_url() -> str:
     return str(os.environ.get(READONLY_DATABASE_URL_ENV) or "").strip()
 
 
+def readonly_database_url(secrets=None) -> str:
+    """The canonical read-only URL: environment first, then Streamlit secrets.
+
+    A container host supplies environment variables, which ``st.secrets`` never
+    sees; a Streamlit host supplies secrets. Both name the same read-only role,
+    so the two lookups live here instead of being repeated per page.
+    """
+    injected = environment_database_url()
+    if injected:
+        return injected
+    if secrets is None:
+        return ""
+    try:
+        return str(secrets.get(READONLY_DATABASE_URL_ENV, "") or "").strip()
+    except Exception:  # noqa: BLE001 - Streamlit secrets may raise any error
+        return ""
+
+
 def environment_prediction_database_url() -> str:
     """The dedicated Prediction Lab database URL supplied by the host.
 

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pandas as pd
 import streamlit as st
 
-from database_connection import environment_database_url
+from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 from openfooty_contract_drift import check_contract_drift
 from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
 from openfooty_neon_picker_ui import render_fixture_evidence, render_read_error
@@ -24,19 +24,12 @@ st.caption(
     "tactical evidence stored in Neon. This page does not score or predict matches."
 )
 
-database_url = environment_database_url()
-if not database_url:
-    try:
-        database_url = str(
-            st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or ""
-        ).strip()
-    except Exception:  # noqa: BLE001 - Streamlit secrets may raise any error
-        database_url = ""
+database_url = readonly_database_url(st.secrets)
 
 if not database_url:
     st.warning(
         "The Neon data connection is not configured. Add "
-        "OPENFOOTY_APP_READONLY_DATABASE_URL to Streamlit Secrets using the "
+        f"{READONLY_DATABASE_URL_ENV} to Streamlit Secrets using the "
         "read-only OpenFooty app role."
     )
     st.stop()

@@ -1,6 +1,7 @@
 """Tests for Neon prediction-ledger persistence."""
 import sys
 import types
+import unittest
 
 import prediction_storage as storage
 from prediction_storage import (
@@ -268,3 +269,109 @@ def test_ledger_read_does_not_attempt_schema_creation(monkeypatch):
     assert fake_connection.execute_calls == [
         "SELECT record_id, payload FROM prediction_ledger ORDER BY created_at ASC, record_id ASC"
     ]
+
+
+class LedgerStoreStateTests(unittest.TestCase):
+    """An absent ledger must not be reported as an empty one."""
+
+    class _Cursor:
+        def __init__(self, row, executed):
+            self._row = row
+            self.executed = executed
+
+        def execute(self, sql, params=None):
+            self.executed.append(sql)
+
+        def fetchone(self):
+            return self._row
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    class _Connection:
+        def __init__(self, row, executed):
+            self._cursor = LedgerStoreStateTests._Cursor(row, executed)
+
+        def cursor(self):
+            return self._cursor
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def _state(self, row):
+        executed = []
+        state = storage.ledger_store_state(
+            "postgresql://example",
+            connect_fn=lambda url: LedgerStoreStateTests._Connection(row, executed),
+        )
+        return state, executed
+
+    def test_a_present_table_is_reported_as_present(self):
+        state, executed = self._state((True,))
+
+        self.assertEqual(state["state"], "present")
+        self.assertTrue(state["present"])
+        self.assertIn("to_regclass('prediction_ledger')", executed[0])
+
+    def test_an_absent_table_is_reported_as_absent(self):
+        state, _ = self._state((False,))
+
+        self.assertEqual(state["state"], "absent")
+        self.assertFalse(state["present"])
+
+    def test_the_probe_never_reads_or_creates_the_table(self):
+        _, executed = self._state((True,))
+
+        self.assertEqual(len(executed), 1)
+        self.assertNotIn("SELECT record_id", executed[0])
+        self.assertNotIn("CREATE", executed[0].upper())
+
+    def test_an_unconfigured_database_needs_no_connection(self):
+        state = storage.ledger_store_state(
+            "", connect_fn=lambda url: self.fail("must not connect")
+        )
+
+        self.assertEqual(state["state"], "unconfigured")
+
+    def test_a_failed_probe_is_unavailable_not_absent(self):
+        import psycopg
+
+        def explode(url):
+            raise psycopg.OperationalError("connection refused")
+
+        state = storage.ledger_store_state("postgresql://example", connect_fn=explode)
+
+        self.assertEqual(state["state"], "unavailable")
+        self.assertEqual(state["error_type"], "OperationalError")
+        self.assertFalse(state["present"])
+
+
+def test_ledger_reads_run_in_a_read_only_transaction(monkeypatch):
+    """The deployed role holds write grants, so a render must not be able to write."""
+    fake_connection = _install_fake_database(monkeypatch)
+
+    load_prediction_ledger("postgresql://example")
+
+    assert fake_connection.read_only is True
+
+
+def test_the_store_state_probe_runs_in_a_read_only_transaction(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+
+    storage.ledger_store_state("postgresql://example")
+
+    assert fake_connection.read_only is True
+
+
+def test_writes_keep_a_read_write_transaction(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+
+    save_prediction_records("postgresql://example", [{"record_id": "fixture-1"}])
+
+    assert getattr(fake_connection, "read_only", False) is False

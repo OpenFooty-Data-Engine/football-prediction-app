@@ -253,5 +253,52 @@ class NeonPickerTests(unittest.TestCase):
             self.assertEqual(picker._status_label(value), "unknown", msg=repr(value))
 
 
+class NumericColumnTests(unittest.TestCase):
+    """Evidence values arrive as Decimal and must survive the Arrow conversion."""
+
+    def test_decimal_and_missing_values_become_one_float_column(self):
+        from decimal import Decimal
+
+        column = picker.numeric_column([Decimal("1.25"), None, Decimal("3")])
+
+        self.assertEqual(str(column.dtype), "Float64")
+        self.assertEqual(column.isna().tolist(), [False, True, False])
+        self.assertEqual([float(value) for value in column.dropna()], [1.25, 3.0])
+
+    def test_the_column_converts_to_arrow(self):
+        import pyarrow as pa
+        from decimal import Decimal
+
+        frame = pd.DataFrame(
+            {
+                "Metric": ["possession", "shots", "corners"],
+                "Value": picker.numeric_column([Decimal("55.5"), None, Decimal("7")]),
+            }
+        )
+
+        table = pa.Table.from_pandas(frame, preserve_index=False)
+
+        self.assertEqual(table.num_rows, 3)
+        self.assertEqual(str(table.schema.field("Value").type), "double")
+
+    def test_a_mixed_text_column_stays_text_instead_of_failing(self):
+        column = picker.numeric_column([1.5, "n/a", None])
+
+        self.assertEqual(list(column), ["1.5", "n/a", None])
+
+    def test_booleans_are_labelled_rather_than_rendered_as_one_and_zero(self):
+        self.assertEqual(list(picker.numeric_column([True, False])), ["True", "False"])
+
+    def test_an_empty_column_is_still_numeric(self):
+        self.assertEqual(str(picker.numeric_column([]).dtype), "Float64")
+
+    def test_the_statistics_tables_normalise_the_value_column(self):
+        from pathlib import Path as _Path
+
+        source = _Path(picker.__file__).read_text(encoding="utf-8")
+
+        self.assertEqual(source.count('frame["Value"] = numeric_column('), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

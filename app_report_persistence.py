@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import time
 from datetime import datetime, timezone
 
@@ -120,12 +121,34 @@ def _commit_files(
     raise RuntimeError(f"GitHub ref update failed for {branch} (HTTP {last_status}).")
 
 
+REPORT_TOKEN_NAME = "GITHUB_REPORT_TOKEN"
+
+
+def report_token(st) -> str:
+    """The archive token, from Streamlit Secrets or the process environment.
+
+    Streamlit reads secrets only from ``.streamlit/secrets.toml``, so a container
+    host that supplies configuration as environment variables — Render does —
+    was never able to publish a readiness heartbeat at all.
+    """
+    try:
+        configured = st.secrets.get(REPORT_TOKEN_NAME, "")
+    except Exception:
+        configured = ""
+    return str(configured or "").strip() or str(os.environ.get(REPORT_TOKEN_NAME, "")).strip()
+
+
+def report_persistence_enabled(st) -> bool:
+    """Whether a report can be archived at all, decided without trying to write."""
+    return bool(report_token(st))
+
+
 def upload_report_to_github(st, report_name, report, latest_path=None, branch="main"):
     """Archive a generated report and maintain a latest copy in GitHub."""
-    token = st.secrets.get("GITHUB_REPORT_TOKEN", "")
+    token = report_token(st)
     if not token:
         raise ReportPersistenceDisabled(
-            "GITHUB_REPORT_TOKEN is not configured in Streamlit Secrets."
+            "GITHUB_REPORT_TOKEN is not configured in Streamlit Secrets or the environment."
         )
 
     owner_repo = "OpenFooty-Data-Engine/football-prediction-app"

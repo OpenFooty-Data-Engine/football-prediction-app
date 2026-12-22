@@ -133,6 +133,25 @@ WITH scoped_fixtures AS (
     WHERE f.competition_key NOT ILIKE 'test-%%'
       AND f.home_team NOT ILIKE 'test %%'
       AND f.away_team NOT ILIKE 'test %%'
+),
+latest_season AS (
+    SELECT * FROM scoped_fixtures WHERE season_rank = 1
+),
+bounded_cohorts AS (
+    -- One ascending slice of the next kickoffs and one descending slice of the
+    -- most recent ones. A single ascending LIMIT filled the whole catalogue with
+    -- the oldest fixtures of the season, so the Upcoming filter was always empty.
+    SELECT
+        l.*,
+        ROW_NUMBER() OVER (
+            PARTITION BY (l.kickoff_utc IS NOT NULL AND l.kickoff_utc >= now())
+            ORDER BY
+                CASE WHEN l.kickoff_utc IS NOT NULL AND l.kickoff_utc >= now()
+                     THEN l.kickoff_utc END ASC,
+                CASE WHEN l.kickoff_utc IS NULL OR l.kickoff_utc < now()
+                     THEN l.kickoff_utc END DESC NULLS LAST
+        ) AS cohort_rank
+    FROM latest_season AS l
 )
 SELECT
     f.fixture_id::text AS fixture_id,
@@ -162,11 +181,10 @@ SELECT
     NULLIF(to_jsonb(r)->>'home_last10_stat_matches','')::bigint AS home_last10_stat_matches,
     NULLIF(to_jsonb(r)->>'away_last10_result_matches','')::bigint AS away_last10_result_matches,
     NULLIF(to_jsonb(r)->>'away_last10_stat_matches','')::bigint AS away_last10_stat_matches
-FROM scoped_fixtures AS f
+FROM bounded_cohorts AS f
 JOIN openfooty.v_prediction_data_readiness AS r USING (fixture_id)
-WHERE f.season_rank = 1
+WHERE f.cohort_rank <= GREATEST(1, CEIL(%s::numeric / 2.0))
 ORDER BY f.kickoff_utc ASC
-LIMIT %s
 """
 
 _FIXTURE_DETAIL_SQL = """

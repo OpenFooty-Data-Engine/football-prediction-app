@@ -13,7 +13,7 @@ This operational plan defines the production reliability standards, monitoring c
 - No secrets, credentials, or sensitive operational data are exposed in workflow logs or step summaries.
 
 ## Operational Verification
-- Every run publishes structured GitHub step summaries detailing the exact classification (`running`, `degraded`, `reachable_unverified` or `unreachable`), the reason, the readiness-artifact status and age, the endpoint URL, HTTP status code, and the resource metrics the app published.
+- Every run publishes a structured GitHub step summary with the release state, the expected and deployed commits, the deployed interpreter and the health result. The `running` / `degraded` / `reachable_unverified` / `unreachable` classifier described below belongs to the optional heartbeat path and no longer decides the workflow.
 
 ## Readiness artifact and resource metrics
 
@@ -28,7 +28,9 @@ Each artifact carries `build_tag` and `resource_metrics`: `rss_mb`, `max_rss_mb`
 
 ## Deployment classifications
 
-The verification workflow combines the unauthenticated HTTP probe with both artifacts and reports exactly one classification.
+> **Superseded for the verification workflow.** The workflow now decides with `deployment_smoke_check.verify_release`, which is fail-closed: only `verified` (health answered and production serves the expected full commit) passes. `reachable_unverified` is not a passing state there. The classifier below remains available for the optional readiness heartbeat and describes the artifact path, not the current release decision. See `docs/DEPLOYMENT_AUTOMATION.md`.
+
+The classifier combines the unauthenticated HTTP probe with both artifacts and reports exactly one classification.
 
 | Classification | Meaning | Exit code |
 |---|---|---|
@@ -37,7 +39,7 @@ The verification workflow combines the unauthenticated HTTP probe with both arti
 | `reachable_unverified` | The host answered but no fresh heartbeat exists, or the artifact could not be read | 0, with an explicit note in the summary |
 | `unreachable` | The host did not answer after 18 attempts | 1 |
 
-`READINESS_MAX_AGE_MINUTES` is a repository variable (default `180`) that sets how old a heartbeat may be and still count as running.
+`READINESS_MAX_AGE_MINUTES` is a repository variable (default `180`). The verification workflow now uses it only to label the resource-metrics block fresh or stale; it no longer decides whether the deployment passes.
 
 A `startup_error` marker expires with the same window. While it is fresh it reports `degraded`; once it is older than the window it reports `reachable_unverified`, because a fix may have shipped without anyone opening the app to record a new heartbeat. Otherwise a single historical crash would fail every run until a visitor arrived.
 

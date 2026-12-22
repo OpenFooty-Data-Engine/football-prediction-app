@@ -6,15 +6,20 @@ gate. It does not collect provider data, execute a model or write to a store.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import traceback
 from collections.abc import Mapping
 
 import streamlit as st
 
-from app_report_persistence import ReportPersistenceDisabled, upload_report_to_github
-from build_info import BUILD_TAG
-from database_connection import environment_database_url
+from app_report_persistence import (
+    ReportPersistenceDisabled,
+    report_persistence_enabled,
+    upload_report_to_github,
+)
+from build_info import BUILD_TAG, write_build_identity
+from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 
 
 def _secret_values(node, found=None):
@@ -33,12 +38,35 @@ def _secret_values(node, found=None):
     return found
 
 
-def _redact_runtime_trace(raw_trace):
+SECRET_ENVIRONMENT_NAMES = (
+    "GITHUB_REPORT_TOKEN",
+    READONLY_DATABASE_URL_ENV,
+    "OPENFOOTY_PREDICTION_DATABASE_URL",
+    "DATABASE_URL",
+)
+
+
+def _configured_secret_values():
+    """Secret values from st.secrets and from the host's environment.
+
+    A container host supplies configuration as environment variables, which
+    st.secrets never sees, so redacting only what st.secrets holds would leave
+    the deployed values unredacted in a captured startup trace.
+    """
     try:
-        for secret in sorted(set(_secret_values(st.secrets)), key=len, reverse=True):
-            raw_trace = raw_trace.replace(secret, "[REDACTED]")
+        values = _secret_values(st.secrets)
     except Exception:
-        pass
+        values = []
+    values.extend(
+        str(value) for name in SECRET_ENVIRONMENT_NAMES if (value := os.environ.get(name))
+    )
+    return values
+
+
+def _redact_runtime_trace(raw_trace):
+    for secret in sorted(set(_configured_secret_values()), key=len, reverse=True):
+        if secret:
+            raw_trace = raw_trace.replace(secret, "[REDACTED]")
     raw_trace = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+", r"\1[REDACTED]", raw_trace)
     raw_trace = re.sub(r"(postgres(?:ql)?://[^:/\s]+:)[^@/\s]+@", r"\1[REDACTED]@", raw_trace)
     raw_trace = re.sub(r"(?i)(api[_-]?key|token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", raw_trace)
@@ -128,13 +156,7 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
 
 def _catalogue_status() -> str:
     """Only an unconfigured data source is worth a line on the landing page."""
-    try:
-        configured = bool(
-            environment_database_url()
-            or str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
-        )
-    except Exception:
-        configured = False
+    configured = bool(readonly_database_url(st.secrets))
     if not configured:
         return "Data source: Neon read-only URL not configured — the picker is disabled."
     return ""
@@ -142,7 +164,19 @@ def _catalogue_status() -> str:
 
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
 st.title("⚽ Football Prediction Lab")
+# Published for the release verifier: identity only, never configuration.
+write_build_identity(os.path.dirname(os.path.abspath(__file__)))
 st.caption(f"Deployment build: {BUILD_TAG}")
+# The heartbeat is optional telemetry. The deployed commit is published separately
+# at /app/static/build.json without any token, so a missing token never hides which
+# build is running.
+if not report_persistence_enabled(st):
+    st.caption(
+        "Render telemetry is not published: no GITHUB_REPORT_TOKEN is configured. "
+        "The deployed commit and interpreter are still published at "
+        "/app/static/build.json, which is what release verification reads. "
+        "The app itself is unaffected."
+    )
 _catalogue_warning = _catalogue_status()
 if _catalogue_warning:
     st.warning(_catalogue_warning)

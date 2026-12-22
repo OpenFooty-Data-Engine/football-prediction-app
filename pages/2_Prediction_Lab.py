@@ -22,6 +22,11 @@ from dynamic_state import (
 from database_connection import environment_prediction_database_url
 from openfooty_neon_cache import cached_read, clear_cache
 from prediction_lab_data import (
+    LAB_DATABASE_URL_ENV,
+    CONNECTION_MISSING,
+    classify_connection_error,
+    connection_message,
+    connection_source,
     DEFAULT_DYNAMIC_STATE_PATH,
     DEFAULT_MAPPING_PATH,
     DEFAULT_STAGE_STORE_PATH,
@@ -46,6 +51,7 @@ from prediction_lab_data import (
     stage_history,
     stage_summary,
 )
+from prediction_storage import ledger_store_state
 from prediction_lab_view import (
     days_until,
     fixed,
@@ -74,10 +80,20 @@ def _optional_streamlit_secret(name: str) -> str:
         return ""
 
 
+_environment_lab_url = environment_prediction_database_url()
+_secret_lab_url = _optional_streamlit_secret("OPENFOOTY_PREDICTION_DATABASE_URL")
+_legacy_lab_url = _optional_streamlit_secret("DATABASE_URL")
 database_url = resolve_database_url(
-    environment_prediction_database_url(),
-    _optional_streamlit_secret("OPENFOOTY_PREDICTION_DATABASE_URL"),
-    _optional_streamlit_secret("DATABASE_URL"),
+    _environment_lab_url,
+    _secret_lab_url,
+    _legacy_lab_url,
+)
+# The Lab reads its own store. Naming the variable that actually supplied the URL
+# is what keeps an operator from pointing it at the canonical read-only database.
+lab_connection_source = connection_source(
+    ("OPENFOOTY_PREDICTION_DATABASE_URL (environment)", _environment_lab_url),
+    ("OPENFOOTY_PREDICTION_DATABASE_URL (secrets)", _secret_lab_url),
+    ("DATABASE_URL (secrets)", _legacy_lab_url),
 )
 
 try:
@@ -109,9 +125,11 @@ with st.sidebar:
         st.warning(
             "This Lab is not connected to PostgreSQL. It is reading a local SQLite "
             "file, which is empty on a deployment, so everything below is a "
-            "statement about that file and not about your stored history. Set "
-            "OPENFOOTY_PREDICTION_DATABASE_URL (or the legacy DATABASE_URL Streamlit secret) to the separate "
-            "Prediction Lab database; never the canonical OpenFooty database."
+            "statement about that file and not about your stored history. "
+            f"{connection_message(CONNECTION_MISSING)} Set {LAB_DATABASE_URL_ENV} "
+            "(or the legacy DATABASE_URL Streamlit secret) to the separate "
+            "Prediction Lab database; never the canonical OpenFooty database, whose "
+            "read-only URL is a different setting."
         )
     if st.button("Refresh data", help="Drop the cached reads and reload everything."):
         clear_cache(st)
@@ -151,7 +169,18 @@ with st.spinner("Reading stored predictions and evidence…"):
 
     ledger_result = None
     ledger_error = None
+    ledger_error_state = None
+    ledger_state = None
     if database_url:
+        try:
+            ledger_state = cached_read(
+                st,
+                database_url,
+                "lab_ledger_state",
+                lambda: ledger_store_state(database_url),
+            )
+        except Exception as error:  # noqa: BLE001 - the read below reports failures
+            ledger_state = {"state": "unavailable", "error_type": type(error).__name__}
         try:
             ledger_result = cached_read(
                 st,
@@ -161,6 +190,7 @@ with st.spinner("Reading stored predictions and evidence…"):
             )
         except Exception as error:  # noqa: BLE001 - page boundary
             ledger_error = safe_error(error)
+            ledger_error_state = classify_connection_error(error)
 
 requested_fixture = st.query_params.get("fixture", "")
 if isinstance(requested_fixture, list):
@@ -196,8 +226,8 @@ with upcoming_tab:
             st.error(
                 "No database is configured, so the Lab cannot tell whether any "
                 "forecast stages exist. Configure "
-                "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL) in Streamlit "
-                "Secrets."
+                f"{LAB_DATABASE_URL_ENV} (or the legacy DATABASE_URL Streamlit "
+                "secret) with the Prediction Lab database URL."
             )
     else:
         fixture_id = selected_fixture
@@ -382,10 +412,26 @@ with performance_tab:
     if not database_url:
         st.info(
             "No database is configured, so ledger evaluation is unavailable. Set "
-            "OPENFOOTY_PREDICTION_DATABASE_URL (or the legacy DATABASE_URL Streamlit secret)."
+            f"{LAB_DATABASE_URL_ENV} (or the legacy DATABASE_URL Streamlit secret)."
+        )
+    elif (ledger_state or {}).get("state") == "absent":
+        # An unprovisioned ledger and a ledger with no settled rows both load as
+        # zero records; only the first is a setup problem, and calling it
+        # "zero performance" would be wrong.
+        st.warning(
+            "The Prediction Lab database has no prediction_ledger table, so there "
+            "is nothing to evaluate yet. This is a setup state, not a performance "
+            "result of zero."
+        )
+        st.caption(
+            "Provision it with: python scripts/apply_schema_migrations.py "
+            "--database-url \"$OPENFOOTY_PREDICTION_DATABASE_URL\" --apply"
         )
     elif ledger_error:
-        st.error(f"Ledger evaluation failed: {ledger_error}")
+        st.error(
+            f"Ledger evaluation failed ({ledger_error}). "
+            f"{connection_message(ledger_error_state)}"
+        )
         st.caption(
             "The underlying message is withheld because it can include connection "
             "strings or SQL text."
@@ -524,10 +570,18 @@ with health_tab:
     if not database_url:
         st.info("Database not configured; ledger counts are unavailable.")
     elif ledger_error:
-        st.error(f"Ledger evaluation failed: {ledger_error}")
+        st.error(
+            f"Ledger evaluation failed ({ledger_error}). "
+            f"{connection_message(ledger_error_state)}"
+        )
         st.caption(
             "The underlying message is withheld because it can include connection "
             "strings or SQL text."
+        )
+    else:
+        st.caption(
+            f"Prediction Lab connection supplied by {lab_connection_source or 'an unrecorded setting'}; "
+            "reads run in a read-only transaction."
         )
 
     if dynamic_file.exists():
