@@ -5,6 +5,8 @@ import os
 import unittest
 from unittest import mock
 
+import pandas as pd
+
 import openfooty_neon_picker_ui as picker
 
 
