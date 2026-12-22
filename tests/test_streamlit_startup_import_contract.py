@@ -38,7 +38,8 @@ class StreamlitStartupImportContractTests(unittest.TestCase):
         self.assertEqual(BUILD_TAG, "openfooty-neon-picker 2026-12-21")
 
     def test_startup_log_upload_reuses_the_shared_reporter(self):
-        self.assertIn("from app_report_persistence import upload_report_to_github", APP_SOURCE)
+        self.assertIn("from app_report_persistence import", APP_SOURCE)
+        self.assertIn("upload_report_to_github", APP_SOURCE)
         self.assertIn("upload_report_to_github(", APP_SOURCE)
         self.assertNotIn("requests.", APP_SOURCE)
 

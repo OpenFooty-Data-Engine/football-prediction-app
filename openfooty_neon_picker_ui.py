@@ -116,6 +116,14 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
             "Prediction is blocked because the model's mandatory inputs are not "
             "present. Missing values are not imputed."
         )
+    caveats = evidence_caveats(fixture)
+    if caveats:
+        st.warning(
+            "Recorded evidence is partial: "
+            + ", ".join(caveats)
+            + ". Those components cannot be scored, so this fixture has no forecast "
+            "even where the aggregate input status reports inputs as present."
+        )
 
     st.markdown("**Readiness preflight**")
     st.dataframe(
@@ -156,6 +164,10 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
                 ),
                 width="stretch",
                 hide_index=True,
+            )
+            st.caption(
+                "Valid at and Observed record when the evidence was read, not when "
+                "the match was played; the kick-off time is shown above the tabs."
             )
         else:
             st.info("No accepted result is exposed for this fixture.")
@@ -273,6 +285,30 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
 def catalogue_is_truncated(fixtures: list) -> bool:
     """True when the row cap was hit, so the view is missing older fixtures."""
     return len(fixtures) >= CATALOGUE_LIMIT
+
+
+def _count(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def evidence_caveats(fixture: Mapping[str, Any]) -> list[str]:
+    """Components with no recorded evidence, whatever the aggregate status says.
+
+    The catalogue's core_input_status is a single flag. It says some inputs are
+    present, not that every component the model weights needs is scoreable.
+    """
+    caveats: list[str] = []
+    if not _count(fixture.get("team_statistic_count")):
+        caveats.append("no team-statistic rows")
+    if not _count(fixture.get("player_statistic_count")):
+        caveats.append("no player-statistic rows")
+    for side in ("home", "away"):
+        if not _count(fixture.get(f"{side}_last10_result_matches")):
+            caveats.append(f"no prior results for the {side} side")
+    return caveats
 
 
 def _status_label(value: Any) -> str:

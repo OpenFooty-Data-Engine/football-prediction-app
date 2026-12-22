@@ -21,21 +21,32 @@ class PredictionLabPageTests(unittest.TestCase):
             0,
             msg="The Prediction Lab raised an uncaught exception without DATABASE_URL.",
         )
-        messages = [str(item.value) for item in app.info]
+        # An unconfigured database makes the whole page meaningless, so the page
+        # states it as a warning rather than a passing note.
+        messages = [str(item.value) for item in app.warning] + [
+            str(item.value) for item in app.info
+        ]
         self.assertTrue(
             any("PostgreSQL" in message and "DATABASE_URL" in message for message in messages),
             msg="The page did not explain that history needs DATABASE_URL.",
         )
+
+        # The local file must be named as a local file, not as production history.
         captions = [str(item.value) for item in app.caption]
-        self.assertTrue(any("SQLite fallback" in caption for caption in captions))
+        self.assertTrue(any("local SQLite file" in caption for caption in captions))
         self.assertTrue(
-            any("SQLite fallback" in message for message in messages),
-            msg="The page did not identify the local SQLite fallback.",
-        )
-        self.assertTrue(
-            any("Ledger evaluation is unavailable" in message for message in messages),
+            any("ledger evaluation is unavailable" in message.lower() for message in messages),
             msg="The page did not make the missing ledger evaluation explicit.",
         )
+
+    def test_performance_figures_carry_their_sample_and_period(self):
+        app = AppTest.from_file(str(PAGE)).run(timeout=60)
+
+        captions = " ".join(str(item.value) for item in app.caption)
+        self.assertIn("Held-out validation", captions)
+        self.assertIn("39 matches", captions)
+        self.assertIn("2026-11-27 to 2026-12-13", captions)
+        self.assertIn("not live prediction performance", captions)
 
     def test_page_has_no_free_text_path_inputs_or_provider_snapshot_default(self):
         source = PAGE.read_text(encoding="utf-8")

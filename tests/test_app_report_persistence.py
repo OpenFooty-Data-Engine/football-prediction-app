@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from app_report_persistence import (
+    ReportPersistenceDisabled,
     ledger_signature,
     upload_report_once,
     upload_report_to_github,
@@ -16,6 +17,14 @@ class FakeStreamlit:
 
 
 class AppReportPersistenceTests(unittest.TestCase):
+    def test_an_absent_token_is_a_disabled_archive_not_a_failure(self):
+        st = FakeStreamlit(secrets={})
+        with self.assertRaises(ReportPersistenceDisabled):
+            upload_report_to_github(st, "deployment_readiness", {"status": "ready"})
+
+    def test_the_disabled_archive_stays_catchable_as_a_runtime_error(self):
+        self.assertTrue(issubclass(ReportPersistenceDisabled, RuntimeError))
+
     def test_ledger_signature_is_order_independent_for_mapping_keys(self):
         self.assertEqual(ledger_signature([{"b": 2, "a": 1}]), ledger_signature([{"a": 1, "b": 2}]))
 

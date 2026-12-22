@@ -78,6 +78,31 @@ def _read_sqlite_stage_records(path: Path) -> list[dict[str, Any]]:
     return [json.loads(row[0]) for row in rows]
 
 
+def resolve_database_url(*candidates: str | None) -> str:
+    """The first configured URL, so the Lab reads the same database as the app.
+
+    The dashboard reads OPENFOOTY_APP_READONLY_DATABASE_URL; the Lab used to read
+    only DATABASE_URL, so a deployment with one secret had two different data
+    sources. Both names are read-only credentials by contract.
+    """
+    for candidate in candidates:
+        text = str(candidate or "").strip()
+        if text:
+            return text
+    return ""
+
+
+def period_text(period: object) -> str:
+    """A validation period as a short range, or an explicit statement of absence."""
+    if not isinstance(period, dict):
+        return "period not recorded"
+    start = str(period.get("start") or "").strip()
+    end = str(period.get("end") or "").strip()
+    if not start or not end:
+        return "period not recorded"
+    return f"{start[:10]} to {end[:10]}"
+
+
 def load_stage_records(
     store_path: str | Path | None = None,
     *,
@@ -348,6 +373,8 @@ def mapping_summary(mapping_path: str | Path) -> dict[str, Any]:
         "terms": list((mapping.get("feature_spec") or {}).get("terms") or []),
         "train_rows": training.get("train_rows"),
         "validation_rows": training.get("validation_rows"),
+        "train_period": training.get("train_period") or {},
+        "validation_period": training.get("validation_period") or {},
         "validation": (training.get("metrics") or {}).get("validation") or {},
     }
 

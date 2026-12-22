@@ -12,6 +12,14 @@ import requests
 from report_retention import PRUNED_REPORTS, prune_report_archives
 
 
+class ReportPersistenceDisabled(RuntimeError):
+    """The optional archive token is absent, so archiving is switched off.
+
+    This is a configuration state, not a failure: callers skip quietly instead of
+    reporting a problem the reader cannot act on.
+    """
+
+
 def ledger_signature(records):
     return json.dumps(records, sort_keys=True, ensure_ascii=False, default=str)
 
@@ -20,7 +28,9 @@ def upload_report_to_github(st, report_name, report, latest_path=None):
     """Archive a generated report and maintain a latest copy in GitHub."""
     token = st.secrets.get("GITHUB_REPORT_TOKEN", "")
     if not token:
-        raise RuntimeError("GITHUB_REPORT_TOKEN is not configured in Streamlit Secrets.")
+        raise ReportPersistenceDisabled(
+            "GITHUB_REPORT_TOKEN is not configured in Streamlit Secrets."
+        )
 
     owner_repo = "OpenFooty-Data-Engine/football-prediction-app"
     safe_name = "".join(

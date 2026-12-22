@@ -27,11 +27,12 @@ For a local run, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.t
 
 The app does not need a GitHub workflow token. The Engine owns research and ingestion; the app only reads the Neon prediction views.
 
-The Prediction Lab optionally reads `DATABASE_URL` for stored stage history and
-ledger evaluation. It must be the same read-only credential as
-`OPENFOOTY_APP_READONLY_DATABASE_URL`; never put the owner or ingestion role
-here. Without it the Lab falls back to a local SQLite file, which holds no data
-on a fresh deployment.
+The Prediction Lab reads `DATABASE_URL` when it is set and otherwise falls back
+to the same `OPENFOOTY_APP_READONLY_DATABASE_URL` the dashboard uses, so one
+secret is enough for both surfaces. Either value must be a read-only credential;
+never put the owner or ingestion role here. With neither set the Lab reads a
+local SQLite file, which holds no data on a fresh deployment and is reported as
+an unconfigured database rather than as empty history.
 
 ## Prediction readiness
 

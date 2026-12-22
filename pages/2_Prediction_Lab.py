@@ -32,12 +32,14 @@ from prediction_lab_data import (
     ledger_evaluation,
     load_stage_records,
     mapping_summary,
+    period_text,
     probability_change,
     probability_rows,
     provenance_summary,
     readiness_preflight,
     readiness_summary,
     resolve_data_path,
+    resolve_database_url,
     resolve_fixture_selection,
     stage_health,
     stage_history,
@@ -59,7 +61,10 @@ st.caption("Immutable forecast stages and measured performance.")
 
 
 try:
-    database_url = str(st.secrets.get("DATABASE_URL", "") or "").strip()
+    database_url = resolve_database_url(
+        st.secrets.get("DATABASE_URL", ""),
+        st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", ""),
+    )
 except Exception:  # noqa: BLE001 - Streamlit secrets are optional
     database_url = ""
 
@@ -73,16 +78,20 @@ except PredictionLabPathError as error:
 
 with st.sidebar:
     st.header("Data sources")
-    st.caption("History: PostgreSQL" if database_url else "History: SQLite fallback (local only)")
+    st.caption(
+        "History: PostgreSQL, read-only" if database_url
+        else "History: local SQLite file only"
+    )
     st.caption(f"Mapping: {mapping_file.relative_to(REPO_ROOT)}")
     st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
     st.caption(f"Dynamic state: {dynamic_file.relative_to(REPO_ROOT)}")
     if not database_url:
-        st.info(
-            "DATABASE_URL is not configured. The Lab is using the local SQLite "
-            "fallback, which holds no data on a fresh deployment. Set it to the "
-            "same read-only credential the rest of the app uses; never the owner "
-            "or ingestion role."
+        st.warning(
+            "This Lab is not connected to PostgreSQL. It is reading a local SQLite "
+            "file, which is empty on a deployment, so everything below is a "
+            "statement about that file and not about your stored history. Set "
+            "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL) to the app's "
+            "read-only credential; never the owner or ingestion role."
         )
     if st.button("Refresh data", help="Drop the cached reads and reload everything."):
         clear_cache(st)
@@ -157,13 +166,17 @@ with upcoming_tab:
     if not fixtures:
         if database_url:
             st.info(
-                "No forecast stages are stored yet. Save an early stage with "
-                "`scripts/run_prediction_stage.py --database-url`."
+                "The database returned no forecast stages. That is a statement about "
+                "stored history, not about fixtures: run "
+                "`scripts/run_prediction_stage.py --database-url` to record an early "
+                "stage."
             )
         else:
-            st.info(
-                "Prediction history is stored in PostgreSQL. Configure DATABASE_URL "
-                "in Streamlit Secrets, or use the SQLite fallback for local development."
+            st.error(
+                "No database is configured, so the Lab cannot tell whether any "
+                "forecast stages exist. Configure "
+                "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL) in Streamlit "
+                "Secrets."
             )
     else:
         fixture_id = selected_fixture
@@ -325,9 +338,20 @@ with performance_tab:
             columns[0].metric("Accuracy", fixed(validation.get("accuracy_pct"), 2, "%"))
             columns[1].metric("Brier", fixed(validation.get("multiclass_brier"), 4))
             columns[2].metric("Log loss", fixed(validation.get("log_loss"), 4))
+            st.caption(
+                "Held-out validation of the probability mapping: "
+                f"{metric(mapping.get('validation_rows'))} matches, "
+                f"{period_text(mapping.get('validation_period'))}. Trained on "
+                f"{metric(mapping.get('train_rows'))} matches, "
+                f"{period_text(mapping.get('train_period'))}. These are the "
+                "mapping's recorded figures, not live prediction performance."
+            )
 
     if not database_url:
-        st.info("DATABASE_URL is not configured. Ledger evaluation is unavailable.")
+        st.info(
+            "No database is configured, so ledger evaluation is unavailable. Set "
+            "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL)."
+        )
     elif ledger_error:
         st.error(f"Ledger evaluation failed: {ledger_error}")
         st.caption(

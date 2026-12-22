@@ -1,0 +1,122 @@
+FOOTBALL PREDICTION APP: SUGGESTED CHANGES
+Reviewed 22 December 2026
+
+WHAT THIS IS BASED ON
+- The live Streamlit page could not be loaded, so nothing here comes from seeing your screen.
+- Direct access to the repository files was rate limited. This relies on search excerpts of the
+  README, issues and pull requests (PRs). I did not read the code line by line.
+- Check each item against the current main branch before changing it.
+  Repo: https://github.com/OpenFooty-Data-Engine/football-prediction-app
+
+======================================================================
+A. MAKE IT WORK (do these first)
+======================================================================
+
+1. Get one real forecast all the way through.
+   PRs #1035 and #1031 say prediction stays blocked until the engine supplies the component
+   evidence / score vector. A visitor therefore gets fixtures but no forecast.
+   Change: choose ONE league and ONE upcoming match. Fill all seven components, run the model,
+   save the result and show it. Then widen to more matches.
+   Done when: a new visitor can pick a match and see Home / Draw / Away percentages.
+
+2. Check the deployment secrets.
+   - OPENFOOTY_APP_READONLY_DATABASE_URL is needed for fixtures (PR #1035).
+   - DATABASE_URL is needed for prediction history (PR #1031).
+   Keep the fixture connection read-only. Never commit either value.
+
+3. Bring the README up to date.
+   The version I saw describes API-Football, API Ninjas and Highlightly clients, while PR #1040
+   describes removing all provider integrations.
+   Change: one short README with: what the app does, one screenshot, the two secrets, how to run
+   it, how to test it, and its current limits. Move dated notes to CHANGELOG.md.
+
+4. Tidy the repository root.
+   Suggested layout:
+     app.py
+     pages/
+     src/model/      engine.py, tvd.py, probability mapping
+     src/data/       database readers and stores
+     src/quality/    readiness, input checks, evaluation
+     tests/
+     docs/
+   Move the ledger CSV and diagnostics JSON out of the source code (database or CI artifacts),
+   if they are still there. Move files in small steps and run tests after each.
+
+5. Slow down agent-generated changes.
+   PR numbers have passed 1,000, many from AI agents. Keep one priority list, allow one active
+   feature branch, and require a visible user result for each PR. Pause new audit or readiness
+   layers until item 1 works.
+
+6. Test what a user does.
+   Add one end-to-end test: open app > pick match > see forecast or a clear reason why not.
+   Include a case where the database is unavailable.
+
+======================================================================
+B. MAKE IT FEEL HUMAN
+======================================================================
+
+1. Open on matches, not on data-source status. Heading: "Who's playing next?"
+
+2. Use plain English:
+     NOT_PREDICTION_READY        > "Not enough information to call this one yet."
+     DATA_INCOMPLETE             > "We're still waiting on some match details."
+     kickoff_timezone_missing    > "Kick-off time not yet confirmed."
+   Keep codes, IDs and JSON inside a "Technical details" expander.
+
+3. Explain each forecast in three short reasons, for example recent form, home advantage and
+   missing players. Show only reasons the model actually used.
+
+4. Say how sure it is. "Home win 46%, draw 28%, away 26%. A close one." Never use "sure bet".
+
+5. Show your record, including misses: "Correct in X of the last Y matches."
+   Show it only when the numbers are real.
+
+6. Add a small note: "Estimates, not guarantees. 18+. Bet only what you can afford to lose."
+
+======================================================================
+C. MAKE IT ATTRACTIVE
+======================================================================
+
+1. Screens: Matches | Match Forecast | Track Record. Put Data Health under "About".
+2. One card per match: teams, kick-off in the visitor's local time, status.
+3. A three-part probability bar for Home / Draw / Away.
+4. Last five results as W D L markers, with letters as well as colour.
+5. Phone first: one column, large buttons, no wide tables.
+6. Use club badges only if you have permission to.
+7. Add a theme file, .streamlit/config.toml:
+
+[theme]
+base = "dark"
+primaryColor = "#22C55E"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#172033"
+textColor = "#F8FAFC"
+
+8. Starter card (untested; adapt the field names to your data):
+
+import streamlit as st
+
+def match_card(match_id, home, away, kickoff, ready):
+    with st.container(border=True):
+        st.subheader(f"{home} vs {away}")
+        st.caption(kickoff)
+        if ready:
+            if st.button("See forecast", key=match_id, use_container_width=True):
+                st.session_state["match_id"] = match_id
+        else:
+            st.info("Not enough information to call this one yet.")
+
+9. Cache database reads so pages load faster:
+
+@st.cache_data(ttl=300, show_spinner="Loading matches...")
+def load_fixtures():
+    ...  # your existing read-only query
+
+======================================================================
+SUGGESTED ORDER
+======================================================================
+1. One working forecast (A1, A2, A6)
+2. Plain language and match cards (B1, B2, C2)
+3. Forecast screen with reasons and probability bar (B3, B4, C3)
+4. README and folder cleanup (A3, A4)
+5. Track record and polish (B5, C4, C7)

@@ -194,6 +194,31 @@ class NeonPickerTests(unittest.TestCase):
         self.assertIn("Arsenal vs Chelsea", label)
         self.assertIn("12345678", label)
 
+    def test_partial_evidence_is_named_even_when_the_status_says_present(self):
+        fixture = {
+            "core_input_status": "core_inputs_present",
+            "team_statistic_count": 8,
+            "player_statistic_count": 0,
+            "home_last10_result_matches": 10,
+            "away_last10_result_matches": 10,
+        }
+        self.assertEqual(picker.evidence_caveats(fixture), ["no player-statistic rows"])
+
+    def test_complete_evidence_produces_no_caveat(self):
+        fixture = {
+            "team_statistic_count": 8,
+            "player_statistic_count": 44,
+            "home_last10_result_matches": 10,
+            "away_last10_result_matches": 10,
+        }
+        self.assertEqual(picker.evidence_caveats(fixture), [])
+
+    def test_absent_counters_are_caveats_not_zero_evidence(self):
+        caveats = picker.evidence_caveats({})
+        self.assertIn("no team-statistic rows", caveats)
+        self.assertIn("no player-statistic rows", caveats)
+        self.assertIn("no prior results for the home side", caveats)
+
     def test_status_codes_are_shown_as_words(self):
         self.assertEqual(picker._status_label("core_inputs_present"), "core inputs present")
         self.assertEqual(picker._status_label("confirmed"), "confirmed")

@@ -12,7 +12,7 @@ from collections.abc import Mapping
 
 import streamlit as st
 
-from app_report_persistence import upload_report_to_github
+from app_report_persistence import ReportPersistenceDisabled, upload_report_to_github
 from build_info import BUILD_TAG
 
 
@@ -80,11 +80,17 @@ except Exception:
     st.code(safe_trace)
     try:
         latest_log_url, archive_logs_url = _upload_startup_failure(safe_trace)
+    except ReportPersistenceDisabled:
+        st.info(
+            "Automatic GitHub log upload is switched off: GITHUB_REPORT_TOKEN is not "
+            "configured. Copy the traceback above instead."
+        )
+    except Exception as upload_error:
+        st.warning(f"Automatic GitHub log upload failed: {upload_error}")
+    else:
         st.success("The redacted startup log was uploaded to GitHub.")
         st.markdown(f"[Open latest runtime log]({latest_log_url})")
         st.markdown(f"[Browse archived runtime logs]({archive_logs_url})")
-    except Exception as upload_error:
-        st.warning(f"Automatic GitHub log upload failed: {upload_error}")
     try:
         record_readiness(st, status="startup_error", traceback_redacted=safe_trace)
     except Exception:
