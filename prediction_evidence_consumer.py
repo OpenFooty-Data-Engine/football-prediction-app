@@ -96,6 +96,8 @@ def validate_prediction_evidence_package(
         raise PredictionEvidenceError("response_v2 is required.")
     if response.get("contract_version") != "openfooty-prediction-data-v2":
         raise PredictionEvidenceError("response_v2 must use the exact v2 contract version.")
+    if not isinstance(fixture, Mapping):
+        raise PredictionEvidenceError("A canonical fixture is required for consumption.")
     response_fixture = response.get("fixture")
     canonical = (
         response_fixture.get("canonical_identity")
