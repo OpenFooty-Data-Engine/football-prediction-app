@@ -16,18 +16,33 @@ Production runs on the Render service **`openfooty-football-prediction-app`** at
 
 `https://openfooty-football-prediction-app.onrender.com`
 
-Render deploys from this repository's `main` branch and exposes the deployed commit to the process as `RENDER_GIT_COMMIT`. `build_info.py` turns that into the build tag shown in the app caption, the build identity document described below and the optional readiness heartbeat, so none of them carries a hand-written date. GitHub Actions does not trigger the Render deployment; the workflow verifies the resulting deployment.
+Render builds this repository's `main` branch and exposes the deployed commit to the process as `RENDER_GIT_COMMIT`. `build_info.py` turns that into the build tag shown in the app caption, the build identity document described below and the optional readiness heartbeat, so none of them carries a hand-written date. GitHub Actions does not trigger the Render deployment; the workflow verifies the resulting deployment.
 
 The canonical origin is defined once, as `deployment_smoke_check.PRODUCTION_ORIGIN`. The repository variable `OPENFOOTY_DEPLOYMENT_URL` may repeat it and nothing else: another host, an `http://` origin or a retired host is refused instead of probed, because a check of a different host establishes nothing about production.
 
 `deployment_smoke_check.py` still performs its code checks by default and reports `deployment_verified: false` unless a host was probed. A passing import check is never evidence that a deployment is healthy; only `release_verified: true` is.
+
+### Deploying a merge
+
+The service reports `autoDeploy: yes` with `autoDeployTrigger: commit` on `main`, but auto-deploy has never produced a deployment here. Every entry in the deploy history carries `trigger: api` (or `manual` / `service_updated`), and a push to `main` records no Render event at all, so Render's GitHub connection is not delivering push events for this repository. Until an owner reconnects the integration in Render's dashboard, deploy the merged commit explicitly and pin it:
+
+```bash
+curl --fail-with-body \
+  --request POST \
+  "https://api.render.com/v1/services/srv-dcl6cjl9fdbs73c5dji0/deploys" \
+  --header "Authorization: Bearer ${RENDER_API_KEY}" \
+  --header "Content-Type: application/json" \
+  --data '{"commitId":"<full 40-character sha>","clearCache":"do_not_clear"}'
+```
+
+Check the created deploy's `commit.id` against the expected SHA and its `trigger` field: `api` confirms the manual path, and a commit trigger would mean the integration had recovered. A deploy that finishes `live` still proves nothing about the commit until `/app/static/build.json` names it and `deployment_smoke_check.py --expected-commit` reports `verified`.
 
 ## Render service settings
 
 These are dashboard settings, not files in this repository. They are recorded here so the deployed configuration can be checked against the code.
 
 - **Health check path**: `/_stcore/health`, which is the path Streamlit serves and the path `deployment_smoke_check.HEALTH_PATH` probes. Without a health check path Render decides liveness from the port alone, so a process that answers TCP but cannot render is reported healthy.
-- **Branch**: `main`, with auto-deploy enabled. A push to `main` starts a deploy; a deploy that fails leaves the previous commit running, which is why the verification workflow compares the deployed commit with `main` instead of trusting the push.
+- **Branch**: `main`, with auto-deploy enabled in the dashboard. It is not delivering: pushes to `main` record no Render deploy event, so a merge is deployed through the API (see Deploying a merge). A deploy that fails leaves the previous commit running, which is why the verification workflow compares the deployed commit with `main` instead of trusting the push.
 - **Environment variables** (values are never copied into the repository): `OPENFOOTY_APP_READONLY_DATABASE_URL` for the canonical `openfooty.v_prediction_*` views, `OPENFOOTY_PREDICTION_DATABASE_URL` for the Prediction Lab store, and optionally `GITHUB_REPORT_TOKEN` for the readiness heartbeat. Release verification does not need that token: the build identity document is public.
 - **Platform `DATABASE_URL`**: Render also injects `DATABASE_URL` for an attached database. `database_connection.environment_database_url` deliberately ignores it, because that credential is usually the writable owner and the app advertises read-only access. Only the explicit read-only name is honoured, and the Prediction Lab reads `OPENFOOTY_PREDICTION_DATABASE_URL` first.
 
