@@ -95,10 +95,16 @@ def _validate_forecast_record(
         return
     predicted_at = _forecast_predicted_at(record)
     kickoff_at = _forecast_kickoff(record)
+    if predicted_at is None:
+        raise ValueError(
+            f"Forecast for {key[0]} {key[1]!r} must include a timezone-aware predicted_at timestamp."
+        )
+    if kickoff_at is None:
+        raise ValueError(
+            f"Forecast for {key[0]} {key[1]!r} must include a timezone-aware kickoff_at timestamp."
+        )
     if (
-        predicted_at is not None
-        and kickoff_at is not None
-        and predicted_at >= kickoff_at
+        predicted_at >= kickoff_at
         and not str(record.get("post_kickoff_exception") or "").strip()
     ):
         raise ValueError(
