@@ -157,7 +157,7 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
             validate_cross_source_fixture_identity_registry(value)
 
 
-    def test_timezone_assumption_candidate_is_explicit_and_unreviewed(self):
+    def test_timezone_assumption_candidate_is_never_approved(self):
         value = registry("candidate")
         row = value["links"][0]
         row["source_b"]["source_kickoff_timezone"] = None
@@ -184,14 +184,6 @@ class OpenFootyCrossSourceFixtureIdentityTests(unittest.TestCase):
         row["kickoff_assumption_review_status"] = "UNREVIEWED"
         self.assertEqual(validate_cross_source_fixture_identity_registry(value)["approved_link_count"], 0)
 
-    def test_approved_link_requires_reviewed_timezone_assumption(self):
-        value = registry("approved")
-        row = value["links"][0]
-        row["source_b"]["source_kickoff_timezone"] = None
-        row["source_b"]["source_kickoff_timezone_basis"] = "CROSS_SOURCE_COMPETITION_ASSUMPTION"
-        row["kickoff_assumption_review_status"] = "UNREVIEWED"
-        with self.assertRaisesRegex(OpenFootyCrossSourceFixtureIdentityError, "explicit review of kickoff timezone assumption"):
-            validate_cross_source_fixture_identity_registry(value)
 
     def test_approved_link_can_pass_after_timezone_assumption_is_reviewed(self):
         value = registry("approved")

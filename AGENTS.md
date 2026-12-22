@@ -27,7 +27,7 @@ Repository knowledge for the football prediction app.
 
 ```bash
 pip install -e /workspace/repos/engine -r requirements-dev.txt
-python -m pytest -q --ignore=test_app_default_settings.py --ignore=test_streamlit_app_smoke.py
+python -m pytest -q
 python scripts/run_prediction_stage.py --package <package> --stage early \
   --predicted-at <iso> --store data/prediction-stages.sqlite3 \
   --mapping data/probability-mapping-v1.json
@@ -40,12 +40,17 @@ python scripts/run_prediction_stage.py --package <package> --stage early \
 path. `--store` is the offline SQLite path. Both enforce the same immutability
 rules through `prediction_stage_store.validate_stage_record`.
 
-Stage timestamps are compared as parsed datetimes, never as text: `…Z` and
-`…+00:00` name the same instant and sort differently as strings. `utc_moment`
-parses, `canonical_utc_timestamp` writes one spelling, and `chronological`
-orders loaded rows. A timestamp without an offset is rejected.
+Stage timestamps are compared as parsed datetimes, never as text. `…Z` and
+`…+00:00` are the same instant, so text equality reported a reschedule that
+never happened; and a non-UTC offset sorts after `Z` for the same wall clock
+(`13:00+01:00` is 12:00 UTC), so text order can invert real order — it did let
+an earlier stage through. `utc_moment` parses, `canonical_utc_timestamp` writes
+one spelling, and `chronological` orders loaded rows. A timestamp without an
+offset is rejected.
 
 See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-match commands.
+
+`ai-provider-runtime-smoke.yml` runs `scripts/provider_runtime_smoke_test.py` on the exact production NVIDIA/Gemini routes, and `ai-provider-live-smoke.yml` runs `scripts/provider_model_qualification.py`. Both need `NVIDIA_API_KEY` and `GEMINI_API_KEY`, print no credentials, and touch no football data. Use them when an agent run fails on a provider error and you need to tell a bad key from a retired model.
 
 ## Dynamic state (experimental)
 
@@ -75,7 +80,46 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 - `utc_time.as_utc` is the one UTC parsing rule for UI helpers (`pages/2`, `pages/3`, the picker). A `*_utc` value without an offset is read as UTC; returning it naive raises `TypeError` mid-render.
 - `build_info.BUILD_TAG` is the single deployment build tag: `app.py` renders it as the caption and the readiness payload carries it, so the probe can tie a heartbeat to the build that produced it.
 - `app.py` also writes a readiness heartbeat to `reports/deployment_readiness/latest.json` (`status: ready` after a full render, `startup_error` with the redacted traceback on the guard path) with stdlib resource metrics. `deployment_health_probe.combine_probe_and_readiness` turns that plus the runtime log into `running` / `degraded` / `reachable_unverified` / `unreachable` for the 30-minute verification workflow. See `docs/operations/P3_PRODUCTION_RELIABILITY.md`.
-- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
+- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. Every report family except those listed in `report_retention.EVIDENCE_REPORTS` keeps the 50 newest archives and prunes at most 10 per upload; without that cap one family reached 587 archives. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
+
+## Module boundary
+
+Every root module belongs to exactly one bucket, and `tests/test_module_boundary.py`
+recomputes the buckets from the import graph, so a module cannot drift between
+them without the move being recorded in that file:
+
+- **App (21 modules)** — reachable from `app.py` or `pages/`.
+- **Operations (17)** — reachable from `scripts/`, a `__main__` entry point or a
+  workflow, but not from the app.
+- **Contract-only (33)** — reachable only from tests or from each other. These
+  encode the OpenFooty data contract (`openfooty_v2_contract`,
+  `openfooty_v3_contract`, `openfooty_feature_bundle`, `openfooty_readiness`,
+  `prediction_results`, `tvd`, …) and are deliberately not wired into the app:
+  the runtime reads the versioned Neon views instead. They are not dead code.
+- `form_analyzer` and `strength_analyzer` had no importer at all and were
+  deleted. Anything else with no importer belongs in the contract-only list with
+  a reason, or it should be deleted.
+
+## Workflows
+
+- 20 workflows. Six are dispatch-only operations tools, started by a human on purpose: the auto-merge gate, the two AI-provider smokes, the cloud-agent connectivity check, the read-only audit and the runner probe.
+- `agent-evidence-review.yml` and `agent-independent-auditor.yml` are not duplicates: both run `scripts/agent_roles/pr_review.py` and differ only by `ROLE_MODE` (`evidence` / `auditor`) and by what they do afterwards.
+- `ai-provider-live-smoke` qualifies live models; `ai-provider-runtime-smoke` checks the read-only production path. `cloud-ai-agent-connectivity` pings the runner; `cloud-ai-agent-runner-probe` proves the Blacksmith label boots. Neither pair is redundant.
+- `tests/test_workflow_inventory.py` pins the workflow list and each first-level trigger. Adding a workflow or changing a trigger means editing that file in the same change.
+- `cloud-ai-agent-runner-probe.yml` declared `workflow_dispatch` without the trailing colon, which made the event invalid so the probe never fired. Fixed.
+
+## Report output
+
+- `reports/` holds generated JSON. The app commits it through the GitHub API, not through `git`, so `.gitignore` lists `reports/*` and re-includes only the four families still produced: `competition_readiness`, `fixture_history`, `fixture_history_diagnostics` and `streamlit_runtime_logs`. Adding a family means adding a negation.
+- The other thirty families were audit output from the deleted provider pipeline: 1427 files and 54 MB with no writer and no reader, so they are not tracked. The suite passed unchanged before and after removing them.
+- Configuration precedence is environment, then `st.secrets`: `database_connection.environment_database_url()` reads only `OPENFOOTY_APP_READONLY_DATABASE_URL`, because a container host may set `DATABASE_URL` to a writable owner credential. Streamlit Community Cloud supplies secrets only; a container host supplies environment variables only, and `st.secrets` never sees those.
+- `report_retention.py` prunes every family except `EVIDENCE_REPORTS` (`competition_readiness`, `fixture_history`, `fixture_history_diagnostics`). A pruned archive is still readable in git history; a family that must survive belongs in that tuple.
+- `app_report_persistence.upload_report_to_github` writes the archive and `latest.json` in a single commit through the Git Data API, so the pair cannot diverge and one report costs one commit.
+
+## Timestamps
+
+- Two rules, both pinned by `tests/test_timestamp_policy.py`. Display code uses `utc_time.as_utc`, which reads a missing offset as UTC and turns junk into `None` so a page renders a dash. Contract code rejects: `utc_time.strict_utc` is the shared parser for the contract layer (the OpenFooty contract, readiness, SOS freshness, identity bridge, cross-source identity, unmatched report and engine readiness bridge all call it), and `prediction_stage_store.utc_moment`, `prediction_evidence_consumer._utc` and `prediction_ledger_integrity_monitor._timestamp` refuse a timestamp whose zone is unknown.
+- Do not collapse one into the other. Coercing in a contract path reinterprets a stored forecast; rejecting in a display path crashes a render.
 
 ## Retired provider boundary
 
@@ -85,6 +129,7 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## Known test state
 
-- The full suite passes under pytest: 1327 tests, 4 skipped (the engine checkout is absent for some), 454 subtests. CI runs `python -m pytest -q`, which collects the `unittest.TestCase` classes and the module-level test functions that `unittest discover` skipped.
-- `unittest discover` passes 1294 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
+- Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
+- The full suite passes under pytest: 1412 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs the suite under coverage and fails below an 82% floor on application code (measured at 83%).
+- `unittest discover` passes 1364 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.

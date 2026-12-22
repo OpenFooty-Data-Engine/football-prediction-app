@@ -16,7 +16,11 @@ from psycopg.types.json import Jsonb
 
 from database_connection import connect as connect_database
 from prediction_evaluation import merge_prediction_records
-from schema_migrations import PREDICTION_LEDGER_DDL
+from schema_migrations import (
+    PREDICTION_LEDGER_DDL,
+    mark_schema_ensured,
+    schema_already_ensured,
+)
 
 CREATE_TABLE_SQL = PREDICTION_LEDGER_DDL
 
@@ -153,12 +157,20 @@ def _clean_record(record: Mapping[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
+def _ensure_ledger_table(cursor: Any, database_url: str) -> None:
+    """Create the ledger table once per process, not on every read and write."""
+    if schema_already_ensured(database_url):
+        return
+    cursor.execute(CREATE_TABLE_SQL)
+    mark_schema_ensured(database_url)
+
+
 def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
     """Create the table if needed and return all saved prediction records."""
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
     with _connect(database_url) as connection, connection.cursor() as cursor:
-        cursor.execute(CREATE_TABLE_SQL)
+        _ensure_ledger_table(cursor, database_url)
         cursor.execute(SELECT_ALL_SQL)
         rows = cursor.fetchall()
     records = []
@@ -178,7 +190,7 @@ def save_prediction_records(
 
     cleaned_records = [_clean_record(row) for row in records]
     with _connect(database_url) as connection, connection.cursor() as cursor:
-        cursor.execute(CREATE_TABLE_SQL)
+        _ensure_ledger_table(cursor, database_url)
 
         if cleaned_records:
             record_ids = list(dict.fromkeys(row["record_id"] for row in cleaned_records))

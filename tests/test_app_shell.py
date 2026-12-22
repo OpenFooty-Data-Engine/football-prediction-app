@@ -15,9 +15,12 @@ class AppShellTests(unittest.TestCase):
 
         self.assertFalse(app.exception)
         captions = [str(item.value) for item in app.caption]
+        # Without secrets the data source is unconfigured, which is reported as a
+        # warning because the picker is disabled; it is a caption when configured.
+        status = [str(item.value) for item in app.warning] + captions
         self.assertTrue(
-            any(caption.startswith("Data source:") for caption in captions),
-            captions,
+            any(text.startswith("Data source:") for text in status),
+            status,
         )
         self.assertTrue(any("Deployment build" in caption for caption in captions))
         self.assertGreaterEqual(len(app.expander), 2)

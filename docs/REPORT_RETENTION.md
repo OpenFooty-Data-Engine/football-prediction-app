@@ -1,5 +1,32 @@
 # Report retention
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`free_fixture`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
+## Current policy (2026-12)
+
+Every family except `report_retention.EVIDENCE_REPORTS` is a rolling window:
+keep the 50 newest archives, delete at most 10 per upload. The evidence tuple
+holds `competition_readiness`, `fixture_history` and `fixture_history_diagnostics`,
+whose archives are records rather than logs.
+
+Pruning removes a file from the working tree, not from history: the deleted
+archive remains readable in the commit that added it. That is why the cap can
+be applied broadly without losing evidence permanently.
+
+Draining a backlog built up before this policy:
+
+```bash
+python scripts/prune_runtime_logs.py --report prediction_performance --keep 50
+GITHUB_REPORT_TOKEN=... python scripts/prune_runtime_logs.py \
+  --report prediction_performance --keep 50 --max-deletions 600 --apply
+```
+
+The two sections below describe the earlier per-family policies.
+
 The application and the audit scripts commit generated reports to `reports/`.
 Two kinds of archive grow without bound, and each has a policy.
 

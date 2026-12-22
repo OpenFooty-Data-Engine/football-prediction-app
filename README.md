@@ -21,9 +21,39 @@ GITHUB_REPORT_TOKEN = "YOUR_APP_REPORT_ARCHIVE_TOKEN" # optional, for diagnostic
 
 Do not place football-provider API keys or the canonical/ingestion database URL in this app's secrets.
 
+For a local run, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill it in; that file is git-ignored.
+
+The app reads the read-only URL from the environment first and from Streamlit
+Secrets second, so the same image runs on Streamlit Community Cloud (secrets)
+and on a container host such as Render (environment variables). Only
+`OPENFOOTY_APP_READONLY_DATABASE_URL` is read from the environment: a host that
+attaches its own database sets `DATABASE_URL` to a writable owner credential,
+and the app must not pick that up by accident.
+
 `OPENFOOTY_APP_READONLY_DATABASE_URL` must use the dedicated `openfooty_app_runtime` login on the Neon branch intended for this deployment. That login inherits SELECT-only access to `openfooty.v_prediction_*` views through `openfooty_app_readonly`; it must not be replaced with the database owner or ingestion role. The app forces read-only transactions, TLS for remote connections, and a bounded query timeout. The Neon picker and Data page are evidence browsers only; they do not create predictions or change the model gate. The current populated database is on the isolated `rebuild-schema-dev` branch, so do not point the production deployment at it until the owner approves that branch for production.
 
 The app does not need a GitHub workflow token. The Engine owns research and ingestion; the app only reads the Neon prediction views.
+
+The Prediction Lab reads `DATABASE_URL` when it is set and otherwise falls back
+to the same `OPENFOOTY_APP_READONLY_DATABASE_URL` the dashboard uses, so one
+secret is enough for both surfaces. Either value must be a read-only credential;
+never put the owner or ingestion role here. With neither set the Lab reads a
+local SQLite file, which holds no data on a fresh deployment and is reported as
+an unconfigured database rather than as empty history.
+
+Before changing the app, check the credential itself where it already lives:
+
+```bash
+OPENFOOTY_APP_READONLY_DATABASE_URL='postgresql://...' \
+    python scripts/check_neon_readonly.py
+```
+
+It prints whether the role connects, whether it holds `SELECT` on each
+`openfooty.v_prediction_*` view and the stage tables, how many fixtures exist and
+how many have a kick-off after now. It never prints the URL or the password.
+A password failure and a missing role are reported identically by Neon, so a
+failure there means resetting the role password in the console, not editing the
+app.
 
 ## Prediction readiness
 

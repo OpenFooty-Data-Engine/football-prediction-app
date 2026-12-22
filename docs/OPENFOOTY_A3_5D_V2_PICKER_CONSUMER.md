@@ -1,5 +1,11 @@
 # A3.5d — OpenFooty v2 fixture picker consumer
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`openfooty_client`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 **Status:** historical design note. The legacy workflow client and picker described
 here have been deleted; the current runtime is the Neon read-only picker.
 

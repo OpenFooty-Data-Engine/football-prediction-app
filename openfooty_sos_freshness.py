@@ -1,8 +1,9 @@
 """ADP-01 freshness assessment for SoS and selected fixture evidence."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Mapping
+from utc_time import StrictUtcError, strict_utc
 
 MAX_AGE_HOURS = 24
 
@@ -12,15 +13,14 @@ class OpenFootySoSFreshnessError(ValueError):
 
 
 def _parse_utc(value: Any, field: str) -> datetime:
-    if not isinstance(value, str) or not value.strip() or not value.endswith("Z"):
-        raise OpenFootySoSFreshnessError(f"{field} must be an explicit UTC timestamp ending in Z")
     try:
-        parsed = datetime.fromisoformat(value[:-1] + "+00:00")
-    except ValueError as error:
+        return strict_utc(value, field=field)
+    except StrictUtcError as error:
+        if error.reason == StrictUtcError.NOT_EXPLICIT:
+            raise OpenFootySoSFreshnessError(
+                f"{field} must be an explicit UTC timestamp ending in Z"
+            ) from error
         raise OpenFootySoSFreshnessError(f"{field} must be ISO-8601 UTC") from error
-    if parsed.utcoffset() != timezone.utc.utcoffset(parsed):
-        raise OpenFootySoSFreshnessError(f"{field} must be UTC")
-    return parsed.astimezone(timezone.utc)
 
 
 def assess_openfooty_sos_freshness(

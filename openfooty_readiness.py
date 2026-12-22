@@ -9,10 +9,8 @@ from datetime import datetime, timezone
 import math
 from typing import Any, Mapping
 
-from openfooty_contract import (
-    OpenFootyContractError,
-    validate_openfooty_response,
-)
+from openfooty_contract import validate_openfooty_response
+from utc_time import StrictUtcError, strict_utc
 
 TOP_LEVEL = (
     "recent_form",
@@ -32,12 +30,12 @@ TACTICAL = (
 
 
 def _parse_utc(value: str) -> datetime:
-    if not isinstance(value, str) or not value.endswith("Z"):
-        raise ValueError("timestamp must be ISO-8601 UTC ending in Z")
-    parsed = datetime.fromisoformat(value[:-1] + "+00:00")
-    if parsed.utcoffset() != timezone.utc.utcoffset(parsed):
-        raise ValueError("timestamp must be UTC")
-    return parsed
+    try:
+        return strict_utc(value, field="timestamp")
+    except StrictUtcError as error:
+        if error.reason == StrictUtcError.NOT_EXPLICIT:
+            raise ValueError("timestamp must be ISO-8601 UTC ending in Z") from error
+        raise ValueError("timestamp is not a valid ISO-8601 UTC value") from error
 
 
 def _usable_provenance(rows: Any) -> bool:

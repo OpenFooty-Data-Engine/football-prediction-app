@@ -1,6 +1,8 @@
 """Read-only consumer for OpenFooty home/away performance evidence v1."""
 from __future__ import annotations
 
+from utc_time import StrictUtcError, require_aware_utc
+
 import json
 from datetime import datetime
 from pathlib import Path
@@ -19,16 +21,11 @@ _SCHEMA_V2_PATH = Path(__file__).resolve().parent / "contracts" / "home-away-per
 
 def _instant(value: object, field: str) -> datetime:
     try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
+        return require_aware_utc(value, field=field)
+    except StrictUtcError:
         raise OpenFootyHomeAwayEvidenceError(
             f"{field} must be a timezone-aware timestamp."
         ) from None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise OpenFootyHomeAwayEvidenceError(
-            f"{field} must be a timezone-aware timestamp."
-        )
-    return parsed
 
 
 def _summary(matches: list[dict[str, Any]]) -> dict[str, Any]:

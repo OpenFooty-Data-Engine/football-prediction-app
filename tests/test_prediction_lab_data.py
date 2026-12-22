@@ -1,8 +1,11 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import prediction_lab_data
 from prediction_evidence_consumer import consume_prediction_evidence_package
 from prediction_lab_data import (
     component_rows,
@@ -22,7 +25,7 @@ from prediction_lab_data import (
     stage_history,
     stage_summary,
 )
-from prediction_stage_store import save_prediction_stage
+from prediction_stage_store import save_prediction_stage, stage_record_digest
 
 FIXTURE = Path(__file__).parent / "fixtures" / "prediction_evidence_package_v1.json"
 
@@ -36,6 +39,72 @@ def _records() -> tuple[dict, dict]:
         package, stage="updated", predicted_at_utc="2026-12-05T00:00:00Z"
     )
     return early, updated
+
+
+def _restamp(record: dict, predicted: str) -> dict:
+    copy = dict(record)
+    copy["predicted_at_utc"] = predicted
+    copy["record_sha256"] = stage_record_digest(
+        {key: value for key, value in copy.items() if key != "record_sha256"}
+    )
+    return copy
+
+
+class LabOrderingTests(unittest.TestCase):
+    """The Lab must order stages by instant, not by the text of the timestamp."""
+
+    def test_a_valid_chain_written_with_an_offset_is_not_reported_invalid(self):
+        early, updated = _records()
+        early = _restamp(early, "2026-12-01T13:00:00+01:00")  # 12:00 UTC
+        updated = _restamp(updated, "2026-12-05T00:00:00Z")
+
+        summary = stage_summary([updated, early])  # out of text order on purpose
+
+        fixture = summary["fixtures"][0]
+        self.assertEqual(fixture["chain_status"], "ok", msg=fixture.get("error"))
+
+    def test_latest_record_follows_time_not_input_position(self):
+        early, updated = _records()
+        early = _restamp(early, "2026-12-01T13:00:00+01:00")
+
+        self.assertEqual(
+            latest_record([updated, early], early["fixture_id"])["stage"], "updated"
+        )
+        self.assertEqual(
+            latest_record([early, updated], early["fixture_id"])["stage"], "updated"
+        )
+
+
+class SqliteReadPathTests(unittest.TestCase):
+    def test_a_missing_table_is_an_empty_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "empty.sqlite3"
+            sqlite3.connect(store).close()
+
+            self.assertEqual(load_stage_records(store), [])
+
+    def test_a_missing_file_is_an_empty_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(load_stage_records(Path(tmp) / "absent.sqlite3"), [])
+
+    def test_the_store_is_opened_read_only(self):
+        early, _ = _records()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "stages.sqlite3"
+            save_prediction_stage(store, early)
+            calls = []
+            real_connect = sqlite3.connect
+
+            def spy(target, *args, **kwargs):
+                calls.append((str(target), kwargs))
+                return real_connect(target, *args, **kwargs)
+
+            with mock.patch("prediction_lab_data.sqlite3.connect", side_effect=spy):
+                load_stage_records(store)
+
+            self.assertTrue(calls)
+            self.assertIn("mode=ro", calls[0][0])
+            self.assertTrue(calls[0][1].get("uri"))
 
 
 class PredictionLabDataTests(unittest.TestCase):
@@ -237,6 +306,55 @@ class FixtureSelectionTests(unittest.TestCase):
     def test_empty_catalogue_returns_an_empty_selection(self):
         self.assertEqual(resolve_fixture_selection([], "a"), "")
 
+
+class DatabaseUrlResolutionTests(unittest.TestCase):
+    def test_the_app_secret_is_used_when_the_lab_specific_one_is_absent(self):
+        self.assertEqual(
+            prediction_lab_data.resolve_database_url(
+                "", "postgresql://readonly@host/db"
+            ),
+            "postgresql://readonly@host/db",
+        )
+
+    def test_the_lab_specific_secret_wins_when_both_are_set(self):
+        self.assertEqual(
+            prediction_lab_data.resolve_database_url(
+                "postgresql://lab@host/db", "postgresql://app@host/db"
+            ),
+            "postgresql://lab@host/db",
+        )
+
+    def test_whitespace_is_not_a_configured_database(self):
+        self.assertEqual(prediction_lab_data.resolve_database_url("   ", None, ""), "")
+
+
+class ValidationPeriodTests(unittest.TestCase):
+    def test_a_period_is_rendered_as_its_dates(self):
+        self.assertEqual(
+            prediction_lab_data.period_text(
+                {"start": "2026-11-27T20:00:00Z", "end": "2026-12-13T19:00:00Z"}
+            ),
+            "2026-11-27 to 2026-12-13",
+        )
+
+    def test_an_absent_period_says_so_instead_of_rendering_blank(self):
+        for period in (None, {}, {"start": "2026-11-27T20:00:00Z"}, "2026-11-27"):
+            self.assertEqual(
+                prediction_lab_data.period_text(period), "period not recorded"
+            )
+
+
+class MappingSampleTests(unittest.TestCase):
+    def test_the_summary_carries_the_sample_size_and_period(self):
+        summary = prediction_lab_data.mapping_summary(
+            prediction_lab_data.DEFAULT_MAPPING_PATH
+        )
+        self.assertEqual(summary["validation_rows"], 39)
+        self.assertEqual(summary["train_rows"], 352)
+        self.assertEqual(
+            prediction_lab_data.period_text(summary["validation_period"]),
+            "2026-11-27 to 2026-12-13",
+        )
 
 if __name__ == "__main__":
     unittest.main()
