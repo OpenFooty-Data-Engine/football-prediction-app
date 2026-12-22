@@ -121,9 +121,12 @@ class SharedEvidenceRendererTests(unittest.TestCase):
             st.dataframes[0].loc[st.dataframes[0]["Measure"] == "Schedule evidence ID", "Value"].iloc[0],
             "4b680f14-0d95-4905-b789-d7db5be3c8b0",
         )
-        self.assertIsInstance(
-            st.dataframes[0].loc[st.dataframes[0]["Measure"] == "Schedule evidence ID", "Value"].iloc[0],
-            str,
+        self.assertEqual(str(st.dataframes[0]["Value"].dtype), "string")
+        self.assertTrue(
+            all(
+                isinstance(value, str) or pd.isna(value)
+                for value in st.dataframes[0]["Value"].tolist()
+            )
         )
         self.assertTrue(any("Core inputs are present" in message for message in st.info_messages))
         self.assertGreaterEqual(len(st.dataframes), 6)
