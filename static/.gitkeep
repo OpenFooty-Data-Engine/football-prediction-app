@@ -1,0 +1,2 @@
+# Keep this directory present before Streamlit starts so its static-file route is registered.
+# build_info.py writes the runtime-only build.json here after the app session starts.
