@@ -25,8 +25,8 @@
     ]
   },
   "app_source": {
-    "report_generated_at_utc": "2026-12-02T07:02:31.763163+00:00",
-    "report_sha256": "0bf0c91f0e654c3545ef8059ad2f7f3bdf161a8048e8ccb86bca2b86d93932de"
+    "report_generated_at_utc": "2026-11-29T16:07:38.773780+00:00",
+    "report_sha256": "87c5bfd6cca3833d6f0203f67fa6bc9ca7d8104391f1bdd2f60b8f2fd90f650d"
   },
   "competitions": [
     {
@@ -64,8 +64,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
-      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -2014,8 +2014,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
-      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -3944,8 +3944,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
-      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5894,8 +5894,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
-      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -5962,8 +5962,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
-      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -7912,8 +7912,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
-      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "no_verified_upcoming_fixture",
@@ -9863,8 +9863,8 @@
         "status": "MISSING_APP_CANONICAL_IDENTITY"
       },
       "engine_global_prediction_gate": "blocked",
-      "evaluated_at": "2026-12-02T07:02:31.763163+00:00",
-      "evidence_generated_at": "2026-12-02T07:02:31.763163+00:00",
+      "evaluated_at": "2026-11-29T16:07:38.773780+00:00",
+      "evidence_generated_at": "2026-11-29T16:07:38.773780+00:00",
       "hard_blockers": [
         "competition_identity_not_explicitly_verified",
         "insufficient_history:sportmonks:10008",
@@ -12185,9 +12185,33 @@
         "team_identity": {
           "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
           "provider_api_links_approved": 0,
-          "reviewed": 0,
-          "reviewed_canonical_team_ids": [],
-          "unreviewed": 24
+          "reviewed": 23,
+          "reviewed_canonical_team_ids": [
+            "02e8e37a-f5eb-4a87-8845-f8f2621ff4dd",
+            "17b78c66-cec7-4e94-b02e-91bbb48bb128",
+            "1d62912d-614c-4d7e-8a62-810fa3764333",
+            "224f45fc-eecb-4671-92b4-6847ddda1415",
+            "38100433-c7f3-47e5-947b-b58eda7bff81",
+            "3b4ce79b-25ec-4e0c-b6c7-56ecb852542a",
+            "3bdecff5-9faa-4ece-b4e6-ccfac2f61470",
+            "43a06adc-ce8a-4da3-9e71-def40e356e47",
+            "4761be1a-c7bc-45f8-a190-6ec5a5ec2c59",
+            "54f4c917-95c6-4237-8944-fbd086298a46",
+            "5978881f-513f-475f-a404-14d900cbff6c",
+            "6030c7da-6de6-4472-b2ec-86384b947c70",
+            "6ad026e4-ca68-47df-ae59-d67c7e7cf918",
+            "79f5db19-afe2-4c0e-9460-cbebe63b7e83",
+            "a1252ff8-a91e-4ed1-a11d-3ecaa8233a03",
+            "a98fc755-4e2e-464e-818a-ca73537156a7",
+            "b84bf1bc-b462-4fe8-a0f1-c0424dd88f78",
+            "d109cf69-a508-4fbf-8a28-1b034445c795",
+            "d10a685e-481b-47f6-a9b7-4f85fc105dc6",
+            "d3a948b5-085d-4cd6-b0f1-f434f960744f",
+            "ddc8886e-7d4c-40d4-b373-83f395214a33",
+            "e66e7dc6-434d-4d0d-aa96-26063e89c68d",
+            "fd9a8eb2-0692-4b7b-b8f7-abf2c14ed19a"
+          ],
+          "unreviewed": 1
         }
       },
       {
@@ -12713,9 +12737,28 @@
         "team_identity": {
           "identity_approval_scope": "SPORTING_CLUB_PROFILE_ONLY",
           "provider_api_links_approved": 0,
-          "reviewed": 0,
-          "reviewed_canonical_team_ids": [],
-          "unreviewed": 18
+          "reviewed": 18,
+          "reviewed_canonical_team_ids": [
+            "06ba13c9-24a9-4aa3-8534-8b2ca8d122c1",
+            "157b1e89-0eda-4fa8-9638-ff2a31565273",
+            "399e1241-75f3-453b-9b30-d2a48f2e1bea",
+            "39dbf8e0-c443-4609-8a52-1c268fb8bf7e",
+            "467df463-7cac-4fcd-831e-5c7e7361c221",
+            "5b45ca23-166c-4227-a202-6bc5b3d8ba7d",
+            "5e3fa7d3-52f9-4444-b47b-54cc9333baa7",
+            "64f6a05f-227d-44b0-9572-73cf9b78e630",
+            "68423afe-0b13-4e8f-aabe-09fc382ba7ae",
+            "8b9932e0-e29f-45fa-8eca-da76401503fc",
+            "96442635-ce51-43f3-913b-e3566126575f",
+            "9922a55a-e30d-48d1-8256-79d4e32956af",
+            "9fa2b0e8-5c48-4262-8289-25f3f1472436",
+            "b6bc01a4-37d4-427c-9dae-a4d38a4c1a1f",
+            "b9b06f97-250e-4c8d-a6e1-a0f87fa33db6",
+            "d1b22d57-2998-497d-a4ea-13de65291e06",
+            "ea4e3c75-791d-4a1d-b5ca-bd32465fa4f9",
+            "fc4110e1-e507-4d56-9b1d-7214672690e0"
+          ],
+          "unreviewed": 0
         }
       },
       {
@@ -12817,35 +12860,39 @@
       "competition_season_rows": 8,
       "competition_seasons_prediction_ready": 0,
       "confirmed_memberships": 156,
-      "identity_reviewed_teams": 97,
-      "identity_unreviewed_teams": 59,
+      "identity_reviewed_teams": 138,
+      "identity_unreviewed_teams": 18,
       "official_team_memberships": 156
     }
   },
   "engine_source": {
-    "commit_sha": "0397bedeea87e8aceb25d7237c9069cc5b14d769",
+    "commit_sha": "1a1a11452e9ae9e319b1cb19e7aa65ad2ad0a00e",
     "repository": "OpenFooty-Data-Engine/OpenFooty-Data-Engine",
-    "snapshot_date": "2026-12-01",
-    "snapshot_sha256": "90bfa6e200bafc3a74f4d9a081a77d3deb93909c8375b71c735a6ad18d59915e",
+    "snapshot_date": "2026-12-04",
+    "snapshot_sha256": "cea94c94461466fee49bdafed52d1c4f59e7f9ec0947903217d5ca08001845c3",
     "source_files": {
       "competition_season_scope_catalogue": {
-        "git_blob_sha": "8d4911aee7ca6b3e7351c9d23a0e9dd65c45f2e4",
+        "git_blob_sha": "c61859fb3af7e872056ec23a9fb7b6cc63a6edbb",
         "path": "diagnostics/competition_season_scope_catalogue_2026-12-01.json"
       },
+      "foundation_integrity_baseline": {
+        "git_blob_sha": "4ff9a43a0f2160bbbcba7ed4c951e7b9fdeda098",
+        "path": "diagnostics/prediction_foundation_integrity_baseline_2026-12-02.json"
+      },
       "identity_decisions": {
-        "git_blob_sha": "62ce412467b55d5514438e137879413dadd1798d",
+        "git_blob_sha": "77dd149c8e2e27aaa78d4da7737e5276423971da",
         "path": "data/identity/openfootball_seed_2026-11-29/official_club_profile_decisions.v1.json"
       },
       "identity_progress_report": {
-        "git_blob_sha": "ff954e5a9ac6965ee9caf50c3968c2e2aba01ae6",
+        "git_blob_sha": "8481155b39b17f11f168da13f123bcd3e01920e9",
         "path": "diagnostics/identity_review_progress_2026-12-01.json"
       },
       "identity_registry": {
-        "git_blob_sha": "22a1bf62e9b7c4fd34ce06b9bf7a7a42cb009028",
+        "git_blob_sha": "0b847b8cb7563341463be10181219997c5c77e23",
         "path": "data/identity/openfootball_seed_2026-11-29/identity_registry.v1.snapshot.json"
       },
       "identity_review_queue": {
-        "git_blob_sha": "38d95434d95106ab1ef542c97d516821e4376bc2",
+        "git_blob_sha": "51ac81588ababebe705391e8e3db7d28f2ad1a3c",
         "path": "data/identity/openfootball_seed_2026-11-29/team_identity_review_queue.v1.json"
       },
       "laliga_identity_review": {
@@ -12853,7 +12900,7 @@
         "path": "docs/verification/LALIGA_2026_27_OFFICIAL_CLUB_IDENTITY_REVIEW_2026-12-01.md"
       },
       "layer6_competition_rules_evaluator": {
-        "git_blob_sha": "4962a126bc05db8a3089db28d1ce2e33fbef39a5",
+        "git_blob_sha": "0e99bcd7e88956f263e3b1ab74a9c00d6b413268",
         "path": "src/openfooty/layer6_competition_rules.py"
       },
       "layer6_datasportsapi_position_semantics": {
@@ -12934,7 +12981,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-12-02T07:02:32.493567Z",
+  "generated_at_utc": "2026-12-22T12:45:41.777345Z",
   "global_engine_readiness": {
     "decision": "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
     "feature_components": {
@@ -13021,6 +13068,61 @@
           }
         },
         "weight_percent": 30
+      }
+    },
+    "foundation_integrity_baseline": {
+      "audit_date": "2026-12-02",
+      "gates": {
+        "competition_season_scope": {
+          "prediction_ready": 0,
+          "rows": 8,
+          "status": "BLOCKED"
+        },
+        "cross_source_fixture_identity": {
+          "blocked": 51,
+          "candidate": 329,
+          "canonical_fixture_ids_assigned": 0,
+          "exact_utc_matches": 329,
+          "kickoff_conflicts": 51,
+          "rows_missing_source_reported_timezone": 380,
+          "source_record_rows": 760,
+          "status": "BLOCKED",
+          "valid_kickoff_timestamps_with_offset": 760,
+          "valid_retrieval_timestamps_with_offset": 760,
+          "valid_source_record_hashes": 760
+        },
+        "historical_form_freshness": {
+          "last_played_kickoff_utc": "2026-11-08T16:30:00Z",
+          "retrieved_at_utc": "2026-11-24T00:47:47Z",
+          "same_venue_sides_with_ten_matches": 459,
+          "status": "BLOCKED",
+          "team_sides_evaluated": 540,
+          "team_sides_with_ten_pre_kickoff_matches": 540
+        },
+        "model_activation": {
+          "decision": "NOT_PREDICTION_READY; KEEP_WEIGHTED_SCORING_TRAINING_AND_PREDICTION_DISABLED",
+          "status": "BLOCKED"
+        },
+        "team_identity_review": {
+          "pending": 18,
+          "provider_api_links_approved": 0,
+          "reviewed": 138,
+          "status": "BLOCKED",
+          "total": 156
+        }
+      },
+      "overall_status": "BLOCKED",
+      "source": "diagnostics/prediction_foundation_integrity_baseline_2026-12-02.json",
+      "summary": {
+        "approved_provider_api_links": 0,
+        "canonical_teams": 156,
+        "competition_season_rows": 8,
+        "competition_seasons_prediction_ready": 0,
+        "cross_source_fixture_candidates": 380,
+        "cross_source_fixture_candidates_with_canonical_id": 0,
+        "cross_source_fixture_rows_missing_source_timezone": 380,
+        "official_profile_evidence_pending": 18,
+        "official_profile_evidence_reviewed": 138
       }
     },
     "layer6": {
@@ -13440,36 +13542,44 @@
       }
     },
     "next_gates": [
-      "Resolve per-record upstream publisher lineage and official as-of semantics; complete remaining competition-specific rule scopes and validate provider equivalence without name-only canonical joins.",
-      "Review the remaining 59 canonical team identities and 59 missing official profile references with row-specific evidence; do not bulk approve or use name-only links.",
-      "Complete exact app-to-engine competition-season crosswalk review only where explicit evidence supports it; retain NOT_JOINABLE for every unapproved row and do not activate predictions.",
-      "Complete Layer 7 metric definitions, period/unit/denominator equivalence and upstream-source independence; retain the 22 ambiguous raw-item links without auto-selection.",
-      "Continue Layer 8 prospective availability snapshots and validate role-impact methodology; keep the 5% component inactive.",
-      "Repeat tactical compatibility validation only with broader multi-competition, multi-source chronological evidence.",
-      "Do not implement weighted scoring or enable prediction until every component passes the agreed completeness and provenance gates."
+      "Review the 18 remaining evidence-pending canonical team identities with row-specific evidence; do not bulk approve.",
+      "Resolve the 20 missing official profile references and one unmatched or ambiguous profile candidate.",
+      "Keep provider API crosswalk links unapproved until exact provider-to-canonical team evidence is reviewed; current approved count is zero.",
+      "Resolve the 380 retained cross-source fixture candidates: 329 exact-UTC candidate pairs remain unapproved, 51 kickoff conflicts remain blocked, and zero canonical fixture IDs are assigned.",
+      "Refresh stale historical evidence only through the agreed Engine collection workflow; do not extend the ten-match window or impute incomplete venue history.",
+      "Complete competition-season-scoped Layer 6, Layer 7, Layer 8 and tactical evidence; keep model activation disabled until every component qualifies.",
+      "Complete exact app-to-Engine competition-season and team identity bridges; current approved mapping counts are zero."
     ],
     "prediction_gate_ready": false,
     "team_identity": {
-      "accepted_aliases": 97,
-      "approved_source_links": 194,
+      "accepted_aliases": 138,
+      "approved_source_links": 276,
       "association_scope_populated_for_reviewed_teams": 0,
       "blockers": [
-        "59 canonical identities remain unreviewed.",
-        "59 teams still lack a matched official profile reference.",
-        "Association scope remains null for the 97 reviewed profiles.",
-        "No API provider crosswalk links are approved; upstream independence remains not assessed."
+        "18 canonical identities remain evidence-pending.",
+        "20 teams have no discovered official profile reference; one candidate remains unmatched or ambiguous.",
+        "Association scope remains unpopulated for all 138 reviewed profiles.",
+        "No provider API crosswalk links are approved; upstream independence remains not assessed."
       ],
       "canonical_teams": 156,
       "confirmed_memberships": 156,
       "decision_source": "data/identity/openfootball_seed_2026-11-29/official_club_profile_decisions.v1.json",
-      "evidence_reviewed_teams": 97,
+      "evidence_reviewed_teams": 138,
       "legal_entity_records_created": 0,
-      "missing_official_profile_references": 59,
+      "missing_official_profile_references": 20,
+      "profile_reference_coverage": {
+        "official_profile_pages_extracted": 122,
+        "official_profile_urls_discovered": 140,
+        "profile_url_matches": 139,
+        "teams_without_profile_reference": 20,
+        "unique_candidate_teams_covered": 136,
+        "unmatched_or_ambiguous": 1
+      },
       "progress_source": "diagnostics/identity_review_progress_2026-12-01.json",
       "provider_api_links_approved": 0,
       "source": "data/identity/openfootball_seed_2026-11-29/identity_registry.v1.snapshot.json",
-      "source_links": 253,
-      "source_seeded_unreviewed_teams": 59,
+      "source_links": 294,
+      "source_seeded_unreviewed_teams": 18,
       "upstream_lineage_assessed": false
     }
   },
