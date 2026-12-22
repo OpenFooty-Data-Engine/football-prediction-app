@@ -29,7 +29,7 @@ from probability_mapping import (
 FIXTURE = Path(__file__).parent / "fixtures" / "prediction_evidence_package_v1.json"
 
 def _approved_test_package() -> dict:
-    package = _approved_test_package()
+    package = json.loads(FIXTURE.read_text(encoding="utf-8"))
     response = package["response_v2"]
     response["prediction_action_ready"] = True
     response["model_readiness"] = {
