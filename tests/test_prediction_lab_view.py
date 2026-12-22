@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import unittest
 from datetime import UTC, datetime
+from decimal import Decimal
+
+import pyarrow as pa
 
 import prediction_lab_view as view
 
@@ -69,6 +72,41 @@ class SafeErrorTests(unittest.TestCase):
         error = RuntimeError("password=hunter2 host=db.internal connection refused")
 
         self.assertEqual(view.safe_error(error), "RuntimeError")
+
+
+class DisplayFrameTests(unittest.TestCase):
+    """Every Lab grid goes through st.dataframe, which converts through Arrow."""
+
+    def test_a_column_that_mixes_types_is_shown_as_text(self):
+        frame = view.display_frame(
+            [{"Component": "attack", "Home": 0.5}, {"Component": "defence", "Home": "—"}]
+        )
+
+        arrow_type = pa.Table.from_pandas(frame).schema.field("Home").type
+
+        self.assertTrue(pa.types.is_string(arrow_type) or pa.types.is_large_string(arrow_type))
+
+    def test_decimal_values_stay_numeric(self):
+        frame = view.display_frame([{"Home": Decimal("0.512"), "Away": None}])
+
+        self.assertTrue(pa.Table.from_pandas(frame).schema.field("Home").type.equals(pa.float64()))
+
+    def test_decimal_and_text_values_are_preserved_as_strings(self):
+        frame = view.display_frame(
+            [{"Value": Decimal("0.512")}, {"Value": "not available"}]
+        )
+
+        self.assertEqual(frame["Value"].tolist(), ["0.512", "not available"])
+        arrow_type = pa.Table.from_pandas(frame).schema.field("Value").type
+        self.assertTrue(pa.types.is_string(arrow_type) or pa.types.is_large_string(arrow_type))
+
+    def test_numbers_and_missing_values_convert_without_a_crash(self):
+        frame = view.display_frame([{"Matches": 4}, {"Matches": None}])
+
+        self.assertEqual(pa.Table.from_pandas(frame).schema.field("Matches").type, pa.float64())
+
+    def test_no_rows_is_an_empty_frame(self):
+        self.assertEqual(len(view.display_frame([])), 0)
 
 
 if __name__ == "__main__":

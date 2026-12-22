@@ -252,6 +252,32 @@ def check_contract_drift(database_url: str, *, connect=None) -> dict[str, Any]:
     }
 
 
+def drift_display_state(result: Mapping[str, Any]) -> tuple[str, str]:
+    """How the app should present a drift result: a level and one sentence.
+
+    The probe reports a failed connection as ``status: fail`` with the same shape
+    as a real mismatch, so the page used to tell an operator that the Neon view
+    columns had changed when the database was simply unreachable. The two need
+    different fixes, so they get different messages.
+    """
+    status = str(result.get("status") or "")
+    if status == "pass":
+        return "pass", "Contract drift: pass"
+    if status == "warn":
+        return "warn", "Contract drift: warning — unexpected extra columns were found."
+    error_type = str(result.get("error_type") or "").strip()
+    if error_type:
+        return (
+            "probe_failed",
+            "Contract drift could not be checked: the column probe failed "
+            f"({error_type}). This is a connection or permission problem, not a "
+            "schema mismatch.",
+        )
+    return "fail", (
+        "Contract drift: fail — the Neon view columns do not match the app contract."
+    )
+
+
 def main(environ: Mapping[str, str] | None = None, *, connect=None) -> int:
     env = os.environ if environ is None else environ
     database_url = str(env.get("OPENFOOTY_APP_READONLY_DATABASE_URL") or "").strip()
