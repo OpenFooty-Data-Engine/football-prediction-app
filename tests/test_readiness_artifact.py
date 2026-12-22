@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest import mock
 
 import readiness_artifact
@@ -91,6 +92,18 @@ class ResourceMetricTests(unittest.TestCase):
         self.assertIsNone(metrics["cpu_user_seconds"])
 
 
+class BuildTagTests(unittest.TestCase):
+    def test_the_caption_and_the_payload_share_one_build_tag(self):
+        import build_info
+
+        self.assertEqual(BUILD_TAG, build_info.BUILD_TAG)
+        self.assertEqual(
+            build_readiness_payload(status="ready")["build_tag"], build_info.BUILD_TAG
+        )
+        app_source = (Path(__file__).resolve().parent.parent / "app.py").read_text(encoding="utf-8")
+        self.assertIn('st.caption(f"Deployment build: {BUILD_TAG}")', app_source)
+
+
 class RecordReadinessTests(unittest.TestCase):
     def test_ready_heartbeat_is_uploaded_with_a_bucketed_timestamp(self):
         st = _FakeSt()
@@ -132,6 +145,40 @@ class RecordReadinessTests(unittest.TestCase):
 
         self.assertEqual(payload["status"], "ready")
         self.assertIn("no token", st.session_state["github_readiness_upload_error"])
+
+    def test_one_attempt_per_bucket_per_session(self):
+        st = _FakeSt()
+        moment = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+        with mock.patch("readiness_artifact.upload_report_once") as upload:
+            first = record_readiness(st, now=moment)
+            second = record_readiness(st, now=moment + timedelta(minutes=1))
+
+        self.assertEqual(upload.call_count, 1)
+        self.assertEqual(first["status"], "ready")
+        self.assertEqual(second, {})
+
+    def test_a_new_bucket_writes_again(self):
+        st = _FakeSt()
+        moment = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+        with mock.patch("readiness_artifact._latest_artifact_is_fresh", return_value=False), \
+                mock.patch("readiness_artifact.upload_report_once") as upload:
+            record_readiness(st, now=moment)
+            record_readiness(st, now=moment + timedelta(minutes=31))
+
+        self.assertEqual(upload.call_count, 2)
+
+    def test_a_skipped_write_still_consumes_the_bucket(self):
+        st = _FakeSt()
+        moment = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+        # The first render finds a fresh published heartbeat and skips; the
+        # freshness memo then reports "not fresh" for the rest of the session.
+        with mock.patch(
+            "readiness_artifact._latest_artifact_is_fresh", side_effect=[True, False]
+        ), mock.patch("readiness_artifact.upload_report_once") as upload:
+            self.assertEqual(record_readiness(st, now=moment), {})
+            self.assertEqual(record_readiness(st, now=moment + timedelta(minutes=1)), {})
+
+        upload.assert_not_called()
 
     def test_missing_token_does_not_raise(self):
         st = _FakeSt()

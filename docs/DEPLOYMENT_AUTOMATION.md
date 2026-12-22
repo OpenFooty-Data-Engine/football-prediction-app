@@ -2,7 +2,7 @@
 
 ## What is automated
 
-The app already has a GitHub Actions workflow named **Python tests**. It runs on pull requests targeting `main` and on pushes to `main`. It installs the pinned dependency ranges, compiles the Python files, runs the full unittest suite, and executes `deployment_smoke_check.py`.
+The app already has a GitHub Actions workflow named **Python tests**. It runs on pull requests targeting `main` and on pushes to `main`. It installs the pinned dependency ranges plus `requirements-dev.txt`, compiles the Python files, runs the full pytest suite, and executes `deployment_smoke_check.py`. CI uses pytest rather than `unittest discover`, because `unittest` does not collect module-level `test_...` functions.
 
 The **Streamlit deployment verification** workflow added alongside this document runs after a successful `Python tests` workflow on a push to `main`. It waits for Streamlit Community Cloud to finish updating the app and polls the Streamlit health endpoint for up to six minutes. It can also be started manually from the Actions tab, and it runs every 30 minutes on a schedule.
 

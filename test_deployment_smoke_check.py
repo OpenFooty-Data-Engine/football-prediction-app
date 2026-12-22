@@ -16,6 +16,14 @@ class AppImportSafetyTests(unittest.TestCase):
         self.assertIn("render_openfooty_neon_picker", APP_SYMBOLS["openfooty_neon_picker_ui"])
         self.assertIn("assess_openfooty_prediction_action", APP_SYMBOLS["openfooty_prediction_gate"])
 
+    def test_smoke_check_covers_the_readiness_heartbeat(self):
+        self.assertIn("readiness_artifact", APP_MODULES)
+        self.assertIn("build_info", APP_MODULES)
+        self.assertEqual(
+            set(APP_SYMBOLS["readiness_artifact"]),
+            {"record_readiness", "build_readiness_payload", "collect_resource_metrics"},
+        )
+
     def test_every_symbol_module_is_checked_for_import(self):
         self.assertEqual(set(APP_SYMBOLS) - set(APP_MODULES), set())
 

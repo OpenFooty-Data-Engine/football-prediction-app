@@ -78,14 +78,14 @@ class LineupQAReviewTests(unittest.TestCase):
         workflow = """
       - name: Compile
         run: python -m compileall -q .
-      - name: Unit tests
-        run: python -m unittest discover -v
+      - name: Test suite
+        run: python -m pytest -q
       - name: Smoke
         run: python deployment_smoke_check.py
 """
         commands = core.commands_from_workflow(workflow)
         self.assertIn("python -m compileall -q .", commands)
-        self.assertIn("python -m unittest discover -v", commands)
+        self.assertIn("python -m pytest -q", commands)
         self.assertIn("python deployment_smoke_check.py", commands)
 
     def test_report_requires_all_gates_and_supported_findings(self):
@@ -107,7 +107,7 @@ class LineupQAReviewTests(unittest.TestCase):
         report = dict(VALID)
         report["gates"] = dict(VALID["gates"])
         report["findings"] = []
-        result = runner.enforce(report, "failure", ["python -m unittest discover -v"])
+        result = runner.enforce(report, "failure", ["python -m pytest -q"])
         self.assertEqual(result["decision"], "FAIL")
         self.assertTrue(any(item["severity"] == "MAJOR" for item in result["findings"]))
 

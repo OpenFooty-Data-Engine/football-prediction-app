@@ -177,6 +177,8 @@ jobs:
                   f"`{str(combined['runtime_error_newer']).lower()}`\n"
               )
               summary.write(f"- Endpoint: `{health_url}`\n")
+              if combined.get("build_tag"):
+                  summary.write(f"- Build tag: `{combined['build_tag']}`\n")
               summary.write("\n### Resource metrics\n\n")
               if metrics:
                   for key in (

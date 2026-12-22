@@ -3,6 +3,8 @@
 import unittest
 from pathlib import Path
 
+from build_info import BUILD_TAG
+
 APP_SOURCE = Path(__file__).with_name("app.py").read_text(encoding="utf-8")
 
 FORBIDDEN_STARTUP_IMPORTS = (
@@ -32,7 +34,13 @@ FORBIDDEN_STARTUP_IMPORTS = (
 
 class StreamlitStartupImportContractTests(unittest.TestCase):
     def test_deployment_build_marker_is_present_for_live_revision_verification(self):
-        self.assertIn("Deployment build: openfooty-neon-picker 2026-12-21", APP_SOURCE)
+        self.assertIn('st.caption(f"Deployment build: {BUILD_TAG}")', APP_SOURCE)
+        self.assertEqual(BUILD_TAG, "openfooty-neon-picker 2026-12-21")
+
+    def test_startup_log_upload_reuses_the_shared_reporter(self):
+        self.assertIn("from app_report_persistence import upload_report_to_github", APP_SOURCE)
+        self.assertIn("upload_report_to_github(", APP_SOURCE)
+        self.assertNotIn("requests.", APP_SOURCE)
 
     def test_app_startup_imports_only_the_openfooty_picker(self):
         module_import = APP_SOURCE.index("from openfooty_neon_picker_ui import")

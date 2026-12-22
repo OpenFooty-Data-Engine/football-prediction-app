@@ -31,18 +31,23 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Compile application and modules
         run: python -m compileall -q .
 
-      - name: Run unit tests
-        run: python -m unittest discover -v
+      # pytest also collects the unittest.TestCase classes, so this covers the
+      # previous `unittest discover` run and the module-level test functions it
+      # silently skipped.
+      - name: Run test suite
+        run: python -m pytest -q
 
       - name: Smoke-check app entrypoint and internal imports
         run: python deployment_smoke_check.py

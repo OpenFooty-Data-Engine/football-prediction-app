@@ -33,11 +33,15 @@ The verification workflow combines the unauthenticated HTTP probe with both arti
 | Classification | Meaning | Exit code |
 |---|---|---|
 | `running` | A fresh `ready` heartbeat, or a confirmed `200 ok` health endpoint, with no newer runtime error | 0 |
-| `degraded` | HTTP 5xx, a `startup_error` artifact, or a runtime error newer than the heartbeat | 1 |
+| `degraded` | HTTP 5xx, a *fresh* `startup_error` artifact, or a runtime error newer than the heartbeat | 1 |
 | `reachable_unverified` | The host answered but no fresh heartbeat exists, or the artifact could not be read | 0, with an explicit note in the summary |
 | `unreachable` | The host did not answer after 18 attempts | 1 |
 
 `READINESS_MAX_AGE_MINUTES` is a repository variable (default `180`) that sets how old a heartbeat may be and still count as running.
+
+A `startup_error` marker expires with the same window. While it is fresh it reports `degraded`; once it is older than the window it reports `reachable_unverified`, because a fix may have shipped without anyone opening the app to record a new heartbeat. Otherwise a single historical crash would fail every run until a visitor arrived.
+
+Every artifact carries `build_tag` from `build_info.py`, which is also the value the app renders as its deployment caption. The probe surfaces it and the step summary prints it, so a heartbeat can be tied to the build that produced it.
 
 ## Freshness caveat
 

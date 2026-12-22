@@ -67,6 +67,7 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 - `prediction_storage` rejects a second active forecast for the same `(fixture_id, stage)` unless the replacement sets `supersedes_record_id` and a later `predicted_at`. `scripts/backfill_ledger_duplicates.py` plans from `DATABASE_URL` or `--csv`, and `--apply` writes the marker without deleting rows.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
 - Schema DDL lives in `schema_migrations.py`; the stores import it and `scripts/apply_schema_migrations.py` applies and records versions. See `docs/DATABASE_MIGRATIONS.md`.
+- `build_info.BUILD_TAG` is the single deployment build tag: `app.py` renders it as the caption and the readiness payload carries it, so the probe can tie a heartbeat to the build that produced it.
 - `app.py` also writes a readiness heartbeat to `reports/deployment_readiness/latest.json` (`status: ready` after a full render, `startup_error` with the redacted traceback on the guard path) with stdlib resource metrics. `deployment_health_probe.combine_probe_and_readiness` turns that plus the runtime log into `running` / `degraded` / `reachable_unverified` / `unreachable` for the 30-minute verification workflow. See `docs/operations/P3_PRODUCTION_RELIABILITY.md`.
 - Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
 
@@ -78,5 +79,5 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## Known test state
 
-- The full suite passes under pytest: 1274 tests, 4 skipped (the engine checkout is absent for some), 454 subtests.
-- `unittest discover` passes 1241 tests with 2 skips. `deployment_smoke_check.py` passes all 81 import/symbol checks.
+- The full suite passes under pytest: 1289 tests, 4 skipped (the engine checkout is absent for some), 454 subtests. CI runs `python -m pytest -q`, which collects the `unittest.TestCase` classes and the module-level test functions that `unittest discover` skipped.
+- `unittest discover` passes 1256 tests with 2 skips. `deployment_smoke_check.py` passes all 86 import/symbol checks.

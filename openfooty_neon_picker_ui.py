@@ -130,25 +130,25 @@ def _render_evidence(st, detail: dict) -> None:
     with result_tab:
         rows = detail.get("results") or []
         if rows:
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         else:
             st.info("No accepted result is exposed for this fixture.")
     with team_tab:
         rows = detail.get("team_statistics") or []
         if rows:
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         else:
             st.info("No team statistics are exposed for this fixture.")
     with player_tab:
         rows = detail.get("player_statistics") or []
         if rows:
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         else:
             st.info("No player statistics are exposed for this fixture.")
     with availability_tab:
         rows = detail.get("availability") or []
         if rows:
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         else:
             st.info("No availability events are exposed for either team.")
     with tactical_tab:
@@ -161,7 +161,7 @@ def _render_evidence(st, detail: dict) -> None:
         st.markdown("**Tactical assessments**")
         assessments = detail.get("tactical_assessments") or []
         if assessments:
-            st.dataframe(pd.DataFrame(assessments), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(assessments), width="stretch", hide_index=True)
         else:
             st.info("No tactical assessments are exposed for this fixture.")
 
@@ -244,7 +244,7 @@ def render_openfooty_neon_picker(
 
         st.dataframe(
             pd.DataFrame(fixture_table_rows(visible)),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         labels = {fixture_label(row): row["fixture_id"] for row in visible}

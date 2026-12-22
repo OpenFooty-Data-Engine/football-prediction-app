@@ -31,6 +31,8 @@ APP_MODULES = (
     "openfooty_competition_readiness",
     "app_report_persistence",
     "deployment_health_probe",
+    "build_info",
+    "readiness_artifact",
     # Prediction Lab, stage store and model path.
     "prediction_lab_data",
     "prediction_stage_postgres",
@@ -74,6 +76,11 @@ APP_SYMBOLS = {
     "openfooty_readiness": ("assess_openfooty_readiness",),
     "openfooty_evidence_snapshot": ("build_openfooty_evidence_snapshot",),
     "openfooty_freshness_policy": ("load_openfooty_freshness_limits",),
+    "readiness_artifact": (
+        "record_readiness",
+        "build_readiness_payload",
+        "collect_resource_metrics",
+    ),
     "app_report_persistence": (
         "ledger_signature",
         "upload_report_to_github",
