@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      STREAMLIT_APP_URL: ${{ vars.STREAMLIT_APP_URL || 'https://football-prediction-app-evzek8cthsuavun8hanejj.streamlit.app' }}
+      STREAMLIT_APP_URL: ${{ vars.STREAMLIT_APP_URL || 'https://football-prediction-app-keeycyggjqcdavewtugibm.streamlit.app' }}
     steps:
       - name: Check out the readiness classifier
         uses: actions/checkout@v7

@@ -5,10 +5,10 @@ provider collection, database writes, fixture mutation, or model calculation.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import math
 import re
 from typing import Any, Mapping
+from utc_time import StrictUtcError, strict_utc
 
 CONTRACT_VERSION = "openfooty-prediction-data-v1"
 RESPONSE_STATUSES = {
@@ -37,14 +37,14 @@ class OpenFootyContractError(ValueError):
 def _utc_timestamp(value: Any, field: str, *, nullable: bool = False) -> None:
     if value is None and nullable:
         return
-    if not isinstance(value, str) or not value.endswith("Z"):
-        raise OpenFootyContractError(f"{field} must be an ISO-8601 UTC timestamp ending in Z.")
     try:
-        parsed = datetime.fromisoformat(value[:-1] + "+00:00")
-    except ValueError:
+        strict_utc(value, field=field)
+    except StrictUtcError as error:
+        if error.reason == StrictUtcError.NOT_EXPLICIT:
+            raise OpenFootyContractError(
+                f"{field} must be an ISO-8601 UTC timestamp ending in Z."
+            ) from None
         raise OpenFootyContractError(f"{field} is not a valid ISO-8601 timestamp.") from None
-    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
-        raise OpenFootyContractError(f"{field} must use UTC.")
 
 
 def _number(value: Any, field: str, *, minimum: float | None = None,

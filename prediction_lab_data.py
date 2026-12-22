@@ -9,13 +9,19 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from prediction_evaluation import evaluate_prediction_ledger
 from prediction_stage_postgres import load_prediction_stages as load_postgres_stages
-from prediction_stage_store import PredictionStageStoreError, verify_stage_records
+from prediction_stage_store import (
+    PredictionStageStoreError,
+    chronological,
+    utc_moment,
+    verify_stage_records,
+)
 from prediction_storage import load_prediction_ledger
 from probability_mapping import load_probability_mapping
 
@@ -48,6 +54,55 @@ def resolve_data_path(value: str | Path) -> Path:
     return resolved
 
 
+def _read_sqlite_stage_records(path: Path) -> list[dict[str, Any]]:
+    """Read the offline stage store without write access.
+
+    A missing file or table is an empty history, matching the PostgreSQL loader.
+    Any other SQLite failure is a real fault and still raises.
+    """
+    if not path.exists():
+        return []
+    uri = f"{path.resolve().as_uri()}?mode=ro"
+    connection = sqlite3.connect(uri, uri=True)
+    try:
+        try:
+            rows = connection.execute(
+                "SELECT record_json FROM prediction_stages"
+            ).fetchall()
+        except sqlite3.OperationalError as error:
+            if "no such table" in str(error):
+                return []
+            raise
+    finally:
+        connection.close()
+    return [json.loads(row[0]) for row in rows]
+
+
+def resolve_database_url(*candidates: str | None) -> str:
+    """The first configured URL, so the Lab reads the same database as the app.
+
+    The dashboard reads OPENFOOTY_APP_READONLY_DATABASE_URL; the Lab used to read
+    only DATABASE_URL, so a deployment with one secret had two different data
+    sources. Both names are read-only credentials by contract.
+    """
+    for candidate in candidates:
+        text = str(candidate or "").strip()
+        if text:
+            return text
+    return ""
+
+
+def period_text(period: object) -> str:
+    """A validation period as a short range, or an explicit statement of absence."""
+    if not isinstance(period, dict):
+        return "period not recorded"
+    start = str(period.get("start") or "").strip()
+    end = str(period.get("end") or "").strip()
+    if not start or not end:
+        return "period not recorded"
+    return f"{start[:10]} to {end[:10]}"
+
+
 def load_stage_records(
     store_path: str | Path | None = None,
     *,
@@ -61,16 +116,8 @@ def load_stage_records(
     else:
         if not store_path:
             return []
-        path = Path(store_path)
-        if not path.exists():
-            return []
-        connection = sqlite3.connect(path)
-        try:
-            rows = connection.execute("SELECT record_json FROM prediction_stages").fetchall()
-        finally:
-            connection.close()
-        records = [json.loads(row[0]) for row in rows]
-    return sorted(records, key=lambda record: record.get("predicted_at_utc") or "")
+        records = _read_sqlite_stage_records(Path(store_path))
+    return chronological(records)
 
 
 def ledger_evaluation(
@@ -115,10 +162,7 @@ def stage_summary(
     fixtures: list[dict[str, Any]] = []
     chain_status = "ok" if grouped else "empty"
     for fixture_id in sorted(grouped):
-        history = sorted(
-            grouped[fixture_id],
-            key=lambda record: record.get("predicted_at_utc") or "",
-        )
+        history = chronological(grouped[fixture_id])
         error = None
         try:
             chain = verify_stage_records(history, fixture_id=fixture_id)
@@ -177,7 +221,8 @@ def stage_health(
     summary = stage_summary(materialized)
     latest = max(
         materialized,
-        key=lambda record: record.get("predicted_at_utc") or "",
+        key=lambda record: utc_moment(record.get("predicted_at_utc"))
+        or datetime.min.replace(tzinfo=UTC),
         default={},
     )
     return {
@@ -219,7 +264,11 @@ def fixture_ids(records: list[dict[str, Any]]) -> list[str]:
         fixture_id = record.get("fixture_id")
         if fixture_id:
             latest[fixture_id] = record
-    return sorted(latest, key=lambda fixture_id: latest[fixture_id].get("kickoff_at_utc") or "")
+    return sorted(
+        latest,
+        key=lambda fixture_id: utc_moment(latest[fixture_id].get("kickoff_at_utc"))
+        or datetime.min.replace(tzinfo=UTC),
+    )
 
 
 def stage_history(records: list[dict[str, Any]], fixture_id: str) -> list[dict[str, Any]]:
@@ -227,7 +276,7 @@ def stage_history(records: list[dict[str, Any]], fixture_id: str) -> list[dict[s
 
 
 def latest_record(records: list[dict[str, Any]], fixture_id: str) -> dict[str, Any] | None:
-    history = stage_history(records, fixture_id)
+    history = chronological(stage_history(records, fixture_id))
     return history[-1] if history else None
 
 
@@ -324,6 +373,8 @@ def mapping_summary(mapping_path: str | Path) -> dict[str, Any]:
         "terms": list((mapping.get("feature_spec") or {}).get("terms") or []),
         "train_rows": training.get("train_rows"),
         "validation_rows": training.get("validation_rows"),
+        "train_period": training.get("train_period") or {},
+        "validation_period": training.get("validation_period") or {},
         "validation": (training.get("metrics") or {}).get("validation") or {},
     }
 

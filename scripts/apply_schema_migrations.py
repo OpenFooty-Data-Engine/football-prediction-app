@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import psycopg
 
 from database_connection import connect as connect_database
-from schema_migrations import ensure_schema, pending_migrations
+from schema_migrations import ADVISORY_LOCK_KEY, ensure_schema, pending_migrations
 
 
 def read_applied_versions(database_url: str) -> set[int]:
@@ -53,6 +53,9 @@ def main(argv=None) -> int:
 
     with connect_database(args.database_url) as connection:
         with connection.cursor() as cursor:
+            # Two deploys must not apply the same migration concurrently. The lock
+            # is transaction-scoped, so it is released when this block commits.
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", (ADVISORY_LOCK_KEY,))
             applied = ensure_schema(cursor)
     if applied:
         print(f"Applied migrations: {', '.join(str(version) for version in applied)}")

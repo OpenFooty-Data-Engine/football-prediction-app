@@ -2,10 +2,8 @@ import unittest
 
 from scripts.task_dedup.pr_registry import (
     ConflictingTaskKeysError,
-    DeduplicationResult,
     DeduplicationStatus,
     MalformedMarkerError,
-    UnsupportedVersionError,
     canonicalize_task_key,
     find_open_pr_match,
     format_task_key_marker,

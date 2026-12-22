@@ -106,14 +106,33 @@ class StoreComparisonTests(unittest.TestCase):
 
         self.assertEqual(saved["stage"], "updated")
 
-    def test_equivalent_spellings_order_chronologically_not_lexically(self):
+    def test_z_and_offset_spellings_accept_a_later_stage(self):
         save_prediction_stage(self.path, stage_record("early", predicted="2026-12-01T12:00:00Z"))
 
-        # "+00:00" sorts before "Z" as text, so the old lexical check saw this
-        # later stage as earlier and raised a spurious conflict.
         saved = save_prediction_stage(
             self.path,
             stage_record("updated", predicted="2026-12-01T12:30:00+00:00"),
+        )
+
+        self.assertEqual(saved["stage"], "updated")
+
+    def test_a_non_utc_offset_cannot_smuggle_in_an_earlier_stage(self):
+        # 13:00+01:00 is 12:00 UTC, i.e. *before* the saved 12:30Z stage, but it
+        # sorts after it as text. The old string comparison accepted it.
+        save_prediction_stage(self.path, stage_record("early", predicted="2026-12-01T12:30:00Z"))
+
+        with self.assertRaises(ImmutableStageConflict):
+            save_prediction_stage(
+                self.path,
+                stage_record("updated", predicted="2026-12-01T13:00:00+01:00"),
+            )
+
+    def test_a_non_utc_offset_later_stage_is_accepted(self):
+        save_prediction_stage(self.path, stage_record("early", predicted="2026-12-01T13:00:00+01:00"))
+
+        saved = save_prediction_stage(
+            self.path,
+            stage_record("updated", predicted="2026-12-01T12:30:00Z"),
         )
 
         self.assertEqual(saved["stage"], "updated")
@@ -126,6 +145,14 @@ class StoreComparisonTests(unittest.TestCase):
                 self.path,
                 stage_record("early", predicted="2026-12-01T12:00:00+00:00"),
             )
+
+    def test_load_orders_by_instant_across_a_non_utc_offset(self):
+        save_prediction_stage(self.path, stage_record("early", predicted="2026-12-01T13:00:00+01:00"))
+        save_prediction_stage(self.path, stage_record("updated", predicted="2026-12-01T12:30:00Z"))
+
+        stages = [record["stage"] for record in load_prediction_stages(self.path)]
+
+        self.assertEqual(stages, ["early", "updated"])
 
     def test_load_returns_chronological_order_across_spellings(self):
         save_prediction_stage(self.path, stage_record("early", predicted="2026-12-01T12:00:00Z"))

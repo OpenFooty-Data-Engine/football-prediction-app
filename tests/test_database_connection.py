@@ -1,11 +1,18 @@
 """Offline tests for the shared PostgreSQL connection helper."""
 from __future__ import annotations
 
+import os
 import unittest
+from unittest import mock
 
 import psycopg
 
-from database_connection import connect, connection_options
+from database_connection import (
+    READONLY_DATABASE_URL_ENV,
+    connect,
+    connection_options,
+    environment_database_url,
+)
 
 REMOTE_URL = "postgresql://user:secret@db.example.com:5432/app"
 LOCAL_URL = "postgresql://user:secret@localhost:5432/app"
@@ -124,6 +131,31 @@ class ConnectRetryTests(unittest.TestCase):
     def test_missing_database_url_is_rejected(self):
         with self.assertRaises(ValueError):
             connect("")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class EnvironmentDatabaseUrlTests(unittest.TestCase):
+    def test_the_injected_read_only_url_is_returned_stripped(self):
+        with mock.patch.dict(
+            os.environ, {READONLY_DATABASE_URL_ENV: "  postgresql://reader@db/app  "}
+        ):
+            self.assertEqual(environment_database_url(), "postgresql://reader@db/app")
+
+    def test_an_unset_variable_is_empty_rather_than_an_error(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(environment_database_url(), "")
+
+    def test_a_platform_injected_database_url_is_ignored(self):
+        # Render sets DATABASE_URL automatically for an attached database, and
+        # that credential is normally the writable owner. Honouring it would let
+        # the app write to the canonical database it advertises as read-only.
+        with mock.patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://owner:secret@db/app"}, clear=True
+        ):
+            self.assertEqual(environment_database_url(), "")
 
 
 if __name__ == "__main__":

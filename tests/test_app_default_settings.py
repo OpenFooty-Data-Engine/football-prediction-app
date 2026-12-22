@@ -1,11 +1,14 @@
 import unittest
+from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
+
+APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 
 
 class AppDefaultSettingsTests(unittest.TestCase):
     def test_legacy_provider_opt_in_controls_are_not_exposed(self):
-        app = AppTest.from_file("app.py", default_timeout=90)
+        app = AppTest.from_file(str(APP_PATH), default_timeout=90)
         app.run(timeout=90)
 
         self.assertFalse(app.exception)

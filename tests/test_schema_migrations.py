@@ -152,6 +152,28 @@ class MigrationRunnerTests(unittest.TestCase):
         ):
             self.assertEqual(runner.read_applied_versions("postgresql://db/app"), set())
 
+    def test_apply_takes_the_advisory_lock_before_migrating(self):
+        runner = _load_runner()
+        cursor = FakeCursor()
+
+        with mock.patch.object(
+            runner, "connect_database", return_value=FakeConnection(cursor)
+        ):
+            self.assertEqual(
+                runner.main(["--database-url", "postgresql://db/app", "--apply"]), 0
+            )
+
+        statements = [sql for sql, _ in cursor.executions]
+        lock_index = next(
+            index for index, sql in enumerate(statements) if "pg_advisory_xact_lock" in sql
+        )
+        first_migration = next(
+            index
+            for index, sql in enumerate(statements)
+            if sql.lstrip().startswith("CREATE TABLE IF NOT EXISTS prediction_")
+        )
+        self.assertLess(lock_index, first_migration)
+
     def test_apply_reports_applied_versions(self):
         runner = _load_runner()
         cursor = FakeCursor()

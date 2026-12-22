@@ -1,6 +1,6 @@
 """Owner-commanded, SHA-bound merge gate for agent PRs containing workflow changes."""
 from __future__ import annotations
-import json,os,re,sys,time,urllib.error,urllib.request
+import json,os,re,sys,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from access_policy import safe_target,requires_owner_signoff

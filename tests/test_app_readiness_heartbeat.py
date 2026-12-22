@@ -32,6 +32,20 @@ class AppReadinessHeartbeatTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(app.caption)
 
+    def test_a_disabled_archive_raises_no_warning_on_a_normal_render(self):
+        from app_report_persistence import ReportPersistenceDisabled
+
+        with mock.patch(
+            "readiness_artifact.upload_report_once",
+            side_effect=ReportPersistenceDisabled("GITHUB_REPORT_TOKEN is not configured"),
+        ):
+            app = AppTest.from_file(str(APP), default_timeout=60).run()
+
+        self.assertFalse(app.exception)
+        warnings = " ".join(str(item.value) for item in app.warning)
+        self.assertNotIn("Readiness heartbeat upload failed", warnings)
+        self.assertNotIn("GITHUB_REPORT_TOKEN", warnings)
+
     def test_startup_guard_writes_a_startup_error_marker(self):
         self.assertIn('record_readiness(st, status="startup_error"', SOURCE)
         self.assertIn("traceback_redacted=safe_trace", SOURCE)

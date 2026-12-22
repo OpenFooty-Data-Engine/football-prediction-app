@@ -1,7 +1,11 @@
-import unittest
-from tvd import run_tvd
-from engine import predict_match
 import json
+import unittest
+from pathlib import Path
+
+from engine import predict_match
+from tvd import run_tvd
+
+SAMPLE_TEAMS = Path(__file__).resolve().parents[1] / "tests" / "data" / "sample_teams.json"
 
 
 def full_profile(name, weakness=70, weapon=80):
@@ -51,7 +55,7 @@ class TacticalVulnerabilityTests(unittest.TestCase):
             run_tvd(a, b)
 
     def test_tvd_override_flows_into_layer1(self):
-        with open("sample_teams.json", encoding="utf-8") as f:
+        with open(SAMPLE_TEAMS, encoding="utf-8") as f:
             teams = json.load(f)
         result = predict_match(
             teams["Arsenal"], teams["Chelsea"],

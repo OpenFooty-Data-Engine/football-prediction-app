@@ -7,7 +7,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from report_retention import prune_report_archives, select_expired_archives
+from report_retention import (
+    EVIDENCE_REPORTS,
+    prune_report_archives,
+    select_expired_archives,
+    should_prune,
+)
 
 
 def _stamp(index: int) -> str:
@@ -123,6 +128,28 @@ def _load_prune_script():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class RetentionPolicyTests(unittest.TestCase):
+    def test_a_scheduled_report_family_is_a_rolling_window(self):
+        # prediction_performance reached 587 archives while retention covered
+        # only two hand-listed families.
+        self.assertTrue(should_prune("prediction_performance"))
+        self.assertTrue(should_prune("system_diagnostics"))
+
+    def test_declared_evidence_families_are_never_pruned(self):
+        for name in EVIDENCE_REPORTS:
+            self.assertFalse(should_prune(name), msg=name)
+
+    def test_the_operator_script_accepts_any_family(self):
+        module = _load_prune_script()
+        listing = {f"2026010{day}T000000000000Z.json": f"sha-{day}" for day in range(1, 4)}
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "token"}), mock.patch.object(
+            module, "list_report_archives", return_value=(listing, 200)
+        ):
+            code = module.main(["--report", "prediction_performance", "--keep", "1"])
+
+        self.assertEqual(code, 0)
 
 
 class PruneScriptTests(unittest.TestCase):

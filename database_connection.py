@@ -6,6 +6,7 @@ apply to connection establishment only; queries are never replayed here.
 """
 from __future__ import annotations
 
+import os
 import re
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -16,6 +17,26 @@ DEFAULT_ATTEMPTS = 3
 DEFAULT_CONNECT_TIMEOUT = 10
 RETRY_BASE_DELAY_SECONDS = 0.25
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
+
+
+READONLY_DATABASE_URL_ENV = "OPENFOOTY_APP_READONLY_DATABASE_URL"
+
+
+def environment_database_url() -> str:
+    """The read-only URL a container host injected as an environment variable.
+
+    Streamlit Community Cloud supplies configuration through ``st.secrets``,
+    which reads ``.streamlit/secrets.toml``; a container host such as Render
+    supplies the same values as environment variables, which ``st.secrets``
+    never sees. Without this, a correctly configured container runs with the
+    picker disabled.
+
+    Only the explicit read-only name is honoured. A platform-injected
+    ``DATABASE_URL`` is deliberately ignored: hosts set it automatically for an
+    attached database, and that credential is usually the writable owner, which
+    would break the read-only contract the pages advertise.
+    """
+    return str(os.environ.get(READONLY_DATABASE_URL_ENV) or "").strip()
 
 
 def _is_url(database_url: str) -> bool:

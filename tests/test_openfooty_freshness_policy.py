@@ -1,7 +1,6 @@
 """Tests for explicit, no-default OpenFooty freshness policy configuration."""
 from __future__ import annotations
 
-import math
 import unittest
 
 from openfooty_freshness_policy import load_openfooty_freshness_limits

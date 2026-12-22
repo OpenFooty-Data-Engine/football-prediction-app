@@ -5,7 +5,6 @@ versioned, reviewed mapping registry and fails closed when entries are absent.
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any, Mapping
 from uuid import UUID
 
@@ -13,6 +12,7 @@ from openfooty_v2_contract import (
     OpenFootyV2ContractError,
     validate_openfooty_v2_response,
 )
+from utc_time import StrictUtcError, strict_utc
 
 BRIDGE_VERSION = "openfooty-app-team-identity-bridge-v1"
 PROJECT_OWNER_REVIEWER_ID = "github:jacksonader003-ship-it"
@@ -32,12 +32,16 @@ def _required_text(value: Any, context: str, field: str) -> str:
 
 def _utc(value: Any, context: str, field: str) -> str:
     text = _required_text(value, context, field)
-    if not text.endswith("Z"):
-        raise OpenFootyIdentityBridgeError(f"{context}.{field} must be UTC and end in Z")
     try:
-        datetime.fromisoformat(text[:-1] + "+00:00")
-    except ValueError as error:
-        raise OpenFootyIdentityBridgeError(f"{context}.{field} must be ISO-8601 UTC") from error
+        strict_utc(text, field=f"{context}.{field}")
+    except StrictUtcError as error:
+        if error.reason == StrictUtcError.NOT_EXPLICIT:
+            raise OpenFootyIdentityBridgeError(
+                f"{context}.{field} must be UTC and end in Z"
+            ) from error
+        raise OpenFootyIdentityBridgeError(
+            f"{context}.{field} must be ISO-8601 UTC"
+        ) from error
     return text
 
 

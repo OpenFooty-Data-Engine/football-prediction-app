@@ -9,18 +9,124 @@ from datetime import datetime, timezone
 
 import requests
 
-from report_retention import PRUNED_REPORTS, prune_report_archives
+from report_retention import prune_report_archives, should_prune
+
+
+class ReportPersistenceDisabled(RuntimeError):
+    """The optional archive token is absent, so archiving is switched off.
+
+    This is a configuration state, not a failure: callers skip quietly instead of
+    reporting a problem the reader cannot act on.
+    """
 
 
 def ledger_signature(records):
     return json.dumps(records, sort_keys=True, ensure_ascii=False, default=str)
 
 
-def upload_report_to_github(st, report_name, report, latest_path=None):
+def _blob_url(owner_repo: str, branch: str, path: str) -> str:
+    return f"https://github.com/{owner_repo}/blob/{branch}/{path}"
+
+
+def _commit_files(
+    owner_repo: str,
+    headers: dict,
+    branch: str,
+    files,
+    message: str,
+    http=None,
+    attempts: int = 3,
+) -> str:
+    """Write every file in one commit and return the commit sha.
+
+    Writing the archive and the latest copy through the contents API took two
+    commits, so a failure between them left an archive with no matching latest
+    copy. One tree, one commit, one ref update makes the pair atomic and halves
+    the commit count. A concurrent writer moves the ref under us, which the
+    update rejects; that is retried rather than forced.
+    """
+    http = requests if http is None else http
+    last_status = None
+    for attempt in range(attempts):
+        head = http.get(
+            f"https://api.github.com/repos/{owner_repo}/git/ref/heads/{branch}",
+            headers=headers,
+            timeout=20,
+        )
+        if head.status_code != 200:
+            raise RuntimeError(
+                f"GitHub ref lookup failed for {branch} (HTTP {head.status_code})."
+            )
+        head_sha = head.json()["object"]["sha"]
+        base = http.get(
+            f"https://api.github.com/repos/{owner_repo}/git/commits/{head_sha}",
+            headers=headers,
+            timeout=20,
+        )
+        if base.status_code != 200:
+            raise RuntimeError(
+                f"GitHub commit lookup failed for {head_sha} (HTTP {base.status_code})."
+            )
+        entries = []
+        for path, content in files:
+            blob = http.post(
+                f"https://api.github.com/repos/{owner_repo}/git/blobs",
+                headers=headers,
+                json={
+                    "content": base64.b64encode(content).decode("ascii"),
+                    "encoding": "base64",
+                },
+                timeout=30,
+            )
+            if blob.status_code != 201:
+                raise RuntimeError(
+                    f"GitHub blob write failed for {path} (HTTP {blob.status_code})."
+                )
+            entries.append(
+                {"path": path, "mode": "100644", "type": "blob", "sha": blob.json()["sha"]}
+            )
+        tree = http.post(
+            f"https://api.github.com/repos/{owner_repo}/git/trees",
+            headers=headers,
+            json={"base_tree": base.json()["tree"]["sha"], "tree": entries},
+            timeout=30,
+        )
+        if tree.status_code != 201:
+            raise RuntimeError(f"GitHub tree write failed (HTTP {tree.status_code}).")
+        commit = http.post(
+            f"https://api.github.com/repos/{owner_repo}/git/commits",
+            headers=headers,
+            json={"message": message, "tree": tree.json()["sha"], "parents": [head_sha]},
+            timeout=30,
+        )
+        if commit.status_code != 201:
+            raise RuntimeError(f"GitHub commit failed (HTTP {commit.status_code}).")
+        new_sha = commit.json()["sha"]
+        update = http.patch(
+            f"https://api.github.com/repos/{owner_repo}/git/refs/heads/{branch}",
+            headers=headers,
+            json={"sha": new_sha, "force": False},
+            timeout=20,
+        )
+        if update.status_code == 200:
+            return new_sha
+        last_status = update.status_code
+        if update.status_code in (409, 422) and attempt < attempts - 1:
+            time.sleep(0.25 * (attempt + 1))
+            continue
+        raise RuntimeError(
+            f"GitHub ref update failed for {branch} (HTTP {update.status_code})."
+        )
+    raise RuntimeError(f"GitHub ref update failed for {branch} (HTTP {last_status}).")
+
+
+def upload_report_to_github(st, report_name, report, latest_path=None, branch="main"):
     """Archive a generated report and maintain a latest copy in GitHub."""
     token = st.secrets.get("GITHUB_REPORT_TOKEN", "")
     if not token:
-        raise RuntimeError("GITHUB_REPORT_TOKEN is not configured in Streamlit Secrets.")
+        raise ReportPersistenceDisabled(
+            "GITHUB_REPORT_TOKEN is not configured in Streamlit Secrets."
+        )
 
     owner_repo = "OpenFooty-Data-Engine/football-prediction-app"
     safe_name = "".join(
@@ -50,62 +156,27 @@ def upload_report_to_github(st, report_name, report, latest_path=None):
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
-    def _put_file(path, message, existing_sha=None):
-        api_url = f"https://api.github.com/repos/{owner_repo}/contents/{path}"
-        content = base64.b64encode(serialized).decode("ascii")
-        current_sha = existing_sha
-        for attempt in range(3):
-            payload = {"message": message, "content": content}
-            if current_sha:
-                payload["sha"] = current_sha
-            saved = requests.put(api_url, headers=headers, json=payload, timeout=30)
-            if saved.status_code in (200, 201):
-                result = saved.json()
-                return {
-                    "path": path,
-                    "html_url": result.get("content", {}).get("html_url"),
-                    "commit_sha": result.get("commit", {}).get("sha"),
-                }
-            if saved.status_code == 409 and attempt < 2:
-                # Another report may have advanced the same branch between
-                # our GET and PUT. Refresh this path's blob SHA and retry.
-                current = requests.get(api_url, headers=headers, timeout=20)
-                if current.status_code not in (200, 404):
-                    raise RuntimeError(
-                        f"GitHub report conflict refresh failed for {path} (HTTP {current.status_code})."
-                    )
-                current_sha = current.json().get("sha") if current.status_code == 200 else None
-                time.sleep(0.25 * (attempt + 1))
-                continue
-            raise RuntimeError(
-                f"GitHub report upload failed for {path} (HTTP {saved.status_code})."
-            )
-
-    # The timestamped archive is immutable; the latest copy is replaced on each run.
-    archived = _put_file(archive_path, f"Archive {safe_name} report")
-    latest_url = f"https://api.github.com/repos/{owner_repo}/contents/{latest_path}"
-    current = requests.get(latest_url, headers=headers, timeout=20)
-    if current.status_code not in (200, 404):
-        raise RuntimeError(
-            f"GitHub report lookup failed for {latest_path} (HTTP {current.status_code})."
-        )
-    latest_sha = current.json().get("sha") if current.status_code == 200 else None
-    latest = _put_file(
-        latest_path,
-        f"Update latest {safe_name} report",
-        existing_sha=latest_sha,
+    commit_sha = _commit_files(
+        owner_repo,
+        headers,
+        branch,
+        [(archive_path, serialized), (latest_path, serialized)],
+        f"Archive {safe_name} report",
     )
-    if safe_name in PRUNED_REPORTS:
+
+    # Best effort: a retention failure must not undo a completed upload.
+    if should_prune(safe_name):
         try:
             prune_report_archives(owner_repo, headers, safe_name)
         except Exception:
             pass
     return {
-        "archive_path": archived["path"],
-        "archive_url": archived["html_url"],
-        "latest_path": latest["path"],
-        "latest_url": latest["html_url"],
+        "archive_path": archive_path,
+        "archive_url": _blob_url(owner_repo, branch, archive_path),
+        "latest_path": latest_path,
+        "latest_url": _blob_url(owner_repo, branch, latest_path),
         "content_sha256": content_hash,
+        "commit_sha": commit_sha,
     }
 
 

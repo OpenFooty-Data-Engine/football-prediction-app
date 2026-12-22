@@ -5,6 +5,7 @@ import unittest
 
 import psycopg
 
+from schema_migrations import forget_ensured_schemas
 from prediction_stage_postgres import (
     load_prediction_stages,
     save_prediction_stage,
@@ -109,6 +110,9 @@ class Recorder:
 
 
 class SaveStageTests(unittest.TestCase):
+    def setUp(self):
+        forget_ensured_schemas()
+
     def test_new_stage_is_inserted_and_committed(self):
         recorder = Recorder([None, [], None])
 
@@ -161,6 +165,17 @@ class SaveStageTests(unittest.TestCase):
         )
 
         self.assertEqual(saved["stage"], "updated")
+
+    def test_a_non_utc_offset_cannot_smuggle_in_an_earlier_stage(self):
+        existing = stage_record("early", predicted="2026-12-01T12:30:00Z")
+        recorder = Recorder([None, [(existing,)]])
+
+        with self.assertRaises(ImmutableStageConflict):
+            save_prediction_stage(
+                DATABASE_URL,
+                stage_record("updated", predicted="2026-12-01T13:00:00+01:00"),
+                connect=recorder,
+            )
 
     def test_earlier_stage_cannot_follow_a_later_stage(self):
         existing = stage_record("updated", predicted="2026-12-02T00:00:00Z")
@@ -220,6 +235,34 @@ class SaveStageTests(unittest.TestCase):
             save_prediction_stage(DATABASE_URL, broken, connect=recorder)
 
         self.assertEqual(recorder.executed, [])
+
+
+class SchemaEnsureGateTests(unittest.TestCase):
+    """The create-if-needed DDL must not run on every save."""
+
+    def setUp(self):
+        forget_ensured_schemas()
+
+    def test_the_table_is_created_once_per_target(self):
+        first = Recorder([None, [], None])
+        second = Recorder([[], None])
+
+        save_prediction_stage(DATABASE_URL, stage_record("early"), connect=first)
+        save_prediction_stage(DATABASE_URL, stage_record("updated"), connect=second)
+
+        self.assertTrue(any("CREATE TABLE" in sql for sql in first.sql()))
+        self.assertFalse(any("CREATE TABLE" in sql for sql in second.sql()))
+
+    def test_another_target_gets_its_own_create(self):
+        recorder = Recorder([None, [], None, None, [], None])
+
+        save_prediction_stage(DATABASE_URL, stage_record("early"), connect=recorder)
+        save_prediction_stage(
+            "postgresql://other.example/db", stage_record("updated"), connect=recorder
+        )
+
+        creates = [sql for sql in recorder.sql() if "CREATE TABLE" in sql]
+        self.assertEqual(len(creates), 2)
 
 
 class LoadStageTests(unittest.TestCase):

@@ -1,7 +1,9 @@
 """Offline tests for the Neon-first picker's display logic."""
 from __future__ import annotations
 
+import os
 import unittest
+from unittest import mock
 
 import openfooty_neon_picker_ui as picker
 
@@ -22,6 +24,7 @@ class _FakeStreamlit:
         self.errors = []
         self.json_payloads = []
         self.captions = []
+        self.warnings = []
         self._button = button
 
     def expander(self, *args, **kwargs):
@@ -35,6 +38,9 @@ class _FakeStreamlit:
 
     def error(self, value):
         self.errors.append(str(value))
+
+    def warning(self, value):
+        self.warnings.append(str(value))
 
     def json(self, value):
         self.json_payloads.append(value)
@@ -51,7 +57,90 @@ class _Context:
         return False
 
 
+class _RenderSt(_FakeStreamlit):
+    """Enough of the Streamlit surface to render one evidence panel."""
+
+    def __init__(self):
+        super().__init__()
+        self.subheaders = []
+        self.writes = []
+        self.markdowns = []
+        self.dataframes = []
+        self.jsons = []
+        self.tab_labels = []
+
+    def subheader(self, value):
+        self.subheaders.append(str(value))
+
+    def write(self, value):
+        self.writes.append(str(value))
+
+    def markdown(self, value):
+        self.markdowns.append(str(value))
+
+    def dataframe(self, value, **kwargs):
+        self.dataframes.append(value)
+
+    def json(self, value):
+        self.jsons.append(value)
+
+    def tabs(self, labels):
+        self.tab_labels.append(list(labels))
+        return [_Context() for _ in labels]
+
+
+class SharedEvidenceRendererTests(unittest.TestCase):
+    """The picker and pages/3 must render one fixture the same way."""
+
+    def test_it_renders_every_tab_and_the_readiness_preflight(self):
+        st = _RenderSt()
+        detail = {
+            "fixture": {
+                "home_team": "Arsenal",
+                "away_team": "Chelsea",
+                "core_input_status": "core_inputs_present",
+            },
+            "results": [{"home_score": 2, "away_score": 1}],
+            "team_statistics": [{"team_name": "Arsenal", "metric_name": "shots"}],
+            "player_statistics": [{"player_name": "Saka"}],
+            "availability": [{"player_name": "Saka"}],
+            "tactical_profiles": [{"team_name": "Arsenal", "profile": {"shape": "4-3-3"}}],
+            "tactical_assessments": [{"team_name": "Arsenal", "dimension_key": "press"}],
+        }
+
+        picker.render_fixture_evidence(st, detail)
+
+        self.assertEqual(
+            st.tab_labels[0],
+            ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"],
+        )
+        self.assertIn("Arsenal vs Chelsea", st.subheaders)
+        self.assertIn("**Readiness preflight**", st.markdowns)
+        self.assertTrue(any("Core inputs are present" in message for message in st.info_messages))
+        self.assertGreaterEqual(len(st.dataframes), 6)
+        self.assertTrue(st.jsons)
+
+    def test_it_survives_a_partial_payload(self):
+        st = _RenderSt()
+
+        picker.render_fixture_evidence(st, {"fixture": {}})
+
+        self.assertTrue(any("No accepted result" in message for message in st.info_messages))
+        self.assertTrue(
+            any("mandatory inputs are not present" in message for message in st.warnings)
+        )
+
+
 class NeonPickerTests(unittest.TestCase):
+    def test_an_injected_environment_variable_wins_over_secrets(self):
+        # A container host supplies configuration as environment variables,
+        # which st.secrets never sees.
+        with mock.patch.dict(
+            os.environ, {picker.DATABASE_SECRET: "postgresql://injected"}
+        ):
+            st = _FakeStreamlit(secrets={picker.DATABASE_SECRET: "postgresql://secret"})
+            self.assertEqual(picker.configured_database_url(st), "postgresql://injected")
+
     def test_configured_url_is_read_from_secrets(self):
         st = _FakeStreamlit(secrets={picker.DATABASE_SECRET: " postgresql://reader "})
         self.assertEqual(picker.configured_database_url(st), "postgresql://reader")
@@ -101,6 +190,13 @@ class NeonPickerTests(unittest.TestCase):
         self.assertEqual(st.json_payloads[0]["sqlstate"], "42501")
         self.assertNotIn("postgresql://", str(st.json_payloads[0]))
 
+    def test_the_row_cap_is_reported_as_truncation(self):
+        rows = [{"fixture_id": str(index)} for index in range(picker.CATALOGUE_LIMIT)]
+
+        self.assertTrue(picker.catalogue_is_truncated(rows))
+        self.assertFalse(picker.catalogue_is_truncated(rows[:-1]))
+        self.assertFalse(picker.catalogue_is_truncated([]))
+
     def test_fixture_label_includes_identity_and_kickoff(self):
         label = picker.fixture_label({
             "fixture_id": "12345678-abcd", "home_team": "Arsenal",
@@ -108,6 +204,39 @@ class NeonPickerTests(unittest.TestCase):
         })
         self.assertIn("Arsenal vs Chelsea", label)
         self.assertIn("12345678", label)
+
+    def test_partial_evidence_is_named_even_when_the_status_says_present(self):
+        fixture = {
+            "core_input_status": "core_inputs_present",
+            "team_statistic_count": 8,
+            "player_statistic_count": 0,
+            "home_last10_result_matches": 10,
+            "away_last10_result_matches": 10,
+        }
+        self.assertEqual(picker.evidence_caveats(fixture), ["no player-statistic rows"])
+
+    def test_complete_evidence_produces_no_caveat(self):
+        fixture = {
+            "team_statistic_count": 8,
+            "player_statistic_count": 44,
+            "home_last10_result_matches": 10,
+            "away_last10_result_matches": 10,
+        }
+        self.assertEqual(picker.evidence_caveats(fixture), [])
+
+    def test_absent_counters_are_caveats_not_zero_evidence(self):
+        caveats = picker.evidence_caveats({})
+        self.assertIn("no team-statistic rows", caveats)
+        self.assertIn("no player-statistic rows", caveats)
+        self.assertIn("no prior results for the home side", caveats)
+
+    def test_status_codes_are_shown_as_words(self):
+        self.assertEqual(picker._status_label("core_inputs_present"), "core inputs present")
+        self.assertEqual(picker._status_label("confirmed"), "confirmed")
+
+    def test_a_missing_status_is_named_rather_than_blank(self):
+        for value in (None, "", "   "):
+            self.assertEqual(picker._status_label(value), "unknown", msg=repr(value))
 
 
 if __name__ == "__main__":

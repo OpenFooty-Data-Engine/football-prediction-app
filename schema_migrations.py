@@ -5,7 +5,32 @@ their create-if-needed path, and the runner applies and records them in order.
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
+
+# Serialises concurrent deploys of the migration runner (pg_advisory_xact_lock).
+ADVISORY_LOCK_KEY = 0x5F00D1E5
+
+_ENSURED: set[str] = set()
+
+
+def schema_ensure_key(target: str) -> str:
+    """Fingerprint a database target; the raw URL must not sit in module state."""
+    return hashlib.sha256(str(target).encode("utf-8")).hexdigest()
+
+
+def schema_already_ensured(target: str) -> bool:
+    return schema_ensure_key(target) in _ENSURED
+
+
+def mark_schema_ensured(target: str) -> None:
+    _ENSURED.add(schema_ensure_key(target))
+
+
+def forget_ensured_schemas() -> None:
+    """Drop the per-process cache so a test cannot inherit another's state."""
+    _ENSURED.clear()
+
 
 PREDICTION_LEDGER_DDL = """
 CREATE TABLE IF NOT EXISTS prediction_ledger (

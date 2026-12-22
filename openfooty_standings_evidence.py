@@ -1,6 +1,8 @@
 """Read-only validator for OpenFooty standings reconstruction v1."""
 from __future__ import annotations
 
+from utc_time import StrictUtcError, require_aware_utc
+
 from datetime import datetime
 import json
 from pathlib import Path
@@ -16,14 +18,13 @@ class OpenFootyStandingsEvidenceError(ValueError):
     """A standings artifact violates the shared engine contract."""
 
 
-def _instant(value: Any, field: str) -> datetime:
+def _instant(value: object, field: str) -> datetime:
     try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        raise OpenFootyStandingsEvidenceError(f"{field} must be timezone-aware") from None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise OpenFootyStandingsEvidenceError(f"{field} must be timezone-aware")
-    return parsed
+        return require_aware_utc(value, field=field)
+    except StrictUtcError:
+        raise OpenFootyStandingsEvidenceError(
+            f"{field} must be a timezone-aware timestamp."
+        ) from None
 
 
 def _validate_stats(stats: Mapping[str, Any], label: str) -> None:
