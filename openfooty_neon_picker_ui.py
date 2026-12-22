@@ -130,21 +130,21 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
         )
 
     st.markdown("**Readiness preflight**")
-    st.dataframe(
-        pd.DataFrame(
-            [
-                {"Measure": "Home prior results", "Value": fixture.get("home_last10_result_matches")},
-                {"Measure": "Home prior statistical matches", "Value": fixture.get("home_last10_stat_matches")},
-                {"Measure": "Away prior results", "Value": fixture.get("away_last10_result_matches")},
-                {"Measure": "Away prior statistical matches", "Value": fixture.get("away_last10_stat_matches")},
-                {"Measure": "Accepted team-stat rows", "Value": fixture.get("team_statistic_count")},
-                {"Measure": "Player-stat rows", "Value": fixture.get("player_statistic_count")},
-                {"Measure": "Schedule evidence ID", "Value": fixture.get("schedule_evidence_id")},
-            ]
-        ),
-        width="stretch",
-        hide_index=True,
+    preflight = pd.DataFrame(
+        [
+            {"Measure": "Home prior results", "Value": fixture.get("home_last10_result_matches")},
+            {"Measure": "Home prior statistical matches", "Value": fixture.get("home_last10_stat_matches")},
+            {"Measure": "Away prior results", "Value": fixture.get("away_last10_result_matches")},
+            {"Measure": "Away prior statistical matches", "Value": fixture.get("away_last10_stat_matches")},
+            {"Measure": "Accepted team-stat rows", "Value": fixture.get("team_statistic_count")},
+            {"Measure": "Player-stat rows", "Value": fixture.get("player_statistic_count")},
+            {"Measure": "Schedule evidence ID", "Value": str(fixture.get("schedule_evidence_id") or "—")},
+        ]
     )
+    # This is a heterogeneous display column (counts plus an evidence UUID).
+    # Normalize the whole column so Arrow never infers an integer type for it.
+    preflight["Value"] = preflight["Value"].astype("string")
+    st.dataframe(preflight, width="stretch", hide_index=True)
 
     result_tab, team_tab, player_tab, availability_tab, tactical_tab = st.tabs(
         ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"]

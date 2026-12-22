@@ -5,6 +5,8 @@ import os
 import unittest
 from unittest import mock
 
+import pandas as pd
+
 import openfooty_neon_picker_ui as picker
 
 
@@ -99,6 +101,7 @@ class SharedEvidenceRendererTests(unittest.TestCase):
                 "home_team": "Arsenal",
                 "away_team": "Chelsea",
                 "core_input_status": "core_inputs_present",
+                "schedule_evidence_id": "4b680f14-0d95-4905-b789-d7db5be3c8b0",
             },
             "results": [{"home_score": 2, "away_score": 1}],
             "team_statistics": [{"team_name": "Arsenal", "metric_name": "shots"}],
@@ -116,6 +119,17 @@ class SharedEvidenceRendererTests(unittest.TestCase):
         )
         self.assertIn("Arsenal vs Chelsea", st.subheaders)
         self.assertIn("**Readiness preflight**", st.markdowns)
+        self.assertEqual(
+            st.dataframes[0].loc[st.dataframes[0]["Measure"] == "Schedule evidence ID", "Value"].iloc[0],
+            "4b680f14-0d95-4905-b789-d7db5be3c8b0",
+        )
+        self.assertEqual(str(st.dataframes[0]["Value"].dtype), "string")
+        self.assertTrue(
+            all(
+                isinstance(value, str) or pd.isna(value)
+                for value in st.dataframes[0]["Value"].tolist()
+            )
+        )
         self.assertTrue(any("Core inputs are present" in message for message in st.info_messages))
         self.assertGreaterEqual(len(st.dataframes), 6)
         self.assertTrue(st.jsons)
