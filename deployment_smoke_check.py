@@ -644,17 +644,32 @@ def opener_for_health():
     return _default_opener()
 
 
+def _environment_float(name: str, default: float) -> float:
+    """Read a numeric default. An empty or malformed value means the default.
+
+    A workflow exports a variable as an empty string when the repository
+    variable is unset, so a blank value must not crash the verifier.
+    """
+    raw = str(os.environ.get(name, "")).strip()
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
 def _report_metrics(arguments) -> dict:
     payload, reason = load_readiness_artifact(arguments.readiness_artifact)
     return summarize_resource_metrics(
         payload,
         reason=reason,
-        max_age_minutes=arguments.readiness_max_age_minutes,
+        max_age_minutes=arguments.max_readiness_age_minutes,
         source=str(arguments.readiness_artifact),
     )
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--deployment-url",
@@ -675,13 +690,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--max-wait-seconds",
         type=float,
-        default=float(os.environ.get("OPENFOOTY_RELEASE_WAIT_SECONDS", "600")),
+        default=_environment_float("OPENFOOTY_RELEASE_WAIT_SECONDS", 600.0),
         help="How long a deploy may take before the release is a failure.",
     )
     parser.add_argument(
         "--interval-seconds",
         type=float,
-        default=float(os.environ.get("OPENFOOTY_RELEASE_INTERVAL_SECONDS", "30")),
+        default=_environment_float("OPENFOOTY_RELEASE_INTERVAL_SECONDS", 30.0),
         help="Delay between release observations.",
     )
     parser.add_argument(
@@ -693,9 +708,9 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
-        "--readiness-max-age-minutes",
+        "--max-readiness-age-minutes",
         type=float,
-        default=float(os.environ.get("READINESS_MAX_AGE_MINUTES", READINESS_MAX_AGE_MINUTES)),
+        default=_environment_float("READINESS_MAX_AGE_MINUTES", float(READINESS_MAX_AGE_MINUTES)),
         help="How old the heartbeat may be and still count as fresh telemetry.",
     )
     parser.add_argument(
@@ -706,14 +721,18 @@ def main(argv: list[str] | None = None) -> int:
             "GITHUB_STEP_SUMMARY) and exit without probing anything."
         ),
     )
-    arguments = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = build_parser().parse_args(argv)
 
     if arguments.metrics_summary:
         payload, reason = load_readiness_artifact(arguments.readiness_artifact)
         metrics = summarize_resource_metrics(
             payload,
             reason=reason,
-            max_age_minutes=arguments.readiness_max_age_minutes,
+            max_age_minutes=arguments.max_readiness_age_minutes,
             source=str(arguments.readiness_artifact),
         )
         Path(arguments.metrics_summary).open("a", encoding="utf-8").write(
@@ -800,7 +819,7 @@ def main(argv: list[str] | None = None) -> int:
             max_wait_seconds=arguments.max_wait_seconds,
             interval_seconds=arguments.interval_seconds,
             readiness_artifact_path=arguments.readiness_artifact,
-            readiness_max_age_minutes=arguments.readiness_max_age_minutes,
+            readiness_max_age_minutes=arguments.max_readiness_age_minutes,
         ) if expected_commit else {
             "state": RELEASE_IDENTITY_MISSING,
             "error_type": "NoExpectedCommit",

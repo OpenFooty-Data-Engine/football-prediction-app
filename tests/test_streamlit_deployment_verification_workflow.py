@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "streamlit-deployment-verification.yml"
@@ -103,6 +104,79 @@ class DeploymentVerificationWorkflowTests(unittest.TestCase):
         metrics_step = self.text.split("Publish resource metrics", 1)[1]
         self.assertNotIn("secrets.", metrics_step)
         self.assertNotIn("Authorization", metrics_step)
+    def test_every_flag_the_workflow_passes_exists_in_the_cli(self):
+        # A renamed flag only surfaces when the workflow runs, so the parser is
+        # the authority for the commands that invoke the verifier.
+        import yaml
+
+        import deployment_smoke_check as smoke
+
+        known = {option for action in smoke.build_parser()._actions for option in action.option_strings}
+        used = set()
+        for step in yaml.safe_load(self.text)["jobs"]["verify"]["steps"]:
+            command = str(step.get("run") or "")
+            if "deployment_smoke_check.py" not in command:
+                continue
+            tokens = command.replace("\\", " ").split()
+            after = tokens[tokens.index("deployment_smoke_check.py") + 1:]
+            used.update(token for token in after if token.startswith("--"))
+        self.assertTrue(used, "no step invokes the verifier with flags")
+        self.assertEqual(sorted(used - known), [], "the workflow passes an unknown flag")
+
+    def test_the_metrics_step_command_runs_as_written(self):
+        import json
+        import os
+        import tempfile
+        from datetime import UTC, datetime
+        from pathlib import Path as Pathlib
+
+        import yaml
+
+        import deployment_smoke_check as smoke
+
+        step = next(
+            step
+            for step in yaml.safe_load(self.text)["jobs"]["verify"]["steps"]
+            if step["name"] == "Publish resource metrics"
+        )
+        tokens = [token.strip('"') for token in step["run"].replace("\\", " ").split()[2:]]
+
+        with tempfile.TemporaryDirectory() as directory:
+            heartbeat = Pathlib(directory) / "latest.json"
+            heartbeat.write_text(
+                json.dumps(
+                    {
+                        "status": "ready",
+                        "generated_at_utc": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                        "build": {"commit": "a" * 40},
+                        "resource_metrics": {
+                            "rss_mb": 1.0,
+                            "max_rss_mb": 2.0,
+                            "platform": "Linux",
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            summary = Pathlib(directory) / "summary.md"
+            argv = [
+                str(heartbeat)
+                if token.endswith("/latest.json")
+                else "180"
+                if token == "${READINESS_MAX_AGE_MINUTES:-180}"
+                else str(summary)
+                if token == "$GITHUB_STEP_SUMMARY"
+                else token
+                for token in tokens
+            ]
+            with mock.patch.dict(os.environ, {"READINESS_MAX_AGE_MINUTES": ""}):
+                code = smoke.main(argv)
+            block = summary.read_text(encoding="utf-8")
+
+        self.assertEqual(code, 0)
+        self.assertIn("RSS (MB)", block)
+        self.assertIn("Peak RSS (MB)", block)
+
 
 if __name__ == "__main__":
     unittest.main()

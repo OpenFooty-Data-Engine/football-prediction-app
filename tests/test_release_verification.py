@@ -441,3 +441,22 @@ class ResourceMetricsTests(unittest.TestCase):
 
         self.assertEqual(code, 0, "missing telemetry must not fail the run")
         self.assertIn("Unavailable", block)
+
+    def test_a_blank_numeric_environment_default_does_not_crash(self):
+        # The workflow exports an empty string when the repository variable is
+        # unset, so a blank value must fall back to the default.
+        blank = {
+            "READINESS_MAX_AGE_MINUTES": "",
+            "OPENFOOTY_RELEASE_WAIT_SECONDS": "",
+            "OPENFOOTY_RELEASE_INTERVAL_SECONDS": "",
+        }
+        with TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary.md"
+            with mock.patch.dict("os.environ", blank):
+                code = smoke.main(["--metrics-summary", str(summary)])
+            block = summary.read_text(encoding="utf-8")
+
+        self.assertEqual(code, 0)
+        self.assertIn("Unavailable", block)
+        self.assertEqual(smoke._environment_float("READINESS_MAX_AGE_MINUTES", 180.0), 180.0)
+        self.assertEqual(smoke._environment_float("OPENFOOTY_RELEASE_WAIT_SECONDS", 600.0), 600.0)
