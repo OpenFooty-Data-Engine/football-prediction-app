@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import tempfile
@@ -178,6 +179,17 @@ class ConsumerIntegrationTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
+        response = cls.package["response_v2"]
+        response["prediction_action_ready"] = True
+        response["model_readiness"] = {
+            "status": "approved",
+            "approved_evidence_ref": "test-only:approved-model-input-contract",
+            "blockers": [],
+        }
+        body = {key: value for key, value in cls.package.items() if key != "package_sha256"}
+        cls.package["package_sha256"] = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
         cls.early = fit_ordered_mapping(_rows(), stage="h7")
 
     def test_consumer_uses_the_ordered_mapping(self):
