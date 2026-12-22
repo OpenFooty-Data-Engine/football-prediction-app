@@ -6,6 +6,7 @@ complete fixture.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -137,6 +138,17 @@ class V1SpecConformanceTests(unittest.TestCase):
 
     def test_stage_records_are_immutable_and_versioned(self):
         package = json.loads(PACKAGE.read_text(encoding="utf-8"))
+        response = package["response_v2"]
+        response["prediction_action_ready"] = True
+        response["model_readiness"] = {
+            "status": "approved",
+            "approved_evidence_ref": "test-only:approved-model-input-contract",
+            "blockers": [],
+        }
+        body = {key: value for key, value in package.items() if key != "package_sha256"}
+        package["package_sha256"] = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
         mapping = load_probability_mapping(MAPPING)
         base = dict(
             stage="early",
