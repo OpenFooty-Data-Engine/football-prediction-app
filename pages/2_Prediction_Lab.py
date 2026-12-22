@@ -61,14 +61,24 @@ st.title("⚽ Prediction Lab")
 st.caption("Immutable forecast stages and measured performance.")
 
 
-try:
-    database_url = resolve_database_url(
-        environment_database_url(),
-        st.secrets.get("DATABASE_URL", ""),
-        st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", ""),
-    )
-except Exception:  # noqa: BLE001 - Streamlit secrets are optional
-    database_url = ""
+def _optional_streamlit_secret(name: str) -> str:
+    """Read an optional Streamlit secret without masking container env config.
+
+    On container hosts there may be no Streamlit secrets file at all. Accessing
+    st.secrets can then raise; that must not discard the explicit read-only URL
+    already supplied through the process environment.
+    """
+    try:
+        return str(st.secrets.get(name, "") or "").strip()
+    except Exception:  # noqa: BLE001 - secrets are optional on container hosts
+        return ""
+
+
+database_url = resolve_database_url(
+    environment_database_url(),
+    _optional_streamlit_secret("DATABASE_URL"),
+    _optional_streamlit_secret("OPENFOOTY_APP_READONLY_DATABASE_URL"),
+)
 
 try:
     mapping_file = resolve_data_path(DEFAULT_MAPPING_PATH)
