@@ -77,8 +77,9 @@ jobs:
 
       - name: Open the app once to publish its build identity
         # Streamlit runs the application script inside a session, so the published
-        # identity appears on the first page load. A cold service with no visitor
-        # reports identity_missing until something opens a page.
+        # identity appears at /app/static/build.json on the first page load. A cold
+        # service with no visitor reports identity_missing until something opens a
+        # page.
         if: steps.release.outputs.verified != 'true' && steps.release.outputs.state == 'identity_missing'
         continue-on-error: true
         run: |

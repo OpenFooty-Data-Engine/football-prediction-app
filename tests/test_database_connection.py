@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import psycopg
@@ -14,6 +15,7 @@ from database_connection import (
     connect,
     connection_options,
     environment_database_url,
+    readonly_database_url,
 )
 
 REMOTE_URL = "postgresql://user:secret@db.example.com:5432/app"
@@ -185,3 +187,48 @@ class EnvironmentPredictionDatabaseUrlTests(unittest.TestCase):
             clear=True,
         ):
             self.assertEqual(environment_prediction_database_url(), "")
+
+
+class ReadonlyUrlResolutionTests(unittest.TestCase):
+    """One resolver for "environment first, then secrets", used by every page."""
+
+    def test_the_environment_wins(self):
+        with mock.patch.dict(os.environ, {READONLY_DATABASE_URL_ENV: "postgresql://env/db"}, clear=True):
+            self.assertEqual(
+                readonly_database_url({"OPENFOOTY_APP_READONLY_DATABASE_URL": "postgresql://secret/db"}),
+                "postgresql://env/db",
+            )
+
+    def test_secrets_are_the_fallback(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(
+                readonly_database_url({READONLY_DATABASE_URL_ENV: "postgresql://secret/db"}),
+                "postgresql://secret/db",
+            )
+
+    def test_no_configuration_is_empty(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(readonly_database_url({}), "")
+            self.assertEqual(readonly_database_url(None), "")
+
+    def test_a_broken_secrets_object_is_empty_not_fatal(self):
+        class BrokenSecrets:
+            def get(self, *_args, **_kwargs):
+                raise RuntimeError("no secrets file")
+
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(readonly_database_url(BrokenSecrets()), "")
+
+    def test_the_platform_database_url_is_never_used(self):
+        with mock.patch.dict(os.environ, {"DATABASE_URL": "postgresql://owner@db/app"}, clear=True):
+            self.assertEqual(readonly_database_url({}), "")
+
+    def test_the_ui_surface_does_not_hardcode_the_name(self):
+        root = Path(__file__).resolve().parents[1]
+        for relative in ("app.py", "pages/2_Prediction_Lab.py", "pages/3_OpenFooty_Data.py"):
+            source = (root / relative).read_text(encoding="utf-8")
+            self.assertNotIn(
+                '"OPENFOOTY_APP_READONLY_DATABASE_URL"',
+                source,
+                f"{relative} must use READONLY_DATABASE_URL_ENV instead of the literal",
+            )

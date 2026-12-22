@@ -130,5 +130,61 @@ class RenderSettingsDocumentationTests(unittest.TestCase):
         self.assertIn("deliberately ignores", source)
 
 
+class DocumentationMatchesImplementationTests(unittest.TestCase):
+    """The deployment document must describe the behaviour the code has."""
+
+    def setUp(self):
+        self.source = (ROOT / "docs/DEPLOYMENT_AUTOMATION.md").read_text(encoding="utf-8")
+
+    def test_every_release_state_is_documented(self):
+        import deployment_smoke_check as smoke
+
+        states = {
+            value
+            for name, value in vars(smoke).items()
+            if name.startswith("RELEASE_") and isinstance(value, str)
+        }
+
+        self.assertTrue(states, "the verifier must define release states")
+        for state in sorted(states):
+            self.assertIn(state, self.source, f"{state} is undocumented")
+
+    def test_the_document_offers_no_passing_unverified_state(self):
+        # A state that passes without proving the commit is exactly what the
+        # fail-closed verifier removed, so the document must not promise it.
+        for obsolete in ("reachable_unverified", "warning, not a failure", "fails only when"):
+            self.assertNotIn(obsolete, self.source)
+
+    def test_the_document_names_the_build_identity_endpoint(self):
+        import deployment_smoke_check as smoke
+
+        self.assertIn(smoke.BUILD_IDENTITY_PATH, self.source)
+        self.assertIn("RENDER_GIT_COMMIT", self.source)
+
+    def test_the_document_and_the_inventory_agree_on_the_tables(self):
+        inventory = (ROOT / "docs" / "PREDICTION_LAB_DATABASE_ACCESS.md").read_text(
+            encoding="utf-8"
+        )
+
+        for table in (
+            "prediction_ledger",
+            "prediction_stages",
+            "schema_migrations",
+            "tipmaster_benchmark_records",
+            "upcoming_fixture_staging",
+        ):
+            self.assertIn(table, self.source)
+            self.assertIn(table, inventory)
+
+    def test_the_document_matches_the_workflow_decision(self):
+        workflow = (
+            ROOT / ".github" / "workflows" / "streamlit-deployment-verification.yml"
+        ).read_text(encoding="utf-8")
+
+        for shared in ("deployment_smoke_check", "release_verified", "build.json"):
+            self.assertIn(shared, self.source, f"{shared} is missing from the document")
+            self.assertIn(shared, workflow, f"{shared} is missing from the workflow")
+
+
 if __name__ == "__main__":
     unittest.main()

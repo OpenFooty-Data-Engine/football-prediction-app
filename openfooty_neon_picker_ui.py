@@ -12,7 +12,7 @@ from typing import Any, Mapping
 import pandas as pd
 
 import picker_filters
-from database_connection import environment_database_url
+from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
 from openfooty_neon_reader import (
     OpenFootyNeonReadError,
@@ -20,7 +20,7 @@ from openfooty_neon_reader import (
     load_fixture_evidence,
 )
 
-DATABASE_SECRET = "OPENFOOTY_APP_READONLY_DATABASE_URL"
+DATABASE_SECRET = READONLY_DATABASE_URL_ENV
 CATALOGUE_STATE = "openfooty_neon_fixtures"
 SELECTED_STATE = "openfooty_neon_selected_fixture"
 PERIODS = picker_filters.PERIODS
@@ -29,13 +29,7 @@ CATALOGUE_LIMIT = 1000
 
 def configured_database_url(st) -> str:
     """Return the app's read-only Neon URL without exposing it in the UI."""
-    injected = environment_database_url()
-    if injected:
-        return injected
-    try:
-        return str(st.secrets.get(DATABASE_SECRET, "") or "").strip()
-    except Exception:  # noqa: BLE001 - Streamlit secrets may raise any error
-        return ""
+    return readonly_database_url(st.secrets)
 
 
 def visible_fixtures(

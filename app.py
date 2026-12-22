@@ -19,7 +19,7 @@ from app_report_persistence import (
     upload_report_to_github,
 )
 from build_info import BUILD_TAG, write_build_identity
-from database_connection import environment_database_url
+from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 
 
 def _secret_values(node, found=None):
@@ -40,7 +40,7 @@ def _secret_values(node, found=None):
 
 SECRET_ENVIRONMENT_NAMES = (
     "GITHUB_REPORT_TOKEN",
-    "OPENFOOTY_APP_READONLY_DATABASE_URL",
+    READONLY_DATABASE_URL_ENV,
     "OPENFOOTY_PREDICTION_DATABASE_URL",
     "DATABASE_URL",
 )
@@ -57,7 +57,9 @@ def _configured_secret_values():
         values = _secret_values(st.secrets)
     except Exception:
         values = []
-    values.extend(str(os.environ[name]) for name in SECRET_ENVIRONMENT_NAMES if os.environ.get(name))
+    values.extend(
+        str(value) for name in SECRET_ENVIRONMENT_NAMES if (value := os.environ.get(name))
+    )
     return values
 
 
@@ -154,13 +156,7 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
 
 def _catalogue_status() -> str:
     """Only an unconfigured data source is worth a line on the landing page."""
-    try:
-        configured = bool(
-            environment_database_url()
-            or str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
-        )
-    except Exception:
-        configured = False
+    configured = bool(readonly_database_url(st.secrets))
     if not configured:
         return "Data source: Neon read-only URL not configured — the picker is disabled."
     return ""
@@ -171,13 +167,14 @@ st.title("⚽ Football Prediction Lab")
 # Published for the release verifier: identity only, never configuration.
 write_build_identity(os.path.dirname(os.path.abspath(__file__)))
 st.caption(f"Deployment build: {BUILD_TAG}")
-# The published heartbeat is the only app-level signal the verification workflow
-# has. Without a token it is never written, and the workflow can then only report
-# a missing heartbeat, so the state is stated here rather than left implied.
+# The heartbeat is optional telemetry. The deployed commit is published separately
+# at /app/static/build.json without any token, so a missing token never hides which
+# build is running.
 if not report_persistence_enabled(st):
     st.caption(
-        "Deployment heartbeat not published: no GITHUB_REPORT_TOKEN is configured, "
-        "so the deployment verification workflow cannot see this app's renders. "
+        "Render telemetry is not published: no GITHUB_REPORT_TOKEN is configured. "
+        "The deployed commit and interpreter are still published at "
+        "/app/static/build.json, which is what release verification reads. "
         "The app itself is unaffected."
     )
 _catalogue_warning = _catalogue_status()

@@ -13,7 +13,7 @@ This operational plan defines the production reliability standards, monitoring c
 - No secrets, credentials, or sensitive operational data are exposed in workflow logs or step summaries.
 
 ## Operational Verification
-- Every run publishes structured GitHub step summaries detailing the exact classification (`running`, `degraded`, `reachable_unverified` or `unreachable`), the reason, the readiness-artifact status and age, the endpoint URL, HTTP status code, and the resource metrics the app published.
+- Every run publishes a structured GitHub step summary with the release state, the expected and deployed commits, the deployed interpreter and the health result. The `running` / `degraded` / `reachable_unverified` / `unreachable` classifier described below belongs to the optional heartbeat path and no longer decides the workflow.
 
 ## Readiness artifact and resource metrics
 
@@ -28,7 +28,9 @@ Each artifact carries `build_tag` and `resource_metrics`: `rss_mb`, `max_rss_mb`
 
 ## Deployment classifications
 
-The verification workflow combines the unauthenticated HTTP probe with both artifacts and reports exactly one classification.
+> **Superseded for the verification workflow.** The workflow now decides with `deployment_smoke_check.verify_release`, which is fail-closed: only `verified` (health answered and production serves the expected full commit) passes. `reachable_unverified` is not a passing state there. The classifier below remains available for the optional readiness heartbeat and describes the artifact path, not the current release decision. See `docs/DEPLOYMENT_AUTOMATION.md`.
+
+The classifier combines the unauthenticated HTTP probe with both artifacts and reports exactly one classification.
 
 | Classification | Meaning | Exit code |
 |---|---|---|

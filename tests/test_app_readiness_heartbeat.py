@@ -47,12 +47,11 @@ class AppReadinessHeartbeatTests(unittest.TestCase):
         self.assertNotIn("GITHUB_REPORT_TOKEN", warnings)
 
     def test_a_disabled_heartbeat_is_stated_rather_than_silently_dropped(self):
-        """The published heartbeat is the only app-level signal the workflow has.
+        """The heartbeat is optional telemetry, and its absence is stated.
 
-        With no GITHUB_REPORT_TOKEN the upload is disabled by design, and it used
-        to be skipped without a word: `reports/deployment_readiness/` has never
-        been committed, so the verification workflow could only ever report a
-        missing heartbeat and nobody was told why.
+        With no GITHUB_REPORT_TOKEN the upload is disabled by design. The caption
+        must say so without implying the token is needed to identify the deployed
+        build: that identity is published separately at /app/static/build.json.
         """
         from app_report_persistence import ReportPersistenceDisabled
 
@@ -64,9 +63,14 @@ class AppReadinessHeartbeatTests(unittest.TestCase):
 
         self.assertFalse(app.exception)
         captions = " ".join(str(item.value) for item in app.caption)
-        self.assertIn("Deployment heartbeat not published", captions)
+        self.assertIn("telemetry is not published", captions)
         self.assertIn("GITHUB_REPORT_TOKEN", captions)
         self.assertIn("app itself is unaffected", captions)
+        self.assertIn(
+            "static/build.json",
+            captions,
+            "the caption must name the token-free build identity endpoint",
+        )
 
     def test_a_configured_token_suppresses_the_disabled_note(self):
         from app_report_persistence import report_persistence_enabled
