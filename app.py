@@ -5,17 +5,14 @@ gate. It does not collect provider data, execute a model or write to a store.
 """
 from __future__ import annotations
 
-import base64
-import json
 import logging
 import re
 import traceback
-from datetime import datetime, timezone
 
-import requests
 import streamlit as st
 
-from report_retention import prune_report_archives
+from app_report_persistence import upload_report_to_github
+from build_info import BUILD_TAG
 
 
 def _redact_runtime_trace(raw_trace):
@@ -36,55 +33,23 @@ def _redact_runtime_trace(raw_trace):
 
 
 def _upload_startup_failure(trace_text, event_name="streamlit_application_error"):
-    token = st.secrets.get("GITHUB_REPORT_TOKEN", "")
-    if not token:
-        raise RuntimeError("GITHUB_REPORT_TOKEN is not configured.")
-    generated = datetime.now(timezone.utc)
-    payload = {
-        "report_name": "streamlit_runtime_logs",
-        "generated_at_utc": generated.isoformat(),
-        "event": event_name,
-        "traceback": trace_text,
-        "sensitive_data_policy": "Secrets and credential patterns are redacted; no prediction ledger or user data is included.",
-    }
-    encoded = base64.b64encode(json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii")
-    owner_repo = "OpenFooty-Data-Engine/football-prediction-app"
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {token}",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-
-    def put(path, message, existing_sha=None):
-        body = {"message": message, "content": encoded}
-        if existing_sha:
-            body["sha"] = existing_sha
-        response = requests.put(
-            f"https://api.github.com/repos/{owner_repo}/contents/{path}",
-            headers=headers, json=body, timeout=25,
-        )
-        if response.status_code not in (200, 201):
-            raise RuntimeError(f"GitHub log upload failed (HTTP {response.status_code}).")
-        return response.json().get("content", {}).get("html_url")
-
-    stamp = generated.strftime("%Y%m%dT%H%M%S%fZ")
-    archive = f"reports/streamlit_runtime_logs/archive/{stamp}.json"
-    latest = "reports/streamlit_runtime_logs/latest.json"
-    put(archive, "Archive redacted Streamlit startup failure log")
-    current = requests.get(
-        f"https://api.github.com/repos/{owner_repo}/contents/{latest}",
-        headers=headers, timeout=20,
+    result = upload_report_to_github(
+        st,
+        "streamlit_runtime_logs",
+        {
+            "event": event_name,
+            "traceback": trace_text,
+            "sensitive_data_policy": (
+                "Secrets and credential patterns are redacted; no prediction ledger "
+                "or user data is included."
+            ),
+        },
     )
-    if current.status_code not in (200, 404):
-        raise RuntimeError(f"GitHub latest-log lookup failed (HTTP {current.status_code}).")
-    existing_sha = current.json().get("sha") if current.status_code == 200 else None
-    latest_url = put(latest, "Update latest redacted Streamlit startup failure log", existing_sha)
-    try:
-        prune_report_archives(owner_repo, headers, "streamlit_runtime_logs")
-    except Exception:
-        pass
-    return latest_url, f"https://github.com/{owner_repo}/tree/main/reports/streamlit_runtime_logs/archive"
-
+    return (
+        result["latest_url"],
+        "https://github.com/OpenFooty-Data-Engine/football-prediction-app"
+        "/tree/main/reports/streamlit_runtime_logs/archive",
+    )
 
 try:
     from readiness_artifact import record_readiness
@@ -159,7 +124,7 @@ def _catalogue_status() -> str:
 
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
 st.title("⚽ Football Prediction Lab")
-st.caption("Deployment build: openfooty-neon-picker 2026-12-21")
+st.caption(f"Deployment build: {BUILD_TAG}")
 st.caption(_catalogue_status())
 st.page_link(
     "pages/2_Prediction_Lab.py",

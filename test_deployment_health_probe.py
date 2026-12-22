@@ -91,14 +91,25 @@ class ReadinessArtifactTests(unittest.TestCase):
         self.assertEqual(report["application_status"], "stale")
         self.assertFalse(report["artifact_fresh"])
 
-    def test_startup_error_is_reported_regardless_of_age(self):
+    def test_fresh_startup_error_is_reported_as_startup_error(self):
+        report = classify_readiness_artifact(
+            readiness(status="startup_error", seconds_ago=60),
+            now=NOW,
+            max_age_seconds=MAX_AGE,
+        )
+
+        self.assertEqual(report["application_status"], "startup_error")
+        self.assertTrue(report["artifact_fresh"])
+
+    def test_old_startup_error_expires_to_stale(self):
         report = classify_readiness_artifact(
             readiness(status="startup_error", seconds_ago=MAX_AGE * 4),
             now=NOW,
             max_age_seconds=MAX_AGE,
         )
 
-        self.assertEqual(report["application_status"], "startup_error")
+        self.assertEqual(report["application_status"], "stale")
+        self.assertEqual(report["artifact_status"], "startup_error")
         self.assertFalse(report["artifact_fresh"])
 
     def test_malformed_timestamp_is_invalid(self):
@@ -169,6 +180,25 @@ class CombineProbeAndReadinessTests(unittest.TestCase):
 
         self.assertEqual(report["deployment_health"], "degraded")
         self.assertIn("startup error", report["reason"])
+
+    def test_stale_startup_error_is_reachable_unverified(self):
+        report = self.combine(
+            readiness_report=readiness(status="startup_error", seconds_ago=MAX_AGE * 4)
+        )
+
+        self.assertEqual(report["deployment_health"], "reachable_unverified")
+        self.assertIn("older than the freshness window", report["reason"])
+
+    def test_build_tag_is_surfaced_from_the_artifact(self):
+        report = self.combine(
+            readiness_report={
+                "status": "ready",
+                "generated_at_utc": (NOW - timedelta(seconds=60)).isoformat().replace("+00:00", "Z"),
+                "build_tag": "openfooty-neon-picker 2026-12-21",
+            }
+        )
+
+        self.assertEqual(report["build_tag"], "openfooty-neon-picker 2026-12-21")
 
     def test_runtime_error_newer_than_heartbeat_is_degraded(self):
         report = self.combine(

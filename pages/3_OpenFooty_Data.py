@@ -172,7 +172,7 @@ if visible:
             }
             for row in visible
         ]),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     labels = {
@@ -221,7 +221,7 @@ if visible:
         {"Measure": "Player-stat rows", "Value": fixture.get("player_statistic_count")},
         {"Measure": "Schedule evidence ID", "Value": fixture.get("schedule_evidence_id")},
     ]
-    st.dataframe(pd.DataFrame(readiness_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(readiness_rows), width="stretch", hide_index=True)
 
     result_tab, team_tab, player_tab, availability_tab, tactical_tab = st.tabs(
         ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"]
@@ -239,7 +239,7 @@ if visible:
                     "Evidence ID": row.get("evidence_id"),
                 }
                 for row in rows
-            ]), use_container_width=True, hide_index=True)
+            ]), width="stretch", hide_index=True)
         else:
             st.info("No accepted result is exposed for this fixture.")
     with team_tab:
@@ -255,7 +255,7 @@ if visible:
                     "Evidence": row.get("source_url"),
                 }
                 for row in rows
-            ]), use_container_width=True, hide_index=True)
+            ]), width="stretch", hide_index=True)
         else:
             st.info("No team statistics are exposed for this fixture.")
     with player_tab:
@@ -272,7 +272,7 @@ if visible:
                     "Evidence": row.get("source_url"),
                 }
                 for row in rows
-            ]), use_container_width=True, hide_index=True)
+            ]), width="stretch", hide_index=True)
         else:
             st.info("No player statistics are exposed for this fixture.")
     with availability_tab:
@@ -291,7 +291,7 @@ if visible:
                     "Evidence": row.get("source_url"),
                 }
                 for row in rows
-            ]), use_container_width=True, hide_index=True)
+            ]), width="stretch", hide_index=True)
         else:
             st.info("No availability events are exposed for either team.")
     with tactical_tab:
@@ -324,7 +324,7 @@ if visible:
                     "Evidence": row.get("source_url"),
                 }
                 for row in assessments
-            ]), use_container_width=True, hide_index=True)
+            ]), width="stretch", hide_index=True)
         else:
             st.info("No tactical assessments are exposed for this fixture.")
 else:

@@ -67,7 +67,7 @@ def commands_from_workflow(text):
     for m in re.finditer(r"(?m)^\s*run:\s*(.+)$",text):
         value=m.group(1).strip()
         if value not in {"|",">","|-",">-"}: found.append(value)
-    for value in ("python -m compileall -q .","python -m unittest discover -v","python deployment_smoke_check.py"):
+    for value in ("python -m compileall -q .","python -m pytest -q","python -m unittest discover -v","python deployment_smoke_check.py"):
         if value in text and value not in found: found.append(value)
     return found
 

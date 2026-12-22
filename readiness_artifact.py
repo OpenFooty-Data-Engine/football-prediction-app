@@ -18,6 +18,7 @@ from typing import Any
 import requests
 
 from app_report_persistence import upload_report_once
+from build_info import BUILD_TAG
 
 try:  # pragma: no cover - absent on non-Unix
     import resource as _resource
@@ -26,7 +27,6 @@ except ImportError:  # pragma: no cover
 
 REPORT_NAME = "deployment_readiness"
 SCHEMA_VERSION = 1
-BUILD_TAG = "openfooty-only-picker 2026-12-15"
 DEFAULT_BUCKET_SECONDS = 1800
 STATUS_READY = "ready"
 STATUS_STARTUP_ERROR = "startup_error"
@@ -34,6 +34,7 @@ OWNER_REPO = "OpenFooty-Data-Engine/football-prediction-app"
 LATEST_PATH = f"reports/{REPORT_NAME}/latest.json"
 
 _PROCESS_STARTED = time.monotonic()
+_BUCKET_SESSION_KEY = "_readiness_bucket"
 
 
 def _iso(moment: datetime) -> str:
@@ -148,16 +149,24 @@ def record_readiness(
     status: str = STATUS_READY,
     bucket_seconds: int = DEFAULT_BUCKET_SECONDS,
     traceback_redacted: str | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Write the heartbeat; a telemetry failure must never break the render."""
-    now = datetime.now(timezone.utc)
+    current = now or datetime.now(timezone.utc)
+    bucket_key = None
     if status == STATUS_READY:
-        if _latest_artifact_is_fresh(st, bucket_seconds):
+        generated_at = bucket_moment(current, bucket_seconds)
+        bucket_key = _iso(generated_at)
+        # At most one attempt per bucket per session, whether that attempt wrote
+        # or was skipped because the published heartbeat was already fresh.
+        if st.session_state.get(_BUCKET_SESSION_KEY) == bucket_key:
             return {}
-        generated_at = bucket_moment(now, bucket_seconds)
+        if _latest_artifact_is_fresh(st, bucket_seconds):
+            st.session_state[_BUCKET_SESSION_KEY] = bucket_key
+            return {}
     else:
         # An error marker must always be the newest artifact for this app.
-        generated_at = now
+        generated_at = current
     payload = build_readiness_payload(
         status=status,
         generated_at=generated_at,
@@ -165,6 +174,8 @@ def record_readiness(
     )
     try:
         upload_report_once(st, REPORT_NAME, payload)
+        if bucket_key is not None:
+            st.session_state[_BUCKET_SESSION_KEY] = bucket_key
     except Exception as error:
         try:
             st.session_state["github_readiness_upload_error"] = (

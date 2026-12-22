@@ -41,7 +41,7 @@ def classify_probe_response(
             "note": (
                 "The deployment host and app route are reachable and enforce "
                 "authentication. This unauthenticated probe cannot verify the "
-                "authenticated Streamlit session; app smoke and provider checks "
+                "authenticated Streamlit session; app smoke and contract checks "
                 "are reported separately."
             ),
         }
@@ -96,6 +96,7 @@ def classify_readiness_artifact(
         "artifact_status": "missing",
         "artifact_age_seconds": None,
         "artifact_fresh": False,
+        "build_tag": None,
         "resource_metrics": {},
         "application_status": "missing",
     }
@@ -103,6 +104,8 @@ def classify_readiness_artifact(
         return report
 
     report["artifact_present"] = True
+    build_tag = payload.get("build_tag")
+    report["build_tag"] = build_tag if isinstance(build_tag, str) else None
     metrics = payload.get("resource_metrics")
     report["resource_metrics"] = dict(metrics) if isinstance(metrics, Mapping) else {}
 
@@ -126,7 +129,9 @@ def classify_readiness_artifact(
     if report["artifact_status"] == "unknown":
         report["application_status"] = "invalid"
     elif status == "startup_error":
-        report["application_status"] = "startup_error"
+        # An old error marker must not fail the verification forever: after a fix
+        # ships, nobody may have opened the app yet to record a fresh heartbeat.
+        report["application_status"] = "startup_error" if report["artifact_fresh"] else "stale"
     elif report["artifact_fresh"]:
         report["application_status"] = "running"
     else:
@@ -169,6 +174,7 @@ def combine_probe_and_readiness(
             "artifact_status": readiness["artifact_status"],
             "artifact_age_seconds": readiness_age,
             "artifact_fresh": readiness["artifact_fresh"],
+            "build_tag": readiness["build_tag"],
             "resource_metrics": readiness["resource_metrics"],
             "probe_health": http_report.get("deployment_health"),
             "probe_result": http_report.get("result"),
@@ -196,6 +202,12 @@ def combine_probe_and_readiness(
         )
     if http_report.get("health_endpoint_confirmed") or readiness["application_status"] == "running":
         return result("running", "The app confirmed a recent successful render.")
+    if readiness["application_status"] == "stale" and readiness["artifact_status"] == "startup_error":
+        return result(
+            "reachable_unverified",
+            "The last recorded startup error is older than the freshness window; "
+            "the app may have been fixed but has not rendered since.",
+        )
     if readiness["application_status"] in ("stale", "missing"):
         return result(
             "reachable_unverified",

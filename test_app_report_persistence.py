@@ -1,12 +1,18 @@
 import unittest
 from unittest.mock import patch
 
-from app_report_persistence import ledger_signature, upload_report_once, upload_reports_once_parallel
+from app_report_persistence import (
+    ledger_signature,
+    upload_report_once,
+    upload_report_to_github,
+    upload_reports_once_parallel,
+)
 
 
 class FakeStreamlit:
-    def __init__(self):
+    def __init__(self, secrets=None):
         self.session_state = {}
+        self.secrets = dict(secrets or {})
 
 
 class AppReportPersistenceTests(unittest.TestCase):
@@ -30,6 +36,53 @@ class AppReportPersistenceTests(unittest.TestCase):
         self.assertEqual(first, {"a": {"name": "a"}, "b": {"name": "b"}})
         self.assertEqual(second, {"a": None, "b": None})
         self.assertEqual(upload.call_count, 2)
+
+
+class _FakeResponse:
+    def __init__(self, status_code, payload=None):
+        self.status_code = status_code
+        self._payload = payload or {}
+
+    def json(self):
+        return self._payload
+
+
+class _FakeRequests:
+    """Stands in for the module-level GitHub calls."""
+
+    def __init__(self):
+        self.puts = []
+
+    def put(self, url, headers=None, json=None, timeout=None):
+        self.puts.append(url)
+        return _FakeResponse(201, {"content": {"html_url": url}, "commit": {"sha": "abc"}})
+
+    def get(self, url, headers=None, timeout=None):
+        return _FakeResponse(404)
+
+
+class UploadReportToGithubTests(unittest.TestCase):
+    def _upload(self, report_name):
+        st = FakeStreamlit(secrets={"GITHUB_REPORT_TOKEN": "token"})
+        fake = _FakeRequests()
+        with patch("app_report_persistence.requests", fake), patch(
+            "app_report_persistence.prune_report_archives"
+        ) as prune:
+            result = upload_report_to_github(st, report_name, {"value": 1})
+        return result, prune, fake
+
+    def test_pruned_report_names_trigger_retention_after_the_upload(self):
+        result, prune, fake = self._upload("streamlit_runtime_logs")
+
+        self.assertEqual(len(fake.puts), 2, "archive and latest must both be written")
+        prune.assert_called_once()
+        self.assertEqual(prune.call_args[0][2], "streamlit_runtime_logs")
+        self.assertTrue(result["archive_path"].startswith("reports/streamlit_runtime_logs/archive/"))
+
+    def test_evidence_reports_are_not_pruned(self):
+        _, prune, _ = self._upload("fixture_history")
+
+        prune.assert_not_called()
 
 
 if __name__ == "__main__":

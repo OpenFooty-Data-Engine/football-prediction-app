@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 
 import requests
 
+from report_retention import PRUNED_REPORTS, prune_report_archives
+
 
 def ledger_signature(records):
     return json.dumps(records, sort_keys=True, ensure_ascii=False, default=str)
@@ -93,6 +95,11 @@ def upload_report_to_github(st, report_name, report, latest_path=None):
         f"Update latest {safe_name} report",
         existing_sha=latest_sha,
     )
+    if safe_name in PRUNED_REPORTS:
+        try:
+            prune_report_archives(owner_repo, headers, safe_name)
+        except Exception:
+            pass
     return {
         "archive_path": archived["path"],
         "archive_url": archived["html_url"],
