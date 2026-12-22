@@ -8,6 +8,7 @@ records, never prediction-ledger or training records.
 from __future__ import annotations
 
 import hashlib
+import math
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
@@ -123,10 +124,16 @@ def select_precompute_fixtures(
 
 def _valid_three_way(probabilities: Mapping[str, Any]) -> dict[str, float]:
     keys = ("home_win", "draw", "away_win")
+    if not isinstance(probabilities, Mapping):
+        raise PrecomputedPredictionError("prediction must contain three-way probabilities")
+    if any(isinstance(probabilities.get(key), bool) for key in keys):
+        raise PrecomputedPredictionError("three-way probabilities must be numeric, not Boolean")
     try:
         values = {key: float(probabilities[key]) for key in keys}
     except (KeyError, TypeError, ValueError) as error:
         raise PrecomputedPredictionError("prediction must contain three-way probabilities") from error
+    if any(not math.isfinite(value) for value in values.values()):
+        raise PrecomputedPredictionError("three-way probabilities must be finite numbers")
     if any(value < 0 or value > 1 for value in values.values()):
         raise PrecomputedPredictionError("three-way probabilities must be between zero and one")
     if abs(sum(values.values()) - 1.0) > 0.006:
