@@ -18,6 +18,7 @@ APP_MODULES = (
     "openfooty_neon_reader",
     "openfooty_neon_cache",
     "openfooty_neon_picker_ui",
+    "utc_time",
     "openfooty_contract_drift",
     "openfooty_prediction_gate",
     "openfooty_readiness",
@@ -68,6 +69,7 @@ APP_SYMBOLS = {
     ),
     "openfooty_neon_cache": ("NeonReadCache", "cached_read", "clear_cache"),
     "openfooty_neon_picker_ui": ("render_openfooty_neon_picker",),
+    "utc_time": ("as_utc",),
     "openfooty_contract_drift": ("check_contract_drift",),
     "openfooty_prediction_gate": (
         "assess_openfooty_prediction_action",

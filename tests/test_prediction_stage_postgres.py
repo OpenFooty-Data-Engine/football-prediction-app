@@ -134,6 +134,34 @@ class SaveStageTests(unittest.TestCase):
         with self.assertRaises(ImmutableStageConflict):
             save_prediction_stage(DATABASE_URL, stage_record(), connect=recorder)
 
+    def test_equivalent_kickoff_spellings_are_not_a_reschedule(self):
+        existing = stage_record("early", kickoff="2026-12-05T20:00:00Z")
+        recorder = Recorder([None, [(existing,)], None])
+
+        saved = save_prediction_stage(
+            DATABASE_URL,
+            stage_record(
+                "updated",
+                predicted="2026-12-02T00:00:00Z",
+                kickoff="2026-12-05T20:00:00+00:00",
+            ),
+            connect=recorder,
+        )
+
+        self.assertEqual(saved["stage"], "updated")
+
+    def test_equivalent_spellings_order_chronologically_not_lexically(self):
+        existing = stage_record("early", predicted="2026-12-01T12:00:00Z")
+        recorder = Recorder([None, [(existing,)], None])
+
+        saved = save_prediction_stage(
+            DATABASE_URL,
+            stage_record("updated", predicted="2026-12-01T12:30:00+00:00"),
+            connect=recorder,
+        )
+
+        self.assertEqual(saved["stage"], "updated")
+
     def test_earlier_stage_cannot_follow_a_later_stage(self):
         existing = stage_record("updated", predicted="2026-12-02T00:00:00Z")
         recorder = Recorder([None, [(existing,)]])

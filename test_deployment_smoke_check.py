@@ -24,6 +24,10 @@ class AppImportSafetyTests(unittest.TestCase):
             {"record_readiness", "build_readiness_payload", "collect_resource_metrics"},
         )
 
+    def test_smoke_check_covers_the_shared_utc_rule(self):
+        self.assertIn("utc_time", APP_MODULES)
+        self.assertEqual(APP_SYMBOLS["utc_time"], ("as_utc",))
+
     def test_every_symbol_module_is_checked_for_import(self):
         self.assertEqual(set(APP_SYMBOLS) - set(APP_MODULES), set())
 

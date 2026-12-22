@@ -18,6 +18,10 @@ from schema_migrations import PREDICTION_STAGES_DDL
 from prediction_stage_store import (
     STAGES,
     ImmutableStageConflict,
+    latest_moment,
+    same_kickoff,
+    chronological,
+    utc_moment,
     validate_stage_record,
     verify_stage_records,
 )
@@ -73,7 +77,9 @@ def _evaluate_existing(
     existing_predicted: list[str] = []
     for row in rows:
         existing = _as_record(row[0])
-        if existing.get("kickoff_at_utc") != record.get("kickoff_at_utc"):
+        if not same_kickoff(
+            existing.get("kickoff_at_utc"), record.get("kickoff_at_utc")
+        ):
             raise ImmutableStageConflict(
                 "The fixture kickoff changed; a rescheduled fixture needs a new "
                 "fixture identity and a new forecast."
@@ -91,7 +97,8 @@ def _evaluate_existing(
             "Stage records must be saved in lifecycle order; an earlier stage "
             "cannot be added after a later stage."
         )
-    if existing_predicted and record["predicted_at_utc"] <= max(existing_predicted):
+    latest = latest_moment(existing_predicted)
+    if latest is not None and utc_moment(record["predicted_at_utc"]) <= latest:
         raise ImmutableStageConflict(
             "A new stage must be predicted after every saved stage."
         )
@@ -170,7 +177,7 @@ def load_prediction_stages(
             cursor.close()
     finally:
         connection.close()
-    return [_as_record(row[0]) for row in rows]
+    return chronological([_as_record(row[0]) for row in rows])
 
 
 def verify_stage_chain(

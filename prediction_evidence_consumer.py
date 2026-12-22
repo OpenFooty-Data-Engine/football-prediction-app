@@ -16,6 +16,7 @@ from typing import Any
 from engine import component_difference, component_scores
 from prediction_policy import load_policy, policy_sha256
 from prediction_stage_readiness import assess_stage_readiness
+from prediction_stage_store import canonical_utc_timestamp
 from probability_mapping import ProbabilityMappingError, build_probability_mapper
 from probability_mapping_ordered import (
     MAPPING_SCHEMA_VERSION as ORDERED_MAPPING_SCHEMA_VERSION,
@@ -487,7 +488,7 @@ def consume_prediction_evidence_package(
         "stage": stage,
         "predicted_at_utc": predicted.isoformat(timespec="seconds").replace("+00:00", "Z"),
         "evidence_generated_at_utc": validated["generated_at_utc"],
-        "kickoff_at_utc": fixture.get("kickoff_at_utc"),
+        "kickoff_at_utc": canonical_utc_timestamp(fixture.get("kickoff_at_utc")),
         "status": readiness["status"],
         "flags": readiness["flags"],
         "blockers": readiness["blockers"],

@@ -54,6 +54,55 @@ class ImmutableStageConflict(PredictionStageStoreError):
     """A different record already exists for this fixture and stage."""
 
 
+def utc_moment(value: Any) -> datetime | None:
+    """Parse an ISO-8601 timestamp as aware UTC; None when blank, naive or invalid."""
+    if isinstance(value, bool) or value in (None, ""):
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(UTC)
+
+
+def canonical_utc_timestamp(value: Any) -> Any:
+    """One spelling per instant, so the stored text sorts chronologically.
+
+    Values that cannot be parsed pass through unchanged;
+    ``validate_stage_record`` is the gate that rejects them.
+    """
+    moment = utc_moment(value)
+    if moment is None:
+        return value
+    timespec = "microseconds" if moment.microsecond else "seconds"
+    return moment.isoformat(timespec=timespec).replace("+00:00", "Z")
+
+
+def chronological(
+    records: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Order by parsed prediction time; SQL text order is wrong across UTC spellings."""
+    return sorted(
+        records,
+        key=lambda record: utc_moment(record.get("predicted_at_utc"))
+        or datetime.max.replace(tzinfo=UTC),
+    )
+
+
+def same_kickoff(left: Any, right: Any) -> bool:
+    left_moment, right_moment = utc_moment(left), utc_moment(right)
+    if left_moment is not None and right_moment is not None:
+        return left_moment == right_moment
+    return str(left or "") == str(right or "")
+
+
+def latest_moment(values: list[Any]) -> datetime | None:
+    moments = [m for m in (utc_moment(value) for value in values) if m is not None]
+    return max(moments) if moments else None
+
+
 def stage_record_digest(payload: Any) -> str:
     encoded = json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
@@ -76,6 +125,11 @@ def validate_stage_record(record: Mapping[str, Any]) -> str:
         raise PredictionStageStoreError("Stage record is missing: " + ", ".join(missing))
     if record["stage"] not in STAGES:
         raise PredictionStageStoreError(f"Unsupported stage: {record['stage']!r}")
+    for field in ("predicted_at_utc", "kickoff_at_utc"):
+        if utc_moment(record[field]) is None:
+            raise PredictionStageStoreError(
+                f"{field} must be an ISO-8601 timestamp with a UTC offset."
+            )
     digest_value = record["mapping_sha256"]
     if (
         not isinstance(digest_value, str)
@@ -113,7 +167,9 @@ def save_prediction_stage(
         existing_predicted = []
         for existing_row in existing_rows:
             existing = json.loads(existing_row["record_json"])
-            if existing.get("kickoff_at_utc") != record.get("kickoff_at_utc"):
+            if not same_kickoff(
+                existing.get("kickoff_at_utc"), record.get("kickoff_at_utc")
+            ):
                 raise ImmutableStageConflict(
                     "The fixture kickoff changed; a rescheduled fixture needs a new "
                     "fixture identity and a new forecast."
@@ -133,7 +189,8 @@ def save_prediction_stage(
                 "Stage records must be saved in lifecycle order; an earlier stage "
                 "cannot be added after a later stage."
             )
-        if existing_predicted and record["predicted_at_utc"] <= max(existing_predicted):
+        latest = latest_moment(existing_predicted)
+        if latest is not None and utc_moment(record["predicted_at_utc"]) <= latest:
             raise ImmutableStageConflict(
                 "A new stage must be predicted after every saved stage."
             )
@@ -193,7 +250,7 @@ def load_prediction_stages(
             ).fetchall()
     finally:
         connection.close()
-    return [json.loads(row["record_json"]) for row in rows]
+    return chronological([json.loads(row["record_json"]) for row in rows])
 
 
 def verify_stage_records(
@@ -206,13 +263,16 @@ def verify_stage_records(
     stages = [record["stage"] for record in records]
     if len(stages) != len(set(stages)):
         raise PredictionStageStoreError("Duplicate stage records exist for this fixture.")
-    timestamps = [record["predicted_at_utc"] for record in records]
-    if timestamps != sorted(timestamps):
+    moments = [utc_moment(record.get("predicted_at_utc")) for record in records]
+    if any(moment is None for moment in moments) or moments != sorted(moments):
         raise PredictionStageStoreError("Stage records are not in chronological order.")
     stage_indexes = [STAGES.index(stage) for stage in stages]
     if stage_indexes != sorted(stage_indexes):
         raise PredictionStageStoreError("Stage records are not in lifecycle order.")
-    kickoffs = {record.get("kickoff_at_utc") for record in records}
+    kickoffs = {
+        utc_moment(record.get("kickoff_at_utc")) or str(record.get("kickoff_at_utc") or "")
+        for record in records
+    }
     if len(kickoffs) > 1:
         raise PredictionStageStoreError("Stage records disagree about the kickoff.")
     mapping_values = [str(record.get("mapping_id") or "").strip() for record in records]

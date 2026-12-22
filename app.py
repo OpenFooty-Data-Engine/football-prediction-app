@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import re
 import traceback
+from collections.abc import Mapping
 
 import streamlit as st
 
@@ -15,14 +16,25 @@ from app_report_persistence import upload_report_to_github
 from build_info import BUILD_TAG
 
 
+def _secret_values(node, found=None):
+    """Every leaf secret, including values nested in a TOML section."""
+    found = [] if found is None else found
+    if isinstance(node, Mapping):
+        for value in node.values():
+            _secret_values(value, found)
+    elif isinstance(node, (list, tuple, set)):
+        for value in node:
+            _secret_values(value, found)
+    elif isinstance(node, (str, int, float)) and not isinstance(node, bool):
+        text = str(node)
+        if text:
+            found.append(text)
+    return found
+
+
 def _redact_runtime_trace(raw_trace):
     try:
-        secret_values = []
-        for key in st.secrets:
-            value = st.secrets.get(key)
-            if isinstance(value, (str, int, float)) and str(value):
-                secret_values.append(str(value))
-        for secret in sorted(set(secret_values), key=len, reverse=True):
+        for secret in sorted(set(_secret_values(st.secrets)), key=len, reverse=True):
             raw_trace = raw_trace.replace(secret, "[REDACTED]")
     except Exception:
         pass

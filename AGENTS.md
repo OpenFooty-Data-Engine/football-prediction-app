@@ -40,6 +40,11 @@ python scripts/run_prediction_stage.py --package <package> --stage early \
 path. `--store` is the offline SQLite path. Both enforce the same immutability
 rules through `prediction_stage_store.validate_stage_record`.
 
+Stage timestamps are compared as parsed datetimes, never as text: `…Z` and
+`…+00:00` name the same instant and sort differently as strings. `utc_moment`
+parses, `canonical_utc_timestamp` writes one spelling, and `chronological`
+orders loaded rows. A timestamp without an offset is rejected.
+
 See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-match commands.
 
 ## Dynamic state (experimental)
@@ -67,6 +72,7 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 - `prediction_storage` rejects a second active forecast for the same `(fixture_id, stage)` unless the replacement sets `supersedes_record_id` and a later `predicted_at`. `scripts/backfill_ledger_duplicates.py` plans from `DATABASE_URL` or `--csv`, and `--apply` writes the marker without deleting rows.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
 - Schema DDL lives in `schema_migrations.py`; the stores import it and `scripts/apply_schema_migrations.py` applies and records versions. See `docs/DATABASE_MIGRATIONS.md`.
+- `utc_time.as_utc` is the one UTC parsing rule for UI helpers (`pages/2`, `pages/3`, the picker). A `*_utc` value without an offset is read as UTC; returning it naive raises `TypeError` mid-render.
 - `build_info.BUILD_TAG` is the single deployment build tag: `app.py` renders it as the caption and the readiness payload carries it, so the probe can tie a heartbeat to the build that produced it.
 - `app.py` also writes a readiness heartbeat to `reports/deployment_readiness/latest.json` (`status: ready` after a full render, `startup_error` with the redacted traceback on the guard path) with stdlib resource metrics. `deployment_health_probe.combine_probe_and_readiness` turns that plus the runtime log into `running` / `degraded` / `reachable_unverified` / `unreachable` for the 30-minute verification workflow. See `docs/operations/P3_PRODUCTION_RELIABILITY.md`.
 - Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
@@ -79,5 +85,6 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## Known test state
 
-- The full suite passes under pytest: 1289 tests, 4 skipped (the engine checkout is absent for some), 454 subtests. CI runs `python -m pytest -q`, which collects the `unittest.TestCase` classes and the module-level test functions that `unittest discover` skipped.
-- `unittest discover` passes 1256 tests with 2 skips. `deployment_smoke_check.py` passes all 86 import/symbol checks.
+- The full suite passes under pytest: 1327 tests, 4 skipped (the engine checkout is absent for some), 454 subtests. CI runs `python -m pytest -q`, which collects the `unittest.TestCase` classes and the module-level test functions that `unittest discover` skipped.
+- `unittest discover` passes 1294 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
+- The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.
