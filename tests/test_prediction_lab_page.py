@@ -66,6 +66,27 @@ class PredictionLabPageTests(unittest.TestCase):
 class PredictionLabCacheTests(unittest.TestCase):
     """A rerun must not re-query the ledger; the refresh button must."""
 
+    def test_render_readonly_environment_url_survives_missing_streamlit_secrets(self):
+        import os
+
+        with mock.patch.dict(
+            os.environ,
+            {"OPENFOOTY_APP_READONLY_DATABASE_URL": "postgresql://readonly:secret@db.example.com/app"},
+            clear=False,
+        ), mock.patch(
+            "prediction_lab_data.load_stage_records", return_value=[]
+        ), mock.patch("prediction_lab_data.ledger_evaluation", return_value={}):
+            app = AppTest.from_file(str(PAGE)).run(timeout=60)
+
+        self.assertEqual(len(app.exception), 0)
+        captions = " ".join(str(item.value) for item in app.sidebar.caption)
+        self.assertIn("Forecast stages: PostgreSQL", captions)
+        messages = " ".join(
+            str(item.value)
+            for item in list(app.error) + list(app.warning) + list(app.info)
+        )
+        self.assertNotIn("No database is configured", messages)
+
     def _run(self, app):
         return app.run(timeout=60)
 
