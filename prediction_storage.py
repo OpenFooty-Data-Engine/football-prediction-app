@@ -166,7 +166,7 @@ def _ensure_ledger_table(cursor: Any, database_url: str) -> None:
 
 
 def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
-    """Create the table if needed and return all saved prediction records."""
+    """Return saved prediction records without changing database schema."""
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
     # Reads must never attempt schema creation. The Prediction Lab may use a
