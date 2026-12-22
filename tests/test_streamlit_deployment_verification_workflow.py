@@ -104,22 +104,36 @@ class DeploymentVerificationWorkflowTests(unittest.TestCase):
         metrics_step = self.text.split("Publish resource metrics", 1)[1]
         self.assertNotIn("secrets.", metrics_step)
         self.assertNotIn("Authorization", metrics_step)
+    def _step_block(self, name):
+        """Slice one workflow step out of the YAML text without a YAML parser."""
+        marker = f"      - name: {name}\n"
+        self.assertIn(marker, self.text)
+        block = self.text.split(marker, 1)[1]
+        return block.split("\n      - name: ", 1)[0]
+
+    def _commands_in(self):
+        """Every step body that invokes the verifier, as token lists."""
+        commands = []
+        for chunk in self.text.split("\n      - name: ")[1:]:
+            block = chunk.split("\n      - name: ", 1)[0]
+            if "deployment_smoke_check.py" not in block:
+                continue
+            tokens = block.replace("\\", " ").split()
+            commands.append(tokens[tokens.index("deployment_smoke_check.py") + 1:])
+        return commands
+
     def test_every_flag_the_workflow_passes_exists_in_the_cli(self):
         # A renamed flag only surfaces when the workflow runs, so the parser is
         # the authority for the commands that invoke the verifier.
-        import yaml
-
         import deployment_smoke_check as smoke
 
         known = {option for action in smoke.build_parser()._actions for option in action.option_strings}
-        used = set()
-        for step in yaml.safe_load(self.text)["jobs"]["verify"]["steps"]:
-            command = str(step.get("run") or "")
-            if "deployment_smoke_check.py" not in command:
-                continue
-            tokens = command.replace("\\", " ").split()
-            after = tokens[tokens.index("deployment_smoke_check.py") + 1:]
-            used.update(token for token in after if token.startswith("--"))
+        used = {
+            token.strip('"')
+            for command in self._commands_in()
+            for token in command
+            if token.startswith("--")
+        }
         self.assertTrue(used, "no step invokes the verifier with flags")
         self.assertEqual(sorted(used - known), [], "the workflow passes an unknown flag")
 
@@ -130,16 +144,10 @@ class DeploymentVerificationWorkflowTests(unittest.TestCase):
         from datetime import UTC, datetime
         from pathlib import Path as Pathlib
 
-        import yaml
-
         import deployment_smoke_check as smoke
 
-        step = next(
-            step
-            for step in yaml.safe_load(self.text)["jobs"]["verify"]["steps"]
-            if step["name"] == "Publish resource metrics"
-        )
-        tokens = [token.strip('"') for token in step["run"].replace("\\", " ").split()[2:]]
+        command = self._step_block("Publish resource metrics").replace("\\", " ").split()
+        tokens = [token.strip('"') for token in command[command.index("deployment_smoke_check.py") + 1:]]
 
         with tempfile.TemporaryDirectory() as directory:
             heartbeat = Pathlib(directory) / "latest.json"
@@ -163,7 +171,7 @@ class DeploymentVerificationWorkflowTests(unittest.TestCase):
                 str(heartbeat)
                 if token.endswith("/latest.json")
                 else "180"
-                if token == "${READINESS_MAX_AGE_MINUTES:-180}"
+                if token.startswith("${READINESS_MAX_AGE_MINUTES")
                 else str(summary)
                 if token == "$GITHUB_STEP_SUMMARY"
                 else token
