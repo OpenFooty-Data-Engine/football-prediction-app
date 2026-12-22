@@ -17,6 +17,7 @@ from openfooty_neon_reader import (
     load_fixture_catalogue,
     load_fixture_evidence,
 )
+from utc_time import as_utc
 
 DATABASE_SECRET = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 CATALOGUE_STATE = "openfooty_neon_fixtures"
@@ -54,8 +55,7 @@ def visible_fixtures(
         now = datetime.now(UTC)
         rows = [
             row for row in rows
-            if row.get("kickoff_utc") is not None
-            and pd.Timestamp(row["kickoff_utc"]).to_pydatetime() >= now
+            if (kickoff := as_utc(row.get("kickoff_utc"))) is not None and kickoff >= now
         ]
     elif period == "Completed":
         rows = [row for row in rows if row.get("lifecycle_status") == "completed"]

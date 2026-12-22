@@ -43,6 +43,7 @@ from prediction_lab_data import (
     stage_history,
     stage_summary,
 )
+from utc_time import as_utc
 
 st.set_page_config(page_title="Prediction Lab", page_icon="⚽", layout="centered")
 st.title("⚽ Prediction Lab")
@@ -50,12 +51,16 @@ st.caption("Immutable forecast stages and measured performance.")
 
 
 def _parse_utc(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    try:
-        return datetime.fromisoformat(str(value))
-    except (TypeError, ValueError):
-        return None
+    return as_utc(value)
+
+
+def _safe_error(error: Exception) -> str:
+    """The exception class only.
+
+    Database and file errors carry connection strings, absolute paths and SQL
+    text in their message; the class name is what a reader can act on.
+    """
+    return type(error).__name__
 
 
 def _days_until(value: str | None) -> str:
@@ -139,7 +144,7 @@ try:
     mapping_error = None
 except Exception as error:  # noqa: BLE001 - page boundary
     mapping = {}
-    mapping_error = f"{type(error).__name__}: {error}"
+    mapping_error = _safe_error(error)
 
 ledger_result = None
 ledger_error = None
@@ -147,7 +152,7 @@ if database_url:
     try:
         ledger_result = ledger_evaluation(database_url)
     except Exception as error:  # noqa: BLE001 - page boundary
-        ledger_error = f"{type(error).__name__}: {error}"
+        ledger_error = _safe_error(error)
 
 requested_fixture = st.query_params.get("fixture", "")
 if isinstance(requested_fixture, list):
@@ -326,6 +331,10 @@ with performance_tab:
     st.subheader("Performance dashboard")
     if mapping_error:
         st.error(f"Probability mapping could not be read: {mapping_error}")
+        st.caption(
+            "The underlying message is withheld because it can include file paths "
+            "or database details."
+        )
     else:
         st.write(
             f"Mapping **{mapping.get('mapping_version')}** · "
@@ -343,6 +352,10 @@ with performance_tab:
         st.info("DATABASE_URL is not configured. Ledger evaluation is unavailable.")
     elif ledger_error:
         st.error(f"Ledger evaluation failed: {ledger_error}")
+        st.caption(
+            "The underlying message is withheld because it can include connection "
+            "strings or SQL text."
+        )
     elif ledger_result:
         sample = ledger_result.get("evaluation_sample_assessment") or {}
         st.metric(
@@ -461,6 +474,10 @@ with health_tab:
         )
     if mapping_error:
         st.error(f"Probability mapping could not be read: {mapping_error}")
+        st.caption(
+            "The underlying message is withheld because it can include file paths "
+            "or database details."
+        )
     else:
         st.write(
             f"Mapping: **{mapping.get('mapping_version')}** · "
@@ -474,6 +491,10 @@ with health_tab:
         st.info("Database not configured; ledger counts are unavailable.")
     elif ledger_error:
         st.error(f"Ledger evaluation failed: {ledger_error}")
+        st.caption(
+            "The underlying message is withheld because it can include connection "
+            "strings or SQL text."
+        )
 
     if dynamic_file.exists():
         try:

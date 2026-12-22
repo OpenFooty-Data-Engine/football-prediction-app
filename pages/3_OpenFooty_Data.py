@@ -15,6 +15,7 @@ from openfooty_neon_reader import (
     load_fixture_catalogue,
     load_fixture_evidence,
 )
+from utc_time import as_utc
 
 st.set_page_config(page_title="OpenFooty Data", page_icon="🗄️", layout="centered")
 st.title("🗄️ OpenFooty Data")
@@ -84,8 +85,7 @@ else:
 now = datetime.now(UTC)
 upcoming = [
     row for row in fixtures
-    if row.get("kickoff_utc") is not None
-    and pd.Timestamp(row["kickoff_utc"]).to_pydatetime() >= now
+    if (kickoff := as_utc(row.get("kickoff_utc"))) is not None and kickoff >= now
 ]
 completed = [row for row in fixtures if row.get("lifecycle_status") == "completed"]
 upcoming_core = [
