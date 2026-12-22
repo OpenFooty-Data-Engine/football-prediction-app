@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Mapping
+from utc_time import StrictUtcError, strict_utc
 
 CONTRACT_VERSION = "openfooty-unmatched-candidate-report-v1"
 
@@ -68,14 +69,21 @@ def validate_unmatched_candidate_report(
     }:
         raise OpenFootyUnmatchedReportError("report competition/season scope does not match the app request")
     generated = _required_text(detached.get("generated_at_utc"), "generated_at_utc")
-    if not generated.endswith("Z"):
-        raise OpenFootyUnmatchedReportError("generated_at_utc must be UTC and end in Z")
     try:
-        datetime.fromisoformat(generated[:-1] + "+00:00")
+        strict_utc(generated, field="generated_at_utc")
+    except StrictUtcError as error:
+        if error.reason == StrictUtcError.NOT_EXPLICIT:
+            raise OpenFootyUnmatchedReportError(
+                "generated_at_utc must be UTC and end in Z"
+            ) from error
+        raise OpenFootyUnmatchedReportError(
+            "generated_at_utc is not a valid ISO-8601 UTC timestamp"
+        ) from error
+    try:
         start = date.fromisoformat(expected_calendar_window["start_date"])
         end = date.fromisoformat(expected_calendar_window["end_date"])
     except (ValueError, KeyError, TypeError) as exc:
-        raise OpenFootyUnmatchedReportError("request window or generated timestamp is invalid") from exc
+        raise OpenFootyUnmatchedReportError("request window is invalid") from exc
     if end < start:
         raise OpenFootyUnmatchedReportError("request calendar window is inverted")
 

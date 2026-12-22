@@ -12,8 +12,9 @@ from collections.abc import Mapping
 
 import streamlit as st
 
-from app_report_persistence import upload_report_to_github
+from app_report_persistence import ReportPersistenceDisabled, upload_report_to_github
 from build_info import BUILD_TAG
+from database_connection import environment_database_url
 
 
 def _secret_values(node, found=None):
@@ -80,11 +81,17 @@ except Exception:
     st.code(safe_trace)
     try:
         latest_log_url, archive_logs_url = _upload_startup_failure(safe_trace)
+    except ReportPersistenceDisabled:
+        st.info(
+            "Automatic GitHub log upload is switched off: GITHUB_REPORT_TOKEN is not "
+            "configured. Copy the traceback above instead."
+        )
+    except Exception as upload_error:
+        st.warning(f"Automatic GitHub log upload failed: {upload_error}")
+    else:
         st.success("The redacted startup log was uploaded to GitHub.")
         st.markdown(f"[Open latest runtime log]({latest_log_url})")
         st.markdown(f"[Browse archived runtime logs]({archive_logs_url})")
-    except Exception as upload_error:
-        st.warning(f"Automatic GitHub log upload failed: {upload_error}")
     try:
         record_readiness(st, status="startup_error", traceback_redacted=safe_trace)
     except Exception:
@@ -120,24 +127,25 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
     _runtime_logger.addHandler(_runtime_handler)
 
 def _catalogue_status() -> str:
+    """Only an unconfigured data source is worth a line on the landing page."""
     try:
         configured = bool(
-            str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
+            environment_database_url()
+            or str(st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", "") or "").strip()
         )
     except Exception:
         configured = False
     if not configured:
         return "Data source: Neon read-only URL not configured — the picker is disabled."
-    fixtures = st.session_state.get("openfooty_neon_fixtures")
-    if not isinstance(fixtures, list):
-        return "Data source: Neon prediction views ready — refresh to load fixtures."
-    return f"Data source: Neon prediction views — {len(fixtures)} fixture(s) loaded."
+    return ""
 
 
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
 st.title("⚽ Football Prediction Lab")
 st.caption(f"Deployment build: {BUILD_TAG}")
-st.caption(_catalogue_status())
+_catalogue_warning = _catalogue_status()
+if _catalogue_warning:
+    st.warning(_catalogue_warning)
 st.page_link(
     "pages/2_Prediction_Lab.py",
     label="Prediction Lab: forecasts, stage history and measured performance",
@@ -172,6 +180,11 @@ if "github_readiness_upload_error" in st.session_state:
         + str(st.session_state.pop("github_readiness_upload_error"))
     )
 
+st.caption(
+    "Model estimates, not guarantees. If you bet, 18+ and only what you can "
+    "afford to lose. A fixture with missing inputs shows no forecast rather than "
+    "a guessed one."
+)
 render_openfooty_neon_picker(st)
 
 try:

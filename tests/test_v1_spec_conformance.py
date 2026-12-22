@@ -29,7 +29,7 @@ from prediction_stage_store import (
 from probability_mapping import build_probability_mapper, load_probability_mapping
 
 ROOT = Path(__file__).parent.parent
-SAMPLE = ROOT / "sample_teams.json"
+SAMPLE = ROOT / "tests" / "data" / "sample_teams.json"
 PACKAGE = Path(__file__).parent / "fixtures" / "prediction_evidence_package_v1.json"
 MAPPING = ROOT / "data" / "probability-mapping-v1.json"
 

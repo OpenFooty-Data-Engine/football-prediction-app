@@ -38,4 +38,31 @@ jobs:
         run: python -m pip install --upgrade pip pip-audit
 
       - name: Audit pinned requirements
-        run: python -m pip_audit -r requirements.txt -r requirements-dev.txt
+        # CVE-2026-137940 (pillow 13.0.0) has no fixed release yet. Pillow reaches
+        # this app only through streamlit, and nothing here decodes an image: the
+        # pages use emoji page icons and no st.image call exists, so the advisory
+        # is not reachable. The ignore is scoped to this one ID and must be
+        # re-checked when a fixed pillow ships (revisit 2027-01-15); any other
+        # advisory still fails the job.
+        #
+        # The advisory lookup times out often enough to fail this gate on branches
+        # that do not touch requirements, so a network failure is retried. A real
+        # finding is reported on the first attempt: retrying it would only delay
+        # the same failure.
+        run: |
+          for attempt in 1 2 3; do
+            status=0
+            output=$(python -m pip_audit -r requirements.txt -r requirements-dev.txt \
+              --ignore-vuln CVE-2026-137940 2>&1) || status=$?
+            echo "$output"
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if echo "$output" | grep -qi "known vulnerabilit"; then
+              echo "pip-audit reported a vulnerability; not retrying."
+              exit 1
+            fi
+            echo "pip-audit could not complete (attempt ${attempt}/3); retrying."
+            sleep $((attempt * 5))
+          done
+          exit 1

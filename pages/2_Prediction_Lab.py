@@ -7,7 +7,6 @@ longer accepts free-text paths.
 from __future__ import annotations
 
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
 import streamlit as st
@@ -20,6 +19,8 @@ from dynamic_state import (
     load_dynamic_state,
     validate_state,
 )
+from database_connection import environment_database_url
+from openfooty_neon_cache import cached_read, clear_cache
 from prediction_lab_data import (
     DEFAULT_DYNAMIC_STATE_PATH,
     DEFAULT_MAPPING_PATH,
@@ -32,77 +33,40 @@ from prediction_lab_data import (
     ledger_evaluation,
     load_stage_records,
     mapping_summary,
+    period_text,
     probability_change,
     probability_rows,
     provenance_summary,
     readiness_preflight,
     readiness_summary,
     resolve_data_path,
+    resolve_database_url,
     resolve_fixture_selection,
     stage_health,
     stage_history,
     stage_summary,
 )
-from utc_time import as_utc
+from prediction_lab_view import (
+    days_until,
+    fixed,
+    fixture_label,
+    metric,
+    percent,
+    pp_delta,
+    safe_error,
+)
 
 st.set_page_config(page_title="Prediction Lab", page_icon="⚽", layout="centered")
 st.title("⚽ Prediction Lab")
 st.caption("Immutable forecast stages and measured performance.")
 
 
-def _parse_utc(value: str | None) -> datetime | None:
-    return as_utc(value)
-
-
-def _safe_error(error: Exception) -> str:
-    """The exception class only.
-
-    Database and file errors carry connection strings, absolute paths and SQL
-    text in their message; the class name is what a reader can act on.
-    """
-    return type(error).__name__
-
-
-def _days_until(value: str | None) -> str:
-    kickoff = _parse_utc(value)
-    if kickoff is None:
-        return "unknown"
-    hours = (kickoff - datetime.now(UTC)).total_seconds() / 3600
-    if hours < 0:
-        return "started"
-    if hours < 48:
-        return f"{hours:.0f} hours"
-    return f"{hours / 24:.1f} days"
-
-
-def _fixture_label(records, fixture_id: str) -> str:
-    record = latest_record(records, fixture_id) or {}
-    home = record.get("home_team") or record.get("home_team_name")
-    away = record.get("away_team") or record.get("away_team_name")
-    if home and away:
-        return f"{home} vs {away}"
-    kickoff = (record.get("kickoff_at_utc") or "")[:10]
-    return f"{fixture_id[:8]} · {kickoff}" if kickoff else fixture_id[:8]
-
-
-def _percent(value: float | None) -> str:
-    return "—" if value is None else f"{value * 100:.1f}%"
-
-
-def _metric(value, suffix: str = "") -> str:
-    return "—" if value is None else f"{value}{suffix}"
-
-
-def _pp_delta(value: float | None) -> str:
-    return "—" if value is None else f"{value * 100:+.1f}"
-
-
-def _fixed(value, digits: int, suffix: str = "") -> str:
-    return "—" if value is None else f"{value:.{digits}f}{suffix}"
-
-
 try:
-    database_url = str(st.secrets.get("DATABASE_URL", "") or "").strip()
+    database_url = resolve_database_url(
+        environment_database_url(),
+        st.secrets.get("DATABASE_URL", ""),
+        st.secrets.get("OPENFOOTY_APP_READONLY_DATABASE_URL", ""),
+    )
 except Exception:  # noqa: BLE001 - Streamlit secrets are optional
     database_url = ""
 
@@ -116,43 +80,77 @@ except PredictionLabPathError as error:
 
 with st.sidebar:
     st.header("Data sources")
-    st.caption("History: PostgreSQL" if database_url else "History: SQLite fallback (local only)")
+    # Naming the SQLite file unconditionally reads as "this is where stages
+    # live", but load_stage_records prefers PostgreSQL whenever a database is
+    # configured and only falls back to the file when there is none.
+    if database_url:
+        st.caption("History: PostgreSQL, read-only")
+        st.caption("Forecast stages: PostgreSQL, read-only")
+        st.caption(
+            "Stage store file (fallback, unused while PostgreSQL is configured): "
+            f"{store_file.relative_to(REPO_ROOT)}"
+        )
+    else:
+        st.caption("History: local SQLite file only")
+        st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
     st.caption(f"Mapping: {mapping_file.relative_to(REPO_ROOT)}")
-    st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
     st.caption(f"Dynamic state: {dynamic_file.relative_to(REPO_ROOT)}")
     if not database_url:
-        st.info(
-            "DATABASE_URL is not configured. The Lab is using the local SQLite "
-            "fallback; PostgreSQL is required for production history and ledger "
-            "evaluation."
+        st.warning(
+            "This Lab is not connected to PostgreSQL. It is reading a local SQLite "
+            "file, which is empty on a deployment, so everything below is a "
+            "statement about that file and not about your stored history. Set "
+            "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL) to the app's "
+            "read-only credential; never the owner or ingestion role."
         )
+    if st.button("Refresh data", help="Drop the cached reads and reload everything."):
+        clear_cache(st)
+        st.rerun()
 
-try:
-    records = load_stage_records(store_file, database_url=database_url or None)
-except Exception as error:  # noqa: BLE001 - page boundary
-    st.error(
-        "Prediction history could not be loaded from PostgreSQL: "
-        f"{type(error).__name__}"
-    )
-    records = []
-
-fixtures = fixture_ids(records)
-summary = stage_summary(records, database_url=database_url or None)
-
-try:
-    mapping = mapping_summary(DEFAULT_MAPPING_PATH)
-    mapping_error = None
-except Exception as error:  # noqa: BLE001 - page boundary
-    mapping = {}
-    mapping_error = _safe_error(error)
-
-ledger_result = None
-ledger_error = None
-if database_url:
+with st.spinner("Reading stored predictions and evidence…"):
     try:
-        ledger_result = ledger_evaluation(database_url)
+        records = cached_read(
+            st,
+            database_url,
+            "lab_stage_records",
+            lambda: load_stage_records(store_file, database_url=database_url or None),
+            params=str(store_file),
+        )
     except Exception as error:  # noqa: BLE001 - page boundary
-        ledger_error = _safe_error(error)
+        st.error(
+            "Prediction history could not be loaded from PostgreSQL: "
+            f"{type(error).__name__}"
+        )
+        records = []
+
+    fixtures = fixture_ids(records)
+    summary = stage_summary(records, database_url=database_url or None)
+
+    try:
+        mapping = cached_read(
+            st,
+            "",
+            "lab_probability_mapping",
+            lambda: mapping_summary(DEFAULT_MAPPING_PATH),
+            params=DEFAULT_MAPPING_PATH,
+        )
+        mapping_error = None
+    except Exception as error:  # noqa: BLE001 - page boundary
+        mapping = {}
+        mapping_error = safe_error(error)
+
+    ledger_result = None
+    ledger_error = None
+    if database_url:
+        try:
+            ledger_result = cached_read(
+                st,
+                database_url,
+                "lab_ledger_evaluation",
+                lambda: ledger_evaluation(database_url),
+            )
+        except Exception as error:  # noqa: BLE001 - page boundary
+            ledger_error = safe_error(error)
 
 requested_fixture = st.query_params.get("fixture", "")
 if isinstance(requested_fixture, list):
@@ -163,7 +161,7 @@ if fixtures:
         "Fixture",
         fixtures,
         index=fixtures.index(selected_fixture),
-        format_func=lambda value: _fixture_label(records, value),
+        format_func=lambda value: fixture_label(records, value),
         key="lab_fixture",
         help="The URL keeps this fixture, so a forecast can be shared as a link.",
     )
@@ -179,20 +177,24 @@ with upcoming_tab:
     if not fixtures:
         if database_url:
             st.info(
-                "No forecast stages are stored yet. Save an early stage with "
-                "`scripts/run_prediction_stage.py --database-url`."
+                "The database returned no forecast stages. That is a statement about "
+                "stored history, not about fixtures: run "
+                "`scripts/run_prediction_stage.py --database-url` to record an early "
+                "stage."
             )
         else:
-            st.info(
-                "Prediction history is stored in PostgreSQL. Configure DATABASE_URL "
-                "in Streamlit Secrets, or use the SQLite fallback for local development."
+            st.error(
+                "No database is configured, so the Lab cannot tell whether any "
+                "forecast stages exist. Configure "
+                "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL) in Streamlit "
+                "Secrets."
             )
     else:
         fixture_id = selected_fixture
         record = latest_record(records, fixture_id) or {}
         readiness = readiness_summary(record)
         columns = st.columns(3)
-        columns[0].metric("Kickoff", _days_until(record.get("kickoff_at_utc")))
+        columns[0].metric("Kickoff", days_until(record.get("kickoff_at_utc")))
         columns[1].metric("Stage", (record.get("stage") or "—").title())
         columns[2].metric("Readiness", readiness.get("status") or "—")
         st.write(f"**Fixture** `{fixture_id}`")
@@ -211,7 +213,7 @@ with prediction_tab:
         record = latest_record(records, fixture_id) or {}
         columns = st.columns(3)
         for column, (label, value) in zip(columns, probability_rows(record)):
-            column.metric(label, _percent(value))
+            column.metric(label, percent(value))
         provenance = provenance_summary(record)
         st.caption(
             f"{provenance.get('model_version')} · {provenance.get('mapping_id')} · "
@@ -303,9 +305,9 @@ with history_tab:
                     "Stage": (item.get("stage") or "—").title(),
                     "Predicted": item.get("predicted_at_utc"),
                     "Status": item.get("status"),
-                    "Home": _percent((item.get("probabilities") or {}).get("home")),
-                    "Draw": _percent((item.get("probabilities") or {}).get("draw")),
-                    "Away": _percent((item.get("probabilities") or {}).get("away")),
+                    "Home": percent((item.get("probabilities") or {}).get("home")),
+                    "Draw": percent((item.get("probabilities") or {}).get("draw")),
+                    "Away": percent((item.get("probabilities") or {}).get("away")),
                     "Mapping": item.get("mapping_id") or item.get("mapping_version"),
                     "Evidence IDs": ", ".join(item.get("evidence_ids") or []),
                 }
@@ -319,9 +321,9 @@ with history_tab:
                     {
                         "From": change["from_stage"],
                         "To": change["to_stage"],
-                        "Home Δ": _pp_delta(change["home"]),
-                        "Draw Δ": _pp_delta(change["draw"]),
-                        "Away Δ": _pp_delta(change["away"]),
+                        "Home Δ": pp_delta(change["home"]),
+                        "Draw Δ": pp_delta(change["draw"]),
+                        "Away Δ": pp_delta(change["away"]),
                     }
                     for change in changes
                 ]
@@ -343,13 +345,35 @@ with performance_tab:
         )
         validation = mapping.get("validation") or {}
         if validation:
+            # The provenance is in the labels, not only in the caption below:
+            # these are the mapping's fit-time figures, and a reader who scans
+            # tiles on a page headed "Performance dashboard" otherwise takes
+            # them for this app's measured prediction performance.
+            st.write("**Probability mapping validation (recorded at fit time)**")
             columns = st.columns(3)
-            columns[0].metric("Accuracy", _fixed(validation.get("accuracy_pct"), 2, "%"))
-            columns[1].metric("Brier", _fixed(validation.get("multiclass_brier"), 4))
-            columns[2].metric("Log loss", _fixed(validation.get("log_loss"), 4))
+            columns[0].metric(
+                "Validation accuracy", fixed(validation.get("accuracy_pct"), 2, "%")
+            )
+            columns[1].metric(
+                "Validation Brier", fixed(validation.get("multiclass_brier"), 4)
+            )
+            columns[2].metric(
+                "Validation log loss", fixed(validation.get("log_loss"), 4)
+            )
+            st.caption(
+                "Held-out validation of the probability mapping: "
+                f"{metric(mapping.get('validation_rows'))} matches, "
+                f"{period_text(mapping.get('validation_period'))}. Trained on "
+                f"{metric(mapping.get('train_rows'))} matches, "
+                f"{period_text(mapping.get('train_period'))}. These are the "
+                "mapping's recorded figures, not live prediction performance."
+            )
 
     if not database_url:
-        st.info("DATABASE_URL is not configured. Ledger evaluation is unavailable.")
+        st.info(
+            "No database is configured, so ledger evaluation is unavailable. Set "
+            "OPENFOOTY_APP_READONLY_DATABASE_URL (or DATABASE_URL)."
+        )
     elif ledger_error:
         st.error(f"Ledger evaluation failed: {ledger_error}")
         st.caption(
@@ -360,7 +384,7 @@ with performance_tab:
         sample = ledger_result.get("evaluation_sample_assessment") or {}
         st.metric(
             "Verified unique fixtures",
-            _metric(sample.get("verified_unique_fixtures")),
+            metric(sample.get("verified_unique_fixtures")),
         )
         st.caption(sample.get("message") or "")
         sample_status = sample.get("status")
@@ -372,9 +396,9 @@ with performance_tab:
         else:
             model = ledger_result.get("model") or {}
             columns = st.columns(3)
-            columns[0].metric("Accuracy", _metric(model.get("accuracy_pct"), "%"))
-            columns[1].metric("Brier", _metric(model.get("multiclass_brier")))
-            columns[2].metric("Log loss", _metric(model.get("log_loss")))
+            columns[0].metric("Accuracy", metric(model.get("accuracy_pct"), "%"))
+            columns[1].metric("Brier", metric(model.get("multiclass_brier")))
+            columns[2].metric("Log loss", metric(model.get("log_loss")))
 
         by_competition = ledger_result.get("model_metrics_by_competition") or {}
         if by_competition:
@@ -385,9 +409,9 @@ with performance_tab:
                         "Competition": competition,
                         "Matches": metrics.get("matches"),
                         "Sample": metrics.get("sample_status", "unknown"),
-                        "Accuracy": _metric(metrics.get("accuracy_pct"), "%"),
-                        "Brier": _metric(metrics.get("multiclass_brier")),
-                        "Log loss": _metric(metrics.get("log_loss")),
+                        "Accuracy": metric(metrics.get("accuracy_pct"), "%"),
+                        "Brier": metric(metrics.get("multiclass_brier")),
+                        "Log loss": metric(metrics.get("log_loss")),
                     }
                     for competition, metrics in by_competition.items()
                 ]
@@ -426,9 +450,9 @@ with performance_tab:
                     {
                         "Market": name,
                         "Matches": metrics.get("matches"),
-                        "Accuracy": _metric(metrics.get("accuracy_pct"), "%"),
-                        "Brier": _metric(metrics.get("brier")),
-                        "Log loss": _metric(metrics.get("log_loss")),
+                        "Accuracy": metric(metrics.get("accuracy_pct"), "%"),
+                        "Brier": metric(metrics.get("brier")),
+                        "Log loss": metric(metrics.get("log_loss")),
                     }
                     for name, metrics in markets.items()
                 ]
@@ -449,8 +473,8 @@ with health_tab:
     columns = st.columns(4)
     columns[0].metric("Stages", health["events"])
     columns[1].metric("Fixtures", summary.get("fixture_count", 0))
-    columns[2].metric("Ledger rows", _metric(ledger_count))
-    columns[3].metric("Verified fixtures", _metric(verified_fixtures))
+    columns[2].metric("Ledger rows", metric(ledger_count))
+    columns[3].metric("Verified fixtures", metric(verified_fixtures))
     st.write(f"Latest stage: **{summary.get('latest_stage_at_utc') or '—'}**")
     st.write(f"Stage chain: **{summary.get('chain_status')}**")
     if health["summary_failures"]:

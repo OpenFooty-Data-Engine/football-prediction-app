@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 def load_module(name, relative):
     spec = importlib.util.spec_from_file_location(name, ROOT / relative)

@@ -97,7 +97,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
 
 
     def test_pinned_engine_snapshot_tracks_latest_readiness_contracts(self):
-        snapshot_path = Path(__file__).resolve().parent / "config" / "engine_readiness_snapshot_2026-12-01.json"
+        snapshot_path = Path(__file__).resolve().parents[1] / "config" / "engine_readiness_snapshot_2026-12-01.json"
         pinned = json.loads(snapshot_path.read_text(encoding="utf-8"))
         self.assertEqual(
             pinned["source_commit_sha"],
@@ -140,7 +140,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
 
 
     def test_pinned_snapshot_reflects_current_engine_identity_review_without_approvals(self):
-        root = Path(__file__).resolve().parent
+        root = Path(__file__).resolve().parents[1]
         snapshot = json.loads(
             (root / "config" / "engine_readiness_snapshot_2026-12-01.json").read_text(encoding="utf-8")
         )
@@ -189,7 +189,7 @@ class EngineReadinessBridgeTests(unittest.TestCase):
         self.assertEqual(report["summary"]["prediction_ready"], 0)
 
     def test_vendored_engine_catalogue_matches_pinned_git_blob(self):
-        root = Path(__file__).resolve().parent
+        root = Path(__file__).resolve().parents[1]
         snapshot = json.loads((root / "config" / "engine_readiness_snapshot_2026-12-01.json").read_text(encoding="utf-8"))
         catalogue_bytes = (root / "config" / "engine_competition_season_scope_catalogue_2026-12-01.json").read_bytes()
         expected_blob = snapshot["source_files"]["competition_season_scope_catalogue"]["git_blob_sha"]

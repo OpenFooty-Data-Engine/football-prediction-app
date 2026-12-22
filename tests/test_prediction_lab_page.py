@@ -21,21 +21,38 @@ class PredictionLabPageTests(unittest.TestCase):
             0,
             msg="The Prediction Lab raised an uncaught exception without DATABASE_URL.",
         )
-        messages = [str(item.value) for item in app.info]
+        # An unconfigured database makes the whole page meaningless, so the page
+        # states it as a warning rather than a passing note.
+        messages = [str(item.value) for item in app.warning] + [
+            str(item.value) for item in app.info
+        ]
         self.assertTrue(
             any("PostgreSQL" in message and "DATABASE_URL" in message for message in messages),
             msg="The page did not explain that history needs DATABASE_URL.",
         )
+
+        # The local file must be named as a local file, not as production history.
         captions = [str(item.value) for item in app.caption]
-        self.assertTrue(any("SQLite fallback" in caption for caption in captions))
+        self.assertTrue(any("local SQLite file" in caption for caption in captions))
         self.assertTrue(
-            any("SQLite fallback" in message for message in messages),
-            msg="The page did not identify the local SQLite fallback.",
-        )
-        self.assertTrue(
-            any("Ledger evaluation is unavailable" in message for message in messages),
+            any("ledger evaluation is unavailable" in message.lower() for message in messages),
             msg="The page did not make the missing ledger evaluation explicit.",
         )
+
+    def test_performance_figures_carry_their_sample_and_period(self):
+        app = AppTest.from_file(str(PAGE)).run(timeout=60)
+
+        captions = " ".join(str(item.value) for item in app.caption)
+        self.assertIn("Held-out validation", captions)
+        # Provenance must survive a reader who only looks at the tiles: a page
+        # headed "Performance dashboard" showed "Accuracy 46.15%" beside
+        # "Verified unique fixtures 0" and was read as measured performance.
+        labels = [str(item.label) for item in app.metric]
+        self.assertIn("Validation accuracy", labels)
+        self.assertNotIn("Accuracy", labels)
+        self.assertIn("39 matches", captions)
+        self.assertIn("2026-11-27 to 2026-12-13", captions)
+        self.assertIn("not live prediction performance", captions)
 
     def test_page_has_no_free_text_path_inputs_or_provider_snapshot_default(self):
         source = PAGE.read_text(encoding="utf-8")
@@ -44,6 +61,68 @@ class PredictionLabPageTests(unittest.TestCase):
         self.assertNotIn("espn" + "_snapshot", source)
         app = AppTest.from_file(str(PAGE)).run(timeout=60)
         self.assertEqual(len(app.sidebar.text_input), 0)
+
+
+class PredictionLabCacheTests(unittest.TestCase):
+    """A rerun must not re-query the ledger; the refresh button must."""
+
+    def _run(self, app):
+        return app.run(timeout=60)
+
+    def test_the_sidebar_does_not_present_the_sqlite_fallback_as_the_stage_store(self):
+        # The sidebar used to name data/prediction-stages.sqlite3 in every state,
+        # which reads as "stages live in a local file" even though
+        # load_stage_records reads PostgreSQL whenever a database is configured.
+        with mock.patch(
+            "prediction_lab_data.load_stage_records", return_value=[]
+        ), mock.patch("prediction_lab_data.ledger_evaluation", return_value={}):
+            app = AppTest.from_file(str(PAGE))
+            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            self._run(app)
+
+        captions = " ".join(str(item.value) for item in app.sidebar.caption)
+        self.assertIn("Forecast stages: PostgreSQL", captions)
+        self.assertNotIn("Stage store: data/", captions)
+
+    def test_reads_are_cached_between_reruns(self):
+        calls = []
+
+        def records(*args, **kwargs):
+            calls.append("records")
+            return []
+
+        def ledger(*args, **kwargs):
+            calls.append("ledger")
+            return {"records_total": 0}
+
+        with mock.patch(
+            "prediction_lab_data.load_stage_records", side_effect=records
+        ), mock.patch("prediction_lab_data.ledger_evaluation", side_effect=ledger):
+            app = AppTest.from_file(str(PAGE))
+            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            self._run(app)
+            self._run(app)
+
+        self.assertEqual(calls.count("records"), 1)
+        self.assertEqual(calls.count("ledger"), 1)
+
+    def test_the_refresh_button_drops_the_cache(self):
+        calls = []
+
+        def records(*args, **kwargs):
+            calls.append("records")
+            return []
+
+        with mock.patch("prediction_lab_data.load_stage_records", side_effect=records):
+            app = AppTest.from_file(str(PAGE))
+            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            self._run(app)
+            self._run(app)
+            self.assertEqual(calls.count("records"), 1)
+
+            app.sidebar.button[0].click().run(timeout=60)
+
+        self.assertEqual(calls.count("records"), 2)
 
 
 class PredictionLabErrorDisplayTests(unittest.TestCase):
@@ -58,7 +137,7 @@ class PredictionLabErrorDisplayTests(unittest.TestCase):
     def test_only_the_error_class_is_shown(self):
         error = RuntimeError("password=hunter2 host=db.internal connection refused")
 
-        shown = self.page._safe_error(error)
+        shown = self.page.safe_error(error)
 
         self.assertEqual(shown, "RuntimeError")
         self.assertNotIn("hunter2", shown)

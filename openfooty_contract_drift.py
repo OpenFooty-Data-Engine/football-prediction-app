@@ -199,6 +199,8 @@ def fetch_view_columns(database_url: str, *, connect=None) -> list[tuple[str, st
         raise ValueError("OPENFOOTY_APP_READONLY_DATABASE_URL is required.")
     connector = connect or _connect_read_only
     with connector(database_url) as connection, connection.cursor() as cursor:
+        # Same bound as openfooty_neon_reader: drift checking must not hang.
+        connection.execute("SET LOCAL statement_timeout = '10s'")
         cursor.execute(COLUMN_SQL, (list(EXPECTED_VIEWS),))
         return [tuple(row) for row in cursor.fetchall()]
 

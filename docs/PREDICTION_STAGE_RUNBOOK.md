@@ -1,5 +1,11 @@
 # Prediction stage runbook
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`sportmonks`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 The app stores two separate records:
 
 - `prediction_stages`: the immutable forecast record, keyed by canonical

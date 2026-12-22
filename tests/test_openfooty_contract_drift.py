@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import unittest
 
-from openfooty_contract_drift import EXPECTED_VIEWS, check_contract_drift
+from openfooty_contract_drift import (
+    EXPECTED_VIEWS,
+    check_contract_drift,
+    fetch_view_columns,
+)
 
 
 class _Cursor:
@@ -24,8 +28,13 @@ class _Cursor:
 
 
 class _Connection:
-    def __init__(self, rows):
+    def __init__(self, rows, statements=None):
         self.rows = rows
+        self.statements = statements if statements is not None else []
+
+    def execute(self, statement, params=None):
+        self.statements.append(statement)
+        return self
 
     def cursor(self):
         return _Cursor(self.rows)
@@ -37,8 +46,8 @@ class _Connection:
         return False
 
 
-def connector(rows):
-    return lambda database_url: _Connection(rows)
+def connector(rows, statements=None):
+    return lambda database_url: _Connection(rows, statements)
 
 
 def expected_rows():
@@ -47,6 +56,20 @@ def expected_rows():
         for view, columns in EXPECTED_VIEWS.items()
         for column, data_type in columns.items()
     ]
+
+
+class ContractDriftTimeoutTests(unittest.TestCase):
+    def test_the_drift_query_is_bounded_by_a_statement_timeout(self):
+        statements: list[str] = []
+
+        fetch_view_columns(
+            "postgresql://example", connect=connector(expected_rows(), statements)
+        )
+
+        self.assertTrue(
+            any("statement_timeout" in statement for statement in statements),
+            msg=f"no statement timeout issued: {statements}",
+        )
 
 
 class ContractDriftTests(unittest.TestCase):

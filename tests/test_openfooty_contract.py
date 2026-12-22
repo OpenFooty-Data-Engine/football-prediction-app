@@ -10,7 +10,7 @@ from openfooty_contract import (
 )
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = json.loads(
     (ROOT / "contracts" / "examples" / "prediction-data-response.v1.example.json")
     .read_text(encoding="utf-8")

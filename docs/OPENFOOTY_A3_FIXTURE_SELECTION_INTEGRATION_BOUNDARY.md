@@ -1,5 +1,11 @@
 # A3 — OpenFooty main fixture-selection integration boundary
 
+> **Historical record.** This document predates the OpenFooty-only cutover and
+> still refers to retired providers (`sportmonks`). It is kept for the design
+> rationale and audit trail, not as current guidance. Current architecture:
+> `docs/OPENFOOTY_ONLY_DATA_ARCHITECTURE.md`; current contract:
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 **Status:** A3.1–A3.4 and A3.5a–A3.5e fixture-selection path implemented; standard prediction cutover remains blocked pending reviewed evidence and model profiles  
 **Date:** 29 November 2026  
 **Scope:** offline architecture and integration guardrails only

@@ -17,7 +17,7 @@ from typing import Any
 
 import requests
 
-from app_report_persistence import upload_report_once
+from app_report_persistence import ReportPersistenceDisabled, upload_report_once
 from build_info import BUILD_TAG
 
 try:  # pragma: no cover - absent on non-Unix
@@ -176,6 +176,8 @@ def record_readiness(
         upload_report_once(st, REPORT_NAME, payload)
         if bucket_key is not None:
             st.session_state[_BUCKET_SESSION_KEY] = bucket_key
+    except ReportPersistenceDisabled:
+        return payload
     except Exception as error:
         try:
             st.session_state["github_readiness_upload_error"] = (

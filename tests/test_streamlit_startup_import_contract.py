@@ -5,7 +5,7 @@ from pathlib import Path
 
 from build_info import BUILD_TAG
 
-APP_SOURCE = Path(__file__).with_name("app.py").read_text(encoding="utf-8")
+APP_SOURCE = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
 
 FORBIDDEN_STARTUP_IMPORTS = (
     "from api_football ",
@@ -38,7 +38,8 @@ class StreamlitStartupImportContractTests(unittest.TestCase):
         self.assertEqual(BUILD_TAG, "openfooty-neon-picker 2026-12-21")
 
     def test_startup_log_upload_reuses_the_shared_reporter(self):
-        self.assertIn("from app_report_persistence import upload_report_to_github", APP_SOURCE)
+        self.assertIn("from app_report_persistence import", APP_SOURCE)
+        self.assertIn("upload_report_to_github", APP_SOURCE)
         self.assertIn("upload_report_to_github(", APP_SOURCE)
         self.assertNotIn("requests.", APP_SOURCE)
 

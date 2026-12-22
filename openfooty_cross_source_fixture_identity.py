@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 from openfooty_sos_freshness import assess_openfooty_sos_freshness
 from jsonschema import Draft202012Validator, FormatChecker
+from utc_time import StrictUtcError, strict_utc
 
 REGISTRY_VERSION = "openfooty-cross-source-fixture-identity-v1"
 PROJECT_OWNER_REVIEWER_ID = "github:jacksonader003-ship-it"
@@ -35,13 +36,14 @@ def _utc(value: Any, field: str, *, nullable: bool = False) -> datetime | None:
     if nullable and value is None:
         return None
     raw = _text(value, field)
-    if not raw.endswith("Z"):
-        raise OpenFootyCrossSourceFixtureIdentityError(f"{field} must be explicit UTC ending in Z")
     try:
-        parsed = datetime.fromisoformat(raw[:-1] + "+00:00")
-    except ValueError as error:
+        return strict_utc(raw, field=field)
+    except StrictUtcError as error:
+        if error.reason == StrictUtcError.NOT_EXPLICIT:
+            raise OpenFootyCrossSourceFixtureIdentityError(
+                f"{field} must be explicit UTC ending in Z"
+            ) from error
         raise OpenFootyCrossSourceFixtureIdentityError(f"{field} must be ISO-8601 UTC") from error
-    return parsed.astimezone(timezone.utc)
 
 
 def _uuid(value: Any, field: str) -> str:

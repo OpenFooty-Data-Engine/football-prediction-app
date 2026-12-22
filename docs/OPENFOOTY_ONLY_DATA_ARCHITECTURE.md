@@ -1,5 +1,10 @@
 # OpenFooty-only data architecture
 
+> **Historical record.** This document defines the target architecture and is
+> still current on that point; the retired-provider references below
+> (`openfooty_client`) describe the state it replaced. The live contract is
+> `docs/PREDICTION_LEDGER_CONTRACT.md` and `AGENTS.md`.
+
 **Status:** Required architecture for `football-prediction-app` as of 21 December 2026.
 
 ## 1. Single-source rule

@@ -15,11 +15,10 @@ the pass marks hold.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import random
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -51,16 +50,8 @@ class InsufficientTrainingData(OrderedMappingError):
     """Raised when the historical sample is below the mapping gate."""
 
 
-def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def _canonical_json(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-
-
-def _sha256(value: Any) -> str:
-    return hashlib.sha256(_canonical_json(value).encode("utf-8")).hexdigest()
+from payload_hash import canonical_sha256 as _sha256
+from utc_time import utc_now_z as _utc_now
 
 
 def _mapping_body(mapping: Mapping[str, Any]) -> dict[str, Any]:

@@ -1,6 +1,5 @@
 """Read-only, exact-SHA Lineup QA Helper. Never edits, approves or merges."""
-import base64, json, os, re, sys, time, urllib.error, urllib.request
-from pathlib import Path
+import base64, json, os, re, urllib.error, urllib.request
 
 API="https://api.github.com"
 REPO="OpenFooty-Data-Engine/football-prediction-app"

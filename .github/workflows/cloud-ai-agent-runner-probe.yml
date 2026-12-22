@@ -2,7 +2,7 @@ name: Cloud AI Agent - Blacksmith runner probe
 # Harmless proof that the cloud agent's Blacksmith label is served for this
 # organization. No secrets, no token permissions, no model, no data access.
 on:
-  workflow_dispatch
+  workflow_dispatch:
 permissions: {}
 concurrency:
   group: cloud-ai-agent-runner-probe-${{ github.ref }}
