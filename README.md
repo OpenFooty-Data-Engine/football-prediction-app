@@ -34,12 +34,13 @@ and the app must not pick that up by accident.
 
 The app does not need a GitHub workflow token. The Engine owns research and ingestion; the app only reads the Neon prediction views.
 
-The Prediction Lab reads `DATABASE_URL` when it is set and otherwise falls back
-to the same `OPENFOOTY_APP_READONLY_DATABASE_URL` the dashboard uses, so one
-secret is enough for both surfaces. Either value must be a read-only credential;
-never put the owner or ingestion role here. With neither set the Lab reads a
-local SQLite file, which holds no data on a fresh deployment and is reported as
-an unconfigured database rather than as empty history.
+The Prediction Lab uses its separate PostgreSQL store. Configure
+`OPENFOOTY_PREDICTION_DATABASE_URL` in the process environment (Render and
+other container hosts) or Streamlit secrets. For legacy Streamlit deployments
+only, `DATABASE_URL` is accepted as a Streamlit secret; the platform-injected
+`DATABASE_URL` environment variable is not used. The Lab does not fall back
+to `OPENFOOTY_APP_READONLY_DATABASE_URL`. Do not point the Lab store at the
+canonical OpenFooty read-only database.
 
 Before changing the app, check the credential itself where it already lives:
 
