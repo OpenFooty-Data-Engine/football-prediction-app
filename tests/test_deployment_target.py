@@ -176,6 +176,16 @@ class DocumentationMatchesImplementationTests(unittest.TestCase):
             self.assertIn(table, self.source)
             self.assertIn(table, inventory)
 
+    def test_the_document_documents_the_resource_metrics_block(self):
+        import deployment_smoke_check as smoke
+
+        self.assertIn("Resource metrics", self.source)
+        self.assertIn(smoke.READINESS_ARTIFACT_PATH, self.source)
+        for key in smoke.RESOURCE_METRIC_KEYS:
+            self.assertIn(key, self.source, f"{key} is undocumented")
+        self.assertIn("Unavailable", self.source)
+        self.assertIn("never changes the release decision", self.source)
+
     def test_the_document_matches_the_workflow_decision(self):
         workflow = (
             ROOT / ".github" / "workflows" / "streamlit-deployment-verification.yml"

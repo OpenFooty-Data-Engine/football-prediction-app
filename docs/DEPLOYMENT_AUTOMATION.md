@@ -82,7 +82,26 @@ Do not change grants before checking that no scheduled automation connects with 
 
 `.python-version` pins the interpreter the host installs. The **Python runtime checks** CI job installs that same file, so the deployment cannot run an interpreter the suite never tested. The **Python 3.11 checks** job stays as it is because branch protection requires that exact check name; it is the compatibility floor, not a description of production.
 
-`READINESS_MAX_AGE_MINUTES` (default `180`) belongs to the optional heartbeat classifier in `deployment_health_probe.py`. The verification workflow no longer reads it: the release decision comes from the build identity document, which does not expire.
+## Resource metrics
+
+Every run publishes a resource-metrics block in the Actions summary, from the heartbeat the application commits to `reports/deployment_readiness/latest.json`. The block lists what the deployed process reported:
+
+| Field | Meaning |
+| --- | --- |
+| `rss_mb` | resident set size at the time of the heartbeat |
+| `max_rss_mb` | peak resident set size of that process |
+| `uptime_seconds` | how long the process had been running |
+| `cpu_user_seconds`, `cpu_system_seconds` | CPU time consumed so far |
+| `python_version` | interpreter of the deployed process |
+| `streamlit_version` | Streamlit version serving the app |
+| `platform` | host platform string |
+| `pid` | process identifier |
+
+This is secondary telemetry. It never changes the release decision: the metrics step runs with `if: always()` and `continue-on-error: true`, so it publishes after a failed release too, and it cannot fail the job. It needs no token, because the heartbeat is a repository file, not an API response.
+
+When no heartbeat exists the block says so — `Unavailable: no readiness heartbeat has been published (not_published)` — instead of showing an empty table. A stale heartbeat is published with its age and marked stale. An absent, malformed or oversized heartbeat is reported as unavailable and never as a successful deployment.
+
+`READINESS_MAX_AGE_MINUTES` (default `180`) is the age window used only to label the metrics block fresh or stale. The release decision does not read it: the build identity document has no expiry.
 
 ## Release path
 

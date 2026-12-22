@@ -41,6 +41,24 @@ RELEASE_TIMEOUT = "timeout"
 
 FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
+# Secondary telemetry. The release decision never reads these values: they are
+# published in the workflow summary when a heartbeat exists and reported as
+# unavailable when it does not.
+READINESS_ARTIFACT_PATH = "reports/deployment_readiness/latest.json"
+READINESS_MAX_AGE_MINUTES = 180
+READINESS_ARTIFACT_MAX_BYTES = 262_144
+RESOURCE_METRIC_KEYS = (
+    "rss_mb",
+    "max_rss_mb",
+    "uptime_seconds",
+    "cpu_user_seconds",
+    "cpu_system_seconds",
+    "python_version",
+    "streamlit_version",
+    "platform",
+    "pid",
+)
+
 APP_MODULES = (
     # Neon-only runtime path.
     "openfooty_neon_reader",
@@ -342,7 +360,145 @@ def probe_build_identity(
     }
 
 
-def verify_release(
+def load_readiness_artifact(path: str | Path) -> tuple[dict | None, str]:
+    """Read the published heartbeat without trusting it.
+
+    Returns ``(payload, reason)``. ``reason`` is empty when a payload was read
+    and names the failure otherwise, so the summary can say why telemetry is
+    unavailable instead of showing an empty block.
+    """
+    try:
+        artifact = Path(str(path))
+    except (TypeError, ValueError):
+        return None, "unreadable"
+    if not str(path or "").strip():
+        return None, "not_configured"
+    try:
+        if artifact.stat().st_size > READINESS_ARTIFACT_MAX_BYTES:
+            return None, "oversized"
+        raw = artifact.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None, "not_published"
+    except (OSError, UnicodeDecodeError):
+        return None, "unreadable"
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return None, "malformed"
+    if not isinstance(payload, dict) or not payload:
+        return None, "malformed"
+    return payload, ""
+
+
+def summarize_resource_metrics(
+    payload: dict | None,
+    *,
+    reason: str = "",
+    now: datetime | None = None,
+    max_age_minutes: float = READINESS_MAX_AGE_MINUTES,
+    source: str = READINESS_ARTIFACT_PATH,
+) -> dict:
+    """Describe the heartbeat's resource metrics. Never affects the release."""
+    from deployment_health_probe import classify_readiness_artifact
+
+    report: dict = {
+        "source": source,
+        "available": False,
+        "reason": reason or "not_published",
+        "message": "",
+        "metrics": {},
+        "missing_metrics": list(RESOURCE_METRIC_KEYS),
+        "artifact_age_seconds": None,
+        "artifact_stale": False,
+        "build_tag": None,
+        "build_commit": None,
+        # Stated explicitly so no reader can mistake telemetry for a gate.
+        "affects_release_verification": False,
+    }
+    if reason:
+        report["message"] = {
+            "not_configured": "no readiness artifact path was given",
+            "not_published": "no readiness heartbeat has been published",
+            "unreadable": "the readiness heartbeat could not be read",
+            "malformed": "the readiness heartbeat is not a usable document",
+            "oversized": "the readiness heartbeat is larger than this check accepts",
+        }.get(reason, "the readiness heartbeat is unavailable")
+        return report
+
+    classified = classify_readiness_artifact(
+        payload,
+        now=now or datetime.now(UTC),
+        max_age_seconds=int(float(max_age_minutes) * 60),
+    )
+    metrics = classified.get("resource_metrics") or {}
+    report["metrics"] = {
+        key: metrics[key] for key in RESOURCE_METRIC_KEYS if key in metrics
+    }
+    report["missing_metrics"] = [
+        key for key in RESOURCE_METRIC_KEYS if key not in report["metrics"]
+    ]
+    report["artifact_age_seconds"] = classified.get("artifact_age_seconds")
+    report["artifact_stale"] = not classified.get("artifact_fresh", False)
+    report["build_tag"] = classified.get("build_tag")
+    report["build_commit"] = classified.get("build_commit")
+    report["available"] = bool(report["metrics"])
+    if report["available"]:
+        report["reason"] = "published"
+        report["message"] = (
+            "from the last published readiness heartbeat; "
+            + ("stale, so it describes an earlier process" if report["artifact_stale"] else "fresh")
+        )
+    else:
+        report["reason"] = "no_metrics"
+        report["message"] = "the readiness heartbeat carries no resource metrics"
+    return report
+
+
+def resource_metrics_markdown(metrics: dict) -> str:
+    """The workflow summary block. Unavailable telemetry is said plainly."""
+    lines = ["\n### Resource metrics\n"]
+    if metrics.get("available"):
+        labels = {
+            "rss_mb": "RSS (MB)",
+            "max_rss_mb": "Peak RSS (MB)",
+            "uptime_seconds": "Uptime (s)",
+            "cpu_user_seconds": "CPU user (s)",
+            "cpu_system_seconds": "CPU system (s)",
+            "python_version": "Python",
+            "streamlit_version": "Streamlit",
+            "platform": "Platform",
+            "pid": "PID",
+        }
+        for key in RESOURCE_METRIC_KEYS:
+            if key in metrics["metrics"]:
+                lines.append(f"- {labels[key]}: `{metrics['metrics'][key]}`\n")
+        if metrics.get("missing_metrics"):
+            lines.append(
+                "- Not reported by this heartbeat: "
+                + ", ".join(f"`{key}`" for key in metrics["missing_metrics"])
+                + "\n"
+            )
+        if metrics.get("build_commit"):
+            lines.append(f"- Heartbeat build: `{metrics['build_commit']}`\n")
+        if metrics.get("artifact_age_seconds") is not None:
+            lines.append(
+                f"- Heartbeat age: `{metrics['artifact_age_seconds']}` s"
+                f" (stale: `{str(bool(metrics.get('artifact_stale'))).lower()}`)\n"
+            )
+    else:
+        lines.append(
+            f"- Unavailable: {metrics.get('message') or 'no readiness heartbeat'}"
+            f" (`{metrics.get('reason')}`)\n"
+        )
+    lines.append(
+        "\n> Resource metrics are secondary telemetry. They never turn an "
+        "unverified release into a pass, and a missing heartbeat is reported "
+        "here as unavailable rather than treated as a successful deployment.\n"
+    )
+    return "".join(lines)
+
+
+def _decide_release(
     expected_commit: str,
     *,
     origin: str | None = None,
@@ -443,8 +599,59 @@ def verify_release(
         sleep(interval_seconds)
 
 
+def verify_release(
+    expected_commit: str,
+    *,
+    origin: str | None = None,
+    max_wait_seconds: float = 600,
+    interval_seconds: float = 30,
+    health_probe=None,
+    identity_probe=None,
+    sleep=time.sleep,
+    clock=lambda: datetime.now(UTC),
+    readiness_artifact_path: str | Path = READINESS_ARTIFACT_PATH,
+    readiness_max_age_minutes: float = READINESS_MAX_AGE_MINUTES,
+    now: datetime | None = None,
+) -> dict:
+    """Decide whether production is serving the expected commit.
+
+    Only ``verified`` passes, and telemetry never changes that: the resource
+    metrics block is attached for reporting, so a missing heartbeat leaves the
+    decision exactly as it would be without one.
+    """
+    payload, reason = load_readiness_artifact(readiness_artifact_path)
+    telemetry = summarize_resource_metrics(
+        payload,
+        reason=reason,
+        now=now,
+        max_age_minutes=readiness_max_age_minutes,
+        source=str(readiness_artifact_path),
+    )
+    decision = _decide_release(
+        expected_commit,
+        origin=origin,
+        max_wait_seconds=max_wait_seconds,
+        interval_seconds=interval_seconds,
+        health_probe=health_probe,
+        identity_probe=identity_probe,
+        sleep=sleep,
+        clock=clock,
+    )
+    return decision | {"resource_metrics": telemetry}
+
+
 def opener_for_health():
     return _default_opener()
+
+
+def _report_metrics(arguments) -> dict:
+    payload, reason = load_readiness_artifact(arguments.readiness_artifact)
+    return summarize_resource_metrics(
+        payload,
+        reason=reason,
+        max_age_minutes=arguments.readiness_max_age_minutes,
+        source=str(arguments.readiness_artifact),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -477,7 +684,43 @@ def main(argv: list[str] | None = None) -> int:
         default=float(os.environ.get("OPENFOOTY_RELEASE_INTERVAL_SECONDS", "30")),
         help="Delay between release observations.",
     )
+    parser.add_argument(
+        "--readiness-artifact",
+        default=READINESS_ARTIFACT_PATH,
+        help=(
+            "Published readiness heartbeat to read resource metrics from. "
+            "Telemetry only: it never changes the release decision."
+        ),
+    )
+    parser.add_argument(
+        "--readiness-max-age-minutes",
+        type=float,
+        default=float(os.environ.get("READINESS_MAX_AGE_MINUTES", READINESS_MAX_AGE_MINUTES)),
+        help="How old the heartbeat may be and still count as fresh telemetry.",
+    )
+    parser.add_argument(
+        "--metrics-summary",
+        default="",
+        help=(
+            "Append the resource-metrics block to this file (typically "
+            "GITHUB_STEP_SUMMARY) and exit without probing anything."
+        ),
+    )
     arguments = parser.parse_args(argv)
+
+    if arguments.metrics_summary:
+        payload, reason = load_readiness_artifact(arguments.readiness_artifact)
+        metrics = summarize_resource_metrics(
+            payload,
+            reason=reason,
+            max_age_minutes=arguments.readiness_max_age_minutes,
+            source=str(arguments.readiness_artifact),
+        )
+        Path(arguments.metrics_summary).open("a", encoding="utf-8").write(
+            resource_metrics_markdown(metrics)
+        )
+        print(json.dumps(metrics, indent=2))
+        return 0
     checks = []
     app_path = Path(__file__).with_name("app.py")
     try:
@@ -556,6 +799,8 @@ def main(argv: list[str] | None = None) -> int:
             origin=requested_url or None,
             max_wait_seconds=arguments.max_wait_seconds,
             interval_seconds=arguments.interval_seconds,
+            readiness_artifact_path=arguments.readiness_artifact,
+            readiness_max_age_minutes=arguments.readiness_max_age_minutes,
         ) if expected_commit else {
             "state": RELEASE_IDENTITY_MISSING,
             "error_type": "NoExpectedCommit",
@@ -579,6 +824,8 @@ def main(argv: list[str] | None = None) -> int:
         "expected_commit": expected_commit or None,
         "release_verified": release_verified,
         "release": release,
+        "resource_metrics": (release or {}).get("resource_metrics")
+        or _report_metrics(arguments),
         "checks": checks,
         "scope": (
             "Entry-point syntax and imports of app.py, the Neon runtime and the "

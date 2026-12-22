@@ -39,7 +39,7 @@ The classifier combines the unauthenticated HTTP probe with both artifacts and r
 | `reachable_unverified` | The host answered but no fresh heartbeat exists, or the artifact could not be read | 0, with an explicit note in the summary |
 | `unreachable` | The host did not answer after 18 attempts | 1 |
 
-`READINESS_MAX_AGE_MINUTES` is a repository variable (default `180`) that sets how old a heartbeat may be and still count as running.
+`READINESS_MAX_AGE_MINUTES` is a repository variable (default `180`). The verification workflow now uses it only to label the resource-metrics block fresh or stale; it no longer decides whether the deployment passes.
 
 A `startup_error` marker expires with the same window. While it is fresh it reports `degraded`; once it is older than the window it reports `reachable_unverified`, because a fix may have shipped without anyone opening the app to record a new heartbeat. Otherwise a single historical crash would fail every run until a visitor arrived.
 

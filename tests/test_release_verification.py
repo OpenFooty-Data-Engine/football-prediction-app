@@ -9,6 +9,9 @@ import io
 import json
 import unittest
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
 from urllib.error import HTTPError
 
 import deployment_smoke_check as smoke
@@ -237,3 +240,204 @@ class RedirectHandlingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+METRICS = {
+    "rss_mb": 212.5,
+    "max_rss_mb": 240.1,
+    "uptime_seconds": 3600.0,
+    "cpu_user_seconds": 12.5,
+    "cpu_system_seconds": 3.25,
+    "python_version": "3.13.0",
+    "streamlit_version": "1.40.0",
+    "platform": "Linux-6.8.0-x86_64-with-glibc2.39",
+    "pid": 42,
+}
+
+
+class ResourceMetricsTests(unittest.TestCase):
+    """Resource metrics are reported, and never decide the release."""
+
+    def _write(self, directory, *, payload=None, raw=None, name="latest.json"):
+        path = Path(directory) / name
+        if raw is not None:
+            path.write_text(raw, encoding="utf-8")
+        else:
+            path.write_text(json.dumps(payload), encoding="utf-8")
+        return path
+
+    def _payload(self, *, metrics=None, minutes_old=1, commit=EXPECTED, status="ready"):
+        moment = datetime.now(UTC) - timedelta(minutes=minutes_old)
+        return {
+            "schema_version": "openfooty.readiness.v1",
+            "report_name": "deployment_readiness",
+            "status": status,
+            "generated_at_utc": moment.isoformat().replace("+00:00", "Z"),
+            "build_tag": f"render-{commit[:8]}",
+            "build": {"commit": commit, "service": "render"},
+            "resource_metrics": dict(METRICS if metrics is None else metrics),
+        }
+
+    def _release(self, path, **overrides):
+        options = {
+            "health_probe": _healthy,
+            "identity_probe": _identity(EXPECTED),
+            "max_wait_seconds": 0,
+            "interval_seconds": 0,
+            "sleep": lambda seconds: None,
+            "readiness_artifact_path": path,
+        }
+        options.update(overrides)
+        return smoke.verify_release(EXPECTED, **options)
+
+    def test_published_metrics_are_reported(self):
+        with TemporaryDirectory() as directory:
+            path = self._write(directory, payload=self._payload())
+            result = self._release(path)
+
+        metrics = result["resource_metrics"]
+        self.assertEqual(result["state"], smoke.RELEASE_VERIFIED)
+        self.assertTrue(metrics["available"])
+        self.assertEqual(metrics["reason"], "published")
+        self.assertEqual(metrics["metrics"]["rss_mb"], 212.5)
+        self.assertEqual(metrics["metrics"]["max_rss_mb"], 240.1)
+        self.assertEqual(metrics["metrics"]["uptime_seconds"], 3600.0)
+        self.assertEqual(metrics["metrics"]["cpu_user_seconds"], 12.5)
+        self.assertEqual(metrics["metrics"]["cpu_system_seconds"], 3.25)
+        self.assertEqual(metrics["metrics"]["python_version"], "3.13.0")
+        self.assertEqual(metrics["metrics"]["streamlit_version"], "1.40.0")
+        self.assertEqual(metrics["metrics"]["platform"], METRICS["platform"])
+        self.assertFalse(metrics["affects_release_verification"])
+
+    def test_a_missing_heartbeat_is_unavailable_and_the_release_still_verifies(self):
+        # Item 3 of the review: telemetry is optional, so its absence must be
+        # reported as unavailable without either blocking or faking a pass.
+        with TemporaryDirectory() as directory:
+            missing = Path(directory) / "latest.json"
+            result = self._release(missing)
+
+        self.assertEqual(result["state"], smoke.RELEASE_VERIFIED)
+        self.assertFalse(result["resource_metrics"]["available"])
+        self.assertEqual(result["resource_metrics"]["reason"], "not_published")
+        self.assertIn("no readiness heartbeat", result["resource_metrics"]["message"])
+
+    def test_a_missing_heartbeat_cannot_pass_a_failed_release(self):
+        with TemporaryDirectory() as directory:
+            missing = Path(directory) / "latest.json"
+            result = self._release(
+                missing,
+                identity_probe=_identity(None, status="absent", error_type="NoIdentity"),
+            )
+
+        self.assertEqual(result["state"], smoke.RELEASE_IDENTITY_MISSING)
+        self.assertNotEqual(result["state"], smoke.RELEASE_VERIFIED)
+        self.assertFalse(result["resource_metrics"]["available"])
+
+    def test_metrics_cannot_rescue_a_commit_mismatch(self):
+        with TemporaryDirectory() as directory:
+            path = self._write(directory, payload=self._payload())
+            result = self._release(path, identity_probe=_identity(OLDER))
+
+        self.assertNotEqual(result["state"], smoke.RELEASE_VERIFIED)
+        self.assertTrue(result["resource_metrics"]["available"])
+        self.assertFalse(result["resource_metrics"]["affects_release_verification"])
+
+    def test_only_known_metric_keys_are_reported(self):
+        leaking = dict(METRICS, database_url="postgresql://user:secret@db/app", token="ghp_example")
+        with TemporaryDirectory() as directory:
+            path = self._write(directory, payload=self._payload(metrics=leaking))
+            report = self._release(path)
+
+        rendered = json.dumps(report)
+        self.assertNotIn("postgresql://", rendered)
+        self.assertNotIn("ghp_example", rendered)
+        self.assertEqual(
+            sorted(report["resource_metrics"]["metrics"]), sorted(smoke.RESOURCE_METRIC_KEYS)
+        )
+
+    def test_a_stale_heartbeat_is_flagged_but_still_reported(self):
+        with TemporaryDirectory() as directory:
+            path = self._write(directory, payload=self._payload(minutes_old=600))
+            report = self._release(path)
+
+        metrics = report["resource_metrics"]
+        self.assertTrue(metrics["available"])
+        self.assertTrue(metrics["artifact_stale"])
+        self.assertGreater(metrics["artifact_age_seconds"], 180 * 60)
+
+    def test_a_malformed_heartbeat_is_unavailable_not_fatal(self):
+        with TemporaryDirectory() as directory:
+            path = self._write(directory, raw="{not json")
+            report = self._release(path)
+
+        self.assertFalse(report["resource_metrics"]["available"])
+        self.assertEqual(report["resource_metrics"]["reason"], "malformed")
+
+    def test_an_oversized_heartbeat_is_refused(self):
+        with TemporaryDirectory() as directory:
+            path = self._write(directory, raw="x" * (smoke.READINESS_ARTIFACT_MAX_BYTES + 1))
+            payload, reason = smoke.load_readiness_artifact(path)
+
+        self.assertIsNone(payload)
+        self.assertEqual(reason, "oversized")
+
+    def test_the_summary_block_lists_the_requested_metrics(self):
+        with TemporaryDirectory() as directory:
+            path = self._write(directory, payload=self._payload())
+            block = smoke.resource_metrics_markdown(self._release(path)["resource_metrics"])
+
+        for expected in (
+            "RSS (MB)",
+            "Peak RSS (MB)",
+            "Uptime (s)",
+            "CPU user (s)",
+            "CPU system (s)",
+            "Python",
+            "Streamlit",
+            "Platform",
+        ):
+            self.assertIn(expected, block)
+
+    def test_the_summary_block_states_unavailable_without_a_heartbeat(self):
+        block = smoke.resource_metrics_markdown(
+            smoke.summarize_resource_metrics(None, reason="not_published")
+        )
+
+        self.assertIn("Unavailable", block)
+        self.assertIn("not_published", block)
+        self.assertIn("never turn an unverified release into a pass", block)
+
+    def test_the_metrics_mode_writes_the_block_and_probes_nothing(self):
+        with TemporaryDirectory() as directory:
+            artifact = self._write(directory, payload=self._payload())
+            summary = Path(directory) / "summary.md"
+            with mock.patch.object(smoke, "probe_deployment") as probe:
+                code = smoke.main(
+                    [
+                        "--metrics-summary",
+                        str(summary),
+                        "--readiness-artifact",
+                        str(artifact),
+                    ]
+                )
+            block = summary.read_text(encoding="utf-8")
+
+        self.assertEqual(code, 0)
+        self.assertFalse(probe.called, "the metrics mode must not probe any host")
+        self.assertIn("Peak RSS (MB)", block)
+
+    def test_the_metrics_mode_exits_zero_without_telemetry(self):
+        with TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary.md"
+            code = smoke.main(
+                [
+                    "--metrics-summary",
+                    str(summary),
+                    "--readiness-artifact",
+                    str(Path(directory) / "absent.json"),
+                ]
+            )
+            block = summary.read_text(encoding="utf-8")
+
+        self.assertEqual(code, 0, "missing telemetry must not fail the run")
+        self.assertIn("Unavailable", block)

@@ -34,6 +34,9 @@ jobs:
       # variable may only confirm it; an override that names another host fails.
       OPENFOOTY_DEPLOYMENT_URL: ${{ vars.OPENFOOTY_DEPLOYMENT_URL }}
       OPENFOOTY_EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # Age window for the resource-metrics block only. The release decision
+      # reads the public build identity document and never this value.
+      READINESS_MAX_AGE_MINUTES: ${{ vars.READINESS_MAX_AGE_MINUTES }}
     steps:
       - name: Check out the verifier
         uses: actions/checkout@v7
@@ -145,3 +148,16 @@ jobs:
                   f"error={release.get('error_type') or (release.get('last') or {}).get('error_type')}"
               )
           PY
+
+      - name: Publish resource metrics
+        # Secondary telemetry from the heartbeat the app commits, never a gate.
+        # It runs even when the release failed, so an absent heartbeat is shown
+        # as unavailable instead of silently missing from the summary. No token
+        # is required: the heartbeat is a repository file.
+        if: always()
+        continue-on-error: true
+        run: |
+          python deployment_smoke_check.py \
+            --readiness-artifact reports/deployment_readiness/latest.json \
+            --max-readiness-age-minutes "${READINESS_MAX_AGE_MINUTES:-180}" \
+            --metrics-summary "$GITHUB_STEP_SUMMARY"
