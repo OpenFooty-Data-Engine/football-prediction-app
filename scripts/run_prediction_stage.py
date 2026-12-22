@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -61,8 +62,8 @@ def main() -> int:
     parser.add_argument("--store", default="data/prediction-stages.sqlite3")
     parser.add_argument(
         "--database-url",
-        default=None,
-        help="Write to PostgreSQL instead of the SQLite store, e.g. \"$DATABASE_URL\".",
+        default=os.environ.get("OPENFOOTY_PREDICTION_DATABASE_URL") or None,
+        help="Write to the separate Prediction Lab PostgreSQL store; defaults to OPENFOOTY_PREDICTION_DATABASE_URL.",
     )
     parser.add_argument("--mapping", default=None)
     parser.add_argument("--mapping-dir", default="data")
