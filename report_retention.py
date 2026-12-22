@@ -1,7 +1,14 @@
-"""Bounded retention for diagnostic report archives committed to GitHub.
+"""Bounded retention for report archives committed to GitHub.
 
-Only telemetry is pruned. Audit and evaluation reports keep their full history
-because they are evidence, not logs.
+An archive is a rolling window: the current state of a report is its
+``latest.json``, so the timestamped copies only need to cover recent runs.
+Pruning removes files from the working tree, not from history - a deleted
+archive stays readable in the commit that introduced it.
+
+A few families are permanent records rather than logs and are exempt; see
+``EVIDENCE_REPORTS``. Everything else is capped at ``ARCHIVE_LIMIT``. Without
+that cap a family written on a schedule grows without bound: one report had
+587 archives before this policy existed.
 """
 from __future__ import annotations
 
@@ -11,9 +18,19 @@ import requests
 
 ARCHIVE_LIMIT = 50
 MAX_DELETIONS_PER_RUN = 10
-PRUNED_REPORTS = ("streamlit_runtime_logs", "deployment_readiness")
+# Permanent records. Their archives are evidence, so they are never pruned.
+EVIDENCE_REPORTS = (
+    "competition_readiness",
+    "fixture_history",
+    "fixture_history_diagnostics",
+)
 
 _ARCHIVE_NAME = re.compile(r"^\d{8}T\d+Z\.json$")
+
+
+def should_prune(report_name: str) -> bool:
+    """True when a family's archives are a rolling window rather than evidence."""
+    return str(report_name) not in EVIDENCE_REPORTS
 
 
 def select_expired_archives(

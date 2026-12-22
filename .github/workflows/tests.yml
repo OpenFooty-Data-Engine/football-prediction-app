@@ -5,6 +5,10 @@ on:
     branches:
       - main
       - feature/multi-source-api-architecture
+    # Report output is committed on a schedule and cannot change behaviour, so
+    # those pushes do not need the full suite. Pull requests are never filtered.
+    paths-ignore:
+      - "reports/**"
   pull_request:
 
 permissions:
@@ -43,8 +47,14 @@ jobs:
       # pytest also collects the unittest.TestCase classes, so this covers the
       # previous `unittest discover` run and the module-level test functions it
       # silently skipped.
-      - name: Run test suite
-        run: python -m pytest -q
+      #
+      # The floor is measured, not aspirational: application code sits at 83%.
+      # It exists so a change cannot quietly delete coverage; scripts and the
+      # tests themselves are excluded because they are tooling, not the app.
+      - name: Run test suite under coverage
+        run: |
+          python -m coverage run --source=. -m pytest -q
+          python -m coverage report --omit="tests/*,scripts/*" --fail-under=82
 
       - name: Smoke-check app entrypoint and internal imports
         run: python deployment_smoke_check.py

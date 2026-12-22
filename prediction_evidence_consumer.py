@@ -39,11 +39,7 @@ class PredictionEvidenceError(ValueError):
     """The engine evidence package cannot be safely consumed."""
 
 
-def _canonical_sha256(payload: Any) -> str:
-    encoded = json.dumps(
-        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+from payload_hash import canonical_sha256 as _canonical_sha256
 
 
 def _utc(value: Any, field: str) -> datetime:

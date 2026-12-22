@@ -22,6 +22,27 @@ from datetime import UTC, datetime
 from typing import Any
 
 
+def utc_now_z() -> str:
+    """The current UTC instant as a second-precision ``...Z`` string."""
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def require_aware_utc(value: Any, *, field: str) -> datetime:
+    """Parse a timestamp that must carry an offset, preserving the instant.
+
+    ``strict_utc`` is for values that are written back and must be UTC. Callers
+    here only compare instants, so any explicit offset is accepted as-is and a
+    missing one is an error rather than an assumption.
+    """
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        raise StrictUtcError(field, StrictUtcError.MALFORMED) from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise StrictUtcError(field, StrictUtcError.NOT_EXPLICIT)
+    return parsed
+
+
 def as_utc(value: Any) -> datetime | None:
     """Aware UTC datetime from an ISO string, datetime or pandas Timestamp."""
     if value is None or isinstance(value, bool):

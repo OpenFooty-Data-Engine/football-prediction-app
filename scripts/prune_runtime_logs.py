@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from report_retention import (
     ARCHIVE_LIMIT,
     MAX_DELETIONS_PER_RUN,
-    PRUNED_REPORTS,
     list_report_archives,
     prune_report_archives,
     select_expired_archives,
@@ -27,7 +26,11 @@ OWNER_REPO = "OpenFooty-Data-Engine/football-prediction-app"
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--report", default=PRUNED_REPORTS[0], choices=PRUNED_REPORTS)
+    parser.add_argument(
+        "--report",
+        default="streamlit_runtime_logs",
+        help="Any report family under reports/.",
+    )
     parser.add_argument("--keep", type=int, default=ARCHIVE_LIMIT)
     parser.add_argument("--max-deletions", type=int, default=MAX_DELETIONS_PER_RUN)
     parser.add_argument(

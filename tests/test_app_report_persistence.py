@@ -57,23 +57,47 @@ class _FakeResponse:
 
 
 class _FakeRequests:
-    """Stands in for the module-level GitHub calls."""
+    """Stands in for the GitHub Git Data API."""
 
-    def __init__(self):
-        self.puts = []
-
-    def put(self, url, headers=None, json=None, timeout=None):
-        self.puts.append(url)
-        return _FakeResponse(201, {"content": {"html_url": url}, "commit": {"sha": "abc"}})
+    def __init__(self, patch_statuses=(200,), ref_status=200):
+        self.posts = []
+        self.patches = []
+        self._patch_statuses = list(patch_statuses)
+        self._ref_status = ref_status
 
     def get(self, url, headers=None, timeout=None):
+        if "/git/ref/heads/" in url:
+            return _FakeResponse(self._ref_status, {"object": {"sha": "head-sha"}})
+        if "/git/commits/" in url:
+            return _FakeResponse(200, {"tree": {"sha": "base-tree"}})
         return _FakeResponse(404)
+
+    def post(self, url, headers=None, json=None, timeout=None):
+        self.posts.append((url, json))
+        if url.endswith("/git/blobs"):
+            return _FakeResponse(201, {"sha": f"blob-{len(self.posts)}"})
+        if url.endswith("/git/trees"):
+            return _FakeResponse(201, {"sha": "new-tree"})
+        if url.endswith("/git/commits"):
+            return _FakeResponse(201, {"sha": "new-commit"})
+        return _FakeResponse(404)
+
+    def patch(self, url, headers=None, json=None, timeout=None):
+        self.patches.append((url, json))
+        status = self._patch_statuses.pop(0) if self._patch_statuses else 200
+        return _FakeResponse(status, {})
+
+    def tree_paths(self):
+        for url, payload in self.posts:
+            if url.endswith("/git/trees"):
+                return [entry["path"] for entry in payload["tree"]]
+        return []
 
 
 class UploadReportToGithubTests(unittest.TestCase):
-    def _upload(self, report_name):
+    def _upload(self, report_name, fake=None):
         st = FakeStreamlit(secrets={"GITHUB_REPORT_TOKEN": "token"})
-        fake = _FakeRequests()
+        fake = fake or _FakeRequests()
         with patch("app_report_persistence.requests", fake), patch(
             "app_report_persistence.prune_report_archives"
         ) as prune:
@@ -83,7 +107,6 @@ class UploadReportToGithubTests(unittest.TestCase):
     def test_pruned_report_names_trigger_retention_after_the_upload(self):
         result, prune, fake = self._upload("streamlit_runtime_logs")
 
-        self.assertEqual(len(fake.puts), 2, "archive and latest must both be written")
         prune.assert_called_once()
         self.assertEqual(prune.call_args[0][2], "streamlit_runtime_logs")
         self.assertTrue(result["archive_path"].startswith("reports/streamlit_runtime_logs/archive/"))
@@ -92,6 +115,54 @@ class UploadReportToGithubTests(unittest.TestCase):
         _, prune, _ = self._upload("fixture_history")
 
         prune.assert_not_called()
+
+    def test_a_scheduled_report_family_is_pruned_without_being_listed(self):
+        _, prune, _ = self._upload("prediction_performance")
+
+        prune.assert_called_once()
+        self.assertEqual(prune.call_args[0][2], "prediction_performance")
+
+    def test_the_archive_and_the_latest_copy_land_in_one_commit(self):
+        result, _, fake = self._upload("system_diagnostics")
+
+        self.assertEqual(len(fake.patches), 1, "one commit, not one per file")
+        self.assertEqual(result["commit_sha"], "new-commit")
+        self.assertEqual(
+            sorted(fake.tree_paths()),
+            sorted([result["archive_path"], result["latest_path"]]),
+        )
+
+    def test_a_rejected_ref_update_is_retried_rather_than_forced(self):
+        fake = _FakeRequests(patch_statuses=(422, 200))
+        with patch("app_report_persistence.time.sleep"):
+            result, _, fake = self._upload("system_diagnostics", fake=fake)
+
+        self.assertEqual(result["commit_sha"], "new-commit")
+        self.assertEqual(len(fake.patches), 2)
+        self.assertTrue(all(payload["force"] is False for _, payload in fake.patches))
+
+    def test_a_persistent_ref_rejection_is_reported(self):
+        fake = _FakeRequests(patch_statuses=(422, 422, 422))
+        with patch("app_report_persistence.time.sleep"):
+            with self.assertRaises(RuntimeError):
+                self._upload("system_diagnostics", fake=fake)
+
+    def test_an_unreadable_ref_stops_before_writing_anything(self):
+        fake = _FakeRequests(ref_status=500)
+        with self.assertRaises(RuntimeError):
+            self._upload("system_diagnostics", fake=fake)
+
+        self.assertEqual(fake.posts, [])
+        self.assertEqual(fake.patches, [])
+
+    def test_the_returned_links_point_at_the_written_files(self):
+        result, _, _ = self._upload("system_diagnostics")
+
+        self.assertEqual(
+            result["latest_url"],
+            "https://github.com/OpenFooty-Data-Engine/football-prediction-app"
+            "/blob/main/reports/system_diagnostics/latest.json",
+        )
 
 
 if __name__ == "__main__":

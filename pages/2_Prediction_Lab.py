@@ -97,49 +97,50 @@ with st.sidebar:
         clear_cache(st)
         st.rerun()
 
-try:
-    records = cached_read(
-        st,
-        database_url,
-        "lab_stage_records",
-        lambda: load_stage_records(store_file, database_url=database_url or None),
-        params=str(store_file),
-    )
-except Exception as error:  # noqa: BLE001 - page boundary
-    st.error(
-        "Prediction history could not be loaded from PostgreSQL: "
-        f"{type(error).__name__}"
-    )
-    records = []
-
-fixtures = fixture_ids(records)
-summary = stage_summary(records, database_url=database_url or None)
-
-try:
-    mapping = cached_read(
-        st,
-        "",
-        "lab_probability_mapping",
-        lambda: mapping_summary(DEFAULT_MAPPING_PATH),
-        params=DEFAULT_MAPPING_PATH,
-    )
-    mapping_error = None
-except Exception as error:  # noqa: BLE001 - page boundary
-    mapping = {}
-    mapping_error = safe_error(error)
-
-ledger_result = None
-ledger_error = None
-if database_url:
+with st.spinner("Reading stored predictions and evidence…"):
     try:
-        ledger_result = cached_read(
+        records = cached_read(
             st,
             database_url,
-            "lab_ledger_evaluation",
-            lambda: ledger_evaluation(database_url),
+            "lab_stage_records",
+            lambda: load_stage_records(store_file, database_url=database_url or None),
+            params=str(store_file),
         )
     except Exception as error:  # noqa: BLE001 - page boundary
-        ledger_error = safe_error(error)
+        st.error(
+            "Prediction history could not be loaded from PostgreSQL: "
+            f"{type(error).__name__}"
+        )
+        records = []
+
+    fixtures = fixture_ids(records)
+    summary = stage_summary(records, database_url=database_url or None)
+
+    try:
+        mapping = cached_read(
+            st,
+            "",
+            "lab_probability_mapping",
+            lambda: mapping_summary(DEFAULT_MAPPING_PATH),
+            params=DEFAULT_MAPPING_PATH,
+        )
+        mapping_error = None
+    except Exception as error:  # noqa: BLE001 - page boundary
+        mapping = {}
+        mapping_error = safe_error(error)
+
+    ledger_result = None
+    ledger_error = None
+    if database_url:
+        try:
+            ledger_result = cached_read(
+                st,
+                database_url,
+                "lab_ledger_evaluation",
+                lambda: ledger_evaluation(database_url),
+            )
+        except Exception as error:  # noqa: BLE001 - page boundary
+            ledger_error = safe_error(error)
 
 requested_fixture = st.query_params.get("fixture", "")
 if isinstance(requested_fixture, list):

@@ -80,7 +80,7 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 - `utc_time.as_utc` is the one UTC parsing rule for UI helpers (`pages/2`, `pages/3`, the picker). A `*_utc` value without an offset is read as UTC; returning it naive raises `TypeError` mid-render.
 - `build_info.BUILD_TAG` is the single deployment build tag: `app.py` renders it as the caption and the readiness payload carries it, so the probe can tie a heartbeat to the build that produced it.
 - `app.py` also writes a readiness heartbeat to `reports/deployment_readiness/latest.json` (`status: ready` after a full render, `startup_error` with the redacted traceback on the guard path) with stdlib resource metrics. `deployment_health_probe.combine_probe_and_readiness` turns that plus the runtime log into `running` / `degraded` / `reachable_unverified` / `unreachable` for the 30-minute verification workflow. See `docs/operations/P3_PRODUCTION_RELIABILITY.md`.
-- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. `report_retention.py` keeps the 50 newest and prunes at most 10 per upload. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
+- Runtime error logs are committed to `reports/streamlit_runtime_logs/archive`. Every report family except those listed in `report_retention.EVIDENCE_REPORTS` keeps the 50 newest archives and prunes at most 10 per upload; without that cap one family reached 587 archives. Retained historical crosswalk audit archives are capped at the 20 newest by commit, not by the API. See `docs/REPORT_RETENTION.md`.
 
 ## Module boundary
 
@@ -112,7 +112,8 @@ them without the move being recorded in that file:
 
 - `reports/` holds generated JSON. The app commits it through the GitHub API, not through `git`, so `.gitignore` lists `reports/*` and re-includes only the four families still produced: `competition_readiness`, `fixture_history`, `fixture_history_diagnostics` and `streamlit_runtime_logs`. Adding a family means adding a negation.
 - The other thirty families were audit output from the deleted provider pipeline: 1427 files and 54 MB with no writer and no reader, so they are not tracked. The suite passed unchanged before and after removing them.
-- `report_retention.py` prunes telemetry only. Audit and evaluation reports keep their history, which is why the four live families are committed rather than ignored.
+- `report_retention.py` prunes every family except `EVIDENCE_REPORTS` (`competition_readiness`, `fixture_history`, `fixture_history_diagnostics`). A pruned archive is still readable in git history; a family that must survive belongs in that tuple.
+- `app_report_persistence.upload_report_to_github` writes the archive and `latest.json` in a single commit through the Git Data API, so the pair cannot diverge and one report costs one commit.
 
 ## Timestamps
 
@@ -128,6 +129,6 @@ them without the move being recorded in that file:
 ## Known test state
 
 - Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
-- The full suite passes under pytest: 1400 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs `python -m pytest -q`.
+- The full suite passes under pytest: 1412 tests, 4 skipped (the engine checkout is absent for some), 474 subtests. CI runs the suite under coverage and fails below an 82% floor on application code (measured at 83%).
 - `unittest discover` passes 1364 tests with 2 skips. `deployment_smoke_check.py` passes all 88 import/symbol checks.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.
