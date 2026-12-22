@@ -122,7 +122,7 @@ When no heartbeat exists the block says so — `Unavailable: no readiness heartb
 
 1. Changes are proposed through a pull request to `main`.
 2. **Python 3.11 checks** and **Python runtime checks** must pass before the PR is considered merge-ready.
-3. After the change reaches `main`, Render performs its Git-connected deployment of the production service.
+3. After the change reaches `main`, verify whether Render has created a deployment for the exact merge commit. This service has not been receiving Git-connected deploy events; until that integration is repaired and verified, an operator must trigger a Render API deployment pinned to the full 40-character merge SHA. Do not assume a merge alone deploys production.
 4. The deployment verification workflow compares the commit published at `/app/static/build.json` with the commit being verified, and records the release state, both commits, the deployed interpreter and the health result in the Actions run summary.
 5. Any state other than `verified` fails the run. The workflow does not modify application data or roll back a deployment.
 
