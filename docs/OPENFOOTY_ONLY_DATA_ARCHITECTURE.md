@@ -59,7 +59,7 @@ The separate `pages/3_OpenFooty_Data.py` page is a detailed browser over the sam
 
 - `OPENFOOTY_APP_READONLY_DATABASE_URL` is a dedicated login that inherits SELECT-only permissions from `openfooty_app_readonly`.
 - `GITHUB_REPORT_TOKEN`, if configured, is used only for app diagnostic-report archival.
-- The app's `DATABASE_URL`, if configured, remains separate and is used for prediction-stage history and the evaluation ledger; do not reuse it as the canonical data connection.
+- `OPENFOOTY_PREDICTION_DATABASE_URL` is the dedicated Prediction Lab database credential for forecast-stage history and the evaluation ledger. It must point to the separate Prediction Lab Neon project, never the canonical OpenFooty project. A legacy `DATABASE_URL` is accepted only from Streamlit Secrets; host-injected `DATABASE_URL` is ignored.
 - Do not add football-provider keys or the canonical/ingestion database URL to Streamlit Secrets, app workflow environments, deployment settings or source code.
 - The legacy `OPENFOOTY_GITHUB_TOKEN` workflow path is not part of the runtime picker.
 
@@ -68,7 +68,7 @@ The separate `pages/3_OpenFooty_Data.py` page is a detailed browser over the sam
 - `prediction_stages` is the immutable forecast record, unique by canonical fixture UUID and stage.
 - `prediction_ledger` is the evaluation record; it never replaces a stage row.
 - `prediction_evaluation.load_openfooty_ledger_rows` joins the two records to `openfooty.v_prediction_results` on the canonical fixture UUID. The row contract is in `docs/PREDICTION_LEDGER_CONTRACT.md`.
-- The Prediction Lab resolves all sources server-side. It rejects paths outside `data/`, and without `DATABASE_URL` it reports that the database is not configured instead of reading a provider snapshot.
+- The Prediction Lab resolves all sources server-side. It rejects paths outside `data/`, and without `OPENFOOTY_PREDICTION_DATABASE_URL` it reports that the database is not configured instead of reading a provider snapshot.
 
 ## 5. Prediction safety
 

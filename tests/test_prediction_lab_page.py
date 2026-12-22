@@ -71,7 +71,7 @@ class PredictionLabCacheTests(unittest.TestCase):
 
         with mock.patch.dict(
             os.environ,
-            {"OPENFOOTY_APP_READONLY_DATABASE_URL": "postgresql://readonly:secret@db.example.com/app"},
+            {"OPENFOOTY_PREDICTION_DATABASE_URL": "postgresql://readonly:secret@db.example.com/app"},
             clear=False,
         ), mock.patch(
             "prediction_lab_data.load_stage_records", return_value=[]
@@ -98,7 +98,7 @@ class PredictionLabCacheTests(unittest.TestCase):
             "prediction_lab_data.load_stage_records", return_value=[]
         ), mock.patch("prediction_lab_data.ledger_evaluation", return_value={}):
             app = AppTest.from_file(str(PAGE))
-            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            app.secrets["OPENFOOTY_PREDICTION_DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
             self._run(app)
 
         captions = " ".join(str(item.value) for item in app.sidebar.caption)
@@ -120,7 +120,7 @@ class PredictionLabCacheTests(unittest.TestCase):
             "prediction_lab_data.load_stage_records", side_effect=records
         ), mock.patch("prediction_lab_data.ledger_evaluation", side_effect=ledger):
             app = AppTest.from_file(str(PAGE))
-            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            app.secrets["OPENFOOTY_PREDICTION_DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
             self._run(app)
             self._run(app)
 
@@ -136,7 +136,7 @@ class PredictionLabCacheTests(unittest.TestCase):
 
         with mock.patch("prediction_lab_data.load_stage_records", side_effect=records):
             app = AppTest.from_file(str(PAGE))
-            app.secrets["DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
+            app.secrets["OPENFOOTY_PREDICTION_DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
             self._run(app)
             self._run(app)
             self.assertEqual(calls.count("records"), 1)

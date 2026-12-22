@@ -62,8 +62,8 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 - Prediction Lab: `pages/2_Prediction_Lab.py`, helpers in `prediction_lab_data.py`.
 - Screens: upcoming fixtures, fixture prediction, prediction history, performance dashboard, data health.
-- History source: PostgreSQL (`prediction_stage_postgres`) when `DATABASE_URL` is set; the SQLite store is a local-development fallback only.
-- Performance and data health read the retained `prediction_ledger` through `prediction_storage`; no provider snapshot or free-text path input is used.
+- History source: PostgreSQL (`prediction_stage_postgres`) when `OPENFOOTY_PREDICTION_DATABASE_URL` is set; the SQLite store is a local-development fallback only. The legacy `DATABASE_URL` is accepted only from Streamlit Secrets, never from a host-injected environment variable.
+- Performance and data health read the retained `prediction_ledger` through `prediction_storage`; ledger reads are SELECT-only and never create schema. No provider snapshot or free-text path input is used.
 - All Lab paths resolve through `prediction_lab_data.resolve_data_path` and must stay inside `data/`.
 
 ## Runtime surface

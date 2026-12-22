@@ -20,6 +20,7 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
 
 READONLY_DATABASE_URL_ENV = "OPENFOOTY_APP_READONLY_DATABASE_URL"
+PREDICTION_DATABASE_URL_ENV = "OPENFOOTY_PREDICTION_DATABASE_URL"
 
 
 def environment_database_url() -> str:
@@ -37,6 +38,16 @@ def environment_database_url() -> str:
     would break the read-only contract the pages advertise.
     """
     return str(os.environ.get(READONLY_DATABASE_URL_ENV) or "").strip()
+
+
+def environment_prediction_database_url() -> str:
+    """The dedicated Prediction Lab database URL supplied by the host.
+
+    This is deliberately separate from the canonical OpenFooty read-only
+    connection. A Render-injected DATABASE_URL is not trusted as the
+    prediction store because it may belong to an unrelated attached database.
+    """
+    return str(os.environ.get(PREDICTION_DATABASE_URL_ENV) or "").strip()
 
 
 def _is_url(database_url: str) -> bool:

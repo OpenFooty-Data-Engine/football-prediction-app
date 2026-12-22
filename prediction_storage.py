@@ -166,13 +166,19 @@ def _ensure_ledger_table(cursor: Any, database_url: str) -> None:
 
 
 def load_prediction_ledger(database_url: str) -> list[dict[str, Any]]:
-    """Create the table if needed and return all saved prediction records."""
+    """Return saved prediction records without changing database schema."""
     if not database_url:
         raise ValueError("DATABASE_URL is required.")
+    # Reads must never attempt schema creation. The Prediction Lab may use a
+    # SELECT-only credential, and an absent ledger is an empty history rather
+    # than permission to mutate the database during page rendering.
     with _connect(database_url) as connection, connection.cursor() as cursor:
-        _ensure_ledger_table(cursor, database_url)
-        cursor.execute(SELECT_ALL_SQL)
-        rows = cursor.fetchall()
+        try:
+            cursor.execute(SELECT_ALL_SQL)
+            rows = cursor.fetchall()
+        except psycopg.errors.UndefinedTable:
+            connection.rollback()
+            return []
     records = []
     for row in rows:
         payload = row[1] if len(row) > 1 else row[0]

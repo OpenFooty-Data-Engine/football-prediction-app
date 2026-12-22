@@ -9,6 +9,8 @@ import psycopg
 
 from database_connection import (
     READONLY_DATABASE_URL_ENV,
+    PREDICTION_DATABASE_URL_ENV,
+    environment_prediction_database_url,
     connect,
     connection_options,
     environment_database_url,
@@ -160,3 +162,26 @@ class EnvironmentDatabaseUrlTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class EnvironmentPredictionDatabaseUrlTests(unittest.TestCase):
+    def test_only_the_dedicated_prediction_url_is_used(self):
+        with mock.patch.dict(
+            os.environ,
+            {PREDICTION_DATABASE_URL_ENV: "  postgresql://prediction@db/app  "},
+            clear=True,
+        ):
+            self.assertEqual(
+                environment_prediction_database_url(),
+                "postgresql://prediction@db/app",
+            )
+
+    def test_render_database_url_and_canonical_readonly_url_are_not_prediction_urls(self):
+        with mock.patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://render-owner@db/app",
+                READONLY_DATABASE_URL_ENV: "postgresql://canonical-reader@db/app",
+            },
+            clear=True,
+        ):
+            self.assertEqual(environment_prediction_database_url(), "")

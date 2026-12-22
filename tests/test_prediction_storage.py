@@ -7,6 +7,7 @@ from prediction_storage import (
     _clean_record,
     plan_duplicate_supersessions,
     save_prediction_records,
+    load_prediction_ledger,
     supersede_ledger_rows,
 )
 
@@ -256,3 +257,14 @@ def test_supersede_ledger_rows_marks_without_deleting(monkeypatch):
     ) == 1
     assert set(fake_connection.rows) == {"old"}
     assert fake_connection.rows["old"]["superseded_by_record_id"] == "new"
+
+
+def test_ledger_read_does_not_attempt_schema_creation(monkeypatch):
+    fake_connection = _install_fake_database(monkeypatch)
+    fake_connection.rows["saved"] = {"record_id": "saved"}
+
+    # The read returns what is stored; what it must not do is create the table.
+    assert load_prediction_ledger("postgresql://example") == [{"record_id": "saved"}]
+    assert fake_connection.execute_calls == [
+        "SELECT record_id, payload FROM prediction_ledger ORDER BY created_at ASC, record_id ASC"
+    ]
