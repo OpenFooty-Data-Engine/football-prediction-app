@@ -4,7 +4,7 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 
-from picker_filters import (
+from ui_shared import (
     ALL_COMPETITIONS,
     ALL_PERIODS,
     PERIOD_COMPLETED,

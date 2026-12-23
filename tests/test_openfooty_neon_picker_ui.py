@@ -115,10 +115,12 @@ class SharedEvidenceRendererTests(unittest.TestCase):
 
         self.assertEqual(
             st.tab_labels[0],
-            ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"],
+            ["Result", "Team", "Player", "Availability", "Tactics"],
         )
         self.assertIn("Arsenal vs Chelsea", st.subheaders)
-        self.assertIn("**Readiness preflight**", st.markdowns)
+        # A heading, not a bold paragraph: assistive technology can navigate it.
+        self.assertIn("Readiness preflight", st.subheaders)
+        self.assertNotIn("**Readiness preflight**", st.markdowns)
         self.assertEqual(
             st.dataframes[0].loc[st.dataframes[0]["Measure"] == "Schedule evidence ID", "Value"].iloc[0],
             "4b680f14-0d95-4905-b789-d7db5be3c8b0",
@@ -161,8 +163,15 @@ class NeonPickerTests(unittest.TestCase):
 
     def test_missing_url_renders_configuration_message(self):
         st = _FakeStreamlit(button=False)
-        picker.render_openfooty_neon_picker(st)
+        picker.render_openfooty_neon_picker(st, explain_missing_url=True)
         self.assertTrue(any(picker.DATABASE_SECRET in value for value in st.info_messages))
+
+    def test_the_picker_stays_silent_about_a_missing_url_by_default(self):
+        # The homepage owns that message in its single "Data source:" status line;
+        # two messages for one condition is how a reader loses track of what to fix.
+        st = _FakeStreamlit(button=False)
+        picker.render_openfooty_neon_picker(st)
+        self.assertEqual(st.info_messages, [])
 
     def test_visible_fixtures_filters_by_competition_team_and_completed(self):
         rows = [
@@ -191,7 +200,20 @@ class NeonPickerTests(unittest.TestCase):
         self.assertEqual(rows[0]["Home"], "Arsenal")
         self.assertEqual(rows[0]["Season"], "2026/27")
         self.assertEqual(rows[0]["Core inputs"], "core_inputs_present")
+        self.assertTrue(rows[0]["Home profile"])
         self.assertFalse(rows[0]["Away profile"])
+
+        readable = picker.fixture_display_rows([{
+            "home_team": "Arsenal", "away_team": "Chelsea",
+            "kickoff_utc": "2026-12-20T16:30:00Z", "competition_name": "Premier League",
+            "season_name": "2026/27",
+            "lifecycle_status": "scheduled", "core_input_status": "core_inputs_present",
+            "team_statistic_count": 12, "player_statistic_count": 30,
+            "home_tactical_profile_present": True, "away_tactical_profile_present": False,
+        }])
+        self.assertEqual(readable[0]["Core inputs"], "core inputs present")
+        self.assertEqual(readable[0]["Home profile"], "Yes")
+        self.assertEqual(readable[0]["Away profile"], "No")
 
     def test_read_errors_show_safe_diagnostics(self):
         error = picker.OpenFootyNeonReadError(

@@ -3,19 +3,46 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-import pandas as pd
 import streamlit as st
 
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 from openfooty_contract_drift import check_contract_drift, drift_display_state
-from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
-from openfooty_neon_picker_ui import render_fixture_evidence, render_read_error
+from openfooty_neon_cache import cached_read, last_fetched_at
+from openfooty_neon_picker_ui import (
+    CATALOGUE_LIMIT,
+    catalogue_is_truncated,
+    fixture_label,
+    fixture_display_rows,
+    readiness_options,
+    render_fixture_evidence,
+    render_read_error,
+    showing_text,
+)
 from openfooty_neon_reader import (
     OpenFootyNeonReadError,
     load_fixture_catalogue,
     load_fixture_evidence,
 )
+from ui_shared import (
+    ALL_COMPETITIONS,
+    ALL_STATUSES,
+    PERIOD_COMPLETED,
+    PERIOD_UPCOMING,
+    PERIODS,
+    clear_filters_button,
+    competition_options,
+    display_frame,
+    filter_rows,
+    refresh_button,
+    show_refresh_feedback,
+)
 from utc_time import as_utc
+
+FILTER_COMPETITION = "openfooty_data_competition"
+FILTER_PERIOD = "openfooty_data_period"
+FILTER_TEAM = "openfooty_data_team"
+FILTER_STATUS = "openfooty_data_status"
+FILTER_KEYS = (FILTER_COMPETITION, FILTER_PERIOD, FILTER_TEAM, FILTER_STATUS)
 
 st.set_page_config(page_title="OpenFooty Data", page_icon="🗄️", layout="centered")
 st.title("🗄️ OpenFooty Data")
@@ -34,8 +61,8 @@ if not database_url:
     )
     st.stop()
 
-if st.button("Refresh data", key="openfooty_data_refresh"):
-    clear_cache(st)
+show_refresh_feedback(st)
+refresh_button(st, key="openfooty_data_refresh")
 
 try:
     with st.spinner("Reading the OpenFooty database views…"):
@@ -44,7 +71,7 @@ try:
             database_url,
             "fixture_catalogue",
             lambda: load_fixture_catalogue(database_url),
-            params={"limit": 1000},
+            params={"limit": CATALOGUE_LIMIT},
         )
 except OpenFootyNeonReadError as error:
     render_read_error(st, error)
@@ -60,12 +87,15 @@ if not fixtures:
 if last_fetched_at(st):
     st.caption(f"Last fetched (UTC): {last_fetched_at(st)}")
 
-drift = cached_read(
-    st,
-    database_url,
-    "contract_drift",
-    lambda: check_contract_drift(database_url),
-)
+# The probe opens its own connection with a bounded timeout, and it used to run
+# without any progress indicator after the catalogue spinner had closed.
+with st.spinner("Checking the Neon view contract…"):
+    drift = cached_read(
+        st,
+        database_url,
+        "contract_drift",
+        lambda: check_contract_drift(database_url),
+    )
 drift_level, drift_message = drift_display_state(drift)
 if drift_level == "pass":
     st.caption(drift_message)
@@ -85,6 +115,11 @@ upcoming = [
     row for row in fixtures
     if (kickoff := as_utc(row.get("kickoff_utc"))) is not None and kickoff >= now
 ]
+passed = [
+    row for row in fixtures
+    if (kickoff := as_utc(row.get("kickoff_utc"))) is not None and kickoff < now
+]
+undated = [row for row in fixtures if as_utc(row.get("kickoff_utc")) is None]
 completed = [row for row in fixtures if row.get("lifecycle_status") == "completed"]
 upcoming_core = [
     row for row in upcoming if row.get("core_input_status") == "core_inputs_present"
@@ -92,95 +127,69 @@ upcoming_core = [
 team_stat_total = sum(int(row.get("team_statistic_count") or 0) for row in fixtures)
 player_stat_total = sum(int(row.get("player_statistic_count") or 0) for row in fixtures)
 
+# The period tiles are derived from the kick-off alone so they add up to the
+# total: "completed" is a lifecycle flag that can disagree with the clock.
 metrics = st.columns(3)
 metrics[0].metric("Real fixtures", len(fixtures))
-metrics[1].metric("Completed", len(completed))
-metrics[2].metric("Upcoming", len(upcoming))
+metrics[1].metric("Kick-off passed", len(passed))
+metrics[2].metric("Kick-off in future", len(upcoming))
 metrics = st.columns(3)
 metrics[0].metric("Upcoming core-input ready", f"{len(upcoming_core)}/{len(upcoming)}")
 metrics[1].metric("Team-stat rows", team_stat_total)
 metrics[2].metric("Player-stat rows", player_stat_total)
 
+notes = [f"{len(completed)} fixtures carry the completed lifecycle flag"]
+if undated:
+    notes.append(
+        f"{len(undated)} have no kick-off time and appear in neither period tile"
+    )
 st.caption(
-    "The core-input status is a data-completeness check, not permission to run a "
-    "prediction. Missing model-component scores and other model gates remain separate."
+    "; ".join(notes)
+    + ". The core-input status is a data-completeness check, not permission to run "
+    "a prediction. Missing model-component scores and other model gates remain "
+    "separate."
 )
 
-competition_names = sorted({str(row.get("competition_name") or "") for row in fixtures})
 filter_columns = st.columns(2)
 with filter_columns[0]:
     selected_competition = st.selectbox(
-        "Competition", ["All competitions", *competition_names]
+        "Competition",
+        [ALL_COMPETITIONS, *competition_options(fixtures)],
+        key=FILTER_COMPETITION,
     )
 with filter_columns[1]:
-    period = st.selectbox(
-        "Fixture period", ["All fixtures", "Upcoming", "Completed"]
-    )
-team_filter = st.text_input("Filter by team")
-readiness_options = sorted({
-    str(row.get("core_input_status") or "unknown") for row in fixtures
-})
+    period = st.selectbox("Fixture period", PERIODS, key=FILTER_PERIOD)
+team_filter = st.text_input("Filter by team", key=FILTER_TEAM)
 readiness_filter = st.selectbox(
-    "Core-input status", ["All statuses", *readiness_options]
+    "Core-input status",
+    [ALL_STATUSES, *readiness_options(fixtures)],
+    key=FILTER_STATUS,
 )
+clear_filters_button(st, key="openfooty_data_clear_filters", clear_keys=FILTER_KEYS)
 
-visible = list(fixtures)
-if selected_competition != "All competitions":
-    visible = [
-        row for row in visible
-        if row.get("competition_name") == selected_competition
-    ]
-if period == "Upcoming":
-    visible = [row for row in visible if row in upcoming]
-elif period == "Completed":
-    visible = [row for row in visible if row.get("lifecycle_status") == "completed"]
-if team_filter.strip():
-    needle = team_filter.strip().casefold()
-    visible = [
-        row for row in visible
-        if needle in str(row.get("home_team") or "").casefold()
-        or needle in str(row.get("away_team") or "").casefold()
-    ]
-if readiness_filter != "All statuses":
-    visible = [
-        row for row in visible
-        if row.get("core_input_status") == readiness_filter
-    ]
+visible = filter_rows(
+    fixtures,
+    competition=selected_competition,
+    team=team_filter,
+    period=period,
+    readiness=readiness_filter,
+)
 
 st.subheader("Fixture catalogue")
-st.caption(
-    f"Showing {len(visible)} of {len(fixtures)} real fixtures "
-    "from the latest season per competition"
-)
+st.caption(showing_text(visible, fixtures))
+if catalogue_is_truncated(fixtures):
+    st.warning(
+        f"The catalogue stopped at the {CATALOGUE_LIMIT}-fixture cap, so older "
+        "fixtures are missing. Narrow the competition filter to see them."
+    )
 if visible:
     st.dataframe(
-        pd.DataFrame([
-            {
-                "Home": row.get("home_team"),
-                "Away": row.get("away_team"),
-                "Kickoff UTC": row.get("kickoff_utc"),
-                "Competition": row.get("competition_name"),
-                "Season": row.get("season_name"),
-                "Lifecycle": row.get("lifecycle_status"),
-                "Core inputs": row.get("core_input_status"),
-                "Team stats": row.get("team_statistic_count"),
-                "Player stats": row.get("player_statistic_count"),
-                "Home profile": row.get("home_tactical_profile_present"),
-                "Away profile": row.get("away_tactical_profile_present"),
-            }
-            for row in visible
-        ]),
+        display_frame(fixture_display_rows(visible)),
         width="stretch",
         hide_index=True,
     )
-    labels = {
-        (
-            f"{row.get('home_team')} vs {row.get('away_team')} · "
-            f"{str(row.get('kickoff_utc') or '')[:16]} · "
-            f"{str(row.get('fixture_id') or '')[:8]}"
-        ): row["fixture_id"]
-        for row in visible
-    }
+    labels = {fixture_label(row): row["fixture_id"] for row in visible}
+    st.caption("Type in the box to search the list.")
     selected_label = st.selectbox("Inspect fixture evidence", list(labels))
     selected_id = labels[selected_label]
     try:
@@ -198,7 +207,18 @@ if visible:
 
     render_fixture_evidence(st, detail)
 else:
-    st.info("No fixtures match the current filters.")
+    if period == PERIOD_UPCOMING and not upcoming:
+        st.info(
+            "The catalogue holds no fixtures that kick off in the future. "
+            "Completed fixtures are listed under Fixture period: Completed."
+        )
+    elif period == PERIOD_COMPLETED and not completed:
+        st.info(
+            "No fixture in the catalogue carries the completed lifecycle flag. "
+            "Upcoming fixtures are listed under Fixture period: Upcoming."
+        )
+    else:
+        st.info("No fixtures match the current filters.")
 
 st.divider()
 st.caption(

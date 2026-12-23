@@ -19,7 +19,7 @@ class AppDefaultSettingsTests(unittest.TestCase):
             "The app must not expose direct-provider fallback controls.",
         )
         self.assertTrue(
-            any("OPENFOOTY_APP_READONLY_DATABASE_URL" in str(item.value) for item in app.info),
+            any("OPENFOOTY_APP_READONLY_DATABASE_URL" in str(item.value) for item in list(app.info) + list(app.warning)),
             "When the Neon read-only URL is absent, the app should explain the configuration requirement.",
         )
 

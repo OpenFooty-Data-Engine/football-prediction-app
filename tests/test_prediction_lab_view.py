@@ -4,10 +4,13 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 
 import pyarrow as pa
 
 import prediction_lab_view as view
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class PercentAndMetricTests(unittest.TestCase):
@@ -25,6 +28,14 @@ class PercentAndMetricTests(unittest.TestCase):
         self.assertEqual(view.pp_delta(0.1234), "+12.3")
         self.assertEqual(view.pp_delta(-0.05), "-5.0")
         self.assertEqual(view.pp_delta(None), view.DASH)
+
+    def test_the_lab_header_names_the_delta_unit(self):
+        # A bare "+1.2" beside percentages reads as a ratio; the unit lives in the
+        # column header so every cell carries it without repeating the text.
+        source = (ROOT / "pages" / "2_Prediction_Lab.py").read_text(encoding="utf-8")
+
+        for team in ("Home", "Draw", "Away"):
+            self.assertIn(f'"{team} Δ (pp)": pp_delta(', source)
 
     def test_fixed_respects_its_digit_count(self):
         self.assertEqual(view.fixed(1.23456, 2), "1.23")

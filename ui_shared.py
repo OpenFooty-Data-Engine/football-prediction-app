@@ -1,17 +1,109 @@
-"""Viewer-side filtering and sorting for the read-only fixture catalogue.
+"""Shared building blocks for the three fixture surfaces.
 
-The engine decides which fixtures exist and which are selectable. These helpers
-only decide what the viewer shows, so they never change selectability and never
-raise on a malformed row.
+The homepage picker, the Data page and the Prediction Lab all read the same
+catalogue and render it the same way, so the decisions live here once: the
+viewer-side filter and sort rules, the Arrow-safe table for ``st.dataframe``, a
+readable phrase for a stored status code, and refresh/clear controls whose
+behaviour and label do not depend on which page you are on.
 """
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
+from numbers import Number
 from typing import Any, Iterable, Mapping
 
+import pandas as pd
+
+from openfooty_neon_cache import clear_cache
 from utc_time import as_utc
 
+REFRESHED_FLAG = "_openfooty_ui_refreshed"
+REFRESHED_MESSAGE = "Refreshed"
+
+
+def display_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
+    """Rows as an Arrow-safe frame for ``st.dataframe``.
+
+    A NUMERIC column arrives from psycopg as ``Decimal``, and one column can mix
+    ``Decimal``, ``None`` and text across rows. Handing that to Arrow raises a
+    conversion error at render time, so every column is normalised once: numbers
+    stay numbers, and anything else is shown as text rather than coerced to NaN.
+    """
+    frame = pd.DataFrame(rows)
+    for name in frame.columns:
+        column = frame[name]
+        present = [value for value in column if value is not None]
+        if any(isinstance(value, Decimal) for value in present):
+            if all(
+                isinstance(value, (Number, Decimal)) and not isinstance(value, bool)
+                for value in present
+            ):
+                frame[name] = pd.to_numeric(column, errors="coerce").astype("Float64")
+            else:
+                frame[name] = column.astype("string")
+        elif (
+            pd.api.types.is_object_dtype(column)
+            and len({type(value) for value in present}) > 1
+        ):
+            frame[name] = column.astype("string")
+    return frame
+
+
+def status_label(value: Any) -> str:
+    """A stored status code as a short readable phrase.
+
+    ``core_inputs_present`` is a code for the database, not a phrase for a
+    reader; an unknown value passes through unchanged rather than disappearing.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return "unknown"
+    return text.replace("_", " ")
+
+
+def refresh_button(
+    st,
+    *,
+    key: str,
+    label: str = "Refresh data",
+    clear_keys: tuple[str, ...] = (),
+    rerun: bool = False,
+    help_text: str | None = None,
+) -> bool:
+    """Drop the cached reads (and any named widget state) and say so.
+
+    ``clear_keys`` are the widget keys whose value must not survive the refresh:
+    a stale competition or fixture selection would otherwise rebuild the view
+    the reader just asked to discard.
+    """
+    if not st.button(label, key=key, help=help_text):
+        return False
+    clear_cache(st)
+    for name in clear_keys:
+        st.session_state.pop(name, None)
+    st.session_state[REFRESHED_FLAG] = True
+    if rerun:
+        st.rerun()
+    return True
+
+
+def show_refresh_feedback(st) -> None:
+    """Confirm the previous run's refresh, including across a ``st.rerun()``."""
+    if st.session_state.pop(REFRESHED_FLAG, False):
+        st.toast(REFRESHED_MESSAGE)
+
+
+def clear_filters_button(st, *, key: str, clear_keys: tuple[str, ...]) -> None:
+    """Reset the named filter widgets to their defaults."""
+    if st.button("Clear filters", key=key):
+        for name in clear_keys:
+            st.session_state.pop(name, None)
+        st.rerun()
+
+
 ALL_COMPETITIONS = "All competitions"
+ALL_STATUSES = "All statuses"
 ALL_PERIODS = "All fixtures"
 PERIOD_UPCOMING = "Upcoming"
 PERIOD_COMPLETED = "Completed"
@@ -73,12 +165,20 @@ def filter_rows(
     team: str | None = None,
     period: str | None = None,
     selectable_only: bool = False,
+    readiness: str | None = None,
     now: datetime | None = None,
 ) -> list[Mapping[str, Any]]:
-    """Apply the viewer filters; an empty filter value matches everything."""
+    """Apply the viewer filters; an empty filter value matches everything.
+
+    ``readiness`` matches the readable phrase the reader picked, so a filter and
+    the table it filters never disagree about how a stored code is spelled.
+    """
     wanted_competition = _text(competition)
+    wanted_readiness = _text(readiness)
     if wanted_competition == ALL_COMPETITIONS:
         wanted_competition = ""
+    if wanted_readiness == ALL_STATUSES:
+        wanted_readiness = ""
     needle = _text(team).strip().casefold()
     moment = now or datetime.now(UTC)
     visible: list[Mapping[str, Any]] = []
@@ -90,6 +190,8 @@ def filter_rows(
         if needle and needle not in _teams(row).casefold():
             continue
         if selectable_only and row.get("selection_ready") is not True:
+            continue
+        if wanted_readiness and status_label(row.get("core_input_status")) != wanted_readiness:
             continue
         if period == PERIOD_COMPLETED:
             if row.get("lifecycle_status") != "completed":

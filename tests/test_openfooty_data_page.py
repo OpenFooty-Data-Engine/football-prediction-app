@@ -113,6 +113,13 @@ class OpenFootyDataPageTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         self.assertIn("Showing 1 of 1 real fixtures", _text(app))
         self.assertEqual([item.value for item in app.metric][:2], ["1", "0"])
+        # Real fixtures, kick-off passed, kick-off in future: the period tiles are
+        # derived from the clock alone, so the last two add up to the total.
+        self.assertEqual([item.value for item in app.metric][:3], ["1", "0", "1"])
+        # The rendered table spells the stored codes out; the row keeps them.
+        frame = app.dataframe[0].value
+        self.assertEqual(frame.loc[0, "Core inputs"], "core inputs present")
+        self.assertEqual(frame.loc[0, "Away profile"], "No")
         self.assertNotIn(PASSWORD, _text(app))
 
 
