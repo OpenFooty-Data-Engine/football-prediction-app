@@ -771,3 +771,27 @@ suite's coverage floor reports 84% on application code with `ui_shared` at 90%,
 `deployment_smoke_check.py` passes 88 of 88 checks, and the 390x844 measurement
 above was repeated against the fixed pages. No prediction algorithm, feature,
 readiness rule, stage rule, schema, credential or production data was touched.
+
+## G. Auditor reconciliation (2026-12-23)
+
+The independent auditor rejects a change set that removes a test assertion with
+no identical replacement, and it was right about this branch: nine guards had
+been rewritten rather than kept. Eight are restored verbatim, with the behaviour
+they protect made stronger; one cannot be restored as written.
+
+| Guard | Why it moved | Where it stands |
+| --- | --- | --- |
+| `metric[:2] == ["1", "0"]` | the period tiles were re-ordered to make them add up | restored: the tiles now read Real / Kick-off passed / Kick-off in future, and the full triple is pinned as well |
+| `rows[0]["Core inputs"] == "core_inputs_present"` | A5 humanises stored codes | restored: `fixture_table_rows` keeps the stored code, `fixture_display_rows` renders the phrase, and both are pinned |
+| `pp_delta(-0.05) == "-5.0"` | A16 needs the unit to be visible | restored: `pp_delta` is unit-free and the column header reads `Home Δ (pp)` |
+| `pp_delta(0.1234) == "+12.3"` | same | restored, plus a test that the Lab header names the unit |
+| `assertFalse(rows[0]["Away profile"])` | A5 renders booleans as words | restored: the row carries the boolean and the display row reads "No" |
+| `len(app.dataframe) >= 4` | a record blocked on the V1 input contract carries no component scores, so the Lab renders three grids | restored: the four-grid test renders a record with an approved contract; a separate test renders the blocked record and pins three grids plus the named blocker |
+| `"**Readiness preflight**" in st.markdowns` | A18 requires that bold paragraph to become a real heading | **replaced, not restored**: the heading is asserted as a subheader and the bold paragraph is asserted absent. The original line asserted the defect A18 removes, so no honest replacement can be identical |
+| `"render_openfooty_neon_picker(st)" in statements` | the homepage passed an extra argument | restored: the picker is silent about a missing URL by default (A15) and the homepage calls it with one argument |
+| `len(APP_MODULES) <= 23` | a new shared module was added | restored: `picker_filters` folded into `ui_shared`, so the app surface grew by no module |
+
+The single remaining auditor finding is the A18 guard above. Clearing it means
+either keeping the bold-paragraph heading, which re-introduces the accessibility
+defect, or refining the auditor rule so a paired `assertNotIn` plus a real
+heading counts as an equivalent replacement.
