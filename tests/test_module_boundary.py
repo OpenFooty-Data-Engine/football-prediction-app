@@ -38,6 +38,7 @@ APP_MODULES = frozenset({
     "prediction_stage_postgres",
     "prediction_stage_store",
     "prediction_storage",
+    "ui_shared",
     "probability_mapping",
     "readiness_artifact",
     "report_retention",
@@ -185,8 +186,9 @@ class RuntimeBoundaryTests(unittest.TestCase):
 
     def test_the_app_surface_stays_small(self):
         # A guard against the app quietly growing a dependency on the contract layer.
-        # Raising this is deliberate: 22 is the Lab view module split out of the page.
-        self.assertLessEqual(len(APP_MODULES), 23)
+        # Raising this is deliberate: 22 is the Lab view module split out of the page;
+        # 24 is ui_shared, the display and refresh controls three pages had copied.
+        self.assertLessEqual(len(APP_MODULES), 24)
 
 
 if __name__ == "__main__":

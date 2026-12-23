@@ -175,28 +175,44 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
     _runtime_logger.addHandler(_runtime_handler)
 
 def _catalogue_status() -> str:
-    """Only an unconfigured data source is worth a line on the landing page."""
+    """The one line a reader needs when the data source is unconfigured.
+
+    The picker used to repeat the same condition in a second, differently worded
+    message inside its expander; it now stays quiet and this text carries the fix.
+    """
     configured = bool(readonly_database_url(st.secrets))
     if not configured:
-        return "Data source: Neon read-only URL not configured — the picker is disabled."
+        return (
+            "Data source: Neon read-only URL not configured — the fixture picker is "
+            f"disabled. Add {READONLY_DATABASE_URL_ENV} to Streamlit Secrets with the "
+            "read-only OpenFooty app role to enable it."
+        )
     return ""
 
 
-st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="wide")
+def _safe_banner_text(value) -> str:
+    """An upload failure for a reader: redacted, and short enough to read."""
+    return _redact_runtime_trace(str(value))[:300]
+
+
+st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="centered")
 st.title("⚽ Football Prediction Lab")
 # Published for the release verifier: identity only, never configuration.
 write_build_identity(os.path.dirname(os.path.abspath(__file__)))
-st.caption(f"Deployment build: {BUILD_TAG}")
-# The heartbeat is optional telemetry. The deployed commit is published separately
-# at /app/static/build.json without any token, so a missing token never hides which
-# build is running.
-if not report_persistence_enabled(st):
-    st.caption(
-        "Render telemetry is not published: no GITHUB_REPORT_TOKEN is configured. "
-        "The deployed commit and interpreter are still published at "
-        "/app/static/build.json, which is what release verification reads. "
-        "The app itself is unaffected."
-    )
+# Build and telemetry detail is release machinery, not product information; it
+# used to head the landing page.
+with st.expander("Deployment status", expanded=False):
+    st.caption(f"Deployment build: {BUILD_TAG}")
+    # The heartbeat is optional telemetry. The deployed commit is published
+    # separately at /app/static/build.json without any token, so a missing token
+    # never hides which build is running.
+    if not report_persistence_enabled(st):
+        st.caption(
+            "Render telemetry is not published: no GITHUB_REPORT_TOKEN is configured. "
+            "The deployed commit and interpreter are still published at "
+            "/app/static/build.json, which is what release verification reads. "
+            "The app itself is unaffected."
+        )
 _catalogue_warning = _catalogue_status()
 if _catalogue_warning:
     st.warning(_catalogue_warning)
@@ -220,12 +236,12 @@ with st.expander("What this app shows", expanded=False):
 if "github_runtime_log_upload_error" in st.session_state:
     st.warning(
         "Automatic GitHub runtime-log upload failed: "
-        + str(st.session_state.pop("github_runtime_log_upload_error"))
+        + _safe_banner_text(st.session_state.pop("github_runtime_log_upload_error"))
     )
 if "github_readiness_upload_error" in st.session_state:
     st.warning(
         "Readiness heartbeat upload failed: "
-        + str(st.session_state.pop("github_readiness_upload_error"))
+        + _safe_banner_text(st.session_state.pop("github_readiness_upload_error"))
     )
 
 st.caption(
@@ -233,7 +249,7 @@ st.caption(
     "afford to lose. A fixture with missing inputs shows no forecast rather than "
     "a guessed one."
 )
-render_openfooty_neon_picker(st)
+render_openfooty_neon_picker(st, explain_missing_url=False)
 
 try:
     record_readiness(st)

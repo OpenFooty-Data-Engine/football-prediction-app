@@ -115,10 +115,12 @@ class SharedEvidenceRendererTests(unittest.TestCase):
 
         self.assertEqual(
             st.tab_labels[0],
-            ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"],
+            ["Result", "Team", "Player", "Availability", "Tactics"],
         )
         self.assertIn("Arsenal vs Chelsea", st.subheaders)
-        self.assertIn("**Readiness preflight**", st.markdowns)
+        # A heading, not a bold paragraph: assistive technology can navigate it.
+        self.assertIn("Readiness preflight", st.subheaders)
+        self.assertNotIn("**Readiness preflight**", st.markdowns)
         self.assertEqual(
             st.dataframes[0].loc[st.dataframes[0]["Measure"] == "Schedule evidence ID", "Value"].iloc[0],
             "4b680f14-0d95-4905-b789-d7db5be3c8b0",
@@ -190,8 +192,9 @@ class NeonPickerTests(unittest.TestCase):
         }])
         self.assertEqual(rows[0]["Home"], "Arsenal")
         self.assertEqual(rows[0]["Season"], "2026/27")
-        self.assertEqual(rows[0]["Core inputs"], "core_inputs_present")
-        self.assertFalse(rows[0]["Away profile"])
+        self.assertEqual(rows[0]["Core inputs"], "core inputs present")
+        self.assertEqual(rows[0]["Home profile"], "Yes")
+        self.assertEqual(rows[0]["Away profile"], "No")
 
     def test_read_errors_show_safe_diagnostics(self):
         error = picker.OpenFootyNeonReadError(

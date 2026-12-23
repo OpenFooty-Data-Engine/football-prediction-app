@@ -13,7 +13,14 @@ import pandas as pd
 
 import picker_filters
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
-from openfooty_neon_cache import cached_read, clear_cache, last_fetched_at
+from openfooty_neon_cache import cached_read, last_fetched_at
+from ui_shared import (
+    clear_filters_button,
+    display_frame,
+    refresh_button,
+    show_refresh_feedback,
+    status_label,
+)
 from openfooty_neon_reader import (
     OpenFootyNeonReadError,
     load_fixture_catalogue,
@@ -23,6 +30,11 @@ from openfooty_neon_reader import (
 DATABASE_SECRET = READONLY_DATABASE_URL_ENV
 CATALOGUE_STATE = "openfooty_neon_fixtures"
 SELECTED_STATE = "openfooty_neon_selected_fixture"
+FILTER_COMPETITION = "openfooty_neon_competition"
+FILTER_PERIOD = "openfooty_neon_period"
+FILTER_SORT = "openfooty_neon_sort"
+FILTER_TEAM = "openfooty_neon_team"
+FILTER_KEYS = (FILTER_COMPETITION, FILTER_PERIOD, FILTER_SORT, FILTER_TEAM)
 PERIODS = picker_filters.PERIODS
 CATALOGUE_LIMIT = 1000
 
@@ -76,7 +88,22 @@ def numeric_column(values: list) -> list:
     return pd.array(numbers, dtype="Float64")
 
 
+def yes_no(value: Any) -> str:
+    """A stored boolean as a word: ``True`` is a Python value, not a label."""
+    if value is True:
+        return "Yes"
+    if value is False:
+        return "No"
+    return "unknown"
+
+
 def fixture_table_rows(rows: list[dict]) -> list[dict]:
+    """The catalogue table, shared by the homepage picker and the Data page.
+
+    Stored codes are humanised here rather than in each caller: the evidence
+    header already reads "core inputs present" while the table used to print
+    "core_inputs_present" for the same fixture on the same scroll.
+    """
     return [
         {
             "Home": row.get("home_team"),
@@ -84,15 +111,28 @@ def fixture_table_rows(rows: list[dict]) -> list[dict]:
             "Kickoff UTC": row.get("kickoff_utc"),
             "Competition": row.get("competition_name"),
             "Season": row.get("season_name"),
-            "Lifecycle": row.get("lifecycle_status"),
-            "Core inputs": row.get("core_input_status"),
+            "Lifecycle": status_label(row.get("lifecycle_status")),
+            "Core inputs": status_label(row.get("core_input_status")),
             "Team stats": row.get("team_statistic_count"),
             "Player stats": row.get("player_statistic_count"),
-            "Home profile": row.get("home_tactical_profile_present"),
-            "Away profile": row.get("away_tactical_profile_present"),
+            "Home profile": yes_no(row.get("home_tactical_profile_present")),
+            "Away profile": yes_no(row.get("away_tactical_profile_present")),
         }
         for row in rows
     ]
+
+
+def readiness_options(rows: list[dict]) -> list[str]:
+    """Core-input states as readable phrases, for a filter the reader can read."""
+    return sorted({status_label(row.get("core_input_status")) for row in rows})
+
+
+def showing_text(visible: list, fixtures: list) -> str:
+    """The count caption both catalogue surfaces show, worded once."""
+    return (
+        f"Showing {len(visible)} of {len(fixtures)} real fixtures "
+        "from the latest season per competition"
+    )
 
 
 def render_read_error(st, error: OpenFootyNeonReadError) -> None:
@@ -121,9 +161,9 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
         f"{fixture.get('kickoff_utc')}"
     )
     st.write(
-        f"Match state: **{_status_label(fixture.get('lifecycle_status'))}** · "
-        f"Kick-off: **{_status_label(fixture.get('schedule_status'))}** · "
-        f"Model inputs: **{_status_label(fixture.get('core_input_status'))}**"
+        f"Match state: **{status_label(fixture.get('lifecycle_status'))}** · "
+        f"Kick-off: **{status_label(fixture.get('schedule_status'))}** · "
+        f"Model inputs: **{status_label(fixture.get('core_input_status'))}**"
     )
     if fixture.get("core_input_status") == "core_inputs_present":
         st.info(
@@ -144,7 +184,7 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
             "even where the aggregate input status reports inputs as present."
         )
 
-    st.markdown("**Readiness preflight**")
+    st.subheader("Readiness preflight")
     preflight = pd.DataFrame(
         [
             {"Measure": "Home prior results", "Value": fixture.get("home_last10_result_matches")},
@@ -161,8 +201,10 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
     preflight["Value"] = preflight["Value"].astype("string")
     st.dataframe(preflight, width="stretch", hide_index=True)
 
+    # Five labels share one row; at 390 pixels the old set rendered 400 pixels
+    # inside a 324-358 pixel container, hiding the Tactics tab.
     result_tab, team_tab, player_tab, availability_tab, tactical_tab = st.tabs(
-        ["Result", "Team statistics", "Player statistics", "Availability", "Tactics"]
+        ["Result", "Team", "Player", "Availability", "Tactics"]
     )
     with result_tab:
         rows = detail.get("results") or []
@@ -265,14 +307,15 @@ def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
                     f"{profile.get('profile_version')} · "
                     f"confidence {profile.get('confidence')}"
                 )
-                st.json(profile.get("profile") or {})
+                with st.expander("Raw profile"):
+                    st.json(profile.get("profile") or {})
                 st.caption(
                     f"Observed: {profile.get('observed_at')} · "
                     f"Evidence: {profile.get('source_url') or 'not supplied'}"
                 )
         else:
             st.info("No tactical team profiles are exposed for either team.")
-        st.markdown("**Tactical assessments**")
+        st.subheader("Tactical assessments")
         assessments = detail.get("tactical_assessments") or []
         if assessments:
             st.dataframe(
@@ -326,12 +369,9 @@ def evidence_caveats(fixture: Mapping[str, Any]) -> list[str]:
     return caveats
 
 
-def _status_label(value: Any) -> str:
-    """A stored status code as a short sentence; unknown values pass through."""
-    text = str(value or "").strip()
-    if not text:
-        return "unknown"
-    return text.replace("_", " ")
+# Kept so callers of the old private name keep working; the implementation is
+# shared with the Data page through ui_shared.
+_status_label = status_label
 
 
 def render_openfooty_neon_picker(
@@ -340,9 +380,15 @@ def render_openfooty_neon_picker(
     database_url: str | None = None,
     catalogue_loader=load_fixture_catalogue,
     evidence_loader=load_fixture_evidence,
+    explain_missing_url: bool = True,
 ) -> None:
-    """Render the read-only Neon fixture catalogue and evidence browser."""
-    with st.expander("OpenFooty Neon canonical data — read-only", expanded=True):
+    """Render the read-only Neon fixture catalogue and evidence browser.
+
+    ``explain_missing_url`` lets a host page own the "not configured" message:
+    the homepage already reports it in its status line, and two messages for one
+    condition is how a reader loses track of what to fix.
+    """
+    with st.expander("Fixture browser — read-only", expanded=True):
         st.caption(
             "Reads only the versioned openfooty.v_prediction_* views through the "
             "dedicated read-only app role. It never reads staging tables, writes "
@@ -350,16 +396,19 @@ def render_openfooty_neon_picker(
         )
         url = database_url if database_url is not None else configured_database_url(st)
         if not url:
-            st.info(
-                f"Add {DATABASE_SECRET} to Streamlit Secrets to enable the read-only "
-                "OpenFooty Neon fixture picker."
-            )
+            if explain_missing_url:
+                st.info(
+                    f"Add {DATABASE_SECRET} to Streamlit Secrets to enable the "
+                    "read-only OpenFooty Neon fixture picker."
+                )
             return
 
-        if st.button("Refresh Neon fixtures", key="openfooty_neon_refresh"):
-            clear_cache(st)
-            st.session_state.pop(CATALOGUE_STATE, None)
-            st.session_state.pop(SELECTED_STATE, None)
+        show_refresh_feedback(st)
+        refresh_button(
+            st,
+            key="openfooty_neon_refresh",
+            clear_keys=(CATALOGUE_STATE, SELECTED_STATE),
+        )
         try:
             with st.spinner("Reading the OpenFooty prediction views…"):
                 st.session_state[CATALOGUE_STATE] = cached_read(
@@ -391,26 +440,28 @@ def render_openfooty_neon_picker(
         with columns[0]:
             competition = st.selectbox(
                 "Competition", [picker_filters.ALL_COMPETITIONS, *competitions],
-                key="openfooty_neon_competition",
+                key=FILTER_COMPETITION,
             )
         with columns[1]:
-            period = st.selectbox("Fixture period", PERIODS, key="openfooty_neon_period")
+            period = st.selectbox("Fixture period", PERIODS, key=FILTER_PERIOD)
         with columns[2]:
             ordering = st.selectbox(
-                "Sort by", picker_filters.SORT_OPTIONS, key="openfooty_neon_sort"
+                "Sort by", picker_filters.SORT_OPTIONS, key=FILTER_SORT
             )
-        team = st.text_input("Filter by team", key="openfooty_neon_team")
+        team = st.text_input("Filter by team", key=FILTER_TEAM)
 
+        clear_filters_button(
+            st,
+            key="openfooty_neon_clear_filters",
+            clear_keys=FILTER_KEYS,
+        )
         visible = picker_filters.sort_rows(
             visible_fixtures(
                 fixtures, competition=competition, team=team, period=period
             ),
             ordering,
         )
-        st.caption(
-            f"Showing {len(visible)} of {len(fixtures)} real fixtures "
-            "from the latest season per competition"
-        )
+        st.caption(showing_text(visible, fixtures))
         if catalogue_is_truncated(fixtures):
             st.warning(
                 f"The catalogue stopped at the {CATALOGUE_LIMIT}-fixture cap, so "
@@ -430,11 +481,12 @@ def render_openfooty_neon_picker(
             return
 
         st.dataframe(
-            pd.DataFrame(fixture_table_rows(visible)),
+            display_frame(fixture_table_rows(visible)),
             width="stretch",
             hide_index=True,
         )
         labels = {fixture_label(row): row["fixture_id"] for row in visible}
+        st.caption("Type in the box to search the list.")
         selected_label = st.selectbox(
             "Inspect fixture evidence", list(labels), key=SELECTED_STATE
         )

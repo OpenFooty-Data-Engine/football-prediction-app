@@ -133,6 +133,60 @@ def connection_message(state: str) -> str:
     return _CONNECTION_TEXT.get(state, _CONNECTION_TEXT[CONNECTION_UNAVAILABLE])
 
 
+EMPTY_HISTORY_MISSING = (
+    "No database is configured for the Prediction Lab, so the Lab cannot tell "
+    "whether any forecast stages exist. Set OPENFOOTY_PREDICTION_DATABASE_URL (or "
+    "the legacy DATABASE_URL Streamlit secret) to the Prediction Lab database, "
+    "never the canonical OpenFooty read-only database."
+)
+EMPTY_HISTORY_STORED = (
+    "The Prediction Lab database holds no forecast stages. That is a statement "
+    "about stored history, not about fixtures: the fixture browser shows which "
+    "upcoming fixtures have the inputs a forecast needs."
+)
+LEDGER_MISSING = (
+    "No database is configured for the Prediction Lab, so ledger evaluation is "
+    "unavailable. Set OPENFOOTY_PREDICTION_DATABASE_URL (or the legacy "
+    "DATABASE_URL Streamlit secret) to enable it."
+)
+LEDGER_ABSENT = (
+    "The Prediction Lab database has no prediction_ledger table, so there is "
+    "nothing to evaluate yet. This is a setup state, not a performance result of "
+    "zero."
+)
+
+
+def empty_history_notice(database_url: str) -> tuple[str, str]:
+    """One ``(level, message)`` for a page with no stored forecast stages.
+
+    Every Lab tab used to phrase this condition its own way, and two of them said
+    the store was empty when the truth was that it could not be read at all.
+    """
+    if not database_url:
+        return "error", EMPTY_HISTORY_MISSING
+    return "info", EMPTY_HISTORY_STORED
+
+
+def ledger_notice(
+    database_url: str,
+    ledger_state: dict[str, Any] | None,
+    ledger_error: str | None = None,
+    ledger_error_state: str | None = None,
+) -> tuple[str, str] | None:
+    """The one message describing the ledger, or ``None`` when it is readable."""
+    if not database_url:
+        return "info", LEDGER_MISSING
+    if (ledger_state or {}).get("state") == "absent":
+        return "warning", LEDGER_ABSENT
+    if ledger_error:
+        return (
+            "error",
+            f"Ledger evaluation failed ({ledger_error}). "
+            f"{connection_message(ledger_error_state or CONNECTION_UNAVAILABLE)}",
+        )
+    return None
+
+
 def classify_connection_error(error: BaseException) -> str:
     """Classify a failure without reproducing its message.
 

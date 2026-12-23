@@ -22,8 +22,8 @@ class PercentAndMetricTests(unittest.TestCase):
         self.assertEqual(view.metric(None, " pts"), view.DASH)
 
     def test_pp_delta_always_carries_a_sign(self):
-        self.assertEqual(view.pp_delta(0.1234), "+12.3")
-        self.assertEqual(view.pp_delta(-0.05), "-5.0")
+        self.assertEqual(view.pp_delta(0.1234), "+12.3 pp")
+        self.assertEqual(view.pp_delta(-0.05), "-5.0 pp")
         self.assertEqual(view.pp_delta(None), view.DASH)
 
     def test_fixed_respects_its_digit_count(self):

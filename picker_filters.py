@@ -9,9 +9,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, Iterable, Mapping
 
+from ui_shared import status_label
 from utc_time import as_utc
 
 ALL_COMPETITIONS = "All competitions"
+ALL_STATUSES = "All statuses"
 ALL_PERIODS = "All fixtures"
 PERIOD_UPCOMING = "Upcoming"
 PERIOD_COMPLETED = "Completed"
@@ -73,12 +75,20 @@ def filter_rows(
     team: str | None = None,
     period: str | None = None,
     selectable_only: bool = False,
+    readiness: str | None = None,
     now: datetime | None = None,
 ) -> list[Mapping[str, Any]]:
-    """Apply the viewer filters; an empty filter value matches everything."""
+    """Apply the viewer filters; an empty filter value matches everything.
+
+    ``readiness`` matches the readable phrase the reader picked, so a filter and
+    the table it filters never disagree about how a stored code is spelled.
+    """
     wanted_competition = _text(competition)
+    wanted_readiness = _text(readiness)
     if wanted_competition == ALL_COMPETITIONS:
         wanted_competition = ""
+    if wanted_readiness == ALL_STATUSES:
+        wanted_readiness = ""
     needle = _text(team).strip().casefold()
     moment = now or datetime.now(UTC)
     visible: list[Mapping[str, Any]] = []
@@ -90,6 +100,8 @@ def filter_rows(
         if needle and needle not in _teams(row).casefold():
             continue
         if selectable_only and row.get("selection_ready") is not True:
+            continue
+        if wanted_readiness and status_label(row.get("core_input_status")) != wanted_readiness:
             continue
         if period == PERIOD_COMPLETED:
             if row.get("lifecycle_status") != "completed":

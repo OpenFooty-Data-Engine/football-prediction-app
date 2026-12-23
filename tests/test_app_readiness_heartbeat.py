@@ -98,7 +98,7 @@ class AppReadinessHeartbeatTests(unittest.TestCase):
         """The picker is the final surface, so the note cannot follow it."""
         self.assertLess(
             SOURCE.index('if not report_persistence_enabled(st):'),
-            SOURCE.index("render_openfooty_neon_picker(st)"),
+            SOURCE.index("render_openfooty_neon_picker(st"),
         )
 
     def test_startup_guard_writes_a_startup_error_marker(self):

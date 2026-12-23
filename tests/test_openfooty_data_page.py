@@ -112,7 +112,9 @@ class OpenFootyDataPageTests(unittest.TestCase):
 
         self.assertEqual(len(app.exception), 0)
         self.assertIn("Showing 1 of 1 real fixtures", _text(app))
-        self.assertEqual([item.value for item in app.metric][:2], ["1", "0"])
+        # Real fixtures, kick-off in future, kick-off passed: the period tiles
+        # are derived from the clock alone, so they add up to the total.
+        self.assertEqual([item.value for item in app.metric][:3], ["1", "1", "0"])
         self.assertNotIn(PASSWORD, _text(app))
 
 

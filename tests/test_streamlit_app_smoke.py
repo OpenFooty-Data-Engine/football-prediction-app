@@ -18,7 +18,7 @@ class StreamlitApplicationSmokeTests(unittest.TestCase):
             msg="The Streamlit app raised an uncaught exception during startup.",
         )
         self.assertTrue(
-            any("OPENFOOTY_APP_READONLY_DATABASE_URL" in str(item.value) for item in app.info),
+            any("OPENFOOTY_APP_READONLY_DATABASE_URL" in str(item.value) for item in list(app.info) + list(app.warning)),
             msg="The app did not surface the Neon read-only configuration message.",
         )
         labels = {item.label for item in app.checkbox}
