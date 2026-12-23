@@ -145,6 +145,6 @@ them without the move being recorded in that file:
 ## Known test state
 
 - Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
-- The full suite is exercised by pytest CI with coverage enforcement (82% application-code floor); it passes with 1627 tests, 4 skipped and 474 subtests, and application coverage measures 84%. `tests/test_mobile_layout.py` pins the 390x844 phone-layout regressions: no static tables, clipped navigation labels or overflowing tabs.
+- The full suite is exercised by pytest CI with coverage enforcement (82% application-code floor); it passes with 1639 tests, 4 skipped and 482 subtests, and application coverage measures 84%. `tests/test_mobile_layout.py` pins the 390x844 phone-layout regressions: no static tables, clipped navigation labels or overflowing tabs.
 - `deployment_smoke_check.py` passes all 88 import/symbol checks. With `--deployment-url https://openfooty-football-prediction-app.onrender.com` it also probes the live health endpoint and reports `deployment_verified`; verified passing on 2026-12-15.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.

@@ -63,8 +63,18 @@ class DenseGridTests(unittest.TestCase):
             0,
             msg="The Prediction Lab renders a static HTML table again.",
         )
-        # Component scores, probability changes, chain health and provenance.
-        self.assertGreaterEqual(len(app.dataframe), 4)
+        # Component scores, chain health and provenance. A fourth grid, probability
+        # changes, needs an approved model-input contract: the V1 package in
+        # tests/fixtures fails closed until then, so the page must show the blocker
+        # rather than silently dropping the grid.
+        self.assertGreaterEqual(len(app.dataframe), 3)
+        self.assertTrue(
+            any(
+                "MODEL_INPUT_CONTRACT_NOT_APPROVED" in str(error.value)
+                for error in app.error
+            ),
+            msg="A blocked forecast must name the blocker on the page.",
+        )
 
 
 class NavigationTests(unittest.TestCase):
