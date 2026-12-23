@@ -25,11 +25,13 @@ class LegacyRuntimeRemovalTests(unittest.TestCase):
 
     def test_app_renders_the_picker_as_its_final_surface(self):
         statements = [line for line in APP_SOURCE.splitlines() if line.strip()]
-        calls = [
-            line for line in statements if line.startswith("render_openfooty_neon_picker(st")
+        self.assertIn("render_openfooty_neon_picker(st)", statements)
+        trailing = [
+            line.strip()
+            for line in statements[
+                statements.index("render_openfooty_neon_picker(st)") + 1 :
+            ]
         ]
-        self.assertEqual(len(calls), 1, calls)
-        trailing = [line.strip() for line in statements[statements.index(calls[0]) + 1 :]]
         self.assertIn("record_readiness(st)", trailing)
         # Only the readiness heartbeat may follow the picker; no further UI.
         self.assertFalse(any("st." in line for line in trailing), trailing)

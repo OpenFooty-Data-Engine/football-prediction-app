@@ -69,12 +69,8 @@ def metric(value, suffix: str = "") -> str:
 
 
 def pp_delta(value: float | None) -> str:
-    """A probability change in percentage points, unit included.
-
-    The same table shows probabilities as percentages, so a bare "+1.2" next to
-    them read as a ratio.
-    """
-    return DASH if value is None else f"{value * 100:+.1f} pp"
+    """A probability change in percentage points; the column header adds "pp"."""
+    return DASH if value is None else f"{value * 100:+.1f}"
 
 
 def fixed(value, digits: int, suffix: str = "") -> str:

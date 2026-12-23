@@ -249,7 +249,7 @@ st.caption(
     "afford to lose. A fixture with missing inputs shows no forecast rather than "
     "a guessed one."
 )
-render_openfooty_neon_picker(st, explain_missing_url=False)
+render_openfooty_neon_picker(st)
 
 try:
     record_readiness(st)

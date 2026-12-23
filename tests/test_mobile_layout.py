@@ -9,6 +9,7 @@ table cannot scroll; a dataframe can.
 """
 from __future__ import annotations
 
+import copy
 import json
 import unittest
 from pathlib import Path
@@ -16,6 +17,7 @@ from unittest import mock
 
 from streamlit.testing.v1 import AppTest
 
+import prediction_evidence_consumer as consumer
 from prediction_evidence_consumer import consume_prediction_evidence_package
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,16 +33,35 @@ MAX_NAV_LABEL_CHARACTERS = 40
 MAX_TAB_LABEL_CHARACTERS = 45
 
 
-def _stored_record() -> dict:
+def _stored_record(*, approved: bool = False) -> dict:
+    """The stored stage record the layout tests render.
+
+    The fixture fails closed until Engine approves the V1 model-input contract, so
+    a blocked record carries no component scores. ``approved`` supplies the
+    readiness block the engine will emit after approval and reseals the package,
+    which is the state in which the Lab fills every grid.
+    """
     package = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    if approved:
+        package = copy.deepcopy(package)
+        package["readiness"] = {**package.get("readiness", {}), "status": "FULL"}
+        package["response_v2"]["prediction_action_ready"] = True
+        package["response_v2"]["model_readiness"] = {
+            "status": "approved",
+            "approved_evidence_ref": "engine-approval://v1-input-contract",
+            "blockers": [],
+        }
+        body = {key: value for key, value in package.items() if key != "package_sha256"}
+        package["package_sha256"] = consumer._canonical_sha256(body)
     return consume_prediction_evidence_package(
         package, stage="early", predicted_at_utc="2026-12-01T00:00:00Z"
     )
 
 
-def _lab_with_a_stored_stage() -> AppTest:
+def _lab_with_a_stored_stage(*, approved: bool = False) -> AppTest:
     with mock.patch(
-        "prediction_lab_data.load_stage_records", return_value=[_stored_record()]
+        "prediction_lab_data.load_stage_records",
+        return_value=[_stored_record(approved=approved)],
     ), mock.patch("prediction_lab_data.ledger_evaluation", return_value={}):
         return AppTest.from_file(str(LAB_PAGE)).run(timeout=120)
 
@@ -55,7 +76,7 @@ class DenseGridTests(unittest.TestCase):
             )
 
     def test_the_lab_grids_scroll_inside_the_viewport(self):
-        app = _lab_with_a_stored_stage()
+        app = _lab_with_a_stored_stage(approved=True)
 
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(
@@ -63,10 +84,17 @@ class DenseGridTests(unittest.TestCase):
             0,
             msg="The Prediction Lab renders a static HTML table again.",
         )
-        # Component scores, chain health and provenance. A fourth grid, probability
-        # changes, needs an approved model-input contract: the V1 package in
-        # tests/fixtures fails closed until then, so the page must show the blocker
-        # rather than silently dropping the grid.
+        # Component scores, probability changes, chain health and provenance.
+        self.assertGreaterEqual(len(app.dataframe), 4)
+
+    def test_a_blocked_forecast_keeps_its_grids_and_names_the_blocker(self):
+        # The fixture really is blocked until Engine approves the V1 input
+        # contract. That record carries no component scores, so a grid legitimately
+        # disappears; it must say why rather than vanish.
+        app = _lab_with_a_stored_stage()
+
+        self.assertEqual(len(app.exception), 0)
+        self.assertEqual(len(app.table), 0)
         self.assertGreaterEqual(len(app.dataframe), 3)
         self.assertTrue(
             any(

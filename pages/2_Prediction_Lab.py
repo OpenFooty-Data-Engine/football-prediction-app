@@ -416,9 +416,9 @@ with history_tab:
                     {
                         "From": change["from_stage"],
                         "To": change["to_stage"],
-                        "Home Δ": pp_delta(change["home"]),
-                        "Draw Δ": pp_delta(change["draw"]),
-                        "Away Δ": pp_delta(change["away"]),
+                        "Home Δ (pp)": pp_delta(change["home"]),
+                        "Draw Δ (pp)": pp_delta(change["draw"]),
+                        "Away Δ (pp)": pp_delta(change["away"]),
                     }
                     for change in changes
                 ]

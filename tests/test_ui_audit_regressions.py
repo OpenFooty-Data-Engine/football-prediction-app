@@ -182,10 +182,10 @@ class EvidenceTabBudgetTests(unittest.TestCase):
         )
 
 class RawCodeDisplayTests(unittest.TestCase):
-    """A5: a stored code never reaches a reader."""
+    """A5: a stored code never reaches a reader, and the row keeps the fact."""
 
     def test_the_catalogue_table_humanises_stored_codes(self):
-        rows = picker.fixture_table_rows([FUTURE, PAST_SCHEDULED])
+        rows = picker.fixture_display_rows([FUTURE, PAST_SCHEDULED])
 
         self.assertEqual(rows[0]["Core inputs"], "core inputs present")
         self.assertEqual(rows[1]["Core inputs"], "core inputs missing")
@@ -195,14 +195,21 @@ class RawCodeDisplayTests(unittest.TestCase):
                 if isinstance(value, str):
                     self.assertNotIn("_", value, row)
 
+    def test_the_data_rows_still_carry_the_stored_codes(self):
+        # Filters and tests read the fact; only the rendered row is humanised.
+        rows = picker.fixture_table_rows([FUTURE])
+
+        self.assertEqual(rows[0]["Core inputs"], "core_inputs_present")
+        self.assertFalse(rows[0]["Away profile"])
+
     def test_a_missing_status_is_named_instead_of_blank(self):
-        rows = picker.fixture_table_rows([{**FUTURE, "core_input_status": None, "lifecycle_status": None}])
+        rows = picker.fixture_display_rows([{**FUTURE, "core_input_status": None, "lifecycle_status": None}])
 
         self.assertEqual(rows[0]["Core inputs"], "unknown")
         self.assertEqual(rows[0]["Lifecycle"], "unknown")
 
     def test_booleans_render_as_words(self):
-        rows = picker.fixture_table_rows([FUTURE])
+        rows = picker.fixture_display_rows([FUTURE])
 
         self.assertEqual(rows[0]["Home profile"], "Yes")
         self.assertEqual(rows[0]["Away profile"], "No")
@@ -220,7 +227,7 @@ class SharedBuilderTests(unittest.TestCase):
     def test_the_data_page_does_not_rebuild_the_catalogue_table(self):
         source = DATA.read_text(encoding="utf-8")
 
-        self.assertIn("fixture_table_rows", source)
+        self.assertIn("fixture_display_rows", source)
         self.assertIn("fixture_label", source)
         self.assertNotIn('"Kickoff UTC": row.get', source)
         self.assertNotIn('"Home": row.get("home_team")', source)

@@ -731,15 +731,17 @@ Two implementations of the same protection will drift.
 Every finding in sections A and B now has a decision. The fixes are pinned by
 `tests/test_ui_audit_regressions.py`: 33 of its 34 tests fail against the code
 this audit measured, and the thirty-fourth exercises `ui_shared`, which did not
-exist then.
+exist then. `ui_shared` absorbed `picker_filters.py`, so the shared surface grew
+by no module: the app-surface guard in `tests/test_module_boundary.py` still
+holds at 23.
 
 | Item | Status | What changed |
 | --- | --- | --- |
 | A1 | Fixed | Evidence tabs are `Result / Team / Player / Availability / Tactics`. Measured again at 390x844: tablist 324/324 on the homepage and 358/358 on the Data page, against 400/324 before. |
 | A2 | Fixed | The `fixture` parameter is applied to the widget state when it has changed since this session last applied it, so a followed link and the browser Back button both win, and a reader's own choice is still written back to the URL. |
-| A3 | Fixed | The period tiles are derived from the kick-off alone (`Real / Kick-off in future / Kick-off passed`) so they add up; the lifecycle flag and undated rows are stated in the caption beneath them. |
+| A3 | Fixed | The period tiles are derived from the kick-off alone (`Real / Kick-off passed / Kick-off in future`) so they add up; the lifecycle flag and undated rows are stated in the caption beneath them. |
 | A4 | Fixed | A fixture without a competition contributes no blank option. |
-| A5 | Fixed | `status_label` humanises stored codes in the table, booleans read Yes/No, a missing status reads "unknown", and the readiness filter offers phrases instead of `core_inputs_present`. |
+| A5 | Fixed | `fixture_display_rows` humanises stored codes for rendering, booleans read Yes/No, a missing status reads "unknown", and the readiness filter offers phrases instead of `core_inputs_present`. The row itself keeps the stored value, so a filter and a test still reason about the fact rather than the wording. |
 | A6 | Fixed | `ledger_notice` and `empty_history_notice` give one wording per condition on all five tabs, and the "no stages" sentence is the same in Upcoming, Prediction and History. |
 | A7 | Fixed | The load failure names the source that failed (or "from PostgreSQL" only when that is where it read) and never calls a local SQLite failure a PostgreSQL failure. |
 | A8 | Fixed | The catalogue cap is reported, and the reader is told that narrowing the competition filter reveals the rest. |
@@ -750,7 +752,7 @@ exist then.
 | A13 | Not changed | The `/app` path comes from the entry-point filename. Renaming it would break every existing link and the deployment's URL checks, while the visible label already reads "Prediction Lab". |
 | A14 | Fixed | `Deployment status` expander holds the build tag and the telemetry note. |
 | A15 | Fixed | One status line, starting "Data source:", names the setting and the fix; the picker stays silent about it by default. |
-| A16 | Fixed | Deltas carry their unit: `+12.3 pp`. |
+| A16 | Fixed | The unit is named once in the column header (`Home Δ (pp)`), so every cell carries it without the text repeating in each one. |
 | A17 | Fixed | `kickoff_summary` shows the instant and "ended" for a started match and keeps the countdown for a future one. |
 | A18 | Fixed | Sections are `st.subheader`; no `st.write("**…**")` heading remains in the app. |
 | A19 | Fixed | The tactical profile JSON is inside an expander, and no raw payload renders inline. |

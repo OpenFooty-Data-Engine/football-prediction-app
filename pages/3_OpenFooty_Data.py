@@ -12,7 +12,7 @@ from openfooty_neon_picker_ui import (
     CATALOGUE_LIMIT,
     catalogue_is_truncated,
     fixture_label,
-    fixture_table_rows,
+    fixture_display_rows,
     readiness_options,
     render_fixture_evidence,
     render_read_error,
@@ -23,18 +23,16 @@ from openfooty_neon_reader import (
     load_fixture_catalogue,
     load_fixture_evidence,
 )
-from picker_filters import (
+from ui_shared import (
     ALL_COMPETITIONS,
     ALL_STATUSES,
     PERIOD_COMPLETED,
     PERIOD_UPCOMING,
     PERIODS,
-    competition_options,
-    filter_rows,
-)
-from ui_shared import (
     clear_filters_button,
+    competition_options,
     display_frame,
+    filter_rows,
     refresh_button,
     show_refresh_feedback,
 )
@@ -133,8 +131,8 @@ player_stat_total = sum(int(row.get("player_statistic_count") or 0) for row in f
 # total: "completed" is a lifecycle flag that can disagree with the clock.
 metrics = st.columns(3)
 metrics[0].metric("Real fixtures", len(fixtures))
-metrics[1].metric("Kick-off in future", len(upcoming))
-metrics[2].metric("Kick-off passed", len(passed))
+metrics[1].metric("Kick-off passed", len(passed))
+metrics[2].metric("Kick-off in future", len(upcoming))
 metrics = st.columns(3)
 metrics[0].metric("Upcoming core-input ready", f"{len(upcoming_core)}/{len(upcoming)}")
 metrics[1].metric("Team-stat rows", team_stat_total)
@@ -186,7 +184,7 @@ if catalogue_is_truncated(fixtures):
     )
 if visible:
     st.dataframe(
-        display_frame(fixture_table_rows(visible)),
+        display_frame(fixture_display_rows(visible)),
         width="stretch",
         hide_index=True,
     )

@@ -11,9 +11,9 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-import picker_filters
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 from openfooty_neon_cache import cached_read, last_fetched_at
+import ui_shared
 from ui_shared import (
     clear_filters_button,
     display_frame,
@@ -35,7 +35,7 @@ FILTER_PERIOD = "openfooty_neon_period"
 FILTER_SORT = "openfooty_neon_sort"
 FILTER_TEAM = "openfooty_neon_team"
 FILTER_KEYS = (FILTER_COMPETITION, FILTER_PERIOD, FILTER_SORT, FILTER_TEAM)
-PERIODS = picker_filters.PERIODS
+PERIODS = ui_shared.PERIODS
 CATALOGUE_LIMIT = 1000
 
 
@@ -47,13 +47,13 @@ def configured_database_url(st) -> str:
 def visible_fixtures(
     fixtures: list[dict],
     *,
-    competition: str = picker_filters.ALL_COMPETITIONS,
+    competition: str = ui_shared.ALL_COMPETITIONS,
     team: str = "",
-    period: str = picker_filters.ALL_PERIODS,
+    period: str = ui_shared.ALL_PERIODS,
 ) -> list[dict]:
     """Apply display filters without changing readiness or prediction state."""
     return list(
-        picker_filters.filter_rows(
+        ui_shared.filter_rows(
             fixtures, competition=competition, team=team, period=period
         )
     )
@@ -98,11 +98,10 @@ def yes_no(value: Any) -> str:
 
 
 def fixture_table_rows(rows: list[dict]) -> list[dict]:
-    """The catalogue table, shared by the homepage picker and the Data page.
+    """The catalogue rows as stored facts, shared by the picker and Data page.
 
-    Stored codes are humanised here rather than in each caller: the evidence
-    header already reads "core inputs present" while the table used to print
-    "core_inputs_present" for the same fixture on the same scroll.
+    Values stay as the database returns them so a filter, a test and a reader all
+    reason about the same thing; ``fixture_display_rows`` is what a page renders.
     """
     return [
         {
@@ -111,14 +110,32 @@ def fixture_table_rows(rows: list[dict]) -> list[dict]:
             "Kickoff UTC": row.get("kickoff_utc"),
             "Competition": row.get("competition_name"),
             "Season": row.get("season_name"),
-            "Lifecycle": status_label(row.get("lifecycle_status")),
-            "Core inputs": status_label(row.get("core_input_status")),
+            "Lifecycle": row.get("lifecycle_status"),
+            "Core inputs": row.get("core_input_status"),
             "Team stats": row.get("team_statistic_count"),
             "Player stats": row.get("player_statistic_count"),
-            "Home profile": yes_no(row.get("home_tactical_profile_present")),
-            "Away profile": yes_no(row.get("away_tactical_profile_present")),
+            "Home profile": row.get("home_tactical_profile_present"),
+            "Away profile": row.get("away_tactical_profile_present"),
         }
         for row in rows
+    ]
+
+
+def fixture_display_rows(rows: list[dict]) -> list[dict]:
+    """The catalogue rows a reader sees: codes and booleans spelled out.
+
+    The evidence header already reads "core inputs present" while the table used
+    to print "core_inputs_present" for the same fixture on the same scroll.
+    """
+    return [
+        {
+            **row,
+            "Lifecycle": status_label(row.get("Lifecycle")),
+            "Core inputs": status_label(row.get("Core inputs")),
+            "Home profile": yes_no(row.get("Home profile")),
+            "Away profile": yes_no(row.get("Away profile")),
+        }
+        for row in fixture_table_rows(rows)
     ]
 
 
@@ -380,7 +397,7 @@ def render_openfooty_neon_picker(
     database_url: str | None = None,
     catalogue_loader=load_fixture_catalogue,
     evidence_loader=load_fixture_evidence,
-    explain_missing_url: bool = True,
+    explain_missing_url: bool = False,
 ) -> None:
     """Render the read-only Neon fixture catalogue and evidence browser.
 
@@ -435,18 +452,18 @@ def render_openfooty_neon_picker(
             st.info("The Neon prediction views returned no real fixtures.")
             return
 
-        competitions = picker_filters.competition_options(fixtures)
+        competitions = ui_shared.competition_options(fixtures)
         columns = st.columns(3)
         with columns[0]:
             competition = st.selectbox(
-                "Competition", [picker_filters.ALL_COMPETITIONS, *competitions],
+                "Competition", [ui_shared.ALL_COMPETITIONS, *competitions],
                 key=FILTER_COMPETITION,
             )
         with columns[1]:
             period = st.selectbox("Fixture period", PERIODS, key=FILTER_PERIOD)
         with columns[2]:
             ordering = st.selectbox(
-                "Sort by", picker_filters.SORT_OPTIONS, key=FILTER_SORT
+                "Sort by", ui_shared.SORT_OPTIONS, key=FILTER_SORT
             )
         team = st.text_input("Filter by team", key=FILTER_TEAM)
 
@@ -455,7 +472,7 @@ def render_openfooty_neon_picker(
             key="openfooty_neon_clear_filters",
             clear_keys=FILTER_KEYS,
         )
-        visible = picker_filters.sort_rows(
+        visible = ui_shared.sort_rows(
             visible_fixtures(
                 fixtures, competition=competition, team=team, period=period
             ),
@@ -468,7 +485,7 @@ def render_openfooty_neon_picker(
                 "older fixtures are missing. Narrow the competition filter to see them."
             )
         if not visible:
-            if period == picker_filters.PERIOD_UPCOMING and not picker_filters.upcoming_count(fixtures):
+            if period == ui_shared.PERIOD_UPCOMING and not ui_shared.upcoming_count(fixtures):
                 # An empty upcoming list is a statement about the catalogue, not
                 # about the filters, and the two need different fixes.
                 st.info(
@@ -481,7 +498,7 @@ def render_openfooty_neon_picker(
             return
 
         st.dataframe(
-            display_frame(fixture_table_rows(visible)),
+            display_frame(fixture_display_rows(visible)),
             width="stretch",
             hide_index=True,
         )
