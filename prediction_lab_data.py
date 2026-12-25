@@ -176,6 +176,11 @@ def ledger_notice(
     """The one message describing the ledger, or ``None`` when it is readable."""
     if not database_url:
         return "info", LEDGER_MISSING
+    if (ledger_state or {}).get("skipped"):
+        return "info", (
+            "The ledger evaluation was not attempted because the stage store could "
+            "not be read first."
+        )
     if (ledger_state or {}).get("state") == "absent":
         return "warning", LEDGER_ABSENT
     if ledger_error:

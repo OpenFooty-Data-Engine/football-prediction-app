@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 
@@ -119,6 +120,23 @@ def _commit_files(
             f"GitHub ref update failed for {branch} (HTTP {update.status_code})."
         )
     raise RuntimeError(f"GitHub ref update failed for {branch} (HTTP {last_status}).")
+
+
+def redact_secrets(text: str, *, limit: int | None = None) -> str:
+    """Remove credentials from text that may be shown or uploaded.
+
+    Covers bearer tokens, URL passwords and ``key=value`` credential patterns. A
+    caller that renders the result keeps the failure, not the credential.
+    """
+    raw = str(text or "")
+    raw = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+", r"\1[REDACTED]", raw)
+    raw = re.sub(r"(postgres(?:ql)?://[^:/\s]+:)[^@/\s]+@", r"\1[REDACTED]@", raw)
+    raw = re.sub(
+        r"(?i)(api[_-]?key|token|password|secret)(\s*[=:]\s*)[^\s,;]+",
+        r"\1\2[REDACTED]",
+        raw,
+    )
+    return raw[:limit] if limit is not None else raw
 
 
 REPORT_TOKEN_NAME = "GITHUB_REPORT_TOKEN"

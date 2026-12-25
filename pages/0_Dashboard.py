@@ -1,0 +1,296 @@
+"""Dashboard: what the product knows right now, and why a forecast exists or not.
+
+Every figure is read from the same sources the other pages read — the versioned
+OpenFooty views, the Prediction Lab store and the repository's mapping file — and
+each one carries a state, so "0", "unknown", "not configured" and "unavailable"
+never look alike.
+"""
+from __future__ import annotations
+
+import streamlit as st
+
+from app_report_persistence import redact_secrets, report_persistence_enabled
+from build_info import BUILD_TAG
+from database_connection import (
+    READONLY_DATABASE_URL_ENV,
+    environment_prediction_database_url,
+    readonly_database_url,
+)
+from openfooty_neon_cache import last_fetched_at
+from openfooty_neon_picker_ui import CATALOGUE_LIMIT
+from openfooty_neon_reader import OpenFootyNeonReadError
+from prediction_lab_data import DEFAULT_STAGE_STORE_PATH, resolve_data_path
+from readiness_artifact import record_readiness
+from ui_dashboard import (
+    catalogue_snapshot,
+    count_metric,
+    dashboard_metrics,
+    data_source_state,
+    evaluation_snapshot,
+    readiness_snapshot,
+    recent_activity,
+    stage_snapshot,
+    text_metric,
+)
+from ui_predictions import probability_cell
+from ui_shared import load_catalogue, load_lab_snapshot
+from ui_theme import (
+    empty_state,
+    esc,
+    hero,
+    inject,
+    kpi,
+    link_card,
+    link_grid,
+    note,
+    render,
+    section,
+    status_pill,
+)
+from utc_time import as_utc
+
+st.set_page_config(page_title="Dashboard — OpenFooty", layout="centered")
+inject(st)
+
+database_url = readonly_database_url(st.secrets)
+lab_url = environment_prediction_database_url()
+store_file = resolve_data_path(DEFAULT_STAGE_STORE_PATH)
+
+catalogue = None
+catalogue_error = None
+if database_url:
+    try:
+        with st.spinner("Reading the OpenFooty prediction views…"):
+            catalogue = load_catalogue(st, database_url, limit=CATALOGUE_LIMIT)
+    except OpenFootyNeonReadError as error:
+        catalogue_error = type(error).__name__
+        st.error(
+            "The read-only OpenFooty views could not be read. The figures below are "
+            "therefore unknown, not zero."
+        )
+        diagnostics = getattr(error, "diagnostics", None)
+        if diagnostics:
+            with st.expander("Technical diagnostics (safe to share)", expanded=False):
+                st.json(diagnostics)
+    except Exception as error:  # noqa: BLE001 - the page reports the class
+        catalogue_error = type(error).__name__
+        st.error(f"The OpenFooty views could not be read ({catalogue_error}).")
+
+lab = load_lab_snapshot(st, database_url=lab_url, store_file=store_file)
+source = data_source_state(configured=bool(database_url), error=catalogue_error)
+
+render(
+    st,
+    hero(
+        "Football intelligence, read-only",
+        "Fixtures, evidence and stored forecasts from the canonical OpenFooty views. "
+        "Nothing on this site writes, imputes a missing value or guesses a forecast.",
+        eyebrow="OpenFooty",
+        pills=[
+            status_pill(
+                f"Data source: {source['label']}",
+                {"Connected": "ok", "Not configured": "warn"}.get(source["label"], "err"),
+            ),
+            status_pill(f"Build {BUILD_TAG}", "info"),
+        ],
+    ),
+)
+
+# One status line names the setting and the fix. It is the first caption on the
+# page on purpose: a reader who cannot see data needs the reason before the
+# figures.
+if not database_url:
+    st.warning(
+        "Data source: Neon read-only URL not configured — no fixture data can be read. "
+        f"Add {READONLY_DATABASE_URL_ENV} to Streamlit Secrets with the read-only "
+        "OpenFooty app role to enable the catalogue, the fixture browser and the Lab."
+    )
+else:
+    fetched = last_fetched_at(st)
+    st.caption(
+        "Data source: " + source["detail"] + (f" Last read at {fetched}." if fetched else "")
+    )
+
+# A telemetry upload that failed is a real fault the reader should see, but never
+# with the credential in it: the message is redacted and cut before rendering.
+for flag, label in (
+    ("github_runtime_log_upload_error", "Automatic runtime-log upload failed"),
+    ("github_readiness_upload_error", "Readiness heartbeat upload failed"),
+):
+    message = st.session_state.pop(flag, None)
+    if message:
+        st.warning(f"{label}: {redact_secrets(message, limit=300)}")
+
+snapshot = catalogue_snapshot(catalogue, now=None)
+stages = stage_snapshot(lab.get("records"))
+evaluation = evaluation_snapshot(lab.get("ledger"))
+metrics = dashboard_metrics(
+    catalogue=snapshot,
+    stages=stages,
+    evaluation=evaluation,
+    lab_configured=bool(lab_url),
+)
+
+section(st, "At a glance", "Counts read from the OpenFooty views and the Prediction Lab store.")
+for start in range(0, len(metrics), 3):
+    columns = st.columns(3)
+    for column, item in zip(columns, metrics[start : start + 3]):
+        with column:
+            render(st, kpi(item.label, item.value, detail=item.detail, unknown=item.is_unknown))
+if snapshot.get("undated"):
+    st.caption(
+        f"{snapshot['undated']} catalogue fixtures have no kick-off time and are counted "
+        "in the total only."
+    )
+
+readiness = readiness_snapshot(snapshot)
+section(st, "Prediction readiness", "Why a forecast is or is not available.")
+readiness_pill = status_pill(
+    readiness["headline"],
+    {"value": "ok", "partial": "warn", "error": "err", "zero": "info"}.get(readiness["state"], "unknown"),
+)
+render(
+    st,
+    '<div class="of-panel">'
+    f'<div class="of-fixture__meta">{readiness_pill}</div>'
+    f'<p class="of-panel__body">{esc(readiness["detail"])}</p></div>',
+)
+
+section(st, "Recent prediction activity", "The latest stored forecast stages, newest first.")
+activity = recent_activity(lab.get("records"), limit=5)
+if not lab_url:
+    render(
+        st,
+        empty_state(
+            "Prediction Lab database is not configured",
+            "Forecast stages and evaluated results live in the separate Prediction Lab "
+            "store. Without it this page cannot state what has been predicted.",
+            action_href="/System_Information",
+            action_label="See what is configured",
+        ),
+    )
+elif lab.get("records_error"):
+    render(
+        st,
+        note(
+            f"The Prediction Lab store could not be read ({lab['records_error']}), so "
+            "recent activity is unknown rather than empty.",
+            "warn",
+        ),
+    )
+elif not activity:
+    render(
+        st,
+        empty_state(
+            "No stored forecast stage",
+            "The Prediction Lab store is reachable and holds no forecast stage. That is "
+            "a statement about stored history, not about the fixtures.",
+            action_href="/Upcoming_Fixtures",
+            action_label="Browse upcoming fixtures",
+        ),
+    )
+else:
+    rows = [
+        {
+            "Match": item["match"],
+            "Stage": item["stage"],
+            "Predicted (UTC)": item["predicted_at_utc"],
+            "Home": probability_cell(item["home"]),
+            "Draw": probability_cell(item["draw"]),
+            "Away": probability_cell(item["away"]),
+        }
+        for item in activity
+    ]
+    st.dataframe(rows, width="stretch", hide_index=True)
+
+section(st, "Where to go next")
+render(
+    st,
+    link_grid(
+        [
+            link_card(
+                "/Upcoming_Fixtures",
+                "Upcoming Fixtures",
+                "Filter the catalogue by competition, period and team, and see which "
+                "fixtures carry the inputs a forecast needs.",
+                meta=f"{snapshot.get('upcoming') if snapshot.get('upcoming') is not None else '—'} upcoming",
+            ),
+            link_card(
+                "/Prediction_Lab",
+                "Prediction Lab",
+                "One fixture in detail: its stored forecast stages, the change between "
+                "them, and the readiness gates that allowed or blocked it.",
+                meta="Forecast and gates",
+            ),
+            link_card(
+                "/OpenFooty_Data",
+                "OpenFooty Data",
+                "The evidence behind a fixture: results, team and player statistics, "
+                "availability, tactical profiles and provenance.",
+                meta="Evidence and provenance",
+            ),
+            link_card(
+                "/Prediction_History",
+                "Prediction History",
+                "Every fixture with a stored stage, its timeline, and whether the "
+                "stored chain is intact.",
+                meta="Portfolio view",
+            ),
+            link_card(
+                "/Model_Performance",
+                "Model Performance",
+                "Fit-time validation of the probability mapping and measured results "
+                "from the retained ledger, each with its sample size.",
+                meta="Measured, with samples",
+            ),
+            link_card(
+                "/System_Information",
+                "System Information",
+                "The deployed build, the data sources, the schema check and the "
+                "read-only guarantees.",
+                meta="Operational detail",
+            ),
+        ]
+    ),
+)
+
+with st.expander("What this app shows", expanded=False):
+    st.markdown(
+        "- **Upcoming Fixtures**: the read-only Neon prediction views. Filter by "
+        "competition, period, team or readiness. Readiness is shown per fixture; "
+        "prediction execution stays blocked until the approved model inputs exist.\n"
+        "- **Prediction Lab**: one fixture's stored forecast stages (early, updated, "
+        "final), the movement between them, and every gate that allowed or blocked a "
+        "forecast.\n"
+        "- **Prediction History** and **Model Performance**: the retained evaluation "
+        "ledger — what was predicted, what happened, and how the probability mapping "
+        "has scored, always with its sample size.\n"
+        "- **OpenFooty Data**: fixture, result, team and player statistics, "
+        "availability and tactical evidence, with provenance.\n"
+        "- **System Information**: what is configured, which build is running, and the "
+        "read-only guarantees.\n"
+        "- **Nothing here writes**: no provider collection, model execution or "
+        "prediction-ledger write happens in this app."
+    )
+
+with st.expander("Deployment status", expanded=False):
+    st.caption(f"Deployment build: {BUILD_TAG}")
+    st.caption(
+        "The deployed commit and interpreter are published at /app/static/build.json "
+        "before the app starts, which is what release verification reads."
+    )
+    if not report_persistence_enabled(st):
+        st.caption(
+            "Render telemetry is not published: no GITHUB_REPORT_TOKEN is configured. "
+            "The app itself is unaffected."
+        )
+
+st.caption(
+    "Model estimates, not guarantees. If you bet, 18+ and only what you can afford to "
+    "lose. A fixture with missing inputs shows no forecast rather than a guessed one."
+)
+
+try:
+    record_readiness(st)
+except Exception:
+    pass

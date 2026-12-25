@@ -8,6 +8,7 @@ behaviour and label do not depend on which page you are on.
 """
 from __future__ import annotations
 
+import importlib
 from datetime import UTC, datetime
 from decimal import Decimal
 from numbers import Number
@@ -15,11 +16,133 @@ from typing import Any, Iterable, Mapping
 
 import pandas as pd
 
-from openfooty_neon_cache import clear_cache
+from openfooty_neon_cache import cached_read, clear_cache
+from prediction_lab_data import DEFAULT_MAPPING_PATH, classify_connection_error
 from utc_time import as_utc
 
 REFRESHED_FLAG = "_openfooty_ui_refreshed"
 REFRESHED_MESSAGE = "Refreshed"
+
+# The Lab surfaces (Dashboard, Lab, History, Performance) share these cache keys,
+# so a reader who lands on the dashboard and then opens the Lab reads each store
+# once per TTL window instead of once per page.
+CATALOGUE_QUERY = "fixture_catalogue"
+
+
+def _module(name: str):
+    """Resolve a collaborator module when it is used, not when this file loads.
+
+    A name bound at import time keeps calling into whichever module object existed
+    then; if the module is reloaded or replaced in ``sys.modules`` (a hot reload, or
+    a harness that loads a file by path), the caller and this module would read two
+    different objects. Resolving per call keeps one.
+    """
+    return importlib.import_module(name)
+
+
+LAB_RECORDS_QUERY = "lab_stage_records"
+LAB_LEDGER_STATE_QUERY = "lab_ledger_state"
+LAB_LEDGER_EVALUATION_QUERY = "lab_ledger_evaluation"
+LAB_MAPPING_QUERY = "lab_probability_mapping"
+
+
+def load_catalogue(st, database_url: str, *, limit: int, loader=None):
+    """The catalogue, through the session cache, shared by every catalogue page.
+
+    One query name and one parameter set means the Dashboard and Upcoming
+    Fixtures read the views once per TTL window rather than once per page.
+    """
+    read = loader or _module("openfooty_neon_reader").load_fixture_catalogue
+    return cached_read(
+        st,
+        database_url,
+        CATALOGUE_QUERY,
+        lambda: read(database_url, limit=limit),
+        params={"limit": limit},
+    )
+
+
+def load_lab_snapshot(st, *, database_url: str, store_file) -> dict[str, Any]:
+    """Everything the Lab surfaces read, with failures kept as states.
+
+    One implementation for four pages. A failure is captured as its exception
+    class, never its message: those carry connection strings and file paths.
+    """
+    snapshot: dict[str, Any] = {
+        "configured": bool(database_url),
+        "records": None,
+        "records_error": None,
+        "ledger_state": None,
+        "ledger_state_error": None,
+        "ledger": None,
+        "ledger_error": None,
+        "ledger_error_state": None,
+        "mapping": None,
+        "mapping_error": None,
+    }
+    try:
+        snapshot["records"] = cached_read(
+            st,
+            database_url,
+            LAB_RECORDS_QUERY,
+            lambda: _module("prediction_lab_data").load_stage_records(
+                store_file, database_url=database_url or None
+            ),
+            params=str(store_file),
+        )
+    except Exception as error:  # noqa: BLE001 - the page reports the class
+        snapshot["records_error"] = type(error).__name__
+
+    try:
+        snapshot["mapping"] = cached_read(
+            st,
+            "",
+            LAB_MAPPING_QUERY,
+            lambda: _module("prediction_lab_data").mapping_summary(DEFAULT_MAPPING_PATH),
+            params=DEFAULT_MAPPING_PATH,
+        )
+    except Exception as error:  # noqa: BLE001 - the page reports the class
+        snapshot["mapping_error"] = type(error).__name__
+
+    if database_url and snapshot["records_error"]:
+        # The stage read already failed. Asking the same unreachable host twice
+        # more only repeats its timeout, so the ledger is reported as not attempted.
+        snapshot["ledger_state"] = {
+            "state": "unavailable",
+            "error_type": snapshot["records_error"],
+            "skipped": True,
+        }
+    elif database_url:
+        try:
+            snapshot["ledger_state"] = cached_read(
+                st,
+                database_url,
+                LAB_LEDGER_STATE_QUERY,
+                lambda: _module("prediction_storage").ledger_store_state(database_url),
+            )
+        except Exception as error:  # noqa: BLE001 - the read below reports failures
+            snapshot["ledger_state_error"] = type(error).__name__
+            snapshot["ledger_state"] = {
+                "state": "unavailable",
+                "error_type": type(error).__name__,
+            }
+        state = (snapshot["ledger_state"] or {}).get("state")
+        if state in {"absent", "unavailable"}:
+            # An absent table has nothing to evaluate, and an unreachable host has
+            # already been asked once.
+            snapshot["ledger"] = {} if state == "absent" else None
+        else:
+            try:
+                snapshot["ledger"] = cached_read(
+                    st,
+                    database_url,
+                    LAB_LEDGER_EVALUATION_QUERY,
+                    lambda: _module("prediction_lab_data").ledger_evaluation(database_url),
+                )
+            except Exception as error:  # noqa: BLE001 - the page reports the class
+                snapshot["ledger_error"] = type(error).__name__
+                snapshot["ledger_error_state"] = classify_connection_error(error)
+    return snapshot
 
 
 def display_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:

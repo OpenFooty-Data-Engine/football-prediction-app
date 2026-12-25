@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -23,6 +24,7 @@ from prediction_evidence_consumer import consume_prediction_evidence_package
 ROOT = Path(__file__).resolve().parents[1]
 LAB_PAGE = ROOT / "pages" / "2_Prediction_Lab.py"
 DATA_PAGE = ROOT / "pages" / "3_OpenFooty_Data.py"
+PAGES = tuple(sorted((ROOT / "pages").glob("*.py")))
 PACKAGE = ROOT / "tests" / "fixtures" / "prediction_evidence_package_v1.json"
 
 # st.page_link renders its label at roughly 7.6 pixels per character, so a label
@@ -68,7 +70,7 @@ def _lab_with_a_stored_stage(*, approved: bool = False) -> AppTest:
 
 class DenseGridTests(unittest.TestCase):
     def test_no_page_renders_a_static_table(self):
-        for page in (LAB_PAGE, DATA_PAGE):
+        for page in PAGES:
             self.assertNotIn(
                 "st.table(",
                 page.read_text(encoding="utf-8"),
@@ -106,31 +108,53 @@ class DenseGridTests(unittest.TestCase):
 
 
 class NavigationTests(unittest.TestCase):
-    def test_home_navigation_labels_fit_a_phone(self):
-        app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
+    def test_navigation_labels_fit_a_phone(self):
+        # The sidebar labels are declared once, in the page registry. Each one has
+        # to fit the 318-pixel sidebar container, and the dashboard has to reach
+        # every destination without a page link that is wider than the phone.
+        source = (ROOT / "app.py").read_text(encoding="utf-8")
+        titles = re.findall(r'(?<!page_)title="([^"]+)"', source)
 
-        labels = [str(link.value) for link in app.get("page_link")]
-
-        self.assertTrue(labels, msg="The homepage lost its page links.")
-        for label in labels:
+        self.assertEqual(len(titles), 7, titles)
+        for label in titles:
             self.assertLessEqual(
                 len(label),
                 MAX_NAV_LABEL_CHARACTERS,
                 msg=f"The navigation label {label!r} is clipped on a 390-pixel screen.",
             )
 
+    def test_the_dashboard_reaches_every_destination(self):
+        dashboard = (ROOT / "pages" / "0_Dashboard.py").read_text(encoding="utf-8")
+        for path in (
+            "/Upcoming_Fixtures",
+            "/Prediction_Lab",
+            "/OpenFooty_Data",
+            "/Prediction_History",
+            "/Model_Performance",
+            "/System_Information",
+        ):
+            self.assertIn(path, dashboard, f"the dashboard does not reach {path}")
+
 
 class TabLabelTests(unittest.TestCase):
     def test_lab_tab_labels_fit_a_phone(self):
-        app = AppTest.from_file(str(LAB_PAGE)).run(timeout=60)
+        # The labels are one constant so the budget is checkable without a store
+        # to render: an empty Lab stops before its tabs, and the measurement must
+        # not depend on data being present.
+        import ui_predictions
 
-        self.assertEqual(len(app.exception), 0)
-        labels = [str(tab.label).strip() for tab in app.tabs]
-        self.assertTrue(labels)
+        labels = list(ui_predictions.LAB_TABS)
+
+        self.assertEqual(len(labels), 3, labels)
         self.assertLessEqual(
             sum(len(label) for label in labels),
             MAX_TAB_LABEL_CHARACTERS,
             msg=f"The tab labels {labels} overflow the tab bar at 390 pixels.",
+        )
+        self.assertIn(
+            "st.tabs(list(LAB_TABS))",
+            (ROOT / "pages" / "2_Prediction_Lab.py").read_text(encoding="utf-8"),
+            "the page must render the labels that were measured",
         )
 
 

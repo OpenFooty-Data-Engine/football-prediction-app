@@ -60,8 +60,23 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## UI
 
-- Prediction Lab: `pages/2_Prediction_Lab.py`, helpers in `prediction_lab_data.py`.
-- Screens: upcoming fixtures, fixture prediction, prediction history, performance dashboard, data health.
+- Seven pages, one navigation: `app.py` declares them in `navigation()` as groups
+  (Overview, Fixtures, Predictions, OpenFooty data, System) and is the only place
+  that decides what exists and in which order. `/` stays the dashboard and the
+  older URLs (`/Prediction_Lab`, `/OpenFooty_Data`) are unchanged.
+- Pages hold product copy only: `pages/0_Dashboard.py`, `1_Upcoming_Fixtures`,
+  `2_Prediction_Lab`, `3_OpenFooty_Data`, `4_Prediction_History`,
+  `5_Model_Performance`, `6_System_Information`.
+- Shared pieces live in modules, not in pages: `ui_theme` (design tokens, one
+  `inject()`), `ui_shared` (viewer filters, Arrow-safe table, status phrases,
+  refresh controls, `load_lab_snapshot`), `ui_dashboard` and `ui_predictions`
+  (cards, panels, pills, the forecast card).
+- The Prediction Lab reads through `load_lab_snapshot`, which caches one read per
+  session TTL, keeps a failure as its exception class, and skips the ledger read
+  when the stage store could not be read (one unreachable host is asked once).
+- Helpers for the Lab stay in `prediction_lab_data.py`; `ui_shared` resolves
+  collaborator modules per call, so a module replaced in `sys.modules` is still
+  the object the page reads.
 - History source: PostgreSQL (`prediction_stage_postgres`) when `OPENFOOTY_PREDICTION_DATABASE_URL` is set; the SQLite store is a local-development fallback only. The legacy `DATABASE_URL` is accepted only from Streamlit Secrets, never from a host-injected environment variable.
 - Performance and data health read the retained `prediction_ledger` through `prediction_storage`; ledger reads are SELECT-only and never create schema. No provider snapshot or free-text path input is used.
 - All Lab paths resolve through `prediction_lab_data.resolve_data_path` and must stay inside `data/`.
@@ -102,9 +117,10 @@ Every root module belongs to exactly one bucket, and `tests/test_module_boundary
 recomputes the buckets from the import graph, so a module cannot drift between
 them without the move being recorded in that file:
 
-- **App (23 modules)** — reachable from `app.py` or `pages/`. `ui_shared` holds what
-  the three fixture surfaces share: the viewer filters and sorting, the Arrow-safe
-  display table, the readable status phrase, and the refresh/clear controls.
+- **App (26 modules)** — reachable from `app.py` or `pages/`. `ui_shared` holds what
+  the fixture surfaces share: the viewer filters and sorting, the Arrow-safe
+  display table, the readable status phrase, the refresh/clear controls and the
+  Lab snapshot; `ui_theme` holds the design tokens and the one CSS injection.
 - **Operations (17)** — reachable from `scripts/`, a `__main__` entry point or a
   workflow, but not from the app.
 - **Contract-only (33)** — reachable only from tests or from each other. These
@@ -146,7 +162,7 @@ them without the move being recorded in that file:
 ## Known test state
 
 - Every test lives in `tests/`. The root `conftest.py` puts the repository on `sys.path`, so tests import application modules by name under pytest and `unittest discover` alike; a test that needs a repository file resolves it with `Path(__file__).resolve().parents[1]`.
-- The full suite is exercised by pytest CI with coverage enforcement (82% application-code floor); it passes with 1666 tests, 4 skipped and 482 subtests, and application coverage measures 84%. `tests/test_mobile_layout.py` pins the 390x844 phone-layout regressions: no static tables, clipped navigation labels or overflowing tabs.
+- The full suite is exercised by pytest CI with coverage enforcement (82% application-code floor); it passes with 1668 tests, 4 skipped and 482 subtests, and application coverage measures 84%. `tests/test_mobile_layout.py` pins the 390x844 phone-layout regressions: no static tables, clipped navigation labels or overflowing tabs.
 - `deployment_smoke_check.py` passes all 88 import/symbol checks. With `--deployment-url https://openfooty-football-prediction-app.onrender.com` it also probes the live health endpoint and reports `deployment_verified`; verified passing on 2026-12-15.
 - `tests/test_openfooty_component_evidence_gate.py` pins the standard-prediction gate's consumption of the Engine's `model-component-evidence-v1` artefact: an approved, fixture-bound artefact clears the score block, and every shortfall keeps the action blocked with its reason. The audit behind that repair is `docs/AUDIT_2026-12-25_PREDICTION_PIPELINE.md`.
 - The security workflow audits `requirements.txt` and `requirements-dev.txt`. It currently fails on `pillow 13.0.0` (`CVE-2026-137940`) with no fixed release; `main` fails identically, so it is an upstream advisory, not a repository defect.

@@ -1,8 +1,11 @@
-"""Prediction Lab: immutable forecast stages and the retained evaluation ledger.
+"""Prediction Lab: one fixture, its stored forecast stages and its gates.
 
-The page is phone-first: each section keeps the essential forecast visible
-without long scrolling. All sources are resolved server-side; the sidebar no
-longer accepts free-text paths.
+The page is phone-first: the fixture context stays visible above the tabs, the
+forecast is one block rather than three loose tiles, and a blocked fixture keeps
+its grids and names the blocker instead of quietly showing less.
+
+History across fixtures and model performance live on their own pages; this page
+answers "what does the model say about this match, and why".
 """
 from __future__ import annotations
 
@@ -13,37 +16,28 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from database_connection import environment_prediction_database_url
 from dynamic_state import (
     DynamicStateError,
     comparison_block,
     load_dynamic_state,
-    validate_state,
 )
-from database_connection import environment_prediction_database_url
-from openfooty_neon_cache import cached_read
 from prediction_lab_data import (
-    LAB_DATABASE_URL_ENV,
     CONNECTION_MISSING,
-    classify_connection_error,
-    connection_message,
-    connection_source,
-    empty_history_notice,
-    ledger_notice,
     DEFAULT_DYNAMIC_STATE_PATH,
     DEFAULT_MAPPING_PATH,
     DEFAULT_STAGE_STORE_PATH,
+    LAB_DATABASE_URL_ENV,
     REPO_ROOT,
     PredictionLabPathError,
     component_rows,
+    connection_message,
+    connection_source,
+    empty_history_notice,
     fixture_ids,
+    ledger_notice,
     latest_record,
-    ledger_evaluation,
-    load_stage_records,
-    mapping_summary,
-    period_text,
     probability_change,
-    probability_rows,
-    provenance_summary,
     readiness_preflight,
     readiness_summary,
     resolve_data_path,
@@ -53,49 +47,38 @@ from prediction_lab_data import (
     stage_history,
     stage_summary,
 )
-from prediction_storage import ledger_store_state
 from prediction_lab_view import (
-    display_frame,
-    fixed,
     fixture_label,
     kickoff_summary,
-    metric,
-    percent,
-    pp_delta,
     safe_error,
 )
-from ui_shared import refresh_button, show_refresh_feedback
+from ui_predictions import (
+    LAB_TABS,
+    change_rows,
+    forecast_card,
+    forecast_pill,
+    gate_rows,
+    history_rows,
+    readiness_pill,
+    stage_pill,
+)
+from ui_shared import display_frame, load_lab_snapshot, refresh_button, show_refresh_feedback
+from ui_theme import (
+    definition_list,
+    empty_state,
+    hero,
+    inject,
+    note,
+    panel,
+    render,
+    section,
+    status_pill,
+)
 
-st.set_page_config(page_title="Prediction Lab", page_icon="⚽", layout="centered")
-st.title("⚽ Prediction Lab")
-st.caption("Immutable forecast stages and measured performance.")
-
+st.set_page_config(page_title="Prediction Lab — OpenFooty", layout="centered")
+inject(st)
 
 APPLIED_FIXTURE_PARAM = "_lab_applied_fixture_param"
-
-
-def _dynamic_state() -> tuple[dict | None, Exception | None]:
-    """The optional dynamic snapshot, loaded once for whichever tab shows it."""
-    if not dynamic_file.exists():
-        return None, None
-    try:
-        return load_dynamic_state(dynamic_file), None
-    except DynamicStateError as error:
-        return None, error
-
-
-def _render_dynamic_issues(validation: dict) -> None:
-    if validation.get("issues"):
-        st.warning("Dynamic state issues: " + ", ".join(validation["issues"]))
-
-
-def _table(rows: list[dict[str, object]]) -> None:
-    """A dense grid that scrolls horizontally on a phone.
-
-    ``st.table`` renders a fixed HTML table: its right-hand columns fall outside
-    the viewport on a 390-pixel screen and nothing can scroll them into view.
-    """
-    st.dataframe(display_frame(rows), width="stretch", hide_index=True)
 
 
 def _optional_streamlit_secret(name: str) -> str:
@@ -143,25 +126,12 @@ with st.sidebar:
     if database_url:
         st.caption("History: PostgreSQL, read-only")
         st.caption("Forecast stages: PostgreSQL, read-only")
-        st.caption(
-            "Stage store file (fallback, unused while PostgreSQL is configured): "
-            f"{store_file.relative_to(REPO_ROOT)}"
-        )
     else:
         st.caption("History: local SQLite file only")
         st.caption(f"Stage store: {store_file.relative_to(REPO_ROOT)}")
     st.caption(f"Mapping: {mapping_file.relative_to(REPO_ROOT)}")
     st.caption(f"Dynamic state: {dynamic_file.relative_to(REPO_ROOT)}")
-    if not database_url:
-        st.warning(
-            "This Lab is not connected to PostgreSQL. It is reading a local SQLite "
-            "file, which is empty on a deployment, so everything below is a "
-            "statement about that file and not about your stored history. "
-            f"{connection_message(CONNECTION_MISSING)} Set {LAB_DATABASE_URL_ENV} "
-            "(or the legacy DATABASE_URL Streamlit secret) to the separate "
-            "Prediction Lab database; never the canonical OpenFooty database, whose "
-            "read-only URL is a different setting."
-        )
+    st.caption("[System Information](/System_Information) has the full picture.")
     show_refresh_feedback(st)
     refresh_button(
         st,
@@ -170,65 +140,55 @@ with st.sidebar:
         help_text="Drop the cached reads and reload everything.",
     )
 
+render(
+    st,
+    hero(
+        "Prediction Lab",
+        "One fixture, its stored forecast stages, and every gate that allowed or "
+        "blocked a forecast. Stages are immutable: a new stage is added, never edited.",
+        eyebrow="Predictions",
+    ),
+)
+
+if not database_url:
+    # One message for one condition. The page used to state the missing setting in a
+    # warning and again in a ledger notice, each naming the same variable.
+    st.warning(
+        "This Lab has no PostgreSQL connection, so it is reading a local SQLite file: "
+        "everything below describes that file, not your stored history. The "
+        "ledger evaluation is unavailable for the same reason. "
+        f"Set {LAB_DATABASE_URL_ENV} (or the legacy DATABASE_URL Streamlit secret) to "
+        "the separate Prediction Lab database, never the canonical OpenFooty one."
+    )
+
 with st.spinner("Reading stored predictions and evidence…"):
-    try:
-        records = cached_read(
-            st,
-            database_url,
-            "lab_stage_records",
-            lambda: load_stage_records(store_file, database_url=database_url or None),
-            params=str(store_file),
-        )
-    except Exception as error:  # noqa: BLE001 - page boundary
-        source = f" from {lab_connection_source}" if lab_connection_source else ""
-        st.error(
-            f"Prediction history could not be loaded{source} "
-            f"({type(error).__name__})."
-        )
-        records = []
+    snapshot = load_lab_snapshot(st, database_url=database_url, store_file=store_file)
 
-    fixtures = fixture_ids(records)
-    summary = stage_summary(records, database_url=database_url or None)
+records = snapshot.get("records") or []
+records_error = snapshot.get("records_error")
 
-    try:
-        mapping = cached_read(
-            st,
-            "",
-            "lab_probability_mapping",
-            lambda: mapping_summary(DEFAULT_MAPPING_PATH),
-            params=DEFAULT_MAPPING_PATH,
-        )
-        mapping_error = None
-    except Exception as error:  # noqa: BLE001 - page boundary
-        mapping = {}
-        mapping_error = safe_error(error)
+if records_error:
+    source = f" from {lab_connection_source}" if lab_connection_source else ""
+    st.error(
+        f"Prediction history could not be loaded{source} ({records_error}). The "
+        "underlying message is withheld because it can include connection strings."
+    )
 
-    ledger_result = None
-    ledger_error = None
-    ledger_error_state = None
-    ledger_state = None
-    if database_url:
-        try:
-            ledger_state = cached_read(
-                st,
-                database_url,
-                "lab_ledger_state",
-                lambda: ledger_store_state(database_url),
-            )
-        except Exception as error:  # noqa: BLE001 - the read below reports failures
-            ledger_state = {"state": "unavailable", "error_type": type(error).__name__}
-        try:
-            ledger_result = cached_read(
-                st,
-                database_url,
-                "lab_ledger_evaluation",
-                lambda: ledger_evaluation(database_url),
-            )
-        except Exception as error:  # noqa: BLE001 - page boundary
-            ledger_error = safe_error(error)
-            ledger_error_state = classify_connection_error(error)
-
-def _render_notice(level: str, message: str) -> None:
+fixtures = fixture_ids(records)
+summary = stage_summary(records, database_url=database_url or None)
+ledger_state = snapshot.get("ledger_state")
+ledger_message = (
+    ledger_notice(
+        database_url,
+        ledger_state,
+        snapshot.get("ledger_error"),
+        snapshot.get("ledger_error_state"),
+    )
+    if database_url
+    else None
+)
+if ledger_message:
+    level, message = ledger_message
     if level == "error":
         st.error(message)
     elif level == "warning":
@@ -236,15 +196,45 @@ def _render_notice(level: str, message: str) -> None:
     else:
         st.info(message)
 
+if database_url:
+    st.caption(
+        "Connection supplied by "
+        f"{lab_connection_source or 'an unrecorded setting'}; reads run in a "
+        "read-only transaction."
+    )
+render(
+    st,
+    definition_list(
+        [
+            ("Stored stages", summary.get("stage_count", 0)),
+            ("Fixtures with a stage", summary.get("fixture_count", 0)),
+            ("Latest stage (UTC)", summary.get("latest_stage_at_utc") or "—"),
+            ("Stage chain", summary.get("chain_status")),
+        ]
+    ),
+)
+
 
 def _render_empty_history() -> None:
     """One wording for "no stages", and a way out when the database is readable."""
     level, message = empty_history_notice(database_url)
-    _render_notice(level, message)
+    if level == "error":
+        st.error(message)
+    elif level == "warning":
+        st.warning(message)
+    else:
+        st.info(message)
     if database_url:
-        # A plain link, not st.page_link: the Lab must also render when it is run
-        # on its own (tests and previews), where the page registry is absent.
-        st.markdown("🗄️ [Open the fixture browser](OpenFooty_Data)")
+        render(
+            st,
+            empty_state(
+                "Nothing to inspect yet",
+                "The store holds no forecast stage, so there is no prediction to show. "
+                "The catalogue still says what is known about each fixture.",
+                action_href="/Upcoming_Fixtures",
+                action_label="Open the fixture browser",
+            ),
+        )
 
 
 requested_fixture = st.query_params.get("fixture", "")
@@ -279,100 +269,178 @@ if fixtures:
         st.query_params["fixture"] = selected_fixture
         st.session_state[APPLIED_FIXTURE_PARAM] = selected_fixture
 
-upcoming_tab, prediction_tab, history_tab, performance_tab, health_tab = st.tabs(
-    ["Upcoming", "Prediction", "History", "Performance", "Health"]
-)
+if not fixtures:
+    _render_empty_history()
+    st.stop()
 
-with upcoming_tab:
-    st.subheader("Upcoming fixtures")
-    if not fixtures:
-        _render_empty_history()
-    else:
-        fixture_id = selected_fixture
-        record = latest_record(records, fixture_id) or {}
-        readiness = readiness_summary(record)
-        columns = st.columns(3)
-        columns[0].metric("Kickoff", kickoff_summary(record.get("kickoff_at_utc")))
-        columns[1].metric("Stage", (record.get("stage") or "—").title())
-        columns[2].metric("Readiness", readiness.get("status") or "—")
-        st.write(f"**Fixture** `{fixture_id}`")
-        st.write(f"Kickoff: {record.get('kickoff_at_utc') or 'unknown'}")
-        if readiness.get("flags"):
-            st.warning("Limited evidence: " + ", ".join(readiness["flags"]))
-        if readiness.get("blockers"):
-            st.error("Blocked: " + ", ".join(readiness["blockers"]))
+fixture_id = selected_fixture
+record = latest_record(records, fixture_id) or {}
+readiness = readiness_summary(record)
+preflight = readiness_preflight(record)
 
-with prediction_tab:
-    st.subheader("Fixture prediction")
-    if not fixtures:
-        _render_empty_history()
-    else:
-        fixture_id = selected_fixture
-        record = latest_record(records, fixture_id) or {}
-        columns = st.columns(3)
-        for column, (label, value) in zip(columns, probability_rows(record)):
-            column.metric(label, percent(value))
-        provenance = provenance_summary(record)
-        st.caption(
-            f"{provenance.get('model_version')} · {provenance.get('mapping_id')} · "
-            f"{record.get('stage')} · {record.get('predicted_at_utc')}"
-        )
-        st.caption(
-            f"Mapping SHA-256: {provenance.get('mapping_sha256') or '—'} · "
-            f"Feature schema: {provenance.get('feature_schema_version') or '—'}"
-        )
-        if provenance.get("evidence_ids"):
-            st.caption("Evidence IDs: " + ", ".join(provenance["evidence_ids"]))
-        rows = component_rows(record)
-        if rows:
-            _table(
-                [{"Component": key.replace("_", " ").title(), "Home": home, "Away": away}
-                 for key, home, away in rows]
-            )
-        if record.get("tactics_basis"):
-            st.write(f"Tactics basis: {record['tactics_basis']}")
-        if record.get("explanation"):
-            st.write(record["explanation"])
-        readiness = readiness_summary(record)
-        if readiness.get("flags"):
-            st.warning("Missing or limited evidence: " + ", ".join(readiness["flags"]))
-        preflight = readiness_preflight(record)
-        with st.expander("Readiness preflight", expanded=bool(preflight["blockers"])):
-            _table(
+home = record.get("home_team") or record.get("home_team_name") or "Home"
+away = record.get("away_team") or record.get("away_team_name") or "Away"
+competition = record.get("competition_name") or record.get("competition") or "Competition unknown"
+kickoff = record.get("kickoff_at_utc")
+
+render(
+    st,
+    panel(
+        f"{home} vs {away}",
+        "",
+        extra=(
+            '<div class="of-fixture__top"><span>'
+            + str(competition)
+            + "</span><span>"
+            + str(kickoff or "kick-off unknown")
+            + "</span></div>"
+            '<div class="of-fixture__meta">'
+            + "".join(
                 [
-                    {
-                        "Gate": gate["gate"],
-                        "Status": gate["status"],
-                        "Reason": gate["reason"],
-                    }
-                    for gate in preflight["gates"]
+                    forecast_pill(record),
+                    stage_pill(record),
+                    readiness_pill(readiness),
+                    status_pill(f"Kickoff {kickoff_summary(kickoff)}", "info"),
                 ]
             )
+            + "</div>"
+            '<p class="of-muted" style="margin:0.55rem 0 0 0">Fixture '
+            f"<code>{fixture_id}</code></p>"
+        ),
+    ),
+)
 
-        home_team_id = str(record.get("home_team_id") or "")
-        away_team_id = str(record.get("away_team_id") or "")
-        dynamic, dynamic_error = _dynamic_state()
-        if dynamic_error is not None:
-            st.warning(f"Dynamic state ignored: {dynamic_error}")
-        elif dynamic is not None and home_team_id and away_team_id:
-            static_difference = record.get("component_difference")
-            block = comparison_block(
-                dynamic,
-                home_team_id=home_team_id,
-                away_team_id=away_team_id,
-                static_difference=(
-                    float(static_difference) if static_difference is not None else None
-                ),
-            )
-            st.divider()
-            st.write(f"**Dynamic state** · {block['state_version']} · {block['updated_at_utc']}")
-            validation = block["validation"]
-            st.caption(
-                f"valid={validation['valid']} · age={validation['age_hours']}h · "
-                f"teams={validation['teams']}"
-            )
-            if block["dynamic"]:
-                _table(
+prediction_tab, history_tab, readiness_tab = st.tabs(list(LAB_TABS))
+
+with prediction_tab:
+    render(st, forecast_card(record))
+    rows = component_rows(record)
+    if rows:
+        section(st, "Component scores", "The evidence behind the probability triple.")
+        st.dataframe(
+            display_frame(
+                [
+                    {
+                        "Component": key.replace("_", " ").title(),
+                        "Home": home_score,
+                        "Away": away_score,
+                    }
+                    for key, home_score, away_score in rows
+                ]
+            ),
+            width="stretch",
+            hide_index=True,
+        )
+    else:
+        render(
+            st,
+            note(
+                "No component scores are stored for this stage. A blocked forecast "
+                "carries none by design: missing inputs are never imputed.",
+                "warn",
+            ),
+        )
+    if record.get("tactics_basis"):
+        st.caption(f"Tactics basis: {record['tactics_basis']}")
+    if record.get("explanation"):
+        st.write(record["explanation"])
+    if readiness.get("flags"):
+        st.warning("Missing or limited evidence: " + ", ".join(readiness["flags"]))
+    if readiness.get("blockers"):
+        st.error("Blocked: " + ", ".join(readiness["blockers"]))
+    provenance = {
+        "Model version": record.get("model_version") or "—",
+        "Mapping": record.get("mapping_id") or record.get("mapping_version") or "—",
+        "Mapping SHA-256": record.get("mapping_sha256") or "—",
+        "Feature schema": record.get("feature_schema_version") or "—",
+        "Predicted (UTC)": record.get("predicted_at_utc") or "—",
+        "Evidence IDs": ", ".join(record.get("evidence_ids") or []) or "—",
+    }
+    with st.expander("Provenance", expanded=False):
+        render(st, definition_list(provenance.items()))
+
+with history_tab:
+    history = stage_history(records, fixture_id)
+    section(st, "Stored stages", "Oldest first. Each stage is immutable.")
+    st.dataframe(display_frame(history_rows(history)), width="stretch", hide_index=True)
+    changes = probability_change(history)
+    if changes:
+        section(st, "Movement between stages", "Percentage points, not percentages.")
+        st.dataframe(display_frame(change_rows(changes)), width="stretch", hide_index=True)
+    else:
+        render(
+            st,
+            note(
+                "A single stage has nothing to compare against, so no movement is shown.",
+                "info",
+            ),
+        )
+
+with readiness_tab:
+    section(st, "Readiness preflight", "Every gate, its status and its reason.")
+    st.dataframe(display_frame(gate_rows(preflight)), width="stretch", hide_index=True)
+
+    health = stage_health(records)
+    section(st, "Stage chain health", "One row per fixture that has a stored stage.")
+    if health["summary_failures"]:
+        st.error(f"Stage chain failures: {health['summary_failures']}")
+    if summary.get("fixtures"):
+        st.dataframe(
+            display_frame(
+                [
+                    {
+                        "Fixture": item["fixture_id"],
+                        "Stages": ", ".join(item.get("stages") or []),
+                        "Latest": item.get("latest_stage"),
+                        "Chain": item.get("chain_status"),
+                        "Mapping ID": item.get("mapping_id"),
+                        "Cross-mapping": item.get("cross_mapping"),
+                    }
+                    for item in summary["fixtures"]
+                ]
+            ),
+            width="stretch",
+            hide_index=True,
+        )
+    else:
+        st.caption("No fixture has a stored stage, so there is no chain to report.")
+
+    home_team_id = str(record.get("home_team_id") or "")
+    away_team_id = str(record.get("away_team_id") or "")
+    if dynamic_file.exists():
+        try:
+            dynamic = load_dynamic_state(dynamic_file)
+            dynamic_error = None
+        except DynamicStateError as error:
+            dynamic = None
+            dynamic_error = error
+    else:
+        dynamic = None
+        dynamic_error = None
+    if dynamic_error is not None:
+        st.warning(f"Dynamic state ignored: {dynamic_error}")
+    elif dynamic is None:
+        st.caption("No dynamic state snapshot found at data/dynamic-team-strength.json.")
+    elif home_team_id and away_team_id:
+        static_difference = record.get("component_difference")
+        block = comparison_block(
+            dynamic,
+            home_team_id=home_team_id,
+            away_team_id=away_team_id,
+            static_difference=(
+                float(static_difference) if static_difference is not None else None
+            ),
+        )
+        section(st, "Dynamic state", "A stored snapshot beside the static forecast.")
+        st.caption(
+            f"{block['state_version']} · {block['updated_at_utc']} · "
+            f"valid={block['validation']['valid']} · "
+            f"age={block['validation']['age_hours']}h · "
+            f"teams={block['validation']['teams']}"
+        )
+        if block["dynamic"]:
+            st.dataframe(
+                display_frame(
                     [
                         {
                             "": "Dynamic",
@@ -380,267 +448,23 @@ with prediction_tab:
                             "Uncertainty": block["dynamic"]["uncertainty"],
                         }
                     ]
-                )
-                st.caption(
-                    "Dynamic strength is in log-goal-rate units; the stored static "
-                    "forecast is preserved and not recomputed."
-                )
-            _render_dynamic_issues(validation)
-
-with history_tab:
-    st.subheader("Prediction history")
-    if not fixtures:
-        _render_empty_history()
-    else:
-        fixture_id = selected_fixture
-        history = stage_history(records, fixture_id)
-        _table(
-            [
-                {
-                    "Stage": (item.get("stage") or "—").title(),
-                    "Predicted": item.get("predicted_at_utc"),
-                    "Status": item.get("status"),
-                    "Home": percent((item.get("probabilities") or {}).get("home")),
-                    "Draw": percent((item.get("probabilities") or {}).get("draw")),
-                    "Away": percent((item.get("probabilities") or {}).get("away")),
-                    "Mapping": item.get("mapping_id") or item.get("mapping_version"),
-                    "Evidence IDs": ", ".join(item.get("evidence_ids") or []),
-                }
-                for item in history
-            ]
-        )
-        changes = probability_change(history)
-        if changes:
-            _table(
-                [
-                    {
-                        "From": change["from_stage"],
-                        "To": change["to_stage"],
-                        "Home Δ (pp)": pp_delta(change["home"]),
-                        "Draw Δ (pp)": pp_delta(change["draw"]),
-                        "Away Δ (pp)": pp_delta(change["away"]),
-                    }
-                    for change in changes
-                ]
-            )
-
-with performance_tab:
-    st.subheader("Performance dashboard")
-    if mapping_error:
-        st.error(f"Probability mapping could not be read: {mapping_error}")
-        st.caption(
-            "The underlying message is withheld because it can include file paths "
-            "or database details."
-        )
-    else:
-        st.write(
-            f"Mapping **{mapping.get('mapping_version')}** · "
-            f"{mapping.get('mapping_schema_version')} · "
-            f"`{mapping.get('mapping_sha256')}`"
-        )
-        validation = mapping.get("validation") or {}
-        if validation:
-            # The provenance is in the labels, not only in the caption below:
-            # these are the mapping's fit-time figures, and a reader who scans
-            # tiles on a page headed "Performance dashboard" otherwise takes
-            # them for this app's measured prediction performance.
-            st.subheader("Probability mapping validation (recorded at fit time)")
-            columns = st.columns(3)
-            columns[0].metric(
-                "Validation accuracy", fixed(validation.get("accuracy_pct"), 2, "%")
-            )
-            columns[1].metric(
-                "Validation Brier", fixed(validation.get("multiclass_brier"), 4)
-            )
-            columns[2].metric(
-                "Validation log loss", fixed(validation.get("log_loss"), 4)
+                ),
+                width="stretch",
+                hide_index=True,
             )
             st.caption(
-                "Held-out validation of the probability mapping: "
-                f"{metric(mapping.get('validation_rows'))} matches, "
-                f"{period_text(mapping.get('validation_period'))}. Trained on "
-                f"{metric(mapping.get('train_rows'))} matches, "
-                f"{period_text(mapping.get('train_period'))}. These are the "
-                "mapping's recorded figures, not live prediction performance."
+                "Dynamic strength is in log-goal-rate units; the stored static forecast "
+                "is preserved and not recomputed."
             )
-
-    ledger_message = ledger_notice(
-        database_url, ledger_state, ledger_error, ledger_error_state
-    )
-    if ledger_message:
-        level, message = ledger_message
-        _render_notice(level, message)
-        if (ledger_state or {}).get("state") == "absent":
-            # An unprovisioned ledger and a ledger with no settled rows both load
-            # as zero records; only the first is a setup problem, and calling it
-            # "zero performance" would be wrong.
-            st.caption(
-                "Provision it with: python scripts/apply_schema_migrations.py "
-                "--database-url \"$OPENFOOTY_PREDICTION_DATABASE_URL\" --apply"
-            )
-        elif ledger_error:
-            st.caption(
-                "The underlying message is withheld because it can include "
-                "connection strings or SQL text."
-            )
-    elif ledger_result:
-        sample = ledger_result.get("evaluation_sample_assessment") or {}
-        st.metric(
-            "Verified unique fixtures",
-            metric(sample.get("verified_unique_fixtures")),
-        )
-        st.caption(sample.get("message") or "")
-        sample_status = sample.get("status")
-        if sample_status in {"insufficient_sample", "no_verified_results"}:
-            st.warning(
-                "No accuracy, Brier or log-loss claim is shown while the verified "
-                "sample is below the descriptive minimum."
-            )
-        else:
-            model = ledger_result.get("model") or {}
-            columns = st.columns(3)
-            columns[0].metric("Accuracy", metric(model.get("accuracy_pct"), "%"))
-            columns[1].metric("Brier", metric(model.get("multiclass_brier")))
-            columns[2].metric("Log loss", metric(model.get("log_loss")))
-
-        by_competition = ledger_result.get("model_metrics_by_competition") or {}
-        if by_competition:
-            st.subheader("By competition")
-            _table(
-                [
-                    {
-                        "Competition": competition,
-                        "Matches": metrics.get("matches"),
-                        "Sample": metrics.get("sample_status", "unknown"),
-                        "Accuracy": metric(metrics.get("accuracy_pct"), "%"),
-                        "Brier": metric(metrics.get("multiclass_brier")),
-                        "Log loss": metric(metrics.get("log_loss")),
-                    }
-                    for competition, metrics in by_competition.items()
-                ]
-            )
-
-        attribution = ledger_result.get("error_attribution") or {}
-        categories = attribution.get("categories") or []
-        if categories:
-            st.subheader("Error attribution")
-            st.caption(
-                f"{attribution.get('incorrect_forecasts', 0)} incorrect forecasts · "
-                f"{attribution.get('sample_status', 'unknown')}"
-            )
-            _table(
-                [
-                    {
-                        "Category": item.get("category"),
-                        "Count": item.get("count"),
-                        "Evidence": "; ".join(item.get("reasons") or []),
-                    }
-                    for item in categories
-                ]
-            )
-
-        calibration = ledger_result.get("top_outcome_calibration") or {}
-        bins = calibration.get("bins") or []
-        if bins:
-            st.subheader("Top-outcome calibration")
-            _table(bins)
-
-        markets = ledger_result.get("market_metrics") or {}
-        if markets:
-            st.subheader("Market metrics")
-            _table(
-                [
-                    {
-                        "Market": name,
-                        "Matches": metrics.get("matches"),
-                        "Accuracy": metric(metrics.get("accuracy_pct"), "%"),
-                        "Brier": metric(metrics.get("brier")),
-                        "Log loss": metric(metrics.get("log_loss")),
-                    }
-                    for name, metrics in markets.items()
-                ]
-            )
-
-        audit = ledger_result.get("eligibility_audit") or {}
-        if audit:
-            st.subheader("Eligibility audit")
-            _table([{"Metric": key, "Count": value} for key, value in audit.items()])
-
-with health_tab:
-    st.subheader("Health")
-    ledger_count = (ledger_result or {}).get("records_total")
-    verified_fixtures = (
-        (ledger_result or {}).get("evaluation_sample_assessment") or {}
-    ).get("verified_unique_fixtures")
-    health = stage_health(records)
-    columns = st.columns(4)
-    columns[0].metric("Stages", health["events"])
-    columns[1].metric("Fixtures", summary.get("fixture_count", 0))
-    columns[2].metric("Ledger rows", metric(ledger_count))
-    columns[3].metric("Verified fixtures", metric(verified_fixtures))
-    st.write(f"Latest stage: **{summary.get('latest_stage_at_utc') or '—'}**")
-    st.write(f"Stage chain: **{summary.get('chain_status')}**")
-    if health["summary_failures"]:
-        st.error(f"Stage chain failures: {health['summary_failures']}")
-    target = health.get("target") or {}
-    if target.get("home_team") and target.get("away_team"):
-        st.caption(f"Latest target: {target['home_team']} vs {target['away_team']}")
-    if summary.get("fixtures"):
-        _table(
-            [
-                {
-                    "Fixture": item["fixture_id"],
-                    "Stages": ", ".join(item.get("stages") or []),
-                    "Latest": item.get("latest_stage"),
-                    "Chain": item.get("chain_status"),
-                    "Mapping ID": item.get("mapping_id"),
-                    "Cross-mapping": item.get("cross_mapping"),
-                }
-                for item in summary["fixtures"]
-            ]
-        )
-    if mapping_error:
-        st.error(f"Probability mapping could not be read: {mapping_error}")
-        st.caption(
-            "The underlying message is withheld because it can include file paths "
-            "or database details."
-        )
-    else:
-        st.write(
-            f"Mapping: **{mapping.get('mapping_version')}** · "
-            f"`{mapping.get('mapping_sha256')}`"
-        )
-        st.caption(
-            f"Mapping ID: {mapping.get('mapping_version')} · "
-            f"stage chains: {summary.get('chain_status')}"
-        )
-    health_ledger_message = ledger_notice(
-        database_url, ledger_state, ledger_error, ledger_error_state
-    )
-    if health_ledger_message:
-        level, message = health_ledger_message
-        _render_notice(level, message)
-        if ledger_error:
-            st.caption(
-                "The underlying message is withheld because it can include "
-                "connection strings or SQL text."
-            )
+        if block["validation"].get("issues"):
+            st.warning("Dynamic state issues: " + ", ".join(block["validation"]["issues"]))
     else:
         st.caption(
-            f"Prediction Lab connection supplied by {lab_connection_source or 'an unrecorded setting'}; "
-            "reads run in a read-only transaction."
+            "The stored stage carries no team identifiers, so no dynamic comparison is made."
         )
 
-    dynamic, dynamic_error = _dynamic_state()
-    if dynamic_error is not None:
-        st.warning(f"Dynamic state: {dynamic_error}")
-    elif dynamic is None:
-        st.caption("No dynamic state snapshot found at data/dynamic-team-strength.json.")
-    else:
-        validation = validate_state(dynamic)
-        st.write(
-            f"Dynamic state: **{validation['state_version']}** · "
-            f"valid={validation['valid']} · teams={validation['teams']} · "
-            f"age={validation['age_hours']}h"
-        )
-        _render_dynamic_issues(validation)
+st.divider()
+st.caption(
+    "Reads run in a read-only transaction against the Prediction Lab store. This page "
+    "never executes the model, never edits a stage and never writes a prediction."
+)

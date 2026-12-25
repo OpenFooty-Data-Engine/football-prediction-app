@@ -1,4 +1,9 @@
-"""Read-only browser for the canonical OpenFooty Neon prediction views."""
+"""OpenFooty Data: browse the canonical fixtures and inspect one fixture's evidence.
+
+This is the evidence surface: results, team and player statistics, availability and
+tactical profiles, with the provenance of each. It does not score or predict, and
+it never writes.
+"""
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -6,23 +11,18 @@ from datetime import UTC, datetime
 import streamlit as st
 
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
-from openfooty_contract_drift import check_contract_drift, drift_display_state
 from openfooty_neon_cache import cached_read, last_fetched_at
 from openfooty_neon_picker_ui import (
     CATALOGUE_LIMIT,
     catalogue_is_truncated,
-    fixture_label,
     fixture_display_rows,
+    fixture_label,
     readiness_options,
     render_fixture_evidence,
     render_read_error,
     showing_text,
 )
-from openfooty_neon_reader import (
-    OpenFootyNeonReadError,
-    load_fixture_catalogue,
-    load_fixture_evidence,
-)
+from openfooty_neon_reader import OpenFootyNeonReadError, load_fixture_evidence
 from ui_shared import (
     ALL_COMPETITIONS,
     ALL_STATUSES,
@@ -33,8 +33,17 @@ from ui_shared import (
     competition_options,
     display_frame,
     filter_rows,
+    load_catalogue,
     refresh_button,
     show_refresh_feedback,
+)
+from ui_theme import (
+    empty_state,
+    hero,
+    inject,
+    note,
+    render,
+    section,
 )
 from utc_time import as_utc
 
@@ -44,11 +53,17 @@ FILTER_TEAM = "openfooty_data_team"
 FILTER_STATUS = "openfooty_data_status"
 FILTER_KEYS = (FILTER_COMPETITION, FILTER_PERIOD, FILTER_TEAM, FILTER_STATUS)
 
-st.set_page_config(page_title="OpenFooty Data", page_icon="🗄️", layout="centered")
-st.title("🗄️ OpenFooty Data")
-st.caption(
-    "Read-only view of canonical fixtures, results, statistics, availability and "
-    "tactical evidence stored in Neon. This page does not score or predict matches."
+st.set_page_config(page_title="OpenFooty Data — OpenFooty", layout="centered")
+inject(st)
+
+render(
+    st,
+    hero(
+        "OpenFooty Data",
+        "Read-only view of canonical fixtures, results, statistics, availability and "
+        "tactical evidence. This page does not score or predict matches.",
+        eyebrow="Data",
+    ),
 )
 
 database_url = readonly_database_url(st.secrets)
@@ -66,13 +81,7 @@ refresh_button(st, key="openfooty_data_refresh")
 
 try:
     with st.spinner("Reading the OpenFooty database views…"):
-        fixtures = cached_read(
-            st,
-            database_url,
-            "fixture_catalogue",
-            lambda: load_fixture_catalogue(database_url),
-            params={"limit": CATALOGUE_LIMIT},
-        )
+        fixtures = load_catalogue(st, database_url, limit=CATALOGUE_LIMIT)
 except OpenFootyNeonReadError as error:
     render_read_error(st, error)
     st.stop()
@@ -81,34 +90,20 @@ except Exception as error:  # noqa: BLE001 - surface safe error class
     st.stop()
 
 if not fixtures:
-    st.info("The Neon prediction views returned no real fixtures.")
+    render(
+        st,
+        empty_state(
+            "The prediction views returned no real fixtures",
+            "The catalogue is empty. This is a statement about the views, not about "
+            "your filters.",
+            action_href="/System_Information",
+            action_label="Check the data source",
+        ),
+    )
     st.stop()
 
 if last_fetched_at(st):
     st.caption(f"Last fetched (UTC): {last_fetched_at(st)}")
-
-# The probe opens its own connection with a bounded timeout, and it used to run
-# without any progress indicator after the catalogue spinner had closed.
-with st.spinner("Checking the Neon view contract…"):
-    drift = cached_read(
-        st,
-        database_url,
-        "contract_drift",
-        lambda: check_contract_drift(database_url),
-    )
-drift_level, drift_message = drift_display_state(drift)
-if drift_level == "pass":
-    st.caption(drift_message)
-elif drift_level == "warn":
-    st.warning(drift_message)
-elif drift_level == "probe_failed":
-    st.warning(drift_message)
-    with st.expander("Contract probe details", expanded=False):
-        st.json(drift)
-else:
-    st.error(drift_message)
-    with st.expander("Contract drift details", expanded=True):
-        st.json(drift)
 
 now = datetime.now(UTC)
 upcoming = [
@@ -129,6 +124,7 @@ player_stat_total = sum(int(row.get("player_statistic_count") or 0) for row in f
 
 # The period tiles are derived from the kick-off alone so they add up to the
 # total: "completed" is a lifecycle flag that can disagree with the clock.
+section(st, "Volume", "Counted over the whole catalogue, before any filter.")
 metrics = st.columns(3)
 metrics[0].metric("Real fixtures", len(fixtures))
 metrics[1].metric("Kick-off passed", len(passed))
@@ -140,9 +136,7 @@ metrics[2].metric("Player-stat rows", player_stat_total)
 
 notes = [f"{len(completed)} fixtures carry the completed lifecycle flag"]
 if undated:
-    notes.append(
-        f"{len(undated)} have no kick-off time and appear in neither period tile"
-    )
+    notes.append(f"{len(undated)} have no kick-off time and appear in neither period tile")
 st.caption(
     "; ".join(notes)
     + ". The core-input status is a data-completeness check, not permission to run "
@@ -150,22 +144,24 @@ st.caption(
     "separate."
 )
 
-filter_columns = st.columns(2)
-with filter_columns[0]:
-    selected_competition = st.selectbox(
-        "Competition",
-        [ALL_COMPETITIONS, *competition_options(fixtures)],
-        key=FILTER_COMPETITION,
+with st.container(border=True):
+    st.markdown("**Filters**")
+    filter_columns = st.columns(2)
+    with filter_columns[0]:
+        selected_competition = st.selectbox(
+            "Competition",
+            [ALL_COMPETITIONS, *competition_options(fixtures)],
+            key=FILTER_COMPETITION,
+        )
+    with filter_columns[1]:
+        period = st.selectbox("Fixture period", PERIODS, key=FILTER_PERIOD)
+    team_filter = st.text_input("Filter by team", key=FILTER_TEAM)
+    readiness_filter = st.selectbox(
+        "Core-input status",
+        [ALL_STATUSES, *readiness_options(fixtures)],
+        key=FILTER_STATUS,
     )
-with filter_columns[1]:
-    period = st.selectbox("Fixture period", PERIODS, key=FILTER_PERIOD)
-team_filter = st.text_input("Filter by team", key=FILTER_TEAM)
-readiness_filter = st.selectbox(
-    "Core-input status",
-    [ALL_STATUSES, *readiness_options(fixtures)],
-    key=FILTER_STATUS,
-)
-clear_filters_button(st, key="openfooty_data_clear_filters", clear_keys=FILTER_KEYS)
+    clear_filters_button(st, key="openfooty_data_clear_filters", clear_keys=FILTER_KEYS)
 
 visible = filter_rows(
     fixtures,
@@ -175,10 +171,10 @@ visible = filter_rows(
     readiness=readiness_filter,
 )
 
-st.subheader("Fixture catalogue")
+section(st, "Fixture catalogue")
 st.caption(showing_text(visible, fixtures))
 if catalogue_is_truncated(fixtures):
-    st.warning(
+    st.info(
         f"The catalogue stopped at the {CATALOGUE_LIMIT}-fixture cap, so older "
         "fixtures are missing. Narrow the competition filter to see them."
     )
