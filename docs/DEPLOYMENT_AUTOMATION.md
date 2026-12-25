@@ -60,14 +60,14 @@ curl -s https://openfooty-football-prediction-app.onrender.com/app/static/build.
 | Field | Meaning |
 | --- | --- |
 | `commit` | the full 40-character commit from `RENDER_GIT_COMMIT` |
-| `built_at_utc` | when the document was first published for this commit |
+| `built_at_utc` | when the running process published the document |
 | `python` | the interpreter the deployed process is running |
 | `environment` | `render` or `local` |
 | `release`, `application`, `schema` | which build document and app this is |
 
 It never carries a credential, a connection string or any environment value. An unexpected field makes the verifier reject the document instead of trusting part of it.
 
-The document names the commit Render reports as deployed, never the current head of `main`, so it cannot be satisfied by a push that never deployed. Publication is idempotent: a process that finds a document naming its own commit leaves it untouched, so a restart or a second worker cannot move `built_at_utc` or race another writer. When the host reports no commit, or the destination cannot be written, the process exits instead of serving a release nobody can identify.
+The document names the commit Render reports as deployed, never the current head of `main`, so it cannot be satisfied by a push that never deployed. Publication is idempotent on one filesystem: a process that finds a document naming its own commit leaves it untouched, so two workers sharing a disk cannot race another writer. Render starts each container with an empty filesystem, so a restart republishes the same commit with a new `built_at_utc` — the commit is what identifies the build, and it does not change across a restart. When the host reports no commit, or the destination cannot be written, the process exits instead of serving a release nobody can identify.
 
 Streamlit runs the application script inside a session, so the page no longer publishes anything: an identity that depended on a session left a freshly deployed instance unverifiable until somebody opened it. `tests/test_build_identity_startup.py` pins the new contract — publication before the server starts, idempotence across restarts, atomic replacement, and an explicit failure when publication is impossible.
 
