@@ -41,6 +41,7 @@ Check the created deploy's `commit.id` against the expected SHA and its `trigger
 
 These are dashboard settings, not files in this repository. They are recorded here so the deployed configuration can be checked against the code.
 
+- **Start command**: `python start_server.py`. It publishes the build identity and then `exec`s `streamlit run app.py --server.address 0.0.0.0 --server.port $PORT`. Running `streamlit run app.py` directly still serves the app, but publishes no identity, and the release verifier then fails closed.
 - **Health check path**: `/_stcore/health`, which is the path Streamlit serves and the path `deployment_smoke_check.HEALTH_PATH` probes. Without a health check path Render decides liveness from the port alone, so a process that answers TCP but cannot render is reported healthy.
 - **Branch**: `main`, with auto-deploy enabled in the dashboard. It is not delivering: pushes to `main` record no Render deploy event, so a merge is deployed through the API (see Deploying a merge). A deploy that fails leaves the previous commit running, which is why the verification workflow compares the deployed commit with `main` instead of trusting the push.
 - **Environment variables** (values are never copied into the repository): `OPENFOOTY_APP_READONLY_DATABASE_URL` for the canonical `openfooty.v_prediction_*` views, `OPENFOOTY_PREDICTION_DATABASE_URL` for the Prediction Lab store, and optionally `GITHUB_REPORT_TOKEN` for the readiness heartbeat. Release verification does not need that token: the build identity document is public.
@@ -54,19 +55,21 @@ A successful push, a green workflow and even a passing health probe do not prove
 curl -s https://openfooty-football-prediction-app.onrender.com/app/static/build.json
 ```
 
-The application writes that document at startup through `build_info.write_build_identity` and Streamlit serves it from `static/` because `server.enableStaticServing` is on. It holds identity only:
+`start_server.py` writes that document before it starts Streamlit, through `build_info.publish_build_identity`, and Streamlit serves it from `static/` because `server.enableStaticServing` is on. The write happens once, at process start, so the document is already there when the first health or identity probe arrives — no visitor, page load or browser session is involved. It holds identity only:
 
 | Field | Meaning |
 | --- | --- |
 | `commit` | the full 40-character commit from `RENDER_GIT_COMMIT` |
-| `built_at_utc` | when the process published the document |
+| `built_at_utc` | when the document was first published for this commit |
 | `python` | the interpreter the deployed process is running |
 | `environment` | `render` or `local` |
 | `release`, `application`, `schema` | which build document and app this is |
 
 It never carries a credential, a connection string or any environment value. An unexpected field makes the verifier reject the document instead of trusting part of it.
 
-Streamlit runs the application script inside a session, so the document appears on the first page load. On a cold service that nobody has opened, the path answers with the application shell; the verifier reports `identity_missing` and the workflow opens the page once before deciding.
+The document names the commit Render reports as deployed, never the current head of `main`, so it cannot be satisfied by a push that never deployed. Publication is idempotent: a process that finds a document naming its own commit leaves it untouched, so a restart or a second worker cannot move `built_at_utc` or race another writer. When the host reports no commit, or the destination cannot be written, the process exits instead of serving a release nobody can identify.
+
+Streamlit runs the application script inside a session, so the page no longer publishes anything: an identity that depended on a session left a freshly deployed instance unverifiable until somebody opened it. `tests/test_build_identity_startup.py` pins the new contract — publication before the server starts, idempotence across restarts, atomic replacement, and an explicit failure when publication is impossible.
 
 ### Release verification
 
@@ -145,7 +148,7 @@ At the time this automation was added, GitHub reported that the `main` branch wa
 | Prediction Lab says no database is configured | `OPENFOOTY_PREDICTION_DATABASE_URL` (or the legacy `DATABASE_URL` secret) is unset | Set it on the host to the Prediction Lab database. Do not point it at the canonical read-only database |
 | Prediction Lab says the credential was rejected | the role cannot authenticate | Check the role name and password on the host. The page never prints the driver message |
 | Prediction Lab says the schema does not match | migrations are behind | Run `python scripts/apply_schema_migrations.py --database-url "$OPENFOOTY_PREDICTION_DATABASE_URL" --apply` |
-| `identity_missing` | the build document is not published | Open the app once, then re-run the workflow. If it stays missing, the running build predates static serving, which means the deploy never landed |
+| `identity_missing` | the build document is not published | The running build predates `start_server.py`, which means the deploy never landed. Redeploy the merged commit and re-run the workflow |
 | `commit_mismatch` / `timeout` | production serves another commit | Read the Render service Events tab for the failed deploy, fix the build, and redeploy. Do not treat a green workflow as a deployment |
 | `wrong_origin` | the verification target is not production | Unset or correct `OPENFOOTY_DEPLOYMENT_URL`; the canonical origin lives in `deployment_smoke_check.py` |
 | Deployed `python` differs from `.python-version` | the host ignored the pin | Confirm the Render service uses the repository's Python version setting and that no `runtime.txt` overrides it |

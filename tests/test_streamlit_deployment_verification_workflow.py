@@ -53,14 +53,18 @@ class DeploymentVerificationWorkflowTests(unittest.TestCase):
         self.assertIn("python-version-file: .python-version", self.text)
         self.assertIn("requirements-dev.txt", self.text)
 
-    def test_it_publishes_the_identity_by_opening_the_app_once(self):
-        self.assertIn("steps.release.outputs.state == 'identity_missing'", self.text)
-        self.assertIn("playwright", self.text)
-        self.assertIn("continue-on-error: true", self.text)
-
     def test_it_names_the_production_origin_only_as_the_canonical_value(self):
         self.assertIn(PRODUCTION, self.text)
         self.assertNotIn(".streamlit.app", self.text)
+
+    def test_it_never_opens_the_app_to_publish_the_identity(self):
+        # start_server.py publishes the identity before Streamlit starts, so a
+        # browser session is not part of verification any more. The regression
+        # this covers: a cold deployment failed the release decision until
+        # something opened a page.
+        self.assertNotIn("playwright", self.text)
+        self.assertNotIn("wait_for_timeout", self.text)
+        self.assertNotIn("identity_missing'", self.text)
 
     def test_it_does_not_report_a_green_run_as_a_deployment(self):
         self.assertIn("A reachable host is not a verified release", self.text)

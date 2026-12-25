@@ -85,24 +85,60 @@ def build_identity_document(environment: Mapping[str, str] | None = None) -> dic
 PUBLIC_IDENTITY_KEYS = frozenset(build_identity_document({}))
 
 
-def write_build_identity(
+class BuildIdentityUnavailable(RuntimeError):
+    """The running commit could not be published where the verifier reads it."""
+
+
+def read_build_identity(directory: Path | str | None = None) -> dict[str, str] | None:
+    """The published document, or None when it is absent or not one we wrote."""
+    target = Path(directory) / BUILD_IDENTITY_FILE if directory else BUILD_IDENTITY_FILE
+    try:
+        document = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(document, dict) or set(document) != PUBLIC_IDENTITY_KEYS:
+        return None
+    if not all(isinstance(value, str) for value in document.values()):
+        return None
+    return document
+
+
+def publish_build_identity(
     directory: Path | str | None = None,
     *,
     environment: Mapping[str, str] | None = None,
+    require: bool | None = None,
 ) -> Path | None:
-    """Publish the build document; a failure must never break the app.
+    """Publish the document once, before anything can probe the process.
 
-    The host filesystem is ephemeral and may be read-only, so an unwritable
-    directory leaves the verifier reporting a missing identity rather than
-    stopping the page from rendering.
+    A document that already names the running commit is left untouched, so a
+    restart or a second worker cannot move the build time or race the writer.
+    On a host that must be verifiable, an unwritable destination or an unknown
+    commit raises instead of reporting a deployment as successful.
     """
+    env = os.environ if environment is None else environment
+    desired = build_identity_document(env)
+    if require is None:
+        require = desired["environment"] == "render"
     target = Path(directory) / BUILD_IDENTITY_FILE if directory else BUILD_IDENTITY_FILE
-    document = build_identity_document(environment)
+    existing = read_build_identity(target.parent)
+    if existing is not None and desired["commit"] and existing["commit"] == desired["commit"]:
+        return target
+    if require and not desired["commit"]:
+        raise BuildIdentityUnavailable(
+            "the host reports no deployed commit, so the running build cannot be identified"
+        )
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(document, sort_keys=True), encoding="utf-8")
-        temporary.replace(target)
-    except OSError:
+        with temporary.open("w", encoding="utf-8") as handle:
+            handle.write(json.dumps(desired, sort_keys=True))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    except OSError as exc:
+        if require:
+            raise BuildIdentityUnavailable(str(exc)) from exc
         return None
     return target
+

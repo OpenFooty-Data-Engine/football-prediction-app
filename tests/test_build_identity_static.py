@@ -1,10 +1,11 @@
 """The published build identity, from a checkout with an empty static directory.
 
-Streamlit resolves its static route when the server boots, so the directory has
-to exist before the process starts: one created later by the application is not
-served. The repository therefore ships ``static/.gitkeep``, and the app writes
-``static/build.json`` on every run, which is what the release verifier reads at
-``/app/static/build.json``.
+Streamlit registers its static route when the server boots, so the directory has
+to exist before the process starts. The repository ships ``static/.gitkeep`` for
+that, and ``start_server.py`` writes ``static/build.json`` before Streamlit is
+started, which is what the release verifier reads at ``/app/static/build.json``.
+The page no longer publishes anything: a session that had not run yet left a
+fresh deployment unidentifiable.
 """
 
 import json
@@ -14,9 +15,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from streamlit.testing.v1 import AppTest
-
 import build_info
+import start_server
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_PATH = ROOT / "app.py"
@@ -42,26 +42,25 @@ class BuildIdentityStaticServingTests(unittest.TestCase):
             msg="Static file serving is off, so /app/static/build.json cannot answer.",
         )
 
-    def test_the_app_publishes_the_identity_when_static_is_missing_at_startup(self):
+    def test_the_startup_hook_publishes_the_identity_when_static_is_missing(self):
         stash = ROOT / f".static-stash-{os.getpid()}"
+        executed: list[list[str]] = []
         STATIC_DIR.rename(stash)
         try:
             self.assertFalse(STATIC_DIR.exists(), msg="the checkout still had a static directory")
-            with mock.patch.dict(os.environ, {"RENDER_GIT_COMMIT": DEPLOYED_COMMIT}):
-                app = AppTest.from_file(str(APP_PATH)).run(timeout=60)
+            with mock.patch.dict(
+                os.environ, {"RENDER_GIT_COMMIT": DEPLOYED_COMMIT, "PORT": "12345"}
+            ), mock.patch("start_server.os.execvp", lambda file, args: executed.append(list(args))):
+                exit_code = start_server.main([])
 
-            self.assertEqual(
-                len(app.exception),
-                0,
-                msg="The app raised during a startup with no static directory.",
-            )
-            self.assertTrue(
-                any("Deployment build" in str(item.value) for item in app.caption),
-                msg="The app did not announce its deployment build.",
-            )
+            self.assertEqual(exit_code, 1, msg="the hook fell through instead of starting Streamlit")
+            self.assertEqual(executed, [[
+                "streamlit", "run", str(APP_PATH), "--server.address", "0.0.0.0",
+                "--server.port", "12345",
+            ]])
             self.assertTrue(
                 BUILD_DOCUMENT.is_file(),
-                msg="The app did not publish static/build.json for the static route.",
+                msg="the hook did not publish static/build.json before starting Streamlit",
             )
             document = json.loads(BUILD_DOCUMENT.read_text(encoding="utf-8"))
         finally:

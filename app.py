@@ -19,7 +19,7 @@ from app_report_persistence import (
     report_persistence_enabled,
     upload_report_to_github,
 )
-from build_info import BUILD_TAG, write_build_identity
+from build_info import BUILD_TAG
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 
 
@@ -197,8 +197,6 @@ def _safe_banner_text(value) -> str:
 
 st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="centered")
 st.title("⚽ Football Prediction Lab")
-# Published for the release verifier: identity only, never configuration.
-write_build_identity(os.path.dirname(os.path.abspath(__file__)))
 # Build and telemetry detail is release machinery, not product information; it
 # used to head the landing page.
 with st.expander("Deployment status", expanded=False):

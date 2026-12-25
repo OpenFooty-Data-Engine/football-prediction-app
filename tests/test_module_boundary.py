@@ -62,6 +62,7 @@ OPERATIONS_MODULES = frozenset({
     "prediction_stage_readiness",
     "prediction_stage_settlement",
     "probability_mapping_ordered",
+    "start_server",
     "tactical_indicators",
 })
 

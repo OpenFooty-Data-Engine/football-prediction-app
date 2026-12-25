@@ -184,7 +184,7 @@ repository suggests one.
 | Build succeeds | Verified by the live release (`built_at_utc 2026-12-25T17:33:52Z`) |
 | Service starts | Verified: `/` returns Streamlit HTML |
 | Health endpoint answers | Verified: `/_stcore/health` → `200 ok` |
-| Running build identity exists | Verified: `/app/static/build.json` is published at startup |
+| Running build identity exists | Verified: `/app/static/build.json` is published before Streamlit starts (`start_server.py`) |
 | Deployed commit equals intended commit | Verified: `af9e3faf…41e` equals `main` |
 | Main page renders | Verified |
 | No startup traceback | Verified to the extent an unauthenticated probe can: the health endpoint and the build document are both produced by the running process |
@@ -192,13 +192,20 @@ repository suggests one.
 The deployment verifier is fail-closed (`deployment_smoke_check.verify_release`): a reachable host
 serving an older commit is a failed release. It is what produced the `release_verified: true` above.
 
-Two settings remain owner work because they live in the Render dashboard, not in this repository:
+Two findings from this section have since been repaired, and one remains owner work:
 
-1. **Health check path must be `/_stcore/health`.** The code and `docs/DEPLOYMENT_AUTOMATION.md`
-   already name that path; whether the dashboard field is populated cannot be read from here. With
-   the field empty, Render judges liveness from the port alone and reports a process that answers TCP
-   but cannot render as healthy.
-2. **Auto-deploy is not delivering Git pushes.** Reconnect the Render GitHub integration for this
+1. **The health check path was empty and is now `/_stcore/health`.** Read from the Render API on
+   2026-12-25: `serviceDetails.healthCheckPath` was `""`, so Render judged liveness from the port
+   alone and reported a process that answered TCP but could not render as healthy. The field was set
+   through `PATCH /v1/services/srv-dcl6cjl9fdbs73c5dji0` and re-read to confirm.
+2. **The build identity used to appear only after a page ran.** The application published
+   `static/build.json` inside the page script, so a freshly deployed instance answered
+   `/_stcore/health` with `200` while `/app/static/build.json` answered `404` until a session ran.
+   Reproduced on the deployment of `2137ee66`, and confirmed again after it went live. Publication
+   now happens in `start_server.py`, before Streamlit starts, idempotently and atomically, and a
+   process that cannot publish its identity exits instead of serving an unverifiable release. The
+   verification workflow no longer installs Chromium to open the app once.
+3. **Auto-deploy is not delivering Git pushes.** Reconnect the Render GitHub integration for this
    repository and confirm a push to `main` produces a `commit`-triggered deploy. Until then, a merge
    must be deployed explicitly and pinned:
 

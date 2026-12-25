@@ -12,6 +12,12 @@ on:
       - main
   workflow_dispatch:
 
+# One question: is the expected commit serving production? The answer comes from
+# the public build identity document at /app/static/build.json, which
+# start_server.py publishes before Streamlit starts, compared with the canonical
+# origin https://openfooty-football-prediction-app.onrender.com. Liveness alone
+# is not the decision, and no browser, session or page load is involved:
+# deployment_smoke_check.verify_release owns the comparison.
 permissions:
   contents: read
 
@@ -76,35 +82,6 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"state={release.get('state')}\n")
               output.write(f"verified={str(bool(report.get('release_verified'))).lower()}\n")
-          PY
-
-      - name: Open the app once to publish its build identity
-        # Streamlit runs the application script inside a session, so the published
-        # identity appears at /app/static/build.json on the first page load. A cold
-        # service with no visitor reports identity_missing until something opens a
-        # page.
-        if: steps.release.outputs.verified != 'true' && steps.release.outputs.state == 'identity_missing'
-        continue-on-error: true
-        run: |
-          pip install playwright
-          python -m playwright install --with-deps chromium
-          python - <<'PY'
-          import asyncio
-
-          from playwright.async_api import async_playwright
-
-          ORIGIN = "https://openfooty-football-prediction-app.onrender.com"
-
-          async def main():
-              async with async_playwright() as playwright:
-                  browser = await playwright.chromium.launch()
-                  page = await browser.new_page()
-                  await page.goto(ORIGIN, wait_until="domcontentloaded", timeout=120000)
-                  await page.wait_for_timeout(20000)
-                  await browser.close()
-
-          asyncio.run(main())
-          print(f"opened {ORIGIN}")
           PY
 
       - name: Decide
