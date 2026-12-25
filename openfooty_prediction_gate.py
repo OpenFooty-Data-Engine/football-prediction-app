@@ -25,11 +25,100 @@ def openfooty_stage_mapping_fitted(
     return stage_mapping_fitted(horizon, root, default_mapping_configuration())
 
 
+COMPONENT_EVIDENCE_SCORE_BLOCKERS = {
+    "v1": "approved_model_component_scores_not_supplied_by_openfooty_v1",
+    "v2": "openfooty_v2_model_component_scores_not_supplied",
+}
+
+
+def _canonical_fixture_identity(response: Mapping[str, Any] | None) -> dict[str, str]:
+    """The six identity fields a component artefact must match.
+
+    Empty when the response cannot supply them, which keeps the artefact unbound
+    and the prediction blocked rather than matched on a partial identity. v1
+    reports a flat fixture; v2 and v3 nest the canonical identity and the kickoff.
+    """
+    fixture = response.get("fixture") if isinstance(response, Mapping) else None
+    if not isinstance(fixture, Mapping):
+        return {}
+    canonical = fixture.get("canonical_identity")
+    canonical = canonical if isinstance(canonical, Mapping) else {}
+    kickoff = fixture.get("kickoff")
+    kickoff = kickoff if isinstance(kickoff, Mapping) else {}
+    fields = {
+        "fixture_id": canonical.get("fixture_id") or fixture.get("fixture_id"),
+        "home_team_id": canonical.get("home_team_id") or fixture.get("home_team_id"),
+        "away_team_id": canonical.get("away_team_id") or fixture.get("away_team_id"),
+        "competition_id": fixture.get("competition_id"),
+        "season_id": fixture.get("season_id"),
+        "kickoff_at_utc": kickoff.get("kickoff_at_utc") or fixture.get("kickoff_at_utc"),
+    }
+    if any(not isinstance(value, str) or not value.strip() for value in fields.values()):
+        return {}
+    return fields
+
+
+def _assess_model_component_evidence(
+    data_result: Mapping[str, Any] | None, response: Mapping[str, Any] | None
+) -> tuple[bool, str, list[str]]:
+    """Validate an Engine model-component evidence artefact.
+
+    Returns ``(usable, status, blockers)``. No score is derived here: the Engine
+    owns component scoring, and an artefact is usable only when it binds to this
+    fixture, carries the fixed weights, enables scoring, lists no blockers and
+    marks every component approved with a score. Anything else keeps the
+    prediction blocked with the reason the caller must act on.
+    """
+    evidence = (
+        data_result.get("model_component_evidence")
+        if isinstance(data_result, Mapping)
+        else None
+    )
+    if evidence is None:
+        return False, "not_supplied", ["openfooty_model_component_evidence_not_supplied"]
+    identity = _canonical_fixture_identity(response)
+    if not identity:
+        return (
+            False,
+            "identity_unavailable",
+            ["openfooty_model_component_evidence_identity_unavailable"],
+        )
+    from openfooty_model_component_evidence import (
+        OpenFootyModelComponentEvidenceError,
+        validate_openfooty_model_component_evidence,
+    )
+
+    try:
+        validated = validate_openfooty_model_component_evidence(
+            evidence, expected_fixture_identity=identity
+        )
+    except (OpenFootyModelComponentEvidenceError, TypeError, ValueError) as error:
+        return (
+            False,
+            "invalid",
+            [f"openfooty_model_component_evidence_invalid:{type(error).__name__}"],
+        )
+    if validated.get("scoring_enabled") is not True:
+        return (
+            False,
+            "scoring_disabled",
+            ["openfooty_model_component_evidence_scoring_not_enabled"],
+        )
+    if validated.get("blockers"):
+        return (
+            False,
+            "blocked",
+            ["openfooty_model_component_evidence_reports_blockers"],
+        )
+    return True, "approved", []
+
+
 def _assess_openfooty_v2_prediction_action(
     *, payload: Mapping[str, Any], request_id: str | None,
     selected_fixture_id: str | None, initial_blockers: list[str],
+    data_result: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Assess v2 fixture identity/readiness while preserving the model hard stop."""
+    """Assess v2 fixture identity, readiness and the supplied component artefact."""
     from openfooty_v2_contract import (
         OpenFootyV2ContractError, validate_openfooty_v2_response,
     )
@@ -88,14 +177,19 @@ def _assess_openfooty_v2_prediction_action(
     else:
         selection_blockers.append("openfooty_v2_response_not_validated")
 
-    # V2 carries evidence and identity, but no approved seven-component score
-    # vector. Keep standard prediction execution disabled until that evidence
-    # is separately supplied and reviewed; never derive scores in this bridge.
-    blockers.append("openfooty_v2_model_component_scores_not_supplied")
+    # The Engine owns component scoring. When it supplies an approved,
+    # fixture-bound artefact the score block is cleared; when it does not, the
+    # reason is recorded and standard prediction execution stays disabled.
+    usable, evidence_status, evidence_blockers = _assess_model_component_evidence(
+        data_result, response
+    )
+    if not usable:
+        blockers.append(COMPONENT_EVIDENCE_SCORE_BLOCKERS["v2"])
+        blockers.extend(evidence_blockers)
     return {
         "applicable": True,
-        "status": "blocked",
-        "prediction_action_enabled": False,
+        "status": "eligible" if not blockers else "blocked",
+        "prediction_action_enabled": not blockers,
         "selected_fixture_id": selected_fixture_id,
         "response_fixture_id": response_fixture_id,
         "response_contract_version": "openfooty-prediction-data-v2",
@@ -103,6 +197,7 @@ def _assess_openfooty_v2_prediction_action(
         "readiness_status": "eligible" if selection_ready else "blocked",
         "readiness": {"fixture_readiness": selection} if response is not None else None,
         "blockers": sorted(set(blockers)),
+        "model_component_evidence_status": evidence_status,
         "missing_data_imputed": False,
         "weights_redistributed": False,
         "model_invoked": False,
@@ -218,11 +313,13 @@ def assess_openfooty_prediction_action(
 ) -> dict[str, Any]:
     """Decide whether the standard prediction action may proceed for OpenFooty.
 
-    OpenFooty v1 supplies validated observations but no approved model component
-    scores. Therefore this gate currently blocks every OpenFooty-backed standard
-    prediction, even if the observation-readiness report itself is otherwise
-    eligible. Other fixture providers are unaffected by this OpenFooty-specific
-    gate and remain subject to the app's existing strict component readiness.
+    The Engine owns component scoring. An OpenFooty-backed standard prediction
+    runs only when the response approves the action and, for it, the Engine has
+    supplied a fixture-bound model-component evidence artefact with scoring
+    enabled, no blockers and every fixed component approved. Without that
+    artefact the gate blocks with the reason, and it never derives a score. Other
+    fixture providers are unaffected by this OpenFooty-specific gate and remain
+    subject to the app's existing strict component readiness.
     """
     provider = str(fixture_provider or "").strip().casefold()
     if provider != "openfooty":
@@ -273,6 +370,7 @@ def assess_openfooty_prediction_action(
             request_id=request_id,
             selected_fixture_id=selected_fixture_id,
             initial_blockers=blockers,
+            data_result=data_result,
         )
     if isinstance(payload, Mapping) and payload.get("contract_version") == "openfooty-prediction-data-v3":
         return _assess_openfooty_v3_prediction_action(
@@ -311,14 +409,20 @@ def assess_openfooty_prediction_action(
                 for item in readiness.get("blockers", [])
             )
 
-    # The v1 response and its adapter do not supply the approved ratings needed
-    # by the unchanged seven-component model. Do not derive scores here.
-    blockers.append("approved_model_component_scores_not_supplied_by_openfooty_v1")
+    # The Engine owns component scoring. The v1 response and its adapter carry
+    # validated observations, not approved ratings, so the score block is cleared
+    # only by an approved, fixture-bound artefact. Never derive scores here.
+    usable, evidence_status, evidence_blockers = _assess_model_component_evidence(
+        data_result, payload
+    )
+    if not usable:
+        blockers.append(COMPONENT_EVIDENCE_SCORE_BLOCKERS["v1"])
+        blockers.extend(evidence_blockers)
 
     return {
         "applicable": True,
         "status": "blocked" if blockers else "eligible",
-        "prediction_action_enabled": False,
+        "prediction_action_enabled": not blockers,
         "selected_fixture_id": selected_fixture_id,
         "response_fixture_id": (
             (readiness.get("fixture") or {}).get("fixture_id")
@@ -327,6 +431,7 @@ def assess_openfooty_prediction_action(
         "readiness_status": readiness.get("status") if readiness else "unavailable",
         "readiness": readiness,
         "blockers": sorted(set(blockers)),
+        "model_component_evidence_status": evidence_status,
         "missing_data_imputed": False,
         "weights_redistributed": False,
         "model_invoked": False,

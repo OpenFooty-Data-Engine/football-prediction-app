@@ -37,4 +37,4 @@ The gate does not collect data, query a provider, repair evidence, or write to a
 - **Sportmonks:** the selected provider fixture ID must match the exact verified fixture ID.
 - **Other providers:** the selected provider fixture must match the explicit selection, while the existing Sportmonks corroboration must confirm the same canonical team/season and kickoff within five minutes. The selected provider's fixture ID remains the ledger identity; the corroborating Sportmonks ID is not substituted.
 
-OpenFooty v2 continues to have its separate contract gate and remains blocked until the approved seven-component evidence is supplied. This generic action gate does not override that separate blocker.
+OpenFooty v2 has its own contract gate. It remains blocked until the Engine supplies a fixture-bound model-component evidence artefact with scoring enabled, no blockers and every fixed component approved, and until the Engine's own model readiness and prediction-action approval are satisfied. This generic action gate does not override that separate blocker. See `docs/AUDIT_2026-12-25_PREDICTION_PIPELINE.md`.

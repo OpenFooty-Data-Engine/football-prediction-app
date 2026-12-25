@@ -17,11 +17,14 @@ score (only when present under the contract), evidence-reference count and
 blockers. Missing artifacts are shown as unavailable/unknown; they are not
 treated as zero or inferred from unrelated feature bundles.
 
-This consumer does not calculate scores, execute predictions, write a ledger,
-or alter the existing prediction action gate. The contract's
-`scoring_enabled` value is displayed as evidence metadata, not as permission
-to execute a prediction. Existing fixture identity, schedule, freshness,
-app-team bridge and prediction hard-stop gates remain independent.
+This consumer does not calculate scores, execute predictions or write a ledger.
+The standard-prediction gate reads the same artefact: when the Engine marks it
+`scoring_enabled: true`, lists no blockers and every component is approved with a
+score, unit, algorithm version and evidence references, the gate clears its score
+block. Anything short of that keeps the action blocked with a specific reason, and
+the Engine's own `model_readiness` and `prediction_action_ready` must still pass.
+Fixture identity, schedule, freshness, app-team bridge and prediction hard-stop
+gates remain independent, and the app never derives a score from raw observations.
 
 ## Rollout dependency
 
