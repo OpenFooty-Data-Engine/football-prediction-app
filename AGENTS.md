@@ -67,10 +67,30 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 - Pages hold product copy only: `pages/0_Dashboard.py`, `1_Upcoming_Fixtures`,
   `2_Prediction_Lab`, `3_OpenFooty_Data`, `4_Prediction_History`,
   `5_Model_Performance`, `6_System_Information`.
-- Shared pieces live in modules, not in pages: `ui_theme` (design tokens, one
-  `inject()`), `ui_shared` (viewer filters, Arrow-safe table, status phrases,
-  refresh controls, `load_lab_snapshot`), `ui_dashboard` and `ui_predictions`
-  (cards, panels, pills, the forecast card).
+- Shared pieces live in modules, not in pages: `ui_theme` (design tokens, two
+  themes, one `inject()`), `ui_shared` (viewer filters, Arrow-safe table, status
+  phrases, refresh controls, `load_lab_snapshot`, `fixture_coverage`,
+  `next_upcoming_fixture`), `ui_dashboard` and `ui_predictions` (cards, panels,
+  pills, the forecast card and probability bars).
+
+## Design system
+
+- Two themes, `night` (Stadium Night, default) and `day` (Daylight), defined as
+  token dicts `TOKENS`/`DAY_TOKENS` in `ui_theme.py`. `build_css(theme)` bakes
+  the chosen theme's variables into `:root`; component CSS reads `--of-*`
+  variables only and never hard-codes a colour.
+- Streamlit does **not** execute inline `<script>` tags inside `st.html` (verified
+  on 1.69). The theme swap and the mobile-dock "More" sheet must not rely on
+  JavaScript: the theme is applied server-side per rerun, and the dock uses a
+  `<details>` element, not a script.
+- `pages/*.py` each call `inject(st, active="...")`; the page key names the active
+  dock item (home/fixtures/lab/history/performance/data/system). Every page pins
+  `layout="wide"`; the CSS constrains content width on desktop and goes full-width
+  on phones, where a fixed bottom dock replaces the sidebar as the primary nav.
+- Builders are pure HTML and unit-tested in `tests/test_theme_and_dock.py`;
+  real-browser viewport checks (overflow, dock, theme switch) live in
+  `tests/test_browser_viewports.py`, which skips cleanly when Playwright or a
+  Chromium binary is unavailable.
 - The Prediction Lab reads through `load_lab_snapshot`, which caches one read per
   session TTL, keeps a failure as its exception class, and skips the ledger read
   when the stage store could not be read (one unreachable host is asked once).

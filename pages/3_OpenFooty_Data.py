@@ -32,12 +32,14 @@ from ui_shared import (
     clear_filters_button,
     competition_options,
     display_frame,
+    fixture_coverage,
     filter_rows,
     load_catalogue,
     refresh_button,
     show_refresh_feedback,
 )
 from ui_theme import (
+    coverage_table,
     empty_state,
     hero,
     inject,
@@ -53,8 +55,8 @@ FILTER_TEAM = "openfooty_data_team"
 FILTER_STATUS = "openfooty_data_status"
 FILTER_KEYS = (FILTER_COMPETITION, FILTER_PERIOD, FILTER_TEAM, FILTER_STATUS)
 
-st.set_page_config(page_title="OpenFooty Data — OpenFooty", layout="centered")
-inject(st)
+st.set_page_config(page_title="OpenFooty Data — OpenFooty", layout="wide")
+inject(st, active="data")
 
 render(
     st,
@@ -142,6 +144,18 @@ st.caption(
     + ". The core-input status is a data-completeness check, not permission to run "
     "a prediction. Missing model-component scores and other model gates remain "
     "separate."
+)
+
+section(
+    st,
+    "Evidence coverage",
+    "How much of the catalogue carries each data pillar. A missing tier is data "
+    "the engine has not delivered yet — it is never shown as zero.",
+)
+render(st, coverage_table(fixture_coverage(fixtures)))
+st.caption(
+    "Coverage is counted per fixture: a fixture either has a pillar's data or it "
+    "does not, and the share is over the whole catalogue before any filter."
 )
 
 with st.container(border=True):

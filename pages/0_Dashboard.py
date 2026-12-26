@@ -33,10 +33,11 @@ from ui_dashboard import (
     text_metric,
 )
 from ui_predictions import probability_cell
-from ui_shared import load_catalogue, load_lab_snapshot
+from ui_shared import load_catalogue, load_lab_snapshot, next_upcoming_fixture
 from ui_theme import (
     empty_state,
     esc,
+    fixture_card,
     hero,
     inject,
     kpi,
@@ -49,8 +50,8 @@ from ui_theme import (
 )
 from utc_time import as_utc
 
-st.set_page_config(page_title="Dashboard — OpenFooty", layout="centered")
-inject(st)
+st.set_page_config(page_title="Dashboard — OpenFooty", layout="wide")
+inject(st, active="home")
 
 database_url = readonly_database_url(st.secrets)
 lab_url = environment_prediction_database_url()
@@ -155,6 +156,37 @@ render(
     f'<div class="of-fixture__meta">{readiness_pill}</div>'
     f'<p class="of-panel__body">{esc(readiness["detail"])}</p></div>',
 )
+
+# The next fixture to watch: the nearest upcoming kick-off in the catalogue, with
+# a stable link into the Lab so a reader can look at its gates in one tap.
+next_fixture = next_upcoming_fixture(catalogue)
+if next_fixture is not None:
+    section(st, "Next fixture to watch", "The nearest upcoming kick-off in the catalogue.")
+    home = next_fixture.get("home_team")
+    away = next_fixture.get("away_team")
+    ready = next_fixture.get("core_input_status") == "core_inputs_present"
+    kickoff = as_utc(next_fixture.get("kickoff_utc"))
+    kickoff_text = kickoff.strftime("%Y-%m-%d %H:%M UTC") if kickoff else "kick-off unknown"
+    fixture_id = str(next_fixture.get("fixture_id") or "")
+    lab_href = f"/Prediction_Lab?fixture={esc(fixture_id)}" if fixture_id else "/Prediction_Lab"
+    render(
+        st,
+        fixture_card(
+            home=home,
+            away=away,
+            competition=next_fixture.get("competition_name") or "Competition unknown",
+            kickoff=kickoff_text,
+            pills=[
+                status_pill(
+                    "Core inputs ready" if ready else "Awaiting inputs",
+                    "ok" if ready else "warn",
+                )
+            ],
+            action=f'<a href="{lab_href}">{esc("Open in Prediction Lab")}</a>',
+            home_badge=str(home)[:2] if home else "",
+            away_badge=str(away)[:2] if away else "",
+        ),
+    )
 
 section(st, "Recent prediction activity", "The latest stored forecast stages, newest first.")
 activity = recent_activity(lab.get("records"), limit=5)

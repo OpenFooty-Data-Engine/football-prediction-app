@@ -327,7 +327,7 @@ class JsonPlacementTests(unittest.TestCase):
 
 
 class LayoutConsistencyTests(unittest.TestCase):
-    """A20: one container width across the three pages."""
+    """A20: one container width across every page, including the startup guard."""
 
     def test_every_page_pins_the_same_layout(self):
         layouts = {}
@@ -340,7 +340,7 @@ class LayoutConsistencyTests(unittest.TestCase):
                     layouts[page.name] = match.group(1)
         self.assertEqual(
             layouts,
-            {page.name: "centered" for page in (HOME, *PAGES)},
+            {page.name: "wide" for page in (HOME, *PAGES)},
             "every page, including the startup guard, uses one container width",
         )
 

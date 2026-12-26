@@ -21,7 +21,7 @@ from prediction_lab_data import (
     stage_summary,
 )
 from prediction_lab_view import fixture_label
-from ui_predictions import change_rows, history_rows
+from ui_predictions import change_rows, history_rows, probability_cell
 from ui_shared import display_frame, load_lab_snapshot, refresh_button, show_refresh_feedback
 from ui_theme import (
     definition_list,
@@ -32,10 +32,11 @@ from ui_theme import (
     render,
     section,
     status_pill,
+    timeline_step,
 )
 
-st.set_page_config(page_title="Prediction History — OpenFooty", layout="centered")
-inject(st)
+st.set_page_config(page_title="Prediction History — OpenFooty", layout="wide")
+inject(st, active="history")
 
 render(
     st,
@@ -157,7 +158,26 @@ selected = st.selectbox(
     key="history_fixture",
 )
 history = stage_history(records, selected)
-st.dataframe(display_frame(history_rows(history)), width="stretch", hide_index=True)
+ordered = sorted(
+    history,
+    key=lambda item: str(item.get("predicted_at_utc") or item.get("stage") or ""),
+)
+steps = []
+for item in ordered:
+    probabilities = item.get("probabilities") or {}
+    triple = " · ".join(
+        f"{label} {probability_cell(probabilities.get(key))}"
+        for label, key in (("Home", "home"), ("Draw", "draw"), ("Away", "away"))
+    )
+    steps.append(
+        timeline_step(
+            str(item.get("stage") or "unknown").title(),
+            f"{item.get('predicted_at_utc') or 'time unknown'} · {triple}",
+        )
+    )
+if steps:
+    render(st, '<div class="of-timeline">' + "".join(steps) + "</div>")
+st.dataframe(display_frame(history_rows(ordered)), width="stretch", hide_index=True)
 changes = probability_change(history)
 if changes:
     st.caption("Movement between stages, in percentage points.")

@@ -89,6 +89,14 @@ def forecast_card(record: Mapping[str, Any] | None) -> str:
         )
         for label, value in probabilities.items()
     )
+    bars = ""
+    if state == AVAILABLE:
+        try:
+            triple = (float(probabilities["Home"]), float(probabilities["Draw"]), float(probabilities["Away"]))
+        except (TypeError, ValueError, KeyError):
+            triple = ()
+        if triple and sum(triple) > 0:
+            bars = ui_theme.probability_bars(home=triple[0], draw=triple[1], away=triple[2])
     provenance = " · ".join(
         part
         for part in (
@@ -127,6 +135,7 @@ def forecast_card(record: Mapping[str, Any] | None) -> str:
         '<div class="of-panel">'
         f"{body}"
         f'<div style="display:flex;gap:1.4rem;flex-wrap:wrap;margin-top:0.6rem">{cells}</div>'
+        f"{bars}"
         f"{meta}</div>"
     )
 

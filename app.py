@@ -109,18 +109,12 @@ except Exception:
 
 
 try:
-    from ui_theme import inject as _inject_theme
-except Exception:
-    _inject_theme = None
-
-
-try:
     # Imported for its side effect on the startup guard: a broken runtime import
     # must be reported here, before a page renders half of the product.
     from openfooty_neon_picker_ui import render_openfooty_neon_picker  # noqa: F401
 except Exception:
     safe_trace = _redact_runtime_trace(traceback.format_exc())
-    st.set_page_config(page_title="OpenFooty — startup error", layout="centered")
+    st.set_page_config(page_title="OpenFooty — startup error", layout="wide")
     st.error("The application could not load. A redacted startup traceback is shown below.")
     st.code(safe_trace)
     try:
@@ -192,14 +186,11 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
 
 st.set_page_config(
     page_title="OpenFooty",
-    layout="centered",
+    layout="wide",
     # "auto" expands on a desktop and collapses on a phone. "expanded" covered the
     # whole 390-pixel viewport with the navigation, so the page opened behind it.
     initial_sidebar_state="auto",
 )
-
-if _inject_theme is not None:
-    _inject_theme(st)
 
 
 def navigation() -> dict:

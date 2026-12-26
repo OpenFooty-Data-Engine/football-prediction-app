@@ -40,11 +40,13 @@ from ui_theme import (
     note,
     render,
     section,
+    status_card,
+    status_card_grid,
     status_pill,
 )
 
-st.set_page_config(page_title="System Information — OpenFooty", layout="centered")
-inject(st)
+st.set_page_config(page_title="System Information — OpenFooty", layout="wide")
+inject(st, active="system")
 
 render(
     st,
@@ -54,6 +56,42 @@ render(
         "makes. Nothing here changes a setting: it reports one.",
         eyebrow="System",
         pills=[status_pill(f"Build {BUILD_TAG}", "info")],
+    ),
+)
+
+identity = read_build_identity() or {}
+lab_url_now = environment_prediction_database_url()
+database_url_now = readonly_database_url(st.secrets)
+reports_on = report_persistence_enabled(st)
+render(
+    st,
+    status_card_grid(
+        [
+            status_card(
+                "Build identity",
+                str(identity.get("commit") or "not published")[:12],
+                "ok" if identity else "warn",
+                BUILD_TAG,
+            ),
+            status_card(
+                "Read-only views",
+                "configured" if database_url_now else "not configured",
+                "ok" if database_url_now else "warn",
+                "SELECT on openfooty.v_prediction_* only",
+            ),
+            status_card(
+                "Prediction Lab store",
+                "configured" if lab_url_now else "not configured",
+                "ok" if lab_url_now else "warn",
+                LAB_DATABASE_URL_ENV + " or a local fallback",
+            ),
+            status_card(
+                "Runtime telemetry",
+                "enabled" if reports_on else "not configured",
+                "ok" if reports_on else "info",
+                "readiness heartbeats and error uploads",
+            ),
+        ]
     ),
 )
 
