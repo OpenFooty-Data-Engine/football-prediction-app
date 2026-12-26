@@ -8,7 +8,11 @@ from unittest import mock
 from streamlit.testing.v1 import AppTest
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
+# The startup guard lives in the entry point; the heartbeat and its banner are
+# written by the dashboard, which is the surface "/" renders.
+DASHBOARD = Path(__file__).resolve().parents[1] / "pages" / "0_Dashboard.py"
 SOURCE = APP.read_text(encoding="utf-8")
+DASHBOARD_SOURCE = DASHBOARD.read_text(encoding="utf-8")
 
 
 class AppReadinessHeartbeatTests(unittest.TestCase):
@@ -94,11 +98,11 @@ class AppReadinessHeartbeatTests(unittest.TestCase):
 
         self.assertFalse(report_persistence_enabled(_Broken()))
 
-    def test_the_disabled_note_precedes_the_picker(self):
-        """The picker is the final surface, so the note cannot follow it."""
+    def test_the_disabled_note_precedes_the_heartbeat(self):
+        """The note is part of the page, not an afterthought after telemetry."""
         self.assertLess(
-            SOURCE.index('if not report_persistence_enabled(st):'),
-            SOURCE.index("render_openfooty_neon_picker(st"),
+            DASHBOARD_SOURCE.index("if not report_persistence_enabled(st):"),
+            DASHBOARD_SOURCE.index("record_readiness(st)"),
         )
 
     def test_startup_guard_writes_a_startup_error_marker(self):
@@ -106,7 +110,9 @@ class AppReadinessHeartbeatTests(unittest.TestCase):
         self.assertIn("traceback_redacted=safe_trace", SOURCE)
 
     def test_heartbeat_failure_is_surfaced_without_exposing_the_trace(self):
-        self.assertIn("github_readiness_upload_error", SOURCE)
+        self.assertIn("github_readiness_upload_error", DASHBOARD_SOURCE)
+        self.assertIn("redact_secrets", DASHBOARD_SOURCE)
+        self.assertNotIn("st.exception(", DASHBOARD_SOURCE)
         self.assertNotIn("st.exception(", SOURCE)
 
 

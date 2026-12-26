@@ -27,6 +27,12 @@ LAB_DATABASE_VARIABLES = (
 LAB = ROOT / "pages" / "2_Prediction_Lab.py"
 DATA = ROOT / "pages" / "3_OpenFooty_Data.py"
 HOME = ROOT / "app.py"
+DASHBOARD = ROOT / "pages" / "0_Dashboard.py"
+FIXTURES = ROOT / "pages" / "1_Upcoming_Fixtures.py"
+HISTORY = ROOT / "pages" / "4_Prediction_History.py"
+PERFORMANCE = ROOT / "pages" / "5_Model_Performance.py"
+SYSTEM = ROOT / "pages" / "6_System_Information.py"
+PAGES = (DASHBOARD, FIXTURES, LAB, DATA, HISTORY, PERFORMANCE, SYSTEM)
 SECRET = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 PASSWORD = "sup3rs3cretvalue"
 DATABASE = f"postgresql://openfooty_app_runtime:{PASSWORD}@db.example.com:5432/openfooty"
@@ -258,10 +264,38 @@ class SectionHeadingTests(unittest.TestCase):
         self.assertIn("Tactical assessments", st.subheaders)
         self.assertFalse([text for text in st.markdowns if text.startswith("**")])
 
-    def test_the_lab_has_no_bold_paragraph_headings(self):
-        source = LAB.read_text(encoding="utf-8")
-
+    def test_the_performance_page_has_no_bold_paragraph_headings(self):
+        # A18 follows the sections: the performance headings moved to Model
+        # Performance when the Lab was narrowed to one fixture. Asserted on the
+        # rendered page, which is stronger than grepping the source for a call.
+        source = PERFORMANCE.read_text(encoding="utf-8")
         self.assertNotRegex(source, r'st\.write\("\*\*[^*]+\*\*"\)')
+
+        ledger = {
+            "records_total": 40,
+            "evaluation_sample_assessment": {"verified_unique_fixtures": 40, "status": "ok"},
+            "model": {"accuracy_pct": 50.0, "multiclass_brier": 0.6, "log_loss": 1.0},
+            "model_metrics_by_competition": {"League": {"matches": 10}},
+            "error_attribution": {"categories": [{"category": "draw", "count": 2}]},
+            "top_outcome_calibration": {"bins": [{"bin": "0.5", "count": 3}]},
+            "market_metrics": {"home": {"matches": 10, "accuracy_pct": 50.0}},
+            "eligibility_audit": {"eligible": 10},
+        }
+        with mock.patch.dict(
+            os.environ,
+            {"OPENFOOTY_PREDICTION_DATABASE_URL": "postgresql://ro:pw@example/db"},
+            clear=False,
+        ), mock.patch(
+            "prediction_lab_data.load_stage_records", return_value=[]
+        ), mock.patch(
+            "prediction_storage.ledger_store_state", return_value={"state": "present"}
+        ), mock.patch(
+            "prediction_lab_data.ledger_evaluation", return_value=ledger
+        ):
+            app = AppTest.from_file(str(PERFORMANCE)).run(timeout=60)
+
+        self.assertEqual(len(app.exception), 0)
+        headings = [str(item.value) for item in app.subheader]
         for heading in (
             "Probability mapping validation (recorded at fit time)",
             "By competition",
@@ -270,7 +304,7 @@ class SectionHeadingTests(unittest.TestCase):
             "Market metrics",
             "Eligibility audit",
         ):
-            self.assertIn(f'st.subheader("{heading}")', source)
+            self.assertIn(heading, headings)
 
 
 class JsonPlacementTests(unittest.TestCase):
@@ -297,14 +331,18 @@ class LayoutConsistencyTests(unittest.TestCase):
 
     def test_every_page_pins_the_same_layout(self):
         layouts = {}
-        for page in (HOME, LAB, DATA):
+        for page in (HOME, *PAGES):
             for line in page.read_text(encoding="utf-8").splitlines():
                 if "set_page_config(" not in line or "Startup error" in line:
                     continue
                 match = re.search(r'layout="(\w+)"', line)
                 if match:
                     layouts[page.name] = match.group(1)
-        self.assertEqual(layouts, {HOME.name: "centered", LAB.name: "centered", DATA.name: "centered"})
+        self.assertEqual(
+            layouts,
+            {page.name: "centered" for page in (HOME, *PAGES)},
+            "every page, including the startup guard, uses one container width",
+        )
 
 
 class RefreshControlTests(unittest.TestCase):
@@ -363,7 +401,7 @@ class UploadBannerTests(unittest.TestCase):
     """A22: an upload failure never prints a credential."""
 
     def test_a_token_in_an_upload_failure_is_redacted(self):
-        app = AppTest.from_file(str(HOME), default_timeout=60)
+        app = AppTest.from_file(str(DASHBOARD), default_timeout=60)
         app.session_state["github_runtime_log_upload_error"] = (
             "HTTP 401 token=sup3rs3cretvalue"
         )
@@ -411,11 +449,30 @@ class PickerHeadingTests(unittest.TestCase):
     """A11: the browser is announced in words a visitor can use."""
 
     def test_the_picker_expander_is_not_operator_speak(self):
-        app = AppTest.from_file(str(HOME), default_timeout=60).run()
+        # A11's open item was that the picker lived in an expander on the landing
+        # page. It is now a page with a reader-facing title; the old label is gone
+        # from every surface.
+        with mock.patch(
+            "openfooty_neon_reader.load_fixture_catalogue", return_value=[dict(FUTURE)]
+        ), mock.patch(
+            "openfooty_neon_reader.load_fixture_evidence", return_value={}
+        ), mock.patch(
+            "openfooty_neon_picker_ui.render_fixture_evidence"
+        ):
+            app = AppTest.from_file(str(FIXTURES), default_timeout=60)
+            app.secrets[SECRET] = DATABASE
+            app.run()
 
+        body = " ".join(str(item.value) for item in app.markdown)
+        self.assertIn("Upcoming fixtures", body, "the page states what it is")
         labels = [str(item.label) for item in app.expander]
-        self.assertIn("Fixture browser — read-only", labels)
         self.assertNotIn("OpenFooty Neon canonical data — read-only", labels)
+        self.assertNotIn(
+            "Fixture browser — read-only",
+            labels,
+            "the browser is a page now, not a panel with an operator label",
+        )
+        self.assertIn("Table view", labels)
 
 
 class DataPageFilterTests(unittest.TestCase):
@@ -482,8 +539,13 @@ class DataPageFilterTests(unittest.TestCase):
             ]
         )
 
-        shown = " ".join(str(item.value) for item in app.warning)
+        shown = " ".join(str(item.value) for item in app.info)
         self.assertIn("stopped at the 1000-fixture cap", shown)
+        self.assertNotIn(
+            "1000-fixture cap",
+            " ".join(str(item.value) for item in app.warning),
+            "a capped catalogue is a limitation to report, not a failure",
+        )
 
     def test_the_fixture_list_says_it_is_searchable(self):
         app = self._run([FUTURE])
@@ -632,7 +694,7 @@ class ContractProbeFeedbackTests(unittest.TestCase):
     """A10: the contract probe shows progress while it runs."""
 
     def test_the_probe_runs_inside_a_spinner(self):
-        source = DATA.read_text(encoding="utf-8").splitlines()
+        source = SYSTEM.read_text(encoding="utf-8").splitlines()
 
         spinner = next(
             index for index, line in enumerate(source) if "Checking the Neon view contract" in line
@@ -648,12 +710,19 @@ class ContractProbeFeedbackTests(unittest.TestCase):
 class DynamicStateDuplicationTests(unittest.TestCase):
     """B5: the optional snapshot is loaded and interpreted once."""
 
-    def test_one_loader_serves_both_tabs(self):
+    def test_one_loader_serves_the_readiness_tab(self):
         source = LAB.read_text(encoding="utf-8")
 
-        self.assertEqual(source.count("def _dynamic_state("), 1)
-        self.assertEqual(source.count("load_dynamic_state(dynamic_file)"), 1)
-        self.assertGreaterEqual(source.count("_render_dynamic_issues("), 2)
+        self.assertEqual(
+            source.count("load_dynamic_state(dynamic_file)"),
+            1,
+            "the optional snapshot must be loaded once, not once per tab",
+        )
+        self.assertEqual(
+            source.count("Dynamic state issues"),
+            1,
+            "one renderer for the snapshot's issues",
+        )
 
 
 if __name__ == "__main__":

@@ -1,7 +1,14 @@
-"""OpenFooty read-only fixture picker — production entry point.
+"""OpenFooty entry point: startup guard, shared chrome and the page registry.
 
-The app renders the versioned v2 selection catalogue and the prediction-action
-gate. It does not collect provider data, execute a model or write to a store.
+The application is a read-only consumer of the versioned OpenFooty Neon views. It
+never collects provider data, executes a model or writes to a store, and this
+file holds no product content: each section is a page, and the navigation below
+is the one place that decides what exists and in which order.
+
+Navigation is declared explicitly rather than inferred from the ``pages/``
+directory so every destination has a title a reader recognises, a stable URL, and
+a position in a group. The existing ``/Prediction_Lab`` and ``/OpenFooty_Data``
+paths are unchanged, and the dashboard still answers on ``/``.
 """
 from __future__ import annotations
 
@@ -16,11 +23,11 @@ import streamlit as st
 
 from app_report_persistence import (
     ReportPersistenceDisabled,
-    report_persistence_enabled,
+    redact_secrets,
     upload_report_to_github,
 )
 from build_info import BUILD_TAG
-from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
+from database_connection import READONLY_DATABASE_URL_ENV
 
 
 def _secret_values(node, found=None):
@@ -59,7 +66,9 @@ def _configured_secret_values():
     except Exception:
         values = []
     values.extend(
-        str(value) for name in SECRET_ENVIRONMENT_NAMES if (value := os.environ.get(name))
+        str(value)
+        for name in SECRET_ENVIRONMENT_NAMES
+        if (value := os.environ.get(name))
     )
     return values
 
@@ -68,10 +77,7 @@ def _redact_runtime_trace(raw_trace):
     for secret in sorted(set(_configured_secret_values()), key=len, reverse=True):
         if secret:
             raw_trace = raw_trace.replace(secret, "[REDACTED]")
-    raw_trace = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+", r"\1[REDACTED]", raw_trace)
-    raw_trace = re.sub(r"(postgres(?:ql)?://[^:/\s]+:)[^@/\s]+@", r"\1[REDACTED]@", raw_trace)
-    raw_trace = re.sub(r"(?i)(api[_-]?key|token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", raw_trace)
-    return raw_trace[-24000:]
+    return redact_secrets(raw_trace)[-24000:]
 
 
 def _upload_startup_failure(trace_text, event_name="streamlit_application_error"):
@@ -93,6 +99,7 @@ def _upload_startup_failure(trace_text, event_name="streamlit_application_error"
         "/tree/main/reports/streamlit_runtime_logs/archive",
     )
 
+
 try:
     from readiness_artifact import record_readiness
 except Exception:
@@ -102,10 +109,18 @@ except Exception:
 
 
 try:
-    from openfooty_neon_picker_ui import render_openfooty_neon_picker
+    from ui_theme import inject as _inject_theme
+except Exception:
+    _inject_theme = None
+
+
+try:
+    # Imported for its side effect on the startup guard: a broken runtime import
+    # must be reported here, before a page renders half of the product.
+    from openfooty_neon_picker_ui import render_openfooty_neon_picker  # noqa: F401
 except Exception:
     safe_trace = _redact_runtime_trace(traceback.format_exc())
-    st.set_page_config(page_title="Football Prediction Lab — Startup error", page_icon="⚠️", layout="wide")
+    st.set_page_config(page_title="OpenFooty — startup error", layout="centered")
     st.error("The application could not load. A redacted startup traceback is shown below.")
     st.code(safe_trace)
     try:
@@ -174,82 +189,72 @@ if not any(getattr(handler, "_football_github_runtime_handler", False) for handl
     _runtime_handler._football_github_runtime_handler = True
     _runtime_logger.addHandler(_runtime_handler)
 
-def _catalogue_status() -> str:
-    """The one line a reader needs when the data source is unconfigured.
 
-    The picker used to repeat the same condition in a second, differently worded
-    message inside its expander; it now stays quiet and this text carries the fix.
-    """
-    configured = bool(readonly_database_url(st.secrets))
-    if not configured:
-        return (
-            "Data source: Neon read-only URL not configured — the fixture picker is "
-            f"disabled. Add {READONLY_DATABASE_URL_ENV} to Streamlit Secrets with the "
-            "read-only OpenFooty app role to enable it."
-        )
-    return ""
-
-
-def _safe_banner_text(value) -> str:
-    """An upload failure for a reader: redacted, and short enough to read."""
-    return _redact_runtime_trace(str(value))[:300]
-
-
-st.set_page_config(page_title="Football Prediction Lab", page_icon="⚽", layout="centered")
-st.title("⚽ Football Prediction Lab")
-# Build and telemetry detail is release machinery, not product information; it
-# used to head the landing page.
-with st.expander("Deployment status", expanded=False):
-    st.caption(f"Deployment build: {BUILD_TAG}")
-    # The heartbeat is optional telemetry. The deployed commit is published
-    # separately at /app/static/build.json without any token, so a missing token
-    # never hides which build is running.
-    if not report_persistence_enabled(st):
-        st.caption(
-            "Render telemetry is not published: no GITHUB_REPORT_TOKEN is configured. "
-            "The deployed commit and interpreter are still published at "
-            "/app/static/build.json, which is what release verification reads. "
-            "The app itself is unaffected."
-        )
-_catalogue_warning = _catalogue_status()
-if _catalogue_warning:
-    st.warning(_catalogue_warning)
-# Both labels must fit one line at 390 pixels: a longer one is clipped by the
-# navigation container, and the descriptions below already carry the detail.
-st.page_link("pages/2_Prediction_Lab.py", label="Prediction Lab", icon="📊")
-st.page_link("pages/3_OpenFooty_Data.py", label="OpenFooty Data", icon="🗄️")
-with st.expander("What this app shows", expanded=False):
-    st.markdown(
-        "- **Fixtures**: the read-only Neon prediction views below. Filter by "
-        "competition, team or period. Readiness is shown per fixture; prediction "
-        "execution remains blocked until the approved model inputs are present.\n"
-        "- **OpenFooty Data**: read-only fixture, result, team/player statistics, "
-        "availability and tactical evidence from Neon prediction views.\n"
-        "- **Prediction Lab**: the forecast for a stored fixture, its immutable early / "
-        "updated / final stages, the change between stages, and the measured accuracy, "
-        "Brier score and log loss of each probability mapping.\n"
-        "- **Nothing here writes**: no provider collection, model execution or "
-        "prediction-ledger write happens in this app."
-    )
-if "github_runtime_log_upload_error" in st.session_state:
-    st.warning(
-        "Automatic GitHub runtime-log upload failed: "
-        + _safe_banner_text(st.session_state.pop("github_runtime_log_upload_error"))
-    )
-if "github_readiness_upload_error" in st.session_state:
-    st.warning(
-        "Readiness heartbeat upload failed: "
-        + _safe_banner_text(st.session_state.pop("github_readiness_upload_error"))
-    )
-
-st.caption(
-    "Model estimates, not guarantees. If you bet, 18+ and only what you can "
-    "afford to lose. A fixture with missing inputs shows no forecast rather than "
-    "a guessed one."
+st.set_page_config(
+    page_title="OpenFooty",
+    layout="centered",
+    # "auto" expands on a desktop and collapses on a phone. "expanded" covered the
+    # whole 390-pixel viewport with the navigation, so the page opened behind it.
+    initial_sidebar_state="auto",
 )
-render_openfooty_neon_picker(st)
 
-try:
-    record_readiness(st)
-except Exception:
-    pass
+if _inject_theme is not None:
+    _inject_theme(st)
+
+
+def navigation() -> dict:
+    """The seven destinations, grouped, with stable URLs.
+
+    ``/`` stays the dashboard, so the deployment verifier, the Render health
+    check and every existing link keep working.
+    """
+    return {
+        "Overview": [
+            st.Page("pages/0_Dashboard.py", title="Dashboard", url_path="", default=True),
+        ],
+        "Fixtures": [
+            st.Page(
+                "pages/1_Upcoming_Fixtures.py",
+                title="Upcoming Fixtures",
+                url_path="Upcoming_Fixtures",
+            ),
+        ],
+        "Predictions": [
+            st.Page(
+                "pages/2_Prediction_Lab.py",
+                title="Prediction Lab",
+                url_path="Prediction_Lab",
+            ),
+            st.Page(
+                "pages/4_Prediction_History.py",
+                title="Prediction History",
+                url_path="Prediction_History",
+            ),
+            st.Page(
+                "pages/5_Model_Performance.py",
+                title="Model Performance",
+                url_path="Model_Performance",
+            ),
+        ],
+        "OpenFooty data": [
+            st.Page(
+                "pages/3_OpenFooty_Data.py",
+                title="OpenFooty Data",
+                url_path="OpenFooty_Data",
+            ),
+        ],
+        "System": [
+            st.Page(
+                "pages/6_System_Information.py",
+                title="System Information",
+                url_path="System_Information",
+            ),
+        ],
+    }
+
+
+st.navigation(navigation()).run()
+
+# A footer on every page: which build is answering this request. The deployment
+# verifier reads the same tag from /app/static/build.json.
+st.caption(f"Deployment build: {BUILD_TAG}")

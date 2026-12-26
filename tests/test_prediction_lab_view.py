@@ -32,7 +32,7 @@ class PercentAndMetricTests(unittest.TestCase):
     def test_the_lab_header_names_the_delta_unit(self):
         # A bare "+1.2" beside percentages reads as a ratio; the unit lives in the
         # column header so every cell carries it without repeating the text.
-        source = (ROOT / "pages" / "2_Prediction_Lab.py").read_text(encoding="utf-8")
+        source = (ROOT / "ui_predictions.py").read_text(encoding="utf-8")
 
         for team in ("Home", "Draw", "Away"):
             self.assertIn(f'"{team} Δ (pp)": pp_delta(', source)

@@ -11,6 +11,7 @@ from unittest import mock
 from streamlit.testing.v1 import AppTest
 
 PAGE = Path(__file__).parents[1] / "pages" / "2_Prediction_Lab.py"
+PERFORMANCE_PAGE = Path(__file__).parents[1] / "pages" / "5_Model_Performance.py"
 
 
 class PredictionLabPageTests(unittest.TestCase):
@@ -41,7 +42,9 @@ class PredictionLabPageTests(unittest.TestCase):
         )
 
     def test_performance_figures_carry_their_sample_and_period(self):
-        app = AppTest.from_file(str(PAGE)).run(timeout=60)
+        # The figures moved to Model Performance when the Lab was narrowed to one
+        # fixture; the requirement did not change.
+        app = AppTest.from_file(str(PERFORMANCE_PAGE)).run(timeout=60)
 
         captions = " ".join(str(item.value) for item in app.caption)
         self.assertIn("Held-out validation", captions)
@@ -119,6 +122,9 @@ class PredictionLabCacheTests(unittest.TestCase):
 
         with mock.patch(
             "prediction_lab_data.load_stage_records", side_effect=records
+        ), mock.patch(
+            "prediction_storage.ledger_store_state",
+            return_value={"state": "present", "present": True},
         ), mock.patch("prediction_lab_data.ledger_evaluation", side_effect=ledger):
             app = AppTest.from_file(str(PAGE))
             app.secrets["OPENFOOTY_PREDICTION_DATABASE_URL"] = "postgresql://user:secret@db.example.com:5432/app"
@@ -170,11 +176,13 @@ class PredictionLabErrorDisplayTests(unittest.TestCase):
         self.assertNotIn('f"{type(error).__name__}: {error}"', source)
 
     def test_a_mapping_failure_never_renders_the_raw_message(self):
+        # The mapping is presented on Model Performance; the guarantee travels with
+        # it, and the Lab still names only the exception class on a read failure.
         with mock.patch(
             "prediction_lab_data.mapping_summary",
             side_effect=RuntimeError("password=hunter2 host=db.internal"),
         ):
-            app = AppTest.from_file(str(PAGE)).run(timeout=60)
+            app = AppTest.from_file(str(PERFORMANCE_PAGE)).run(timeout=60)
 
         self.assertEqual(len(app.exception), 0)
         errors = " ".join(str(item.value) for item in app.error)
@@ -241,14 +249,14 @@ class LabDatabaseUrlPrecedenceTests(unittest.TestCase):
         shown = self._render({"DATABASE_URL": "postgresql://owner:pw@example/db"})
 
         self.assertNotIn("environment", shown)
-        self.assertIn("No database is configured", shown)
+        self.assertIn("has no PostgreSQL connection", shown)
 
     def test_the_dashboard_read_only_url_is_never_reused(self):
         shown = self._render(
             {"OPENFOOTY_APP_READONLY_DATABASE_URL": "postgresql://ro:pw@example/db"}
         )
 
-        self.assertIn("No database is configured", shown)
+        self.assertIn("has no PostgreSQL connection", shown)
 
 
 if __name__ == "__main__":

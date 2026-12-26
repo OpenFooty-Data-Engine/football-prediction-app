@@ -37,7 +37,10 @@ APP_MODULES = frozenset({
     "prediction_stage_postgres",
     "prediction_stage_store",
     "prediction_storage",
+    "ui_dashboard",
+    "ui_predictions",
     "ui_shared",
+    "ui_theme",
     "probability_mapping",
     "readiness_artifact",
     "report_retention",
@@ -186,8 +189,12 @@ class RuntimeBoundaryTests(unittest.TestCase):
 
     def test_the_app_surface_stays_small(self):
         # A guard against the app quietly growing a dependency on the contract layer.
-        # Raising this is deliberate: 22 is the Lab view module split out of the page.
-        self.assertLessEqual(len(APP_MODULES), 23)
+        # Raising this is deliberate. 22 was the Lab view module split out of the
+        # page; 26 is the UI redesign splitting one shared surface into three that
+        # each own a tested contract: ``ui_theme`` (tokens and components),
+        # ``ui_dashboard`` (metric states) and ``ui_predictions`` (forecast
+        # presentation). ``ui_shared`` keeps the filters, tables and loaders.
+        self.assertLessEqual(len(APP_MODULES), 26)
 
 
 if __name__ == "__main__":
