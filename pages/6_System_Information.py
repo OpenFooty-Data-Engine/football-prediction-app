@@ -10,6 +10,8 @@ import platform
 
 import streamlit as st
 
+from navigation_registry import breadcrumb_trail
+
 from app_report_persistence import report_persistence_enabled
 from build_info import BUILD_IDENTITY_FILE, BUILD_TAG, read_build_identity
 from database_connection import (
@@ -33,6 +35,7 @@ from prediction_lab_data import (
 )
 from ui_shared import load_catalogue, refresh_button, show_refresh_feedback
 from ui_theme import (
+    breadcrumbs,
     definition_list,
     empty_state,
     hero,
@@ -46,7 +49,9 @@ from ui_theme import (
 )
 
 st.set_page_config(page_title="System Information — OpenFooty", layout="wide")
-inject(st, active="system")
+inject(st, active="system", page_key="system")
+
+render(st, breadcrumbs(breadcrumb_trail("system")))
 
 render(
     st,

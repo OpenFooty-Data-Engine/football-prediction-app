@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+from navigation_registry import breadcrumb_trail
+
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
 from fixture_windows import split_by_kickoff
 from openfooty_neon_cache import cached_read, last_fetched_at
@@ -38,6 +40,7 @@ from ui_shared import (
     show_refresh_feedback,
 )
 from ui_theme import (
+    breadcrumbs,
     coverage_table,
     empty_state,
     hero,
@@ -54,7 +57,9 @@ FILTER_STATUS = "openfooty_data_status"
 FILTER_KEYS = (FILTER_COMPETITION, FILTER_PERIOD, FILTER_TEAM, FILTER_STATUS)
 
 st.set_page_config(page_title="OpenFooty Data — OpenFooty", layout="wide")
-inject(st, active="data")
+inject(st, active="data", page_key="data")
+
+render(st, breadcrumbs(breadcrumb_trail("data")))
 
 render(
     st,

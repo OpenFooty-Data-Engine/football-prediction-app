@@ -109,19 +109,22 @@ class DenseGridTests(unittest.TestCase):
 
 class NavigationTests(unittest.TestCase):
     def test_navigation_labels_fit_a_phone(self):
-        # The sidebar labels are declared once, in the page registry. Each one has
-        # to fit the 318-pixel sidebar container, and the dashboard has to reach
-        # every destination without a page link that is wider than the phone.
-        source = (ROOT / "app.py").read_text(encoding="utf-8")
-        titles = re.findall(r'(?<!page_)title="([^"]+)"', source)
+        # The sidebar labels are declared once, in navigation_registry, and app.py
+        # builds the navigation from it. Each label has to fit the 318-pixel
+        # sidebar container at 390 pixels.
+        import navigation_registry
 
-        self.assertEqual(len(titles), 7, titles)
+        titles = [page.title for page in navigation_registry.PAGES]
+        self.assertGreaterEqual(len(titles), 7, titles)
         for label in titles:
             self.assertLessEqual(
                 len(label),
                 MAX_NAV_LABEL_CHARACTERS,
                 msg=f"The navigation label {label!r} is clipped on a 390-pixel screen.",
             )
+        source = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn("from navigation_registry import PAGES", source)
+        self.assertIn("st.navigation(navigation()).run()", source)
 
     def test_the_dashboard_reaches_every_destination(self):
         dashboard = (ROOT / "pages" / "0_Dashboard.py").read_text(encoding="utf-8")

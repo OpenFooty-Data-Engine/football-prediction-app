@@ -60,13 +60,27 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 
 ## UI
 
-- Seven pages, one navigation: `app.py` declares them in `navigation()` as groups
-  (Overview, Fixtures, Predictions, OpenFooty data, System) and is the only place
-  that decides what exists and in which order. `/` stays the dashboard and the
-  older URLs (`/Prediction_Lab`, `/OpenFooty_Data`) are unchanged.
+- One registry, four workspaces: `navigation_registry.py` declares every
+  destination (key, file, title, stable URL, workspace, description, keywords).
+  `app.py` builds `st.navigation` from it, and the sidebar, the phone dock's
+  "More" sheet, breadcrumbs and global search all read the same registry, so a
+  page cannot exist in one place and be missing from another. `/` stays the
+  dashboard and the original seven URLs (`/Prediction_Lab`, `/OpenFooty_Data`,
+  `/Upcoming_Fixtures`, …) are unchanged. Workspaces: Explore (Dashboard,
+  Fixtures, Match Centre, Teams, Competitions, Calendar, OpenFooty Data), Predict
+  (Prediction Lab, Prediction History), Evaluate (Model Performance, Model
+  Comparison), System (Search, System Information).
 - Pages hold product copy only: `pages/0_Dashboard.py`, `1_Upcoming_Fixtures`,
   `2_Prediction_Lab`, `3_OpenFooty_Data`, `4_Prediction_History`,
-  `5_Model_Performance`, `6_System_Information`.
+  `5_Model_Performance`, `6_System_Information`, `7_Match_Centre`, `8_Teams`,
+  `9_Competitions`, `10_Calendar`, `11_Model_Comparison`, `12_Search`.
+- `ui_pagination` owns cumulative card pagination (no card list may silently stop
+  at a fixed limit); `ui_search` ranks and describes results; `ui_preferences`
+  keeps recents, favourites and saved views in session state only (never in the
+  canonical store); `ui_calendar` groups fixtures by local kick-off date;
+  `ui_data_state` is the one vocabulary for missing/unknown/not-exposed/verified
+  zero/conflicting/stale. Filter state is written to the URL by
+  `ui_shared.publish_query`, so a filtered view is a link.
 - Shared pieces live in modules, not in pages: `ui_theme` (design tokens, two
   themes, one `inject()`), `ui_shared` (viewer filters, Arrow-safe table, status
   phrases, refresh controls, `load_lab_snapshot`, `fixture_coverage`,
@@ -89,8 +103,10 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
   on 1.69). The theme swap and the mobile-dock "More" sheet must not rely on
   JavaScript: the theme is applied server-side per rerun, and the dock uses a
   `<details>` element, not a script.
-- `pages/*.py` each call `inject(st, active="...")`; the page key names the active
-  dock item (home/fixtures/lab/history/performance/data/system). Every page pins
+- `pages/*.py` each call `inject(st, active="...", page_key="...")`; `active`
+  names the dock item and `page_key` the registry entry recorded as a recent
+  destination. Pages other than the dashboard render
+  `breadcrumbs(breadcrumb_trail("<key>"))` first. Every page pins
   `layout="wide"`; the CSS constrains content width on desktop and goes full-width
   on phones, where a fixed bottom dock replaces the sidebar as the primary nav.
 - Builders are pure HTML and unit-tested in `tests/test_theme_and_dock.py`;
