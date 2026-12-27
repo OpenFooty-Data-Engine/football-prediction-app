@@ -59,6 +59,18 @@ class PageSearchTests(unittest.TestCase):
     def test_an_empty_query_returns_nothing(self):
         self.assertEqual(search_pages("   "), [])
 
+    def test_the_exploration_destinations_are_searchable(self):
+        for query, title in (
+            ("tactics", "Match Centre"),
+            ("squad", "Teams"),
+            ("standings", "Competitions"),
+            ("timezone", "Calendar"),
+        ):
+            self.assertTrue(
+                any(result["title"] == title for result in search_pages(query)),
+                query,
+            )
+
     def test_every_page_result_carries_a_description_and_a_url(self):
         for result in search_pages("data"):
             self.assertTrue(result["description"])

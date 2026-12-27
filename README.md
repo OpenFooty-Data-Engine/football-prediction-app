@@ -78,6 +78,14 @@ No missing feature is imputed, no model weight is redistributed, and no partial 
 - `openfooty_contract.py`, `openfooty_v2_contract.py` — response validation
 - `openfooty_evidence_snapshot.py` — deterministic evidence snapshot and readiness diagnostics
 - `openfooty_prediction_gate.py` — fail-closed prediction action gate
+- `navigation_registry.py` — the single registry of pages, workspaces, URLs and search text
+- `pages/1_Upcoming_Fixtures.py` — the fixture catalogue front door, filters and calendar preview
+- `pages/7_Match_Centre.py` — one fixture in full: results, statistics, head-to-head, availability, tactics, prediction, evidence
+- `pages/8_Teams.py` — team records, form, coverage and two-team comparison from verified results
+- `pages/9_Competitions.py` — competition hubs: teams, fixtures, coverage and readiness
+- `pages/10_Calendar.py` — day, week and month schedule views in the reader's timezone
+- `ui_team_data.py` — verified-result records, form, head-to-head and comparisons
+- `ui_match_centre.py` — per-section data states, scoreline conflicts and formation profiles
 - `pages/3_OpenFooty_Data.py` — detailed read-only Neon prediction-view browser
 - `engine.py` — existing prediction engine; model settings are not changed by the provider-boundary migration
 - `tvd.py` — existing Tactical Vulnerability Detector

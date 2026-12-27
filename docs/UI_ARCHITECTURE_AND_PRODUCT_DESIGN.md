@@ -65,7 +65,8 @@ These are reported as not exposed; the app does not approximate them.
 - Verified standings table (no standings view is exposed).
 - Strength of schedule per team.
 - Squad lists and player positions.
-- Formation and player-position graphics.
+- Formation graphics beyond what a stored tactical profile explicitly carries: a pitch
+  is drawn only when the profile has a formation and in-pitch positions.
 - Model-version paired evaluation (issue #987).
 
 ### 1.6 Features delivered from existing data
@@ -145,3 +146,20 @@ asset set exists; the monogram badge is the fallback.
 - Performance: page load, cached-read behaviour and query count are measured by
   `scripts/measure_ui_performance.py` and recorded in
   `docs/UI_PERFORMANCE_2026-12-27.md`.
+
+## 4. Verification
+
+| Check | Command | Covers |
+| --- | --- | --- |
+| Unit and page tests | `python -m pytest -q --ignore=tests/test_browser_viewports.py` | Registry, helpers, every page rendered through `AppTest` with mocked stores |
+| Browser layout | `python -m pytest -q tests/test_browser_viewports.py` | Nine routes at 320–1280 px: no horizontal overflow, dock visible on phones and hidden on desktop, More sheet lists the exploration pages, theme switch |
+| Release smoke | `python deployment_smoke_check.py --deployment-url https://openfooty-football-prediction-app.onrender.com --expected-commit <sha>` | Entry-point imports plus live health; `release_verified` and `deployment_verified` |
+
+Routes exercised by the browser suite: `/`, `/Upcoming_Fixtures`, `/Match_Centre`,
+`/Teams`, `/Competitions`, `/Calendar`, `/Search`, `/Prediction_Lab`,
+`/System_Information`.
+
+Page tests assert the negative cases that matter: a fixture without results says
+so, a team without verified matches is not given a 0-0-0 record, a missing
+forecast is named rather than invented, and an unknown fixture id offers the
+catalogue instead of an error.
