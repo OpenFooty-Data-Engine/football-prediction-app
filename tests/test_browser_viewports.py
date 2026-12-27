@@ -104,13 +104,31 @@ def _launch():
 def test_no_horizontal_overflow_on_phones(server_url):
     play, browser = _launch()
     try:
-        for route in ("/", "/Prediction_Lab", "/System_Information"):
+        for route in ("/", "/Upcoming_Fixtures", "/Match_Centre", "/Teams",
+                      "/Competitions", "/Calendar", "/Search", "/Prediction_Lab",
+                      "/System_Information"):
             for width, height in PHONES:
                 page = browser.new_page(viewport={"width": width, "height": height})
                 page.goto(server_url + route, wait_until="networkidle", timeout=60000)
                 page.wait_for_timeout(2000)
                 assert _overflow(page) <= 2, f"{route} overflows horizontally at {width}px"
                 page.close()
+    finally:
+        browser.close()
+        play.stop()
+
+
+def test_the_dock_more_sheet_lists_the_exploration_pages(server_url):
+    play, browser = _launch()
+    try:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.goto(server_url + "/", wait_until="networkidle", timeout=60000)
+        page.click("#of-dock-more > summary")
+        hrefs = page.eval_on_selector_all(
+            "#of-dock-more .of-dock__sheet a", "nodes => nodes.map(n => n.getAttribute('href'))"
+        )
+        for expected in ("/Teams", "/Competitions", "/Calendar", "/Match_Centre"):
+            assert expected in hrefs, (expected, hrefs)
     finally:
         browser.close()
         play.stop()

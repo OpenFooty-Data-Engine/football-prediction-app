@@ -165,3 +165,28 @@ class ChipAndBreadcrumbLinkTests(unittest.TestCase):
 
     def test_a_chip_without_items_renders_nothing(self):
         self.assertEqual(ui_theme.chips([]), "")
+
+
+class FormationPitchTests(unittest.TestCase):
+    """A pitch is drawn from stored positions, never from a formation name."""
+
+    def test_positions_become_dots(self):
+        html = ui_theme.formation_pitch(
+            {"formation": "4-3-3", "positions": [{"x": 0.5, "y": 0.5, "label": "CM"}]}
+        )
+        self.assertIn("<svg", html)
+        self.assertIn("<circle", html)
+        self.assertIn("4-3-3", html)
+
+    def test_a_formation_without_positions_draws_nothing(self):
+        self.assertEqual(ui_theme.formation_pitch({"formation": "4-3-3"}), "")
+
+    def test_none_draws_nothing(self):
+        self.assertEqual(ui_theme.formation_pitch(None), "")
+
+    def test_labels_are_escaped(self):
+        html = ui_theme.formation_pitch(
+            {"formation": "<b>4-4-2</b>", "positions": [{"x": 0.5, "y": 0.5, "label": "<script>"}]}
+        )
+        self.assertNotIn("<b>", html)
+        self.assertNotIn("<script>", html)
