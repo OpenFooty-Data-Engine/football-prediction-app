@@ -74,6 +74,16 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
   `2_Prediction_Lab`, `3_OpenFooty_Data`, `4_Prediction_History`,
   `5_Model_Performance`, `6_System_Information`, `7_Match_Centre`, `8_Teams`,
   `9_Competitions`, `10_Calendar`, `11_Model_Comparison`, `12_Search`.
+- `ui_team_data` derives records, form, home/away splits, head-to-head and team
+  comparisons from `openfooty.v_prediction_results`; a match only counts when a
+  verified scoreline exists, so a scheduled fixture is never a 0-0. Strength of
+  schedule deliberately returns nothing: it is an Engine contract, and a locally
+  invented rating would be a prediction the model never made.
+- `ui_match_centre` decides, per section, whether the evidence is available,
+  partial, missing, unknown or conflicting, and draws a formation only when the
+  stored profile carries a formation and in-pitch positions. `/Match_Centre?fixture=`
+  is the single fixture destination; pages link to it instead of building their
+  own fixture pickers.
 - `ui_pagination` owns cumulative card pagination (no card list may silently stop
   at a fixed limit); `ui_search` ranks and describes results; `ui_preferences`
   keeps recents, favourites and saved views in session state only (never in the

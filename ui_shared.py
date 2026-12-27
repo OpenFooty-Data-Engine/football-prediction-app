@@ -146,6 +146,35 @@ def load_lab_snapshot(st, *, database_url: str, store_file) -> dict[str, Any]:
     return snapshot
 
 
+def optional_secret(st, name: str) -> str:
+    """Read an optional Streamlit secret without failing on container hosts."""
+    try:
+        return str(st.secrets.get(name, "") or "").strip()
+    except Exception:  # noqa: BLE001 - secrets are optional on container hosts
+        return ""
+
+
+def lab_database(st) -> tuple[str, str]:
+    """The Prediction Lab store URL and the setting that supplied it.
+
+    The Lab keeps its own setting and never reuses the canonical read-only URL;
+    naming the source keeps an operator from pointing it at the OpenFooty database.
+    """
+    from database_connection import environment_prediction_database_url
+    from prediction_lab_data import connection_source, resolve_database_url
+
+    environment = environment_prediction_database_url()
+    secret = optional_secret(st, "OPENFOOTY_PREDICTION_DATABASE_URL")
+    legacy = optional_secret(st, "DATABASE_URL")
+    url = resolve_database_url(environment, secret, legacy)
+    source = connection_source(
+        ("OPENFOOTY_PREDICTION_DATABASE_URL (environment)", environment),
+        ("OPENFOOTY_PREDICTION_DATABASE_URL (secrets)", secret),
+        ("DATABASE_URL (secrets)", legacy),
+    )
+    return url, source
+
+
 def display_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """Rows as an Arrow-safe frame for ``st.dataframe``.
 
