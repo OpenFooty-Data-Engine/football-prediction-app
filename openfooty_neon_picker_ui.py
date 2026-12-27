@@ -7,6 +7,7 @@ to the database.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any, Mapping
 
 import pandas as pd
@@ -50,11 +51,12 @@ def visible_fixtures(
     competition: str = ui_shared.ALL_COMPETITIONS,
     team: str = "",
     period: str = ui_shared.ALL_PERIODS,
+    now: datetime | None = None,
 ) -> list[dict]:
     """Apply display filters without changing readiness or prediction state."""
     return list(
         ui_shared.filter_rows(
-            fixtures, competition=competition, team=team, period=period
+            fixtures, competition=competition, team=team, period=period, now=now
         )
     )
 
@@ -489,9 +491,9 @@ def render_openfooty_neon_picker(
                 # An empty upcoming list is a statement about the catalogue, not
                 # about the filters, and the two need different fixes.
                 st.info(
-                    "The catalogue holds no upcoming fixtures for the current "
-                    "competition scope. Completed fixtures are listed under "
-                    "Fixture period: Completed."
+                    "The catalogue holds no fixtures kicking off in the next 7 days "
+                    "for the current competition scope. Completed fixtures are "
+                    "listed under Fixture period: Completed."
                 )
             else:
                 st.info("No fixture matches the current filters.")

@@ -25,6 +25,7 @@ APP_MODULES = frozenset({
     "build_info",
     "database_connection",
     "dynamic_state",
+    "fixture_windows",
     "openfooty_contract_drift",
     "openfooty_neon_cache",
     "openfooty_neon_picker_ui",
@@ -194,7 +195,9 @@ class RuntimeBoundaryTests(unittest.TestCase):
         # each own a tested contract: ``ui_theme`` (tokens and components),
         # ``ui_dashboard`` (metric states) and ``ui_predictions`` (forecast
         # presentation). ``ui_shared`` keeps the filters, tables and loaders.
-        self.assertLessEqual(len(APP_MODULES), 26)
+        # 27 is ``fixture_windows``, the single shared "upcoming" window that the
+        # dashboard, the fixture filter and the data page all read.
+        self.assertLessEqual(len(APP_MODULES), 27)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -19,11 +20,19 @@ PAGE = Path(__file__).parents[1] / "pages" / "3_OpenFooty_Data.py"
 SECRET = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 PASSWORD = "sup3rs3cretvalue"
 
+# A kick-off three days from now keeps this fixture inside the "next 7 days"
+# tile whenever the test runs.
+_KICKOFF = (
+    (datetime.now(UTC) + timedelta(days=3))
+    .isoformat(timespec="seconds")
+    .replace("+00:00", "Z")
+)
+
 FIXTURE = {
     "fixture_id": "a1b2c3d4-0000-0000-0000-000000000000",
     "home_team": "Home FC",
     "away_team": "Away FC",
-    "kickoff_utc": "2030-01-01T12:00:00Z",
+    "kickoff_utc": _KICKOFF,
     "competition_name": "Example League",
     "season_name": "2030",
     "lifecycle_status": "scheduled",
@@ -113,8 +122,8 @@ class OpenFootyDataPageTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         self.assertIn("Showing 1 of 1 real fixtures", _text(app))
         self.assertEqual([item.value for item in app.metric][:2], ["1", "0"])
-        # Real fixtures, kick-off passed, kick-off in future: the period tiles are
-        # derived from the clock alone, so the last two add up to the total.
+        # Real fixtures, kick-off passed, kick-off next 7 days: the period tiles
+        # are derived from the clock alone, so the last two add up to the total.
         self.assertEqual([item.value for item in app.metric][:3], ["1", "0", "1"])
         # The rendered table spells the stored codes out; the row keeps them.
         frame = app.dataframe[0].value

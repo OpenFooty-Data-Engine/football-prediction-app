@@ -6,11 +6,10 @@ it never writes.
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 import streamlit as st
 
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
+from fixture_windows import split_by_kickoff
 from openfooty_neon_cache import cached_read, last_fetched_at
 from openfooty_neon_picker_ui import (
     CATALOGUE_LIMIT,
@@ -47,7 +46,6 @@ from ui_theme import (
     render,
     section,
 )
-from utc_time import as_utc
 
 FILTER_COMPETITION = "openfooty_data_competition"
 FILTER_PERIOD = "openfooty_data_period"
@@ -107,16 +105,11 @@ if not fixtures:
 if last_fetched_at(st):
     st.caption(f"Last fetched (UTC): {last_fetched_at(st)}")
 
-now = datetime.now(UTC)
-upcoming = [
-    row for row in fixtures
-    if (kickoff := as_utc(row.get("kickoff_utc"))) is not None and kickoff >= now
-]
-passed = [
-    row for row in fixtures
-    if (kickoff := as_utc(row.get("kickoff_utc"))) is not None and kickoff < now
-]
-undated = [row for row in fixtures if as_utc(row.get("kickoff_utc")) is None]
+window = split_by_kickoff(fixtures)
+upcoming = window["upcoming"]
+later = window["later"]
+passed = window["past"]
+undated = window["undated"]
 completed = [row for row in fixtures if row.get("lifecycle_status") == "completed"]
 upcoming_core = [
     row for row in upcoming if row.get("core_input_status") == "core_inputs_present"
@@ -130,13 +123,15 @@ section(st, "Volume", "Counted over the whole catalogue, before any filter.")
 metrics = st.columns(3)
 metrics[0].metric("Real fixtures", len(fixtures))
 metrics[1].metric("Kick-off passed", len(passed))
-metrics[2].metric("Kick-off in future", len(upcoming))
+metrics[2].metric("Kick-off next 7 days", len(upcoming))
 metrics = st.columns(3)
 metrics[0].metric("Upcoming core-input ready", f"{len(upcoming_core)}/{len(upcoming)}")
 metrics[1].metric("Team-stat rows", team_stat_total)
 metrics[2].metric("Player-stat rows", player_stat_total)
 
 notes = [f"{len(completed)} fixtures carry the completed lifecycle flag"]
+if later:
+    notes.append(f"{len(later)} kick off more than 7 days from now and appear in neither period tile")
 if undated:
     notes.append(f"{len(undated)} have no kick-off time and appear in neither period tile")
 st.caption(
@@ -219,7 +214,7 @@ if visible:
 else:
     if period == PERIOD_UPCOMING and not upcoming:
         st.info(
-            "The catalogue holds no fixtures that kick off in the future. "
+            "The catalogue holds no fixtures that kick off in the next 7 days. "
             "Completed fixtures are listed under Fixture period: Completed."
         )
     elif period == PERIOD_COMPLETED and not completed:

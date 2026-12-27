@@ -11,9 +11,10 @@ records, the ledger evaluation and the probability mapping.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Iterable, Mapping, Sequence
 
+from fixture_windows import split_by_kickoff
 from utc_time import as_utc
 
 # Value states. ``value`` and ``zero`` are facts; the rest are absences of one
@@ -112,12 +113,15 @@ def catalogue_snapshot(
 
     Every count is derived from the kick-off clock alone, so the parts add up to
     the total and a lifecycle flag cannot contradict a tile beside it.
+    ``upcoming`` is the seven-day window from ``fixture_windows``; a kick-off
+    after the window is counted in ``later``, so the four parts still cover the
+    catalogue.
     """
-    moment = now or datetime.now(UTC)
     if rows is None:
         return {
             "total": None,
             "upcoming": None,
+            "later": None,
             "past": None,
             "undated": None,
             "awaiting_data": None,
@@ -128,17 +132,11 @@ def catalogue_snapshot(
             "next_kickoff_utc": None,
         }
     materialized = [row for row in rows if isinstance(row, Mapping)]
-    upcoming: list[Mapping[str, Any]] = []
-    past: list[Mapping[str, Any]] = []
-    undated: list[Mapping[str, Any]] = []
-    for row in materialized:
-        kickoff = _kickoff(row)
-        if kickoff is None:
-            undated.append(row)
-        elif kickoff >= moment:
-            upcoming.append(row)
-        else:
-            past.append(row)
+    parts = split_by_kickoff(materialized, now=now)
+    upcoming = parts["upcoming"]
+    later = parts["later"]
+    past = parts["past"]
+    undated = parts["undated"]
     ready_upcoming = [
         row for row in upcoming if row.get("core_input_status") == "core_inputs_present"
     ]
@@ -147,10 +145,11 @@ def catalogue_snapshot(
         str(row.get("competition_name") or "").strip() for row in materialized
     }
     competitions.discard("")
-    next_kickoff = min((_kickoff(row) for row in upcoming), default=None)
+    next_kickoff = min((_kickoff(row) for row in [*upcoming, *later]), default=None)
     return {
         "total": len(materialized),
         "upcoming": len(upcoming),
+        "later": len(later),
         "past": len(past),
         "undated": len(undated),
         "awaiting_data": len(awaiting),
@@ -176,6 +175,7 @@ def readiness_snapshot(catalogue: Mapping[str, Any] | None) -> dict[str, Any]:
         }
     total = catalogue.get("total") or 0
     upcoming = catalogue.get("upcoming") or 0
+    later = catalogue.get("later") or 0
     ready = catalogue.get("ready_upcoming") or 0
     if total == 0:
         return {
@@ -184,42 +184,54 @@ def readiness_snapshot(catalogue: Mapping[str, Any] | None) -> dict[str, Any]:
             "detail": "The read-only views returned no fixtures, so there is nothing to assess.",
         }
     if upcoming == 0:
+        if later:
+            detail = (
+                f"Nothing kicks off in the next 7 days. {later} "
+                f"{_plural(later, 'fixture')} kick{'s' if later == 1 else ''} off "
+                "later; prediction readiness applies to fixtures in the next 7 days."
+            )
+        else:
+            detail = (
+                f"All {total} catalogue fixtures have already kicked off. Prediction "
+                "readiness applies to fixtures kicking off in the next 7 days."
+            )
         return {
             "state": ZERO,
-            "headline": "No upcoming fixture",
-            "detail": (
-                f"All {total} catalogue fixtures have already kicked off. Prediction "
-                "readiness applies to fixtures that have not started."
-            ),
+            "headline": "No fixture in the next 7 days",
+            "detail": detail,
         }
     if ready == 0:
         return {
             "state": ERROR,
-            "headline": "No upcoming fixture has complete core inputs",
+            "headline": "No fixture in the next 7 days has complete core inputs",
             "detail": (
-                f"{upcoming} upcoming fixtures are in scope and none carries the full "
+                f"{upcoming} {_plural(upcoming, 'fixture')} in the next 7 days "
+                f"{'is' if upcoming == 1 else 'are'} in scope and none carries the full "
                 "core input set. Missing values are never imputed, so no forecast can "
                 "be produced for them."
             ),
         }
     if ready < upcoming:
+        missing = upcoming - ready
         return {
             "state": PARTIAL,
             "headline": (
-                f"{ready} of {upcoming} upcoming {_plural(upcoming, 'fixture')} "
+                f"{ready} of {upcoming} {_plural(upcoming, 'fixture')} in the next 7 days "
                 f"{'has' if ready == 1 else 'have'} complete core inputs"
             ),
             "detail": (
-                f"{upcoming - ready} {_plural(upcoming - ready, 'fixture')} "
-                f"{'is' if upcoming - ready == 1 else 'are'} still missing mandatory "
-                "inputs. A "
+                f"{missing} {_plural(missing, 'fixture')} in the next 7 days "
+                f"{'is' if missing == 1 else 'are'} still missing mandatory inputs. A "
                 "complete input set is necessary but not sufficient: the model "
                 "component evidence gate still decides whether a forecast may run."
             ),
         }
     return {
         "state": VALUE,
-        "headline": f"All {upcoming} upcoming fixtures have complete core inputs",
+        "headline": (
+            f"All {upcoming} {_plural(upcoming, 'fixture')} in the next 7 days "
+            f"{'has' if upcoming == 1 else 'have'} complete core inputs"
+        ),
         "detail": (
             "Complete inputs are necessary but not sufficient. The model component "
             "evidence gate and the stored stage rules still decide whether a forecast "
@@ -342,14 +354,12 @@ def dashboard_metrics(
         count_metric(
             "Upcoming fixtures",
             catalogue.get("upcoming"),
-            detail=f"{catalogue.get('competitions') or 0} competitions in the catalogue"
-            if catalogue.get("competitions") is not None
-            else "",
+            detail="Fixtures kicking off in the next 7 days",
         ),
         count_metric(
             "Awaiting data",
             catalogue.get("awaiting_data"),
-            detail="Upcoming fixtures without the full core input set",
+            detail="Fixtures in the next 7 days without the full core input set",
         ),
         count_metric(
             "Forecasts stored",
