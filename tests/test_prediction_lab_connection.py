@@ -11,7 +11,7 @@ from pathlib import Path
 import prediction_lab_data as lab
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGE = ROOT / "pages" / "2_Prediction_Lab.py"
+PAGE = ROOT / "views" / "2_Prediction_Lab.py"
 CANONICAL = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 
 

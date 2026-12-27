@@ -5,7 +5,7 @@ never collects provider data, executes a model or writes to a store, and this
 file holds no product content: each section is a page, and the navigation below
 is the one place that decides what exists and in which order.
 
-Navigation is declared explicitly rather than inferred from the ``pages/``
+Navigation is declared explicitly rather than inferred from the ``views/``
 directory so every destination has a title a reader recognises, a stable URL, and
 a position in a group. The existing ``/Prediction_Lab`` and ``/OpenFooty_Data``
 paths are unchanged, and the dashboard still answers on ``/``.

@@ -70,7 +70,12 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
   Fixtures, Match Centre, Teams, Competitions, Calendar, OpenFooty Data), Predict
   (Prediction Lab, Prediction History), Evaluate (Model Performance, Model
   Comparison), System (Search, System Information).
-- Pages hold product copy only: `pages/0_Dashboard.py`, `1_Upcoming_Fixtures`,
+- Page files live in `views/`, never `pages/`: a `pages/` directory is Streamlit's
+  own router, so a deep link would run the page file without `app.py` and lose the
+  startup guard, the build footer and the workspace navigation. `app.py` is the
+  only router (`st.navigation` from the registry) and
+  `tests/test_single_entrypoint_routing.py` fails if `pages/` returns.
+- Pages hold product copy only: `views/0_Dashboard.py`, `1_Upcoming_Fixtures`,
   `2_Prediction_Lab`, `3_OpenFooty_Data`, `4_Prediction_History`,
   `5_Model_Performance`, `6_System_Information`, `7_Match_Centre`, `8_Teams`,
   `9_Competitions`, `10_Calendar`, `11_Model_Comparison`, `12_Search`.
@@ -113,7 +118,7 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
   on 1.69). The theme swap and the mobile-dock "More" sheet must not rely on
   JavaScript: the theme is applied server-side per rerun, and the dock uses a
   `<details>` element, not a script.
-- `pages/*.py` each call `inject(st, active="...", page_key="...")`; `active`
+- `views/*.py` each call `inject(st, active="...", page_key="...")`; `active`
   names the dock item and `page_key` the registry entry recorded as a recent
   destination. Pages other than the dashboard render
   `breadcrumbs(breadcrumb_trail("<key>"))` first. Every page pins
@@ -147,12 +152,12 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
 - `app_report_persistence.report_token` reads `GITHUB_REPORT_TOKEN` from Streamlit Secrets and then from the process environment: Streamlit reads secrets only from `.streamlit/secrets.toml`, which a container host never provides, so the readiness heartbeat could not be published on Render at all.
 - `app._redact_runtime_trace` also redacts the values of the named secret environment variables, because all configuration arrives as environment variables on the current host.
 - Every Prediction Lab read (`prediction_storage.load_prediction_ledger`, `ledger_store_state`, `prediction_stage_postgres` reads, `openfooty_neon_reader`) opens a read-only transaction. The production role holds INSERT/UPDATE/DELETE for the writer scripts, so read-only mode is what keeps a page render from writing; `tests/test_app_write_paths.py` pins both the transactions and the absence of write entry points in the UI surface.
-- `pages/2_Prediction_Lab.py` loads forecast history and ledger evaluation from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path. Performance metrics are hidden while the verified sample is below 30; per-competition metrics use the same gate and error attribution cites saved flags.
+- `views/2_Prediction_Lab.py` loads forecast history and ledger evaluation from PostgreSQL when `DATABASE_URL` is configured. Without it, the page says so and falls back to the local SQLite path. Performance metrics are hidden while the verified sample is below 30; per-competition metrics use the same gate and error attribution cites saved flags.
 - `prediction_evaluation.load_openfooty_ledger_rows` joins app stages to `openfooty.v_prediction_results` on the canonical fixture UUID; see `docs/PREDICTION_LEDGER_CONTRACT.md`.
 - `prediction_storage` rejects a second active forecast for the same `(fixture_id, stage)` unless the replacement sets `supersedes_record_id` and a later `predicted_at`. `scripts/backfill_ledger_duplicates.py` plans from `DATABASE_URL` or `--csv`, and `--apply` writes the marker without deleting rows.
 - Database connections go through `database_connection.connect`, which retries transient `OperationalError` three times and requires TLS for non-local hosts.
 - Schema DDL lives in `schema_migrations.py`; the stores import it and `scripts/apply_schema_migrations.py` applies and records versions. See `docs/DATABASE_MIGRATIONS.md`.
-- `utc_time.as_utc` is the one UTC parsing rule for UI helpers (`pages/2`, `pages/3`, the picker). A `*_utc` value without an offset is read as UTC; returning it naive raises `TypeError` mid-render.
+- `utc_time.as_utc` is the one UTC parsing rule for UI helpers (`views/2`, `views/3`, the picker). A `*_utc` value without an offset is read as UTC; returning it naive raises `TypeError` mid-render.
 - `build_info.BUILD_TAG` is the single deployment build tag, derived from the host's commit variable (`RENDER_GIT_COMMIT`), never a hand-written date: `app.py` renders it as the caption and the readiness payload carries it plus a `build` block, so the probe can tie a heartbeat to the commit that produced it. `deployment_health_probe.classify_deployed_commit` compares that commit with the head of `main`.
 - `openfooty_neon_reader.load_fixture_catalogue` bounds two kickoff cohorts (upcoming ascending, recent descending) under one row cap. A single ascending slice filled the cap with the season's oldest fixtures, so the Upcoming filter was empty on real data.
 - `prediction_stage_store.validate_stage_record` also requires three-way probabilities in `[0, 1]` summing to 1 (tolerance 0.006, the same as `precomputed_prediction_batch`) and `predicted_at_utc` strictly before `kickoff_at_utc`. Both the SQLite and Postgres stores write through it, so a post-kickoff or unnormalised forecast cannot be persisted.
@@ -169,7 +174,7 @@ Every root module belongs to exactly one bucket, and `tests/test_module_boundary
 recomputes the buckets from the import graph, so a module cannot drift between
 them without the move being recorded in that file:
 
-- **App (26 modules)** — reachable from `app.py` or `pages/`. `ui_shared` holds what
+- **App (26 modules)** — reachable from `app.py` or `views/`. `ui_shared` holds what
   the fixture surfaces share: the viewer filters and sorting, the Arrow-safe
   display table, the readable status phrase, the refresh/clear controls and the
   Lab snapshot; `ui_theme` holds the design tokens and the one CSS injection.

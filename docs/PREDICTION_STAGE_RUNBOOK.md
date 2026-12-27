@@ -58,7 +58,7 @@ blocked final stage is not labelled final.
 
 ## Read the Lab
 
-`pages/2_Prediction_Lab.py` reads PostgreSQL whenever `DATABASE_URL` is present
+`views/2_Prediction_Lab.py` reads PostgreSQL whenever `DATABASE_URL` is present
 in Streamlit Secrets. Without it, the page says the database is not configured
 and uses the local SQLite fallback for forecast history. Ledger evaluation is
 unavailable until `DATABASE_URL` is configured.

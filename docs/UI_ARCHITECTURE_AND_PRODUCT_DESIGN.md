@@ -76,6 +76,18 @@ verified results; competition hubs, participating teams and coverage from the
 catalogue; calendar grouping; tactical profile presence and confidence;
 availability events; readiness; prediction stages and gates.
 
+## 1.7 Routing: one entry point
+
+Page files live in `views/`, not `pages/`. Streamlit treats a `pages/` directory
+as its own router: a request for `/Upcoming_Fixtures` runs
+`pages/1_Upcoming_Fixtures.py` directly, without `app.py`. Deep links then
+skipped the startup guard, the build footer and the workspace navigation, and
+showed Streamlit's stock flat sidebar instead. With `views/`, every request runs
+`app.py`, `st.navigation` resolves the URL from the registry, and the startup
+guard, chrome and footer apply to a bookmark exactly as they do to the
+dashboard. URLs are unchanged: they come from `url_path`, not from the file name.
+`tests/test_single_entrypoint_routing.py` fails if a `pages/` directory returns.
+
 ## 2. Navigation architecture
 
 Four workspaces, one registry (`navigation_registry.py`):
@@ -153,6 +165,7 @@ asset set exists; the monogram badge is the fallback.
 | --- | --- | --- |
 | Unit and page tests | `python -m pytest -q --ignore=tests/test_browser_viewports.py` | Registry, helpers, every page rendered through `AppTest` with mocked stores |
 | Browser layout | `python -m pytest -q tests/test_browser_viewports.py` | Nine routes at 320–1280 px: no horizontal overflow, dock visible on phones and hidden on desktop, More sheet lists the exploration pages, theme switch |
+| Routing guard | `python -m pytest -q tests/test_single_entrypoint_routing.py` | No `pages/` directory, every registry file under `views/`, one default page, unique URLs |
 | Release smoke | `python deployment_smoke_check.py --deployment-url https://openfooty-football-prediction-app.onrender.com --expected-commit <sha>` | Entry-point imports plus live health; `release_verified` and `deployment_verified` |
 
 Routes exercised by the browser suite: `/`, `/Upcoming_Fixtures`, `/Match_Centre`,

@@ -3,7 +3,7 @@
 Every root module belongs to exactly one bucket, and this test recomputes the
 buckets from the import graph so a module cannot drift between them silently:
 
-- ``APP_MODULES`` — reachable from ``app.py`` or ``pages/``.
+- ``APP_MODULES`` — reachable from ``app.py`` or ``views/``.
 - ``OPERATIONS_MODULES`` — reachable from ``scripts/``, a ``__main__`` entry
   point, or a workflow, but not from the app.
 - ``CONTRACT_ONLY_MODULES`` — reachable only from tests or from each other.
@@ -122,7 +122,7 @@ def _modules() -> tuple[dict[str, Path], dict[str, Path], dict[str, Path]]:
         for path in ROOT.glob("*.py")
         if not path.stem.startswith("test_") and path.stem != "conftest"
     }
-    pages = {path.stem: path for path in (ROOT / "pages").glob("*.py")}
+    pages = {path.stem: path for path in (ROOT / "views").glob("*.py")}
     scripts = {path.stem: path for path in (ROOT / "scripts").rglob("*.py")}
     return root_modules, pages, scripts
 

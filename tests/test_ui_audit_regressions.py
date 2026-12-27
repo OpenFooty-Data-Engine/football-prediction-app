@@ -25,14 +25,14 @@ LAB_DATABASE_VARIABLES = (
     "OPENFOOTY_APP_READONLY_DATABASE_URL",
     "DATABASE_URL",
 )
-LAB = ROOT / "pages" / "2_Prediction_Lab.py"
-DATA = ROOT / "pages" / "3_OpenFooty_Data.py"
+LAB = ROOT / "views" / "2_Prediction_Lab.py"
+DATA = ROOT / "views" / "3_OpenFooty_Data.py"
 HOME = ROOT / "app.py"
-DASHBOARD = ROOT / "pages" / "0_Dashboard.py"
-FIXTURES = ROOT / "pages" / "1_Upcoming_Fixtures.py"
-HISTORY = ROOT / "pages" / "4_Prediction_History.py"
-PERFORMANCE = ROOT / "pages" / "5_Model_Performance.py"
-SYSTEM = ROOT / "pages" / "6_System_Information.py"
+DASHBOARD = ROOT / "views" / "0_Dashboard.py"
+FIXTURES = ROOT / "views" / "1_Upcoming_Fixtures.py"
+HISTORY = ROOT / "views" / "4_Prediction_History.py"
+PERFORMANCE = ROOT / "views" / "5_Model_Performance.py"
+SYSTEM = ROOT / "views" / "6_System_Information.py"
 PAGES = (DASHBOARD, FIXTURES, LAB, DATA, HISTORY, PERFORMANCE, SYSTEM)
 SECRET = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 PASSWORD = "sup3rs3cretvalue"

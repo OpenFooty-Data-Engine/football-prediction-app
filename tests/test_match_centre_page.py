@@ -8,7 +8,7 @@ from unittest import mock
 
 from streamlit.testing.v1 import AppTest
 
-PAGE = Path(__file__).resolve().parents[1] / "pages" / "7_Match_Centre.py"
+PAGE = Path(__file__).resolve().parents[1] / "views" / "7_Match_Centre.py"
 
 FIXTURE = {
     "fixture_id": "f1",

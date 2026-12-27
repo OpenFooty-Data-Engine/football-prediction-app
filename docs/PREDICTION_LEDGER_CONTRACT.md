@@ -93,7 +93,7 @@ category; it is not a causality claim.
 
 ## Prediction Lab
 
-`pages/2_Prediction_Lab.py` resolves all sources server-side:
+`views/2_Prediction_Lab.py` resolves all sources server-side:
 
 - mapping: `data/probability-mapping-v1.json`;
 - SQLite fallback: `data/prediction-stages.sqlite3`;

@@ -10,8 +10,8 @@ from unittest import mock
 
 from streamlit.testing.v1 import AppTest
 
-PAGE = Path(__file__).parents[1] / "pages" / "2_Prediction_Lab.py"
-PERFORMANCE_PAGE = Path(__file__).parents[1] / "pages" / "5_Model_Performance.py"
+PAGE = Path(__file__).parents[1] / "views" / "2_Prediction_Lab.py"
+PERFORMANCE_PAGE = Path(__file__).parents[1] / "views" / "5_Model_Performance.py"
 
 
 class PredictionLabPageTests(unittest.TestCase):

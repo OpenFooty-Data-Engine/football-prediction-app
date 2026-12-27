@@ -18,12 +18,13 @@ from __future__ import annotations
 from html import escape
 from typing import Iterable, Mapping
 
+from build_info import BUILD_TAG
 from navigation_registry import PAGES_BY_KEY, dock_more_items, href_for
 from ui_preferences import record_destination
 
 STATES = ("ok", "warn", "err", "info", "unknown")
 
-SEARCH_PAGE = "pages/12_Search.py"
+SEARCH_PAGE = "views/12_Search.py"
 
 # The dock key a page passes to ``inject`` maps to its registry key. The two are
 # the same word everywhere except the dashboard (``home``) and the match page.
@@ -838,6 +839,20 @@ def inject(st, *, active: str = "", page_key: str | None = None) -> None:
     if key:
         record_destination(st, key)
     _search_box(st)
+    _build_caption(st)
+
+
+def _build_caption(st) -> None:
+    """The running build in the sidebar: what to quote when reporting a problem.
+
+    The content footer in ``app.py`` is skipped when a page halts early, so the
+    sidebar carries the identity on every page.
+    """
+    try:
+        with st.sidebar:
+            st.caption(BUILD_TAG)
+    except Exception:
+        return
 
 
 def _search_box(st) -> None:

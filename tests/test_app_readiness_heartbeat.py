@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 APP = Path(__file__).resolve().parents[1] / "app.py"
 # The startup guard lives in the entry point; the heartbeat and its banner are
 # written by the dashboard, which is the surface "/" renders.
-DASHBOARD = Path(__file__).resolve().parents[1] / "pages" / "0_Dashboard.py"
+DASHBOARD = Path(__file__).resolve().parents[1] / "views" / "0_Dashboard.py"
 SOURCE = APP.read_text(encoding="utf-8")
 DASHBOARD_SOURCE = DASHBOARD.read_text(encoding="utf-8")
 

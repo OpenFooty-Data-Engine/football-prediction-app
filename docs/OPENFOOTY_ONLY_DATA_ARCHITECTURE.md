@@ -53,7 +53,7 @@ It never reads staging tables or canonical base tables. It does not infer missin
 
 The fixture catalogue is scoped to the latest season per competition before the row limit is applied. This keeps older seasons from consuming the bounded result set and hiding current-season fixtures.
 
-The separate `pages/3_OpenFooty_Data.py` page is a detailed browser over the same views.
+The separate `views/3_OpenFooty_Data.py` page is a detailed browser over the same views.
 
 ## 4. Credential boundary
 

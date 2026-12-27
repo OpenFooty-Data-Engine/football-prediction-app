@@ -35,7 +35,7 @@ def _render(page: str, params: dict | None = None, results=RESULTS):
                     side_effect=lambda st, url, key, loader, params=None: loader()), \
          mock.patch("openfooty_neon_reader.load_openfooty_results", return_value=results), \
          mock.patch("ui_shared.lab_database", return_value=("", "")):
-        app = AppTest.from_file(str(ROOT / "pages" / page), default_timeout=90)
+        app = AppTest.from_file(str(ROOT / "views" / page), default_timeout=90)
         for key, value in (params or {}).items():
             app.query_params[key] = value
         app.run()
@@ -89,7 +89,7 @@ class CalendarPageTests(unittest.TestCase):
              mock.patch("ui_shared.load_catalogue", return_value=CATALOGUE), \
              mock.patch("openfooty_neon_cache.cached_read",
                         side_effect=lambda st, url, key, loader, params=None: loader()):
-            app = AppTest.from_file(str(ROOT / "pages" / "10_Calendar.py"), default_timeout=90)
+            app = AppTest.from_file(str(ROOT / "views" / "10_Calendar.py"), default_timeout=90)
             app.run()
             app.radio(key="calendar_view").set_value("Month").run()
         self.assertEqual([str(e.value) for e in app.exception], [])

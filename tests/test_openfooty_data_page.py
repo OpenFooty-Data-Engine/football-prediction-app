@@ -16,7 +16,7 @@ from streamlit.testing.v1 import AppTest
 
 from openfooty_neon_reader import OpenFootyNeonReadError
 
-PAGE = Path(__file__).parents[1] / "pages" / "3_OpenFooty_Data.py"
+PAGE = Path(__file__).parents[1] / "views" / "3_OpenFooty_Data.py"
 SECRET = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 PASSWORD = "sup3rs3cretvalue"
 

@@ -47,8 +47,8 @@ WRITER_MODULES = {
 # transaction, not the absence of a definition.
 UI_SURFACE = (
     "app.py",
-    "pages/2_Prediction_Lab.py",
-    "pages/3_OpenFooty_Data.py",
+    "views/2_Prediction_Lab.py",
+    "views/3_OpenFooty_Data.py",
     "openfooty_neon_picker_ui.py",
     "prediction_lab_data.py",
     "openfooty_neon_reader.py",

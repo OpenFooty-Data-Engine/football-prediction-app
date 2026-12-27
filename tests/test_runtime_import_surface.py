@@ -90,7 +90,7 @@ class RuntimeImportSurfaceTests(unittest.TestCase):
 
     def test_entrypoint_sources_do_not_import_retired_namespaces(self):
         root = Path(__file__).resolve().parents[1]
-        for relative_path in ("app.py", "pages/2_Prediction_Lab.py", "pages/3_OpenFooty_Data.py"):
+        for relative_path in ("app.py", "views/2_Prediction_Lab.py", "views/3_OpenFooty_Data.py"):
             with self.subTest(path=relative_path):
                 retired = sorted(
                     name

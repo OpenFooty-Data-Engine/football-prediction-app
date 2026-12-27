@@ -8,9 +8,9 @@ APP_SOURCE = (ROOT / "app.py").read_text(encoding="utf-8")
 # Every script the runtime can execute: the entry point and every page.
 RUNTIME_SOURCES = {
     path.name: path.read_text(encoding="utf-8")
-    for path in (ROOT / "app.py", *(ROOT / "pages").glob("*.py"))
+    for path in (ROOT / "app.py", *(ROOT / "views").glob("*.py"))
 }
-DASHBOARD_SOURCE = (ROOT / "pages" / "0_Dashboard.py").read_text(encoding="utf-8")
+DASHBOARD_SOURCE = (ROOT / "views" / "0_Dashboard.py").read_text(encoding="utf-8")
 
 LEGACY_RUNTIME_SYMBOLS = (
     "APIFootballClient(",

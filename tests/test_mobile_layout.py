@@ -22,9 +22,9 @@ import prediction_evidence_consumer as consumer
 from prediction_evidence_consumer import consume_prediction_evidence_package
 
 ROOT = Path(__file__).resolve().parents[1]
-LAB_PAGE = ROOT / "pages" / "2_Prediction_Lab.py"
-DATA_PAGE = ROOT / "pages" / "3_OpenFooty_Data.py"
-PAGES = tuple(sorted((ROOT / "pages").glob("*.py")))
+LAB_PAGE = ROOT / "views" / "2_Prediction_Lab.py"
+DATA_PAGE = ROOT / "views" / "3_OpenFooty_Data.py"
+PAGES = tuple(sorted((ROOT / "views").glob("*.py")))
 PACKAGE = ROOT / "tests" / "fixtures" / "prediction_evidence_package_v1.json"
 
 # st.page_link renders its label at roughly 7.6 pixels per character, so a label
@@ -127,7 +127,7 @@ class NavigationTests(unittest.TestCase):
         self.assertIn("st.navigation(navigation()).run()", source)
 
     def test_the_dashboard_reaches_every_destination(self):
-        dashboard = (ROOT / "pages" / "0_Dashboard.py").read_text(encoding="utf-8")
+        dashboard = (ROOT / "views" / "0_Dashboard.py").read_text(encoding="utf-8")
         for path in (
             "/Upcoming_Fixtures",
             "/Prediction_Lab",
@@ -156,7 +156,7 @@ class TabLabelTests(unittest.TestCase):
         )
         self.assertIn(
             "st.tabs(list(LAB_TABS))",
-            (ROOT / "pages" / "2_Prediction_Lab.py").read_text(encoding="utf-8"),
+            (ROOT / "views" / "2_Prediction_Lab.py").read_text(encoding="utf-8"),
             "the page must render the labels that were measured",
         )
 
