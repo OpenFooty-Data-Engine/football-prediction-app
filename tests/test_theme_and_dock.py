@@ -142,3 +142,26 @@ class FixtureCoverageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ChipAndBreadcrumbLinkTests(unittest.TestCase):
+    """Links must be plain hrefs, never an anchor nested inside an href."""
+
+    def test_a_chip_carries_the_href_verbatim(self):
+        html = ui_theme.chips([("Arsenal", "/Teams?team=Arsenal")])
+        self.assertIn('href="/Teams?team=Arsenal"', html)
+        self.assertNotIn("<a class=\"of-url\"", html)
+        self.assertEqual(html.count("<a "), 1)
+
+    def test_a_chip_escapes_an_attribute_break(self):
+        html = ui_theme.chips([("x", '/Teams?team="><script>')])
+        self.assertNotIn("<script>", html)
+        self.assertIn("&quot;", html)
+
+    def test_a_breadcrumb_carries_the_href_verbatim(self):
+        html = ui_theme.breadcrumbs([("Home", "/"), ("Fixtures", None)])
+        self.assertIn('href="/"', html)
+        self.assertNotIn("<a class=\"of-url\"", html)
+        self.assertEqual(html.count("<a "), 1)
+
+    def test_a_chip_without_items_renders_nothing(self):
+        self.assertEqual(ui_theme.chips([]), "")

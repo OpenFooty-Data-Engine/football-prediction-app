@@ -60,6 +60,54 @@ PAGES: tuple[PageSpec, ...] = (
         keywords=("fixtures", "games", "schedule", "browse", "filter", "upcoming"),
     ),
     PageSpec(
+        key="match",
+        file="pages/7_Match_Centre.py",
+        title="Match Centre",
+        url_path="Match_Centre",
+        workspace="Explore",
+        description=(
+            "One fixture in full: verified results, statistics, head-to-head, "
+            "availability, tactics, the stored forecast and its evidence."
+        ),
+        keywords=("match", "fixture", "h2h", "tactics", "availability", "result"),
+    ),
+    PageSpec(
+        key="teams",
+        file="pages/8_Teams.py",
+        title="Teams",
+        url_path="Teams",
+        workspace="Explore",
+        description=(
+            "A club's verified record, fixtures, evidence coverage and a two-team "
+            "comparison of form, goals and data completeness."
+        ),
+        keywords=("team", "club", "form", "record", "squad", "compare"),
+    ),
+    PageSpec(
+        key="competitions",
+        file="pages/9_Competitions.py",
+        title="Competitions",
+        url_path="Competitions",
+        workspace="Explore",
+        description=(
+            "Season, participating teams, fixtures, coverage and readiness for one "
+            "competition. Standings are named as not exposed."
+        ),
+        keywords=("competition", "league", "season", "cup", "table", "standings"),
+    ),
+    PageSpec(
+        key="calendar",
+        file="pages/10_Calendar.py",
+        title="Calendar",
+        url_path="Calendar",
+        workspace="Explore",
+        description=(
+            "Day, week and month views of the fixture schedule in the reader's "
+            "timezone, with readiness markers and Match Centre links."
+        ),
+        keywords=("calendar", "schedule", "month", "week", "day", "timezone"),
+    ),
+    PageSpec(
         key="data",
         file="pages/3_OpenFooty_Data.py",
         title="OpenFooty Data",

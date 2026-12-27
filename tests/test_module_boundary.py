@@ -40,11 +40,14 @@ APP_MODULES = frozenset({
     "prediction_stage_store",
     "prediction_storage",
     "ui_calendar",
+    "ui_data_state",
     "ui_dashboard",
     "ui_pagination",
     "ui_preferences",
     "ui_predictions",
+    "ui_match_centre",
     "ui_search",
+    "ui_team_data",
     "ui_shared",
     "ui_theme",
     "probability_mapping",
@@ -107,7 +110,6 @@ CONTRACT_ONLY_MODULES = frozenset({
     "prediction_results",
     "prediction_stage_evidence",
     "statistics_coverage",
-    "ui_data_state",
     "tvd",
 })
 
@@ -207,7 +209,10 @@ class RuntimeBoundaryTests(unittest.TestCase):
         # ``navigation_registry`` (destinations), ``ui_search`` (global search),
         # ``ui_preferences`` (session preferences), ``ui_pagination`` (card
         # pagination) and ``ui_calendar`` (day/week/month grouping).
-        self.assertLessEqual(len(APP_MODULES), 32)
+        # 34 adds ``ui_team_data`` (records, form, comparisons from verified
+        # results) and ``ui_match_centre`` (section states, scorelines, tactics),
+        # plus ``ui_data_state`` now that the Match Centre reads it directly.
+        self.assertLessEqual(len(APP_MODULES), 35)
 
 
 if __name__ == "__main__":

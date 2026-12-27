@@ -328,6 +328,34 @@ render(
                 meta="Evidence and provenance",
             ),
             link_card(
+                "/Match_Centre",
+                "Match Centre",
+                "One fixture in full: form, statistics, head-to-head, availability, "
+                "tactics, prediction and the evidence behind each.",
+                meta="Fixture in depth",
+            ),
+            link_card(
+                "/Teams",
+                "Teams",
+                "Team profiles from verified results, and a two-team comparison of "
+                "form, goals and data completeness.",
+                meta="Club view",
+            ),
+            link_card(
+                "/Competitions",
+                "Competitions",
+                "Season, participating teams, fixtures, coverage and readiness for "
+                "each competition.",
+                meta="League view",
+            ),
+            link_card(
+                "/Calendar",
+                "Calendar",
+                "Day, week and month views with timezone support, competition filters "
+                "and readiness markers.",
+                meta="Schedule view",
+            ),
+            link_card(
                 "/Prediction_History",
                 "Prediction History",
                 "Every fixture with a stored stage, its timeline, and whether the "

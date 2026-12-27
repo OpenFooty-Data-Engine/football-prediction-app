@@ -759,6 +759,13 @@ input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {{
 .of-heat__label {{ font-size: 0.72rem; color: var(--of-muted); display: block; }}
 .of-heat__value {{ font-weight: 700; font-variant-numeric: tabular-nums; }}
 
+/* ===== Formation pitch ===== */
+.of-pitch {{ margin: 0 0 10px; }}
+.of-pitch svg {{ width: 100%; max-width: 320px; height: auto; background: var(--of-surface-2); border-radius: 10px; }}
+.of-pitch__line {{ fill: none; stroke: var(--of-pitch-line); stroke-width: 0.6; }}
+.of-pitch__dot circle {{ fill: var(--of-accent); }}
+.of-pitch figcaption {{ color: var(--of-muted); font-size: 12px; padding-top: 4px; }}
+
 /* ===== Search box and recent chips ===== */
 .of-search-hint {{ font-size: 0.72rem; color: var(--of-muted); margin-top: 0.2rem; }}
 .of-chips {{ display: flex; flex-wrap: wrap; gap: 0.35rem; }}
@@ -1144,7 +1151,7 @@ def breadcrumbs(trail: Iterable[tuple[str, str | None]]) -> str:
         if last or href is None:
             parts.append(f'<span aria-current="page">{esc(label)}</span>')
         else:
-            parts.append(f'<a href="{url(href)}">{esc(label)}</a>')
+            parts.append(f'<a href="{esc(href)}">{esc(label)}</a>')
     if not parts:
         return ""
     separator = '<span class="of-crumbs__sep" aria-hidden="true">/</span>'
@@ -1274,10 +1281,48 @@ def heatmap(cells: Iterable[Mapping[str, object]]) -> str:
     return f'<div class="of-heat">{"".join(parts)}</div>'
 
 
+def formation_pitch(formation: Mapping[str, object] | None, *, label: str = "Formation") -> str:
+    """A pitch with the stored positions; empty when the profile has none.
+
+    Only explicit positions are drawn. A formation name without positions is text,
+    not a graphic, because a guessed shape would be a claim the profile never made.
+    """
+    if not isinstance(formation, Mapping):
+        return ""
+    positions = [p for p in (formation.get("positions") or []) if isinstance(p, Mapping)]
+    if not positions:
+        return ""
+    name = esc(formation.get("formation"))
+    dots = []
+    for position in positions:
+        try:
+            x = 4.0 + 92.0 * float(position.get("x"))
+            y = 4.0 + 56.0 * float(position.get("y"))
+        except (TypeError, ValueError):
+            continue
+        dots.append(
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.1"><title>{esc(position.get("label"))}</title></circle>'
+        )
+    if not dots:
+        return ""
+    return (
+        f'<figure class="of-pitch" role="img" aria-label="{esc(label)} {name}">'
+        '<svg viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">'
+        '<rect x="1" y="1" width="98" height="62" rx="2" class="of-pitch__line"/>'
+        '<line x1="50" y1="1" x2="50" y2="63" class="of-pitch__line"/>'
+        '<circle cx="50" cy="32" r="8" class="of-pitch__line"/>'
+        '<rect x="1" y="18" width="14" height="28" class="of-pitch__line"/>'
+        '<rect x="85" y="18" width="14" height="28" class="of-pitch__line"/>'
+        f'<g class="of-pitch__dot">{"".join(dots)}</g>'
+        "</svg>"
+        f'<figcaption>{name}</figcaption></figure>'
+    )
+
+
 def chips(items: Iterable[tuple[str, str]], *, muted: Iterable[str] = ()) -> str:
     """Link chips: ``(label, href)`` pairs. A muted set is rendered last."""
     def _chip(label: str, href: str, extra: str = "") -> str:
-        return f'<a class="of-chip{extra}" href="{url(href)}">{esc(label)}</a>'
+        return f'<a class="of-chip{extra}" href="{esc(href)}">{esc(label)}</a>'
 
     parts = [_chip(label, href) for label, href in items]
     parts.extend(_chip(label, href, " of-chip--muted") for label, href in muted)
