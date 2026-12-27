@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 import streamlit as st
 
 from database_connection import READONLY_DATABASE_URL_ENV, readonly_database_url
+from fixture_windows import split_by_kickoff
 from openfooty_neon_cache import last_fetched_at
 from openfooty_neon_picker_ui import (
     CATALOGUE_LIMIT,
@@ -129,6 +130,7 @@ with st.container(border=True):
         )
     with controls[1]:
         period = st.selectbox("Fixture period", PERIODS, key=FILTER_PERIOD)
+        st.caption("Upcoming = kick-off between now and 7 days from now.")
     controls = st.columns(2)
     with controls[0]:
         ordering = st.selectbox("Sort by", SORT_OPTIONS, key=FILTER_SORT)
@@ -180,12 +182,27 @@ if catalogue_is_truncated(fixtures):
 
 if not visible:
     if period == PERIOD_UPCOMING and not upcoming_count(fixtures):
+        later_text = ""
+        later = len(split_by_kickoff(fixtures)["later"])
+        if later:
+            later_text = (
+                f"{later} fixture{'s' if later != 1 else ''} kick"
+                f"{'s' if later == 1 else ''} off after the next 7 days; switch "
+                "Fixture period to All fixtures to see them. "
+            )
+        nothing_future = not later and not split_by_kickoff(fixtures)["undated"]
+        past_text = (
+            "Every fixture in the catalogue has already kicked off. "
+            if nothing_future
+            else ""
+        )
         render(
             st,
             empty_state(
-                "No upcoming fixture in the catalogue",
-                "Every fixture in the catalogue has already kicked off. Completed "
-                "fixtures are listed under Fixture period: Completed.",
+                "No fixture kicks off in the next 7 days",
+                later_text
+                + past_text
+                + "Completed fixtures are listed under Fixture period: Completed.",
             ),
         )
     elif period == PERIOD_COMPLETED:

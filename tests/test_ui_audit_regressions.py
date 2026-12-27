@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -37,11 +38,19 @@ SECRET = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 PASSWORD = "sup3rs3cretvalue"
 DATABASE = f"postgresql://openfooty_app_runtime:{PASSWORD}@db.example.com:5432/openfooty"
 
+# Kick-offs are relative to "now" at import time so the shared 7-day window puts
+# FUTURE inside it and LATER outside it, whatever day the suite runs on.
+def _kickoff_utc(days: int) -> str:
+    return (datetime.now(UTC) + timedelta(days=days)).isoformat(
+        timespec="seconds"
+    ).replace("+00:00", "Z")
+
+
 FUTURE = {
     "fixture_id": "aaaa1111-0000-0000-0000-000000000001",
     "home_team": "Home FC",
     "away_team": "Away FC",
-    "kickoff_utc": "2030-01-01T12:00:00Z",
+    "kickoff_utc": _kickoff_utc(3),
     "competition_name": "Example League",
     "season_name": "2030",
     "lifecycle_status": "scheduled",
@@ -56,7 +65,7 @@ PAST_SCHEDULED = {
     "fixture_id": "bbbb2222-0000-0000-0000-000000000002",
     "home_team": "Past FC",
     "away_team": "Scheduled FC",
-    "kickoff_utc": "2020-01-01T12:00:00Z",
+    "kickoff_utc": _kickoff_utc(-5),
     "core_input_status": "core_inputs_missing",
 }
 FUTURE_COMPLETED = {
@@ -65,6 +74,13 @@ FUTURE_COMPLETED = {
     "home_team": "Done FC",
     "away_team": "Later FC",
     "lifecycle_status": "completed",
+}
+LATER = {
+    **FUTURE,
+    "fixture_id": "ffff6666-0000-0000-0000-000000000006",
+    "home_team": "After FC",
+    "away_team": "Window FC",
+    "kickoff_utc": _kickoff_utc(10),
 }
 NO_COMPETITION = {
     **FUTURE,
@@ -501,16 +517,26 @@ class DataPageFilterTests(unittest.TestCase):
         self.assertFalse(app.exception)
         tiles = {item.label: item.value for item in app.metric}
         self.assertEqual(tiles["Real fixtures"], "4")
-        self.assertEqual(tiles["Kick-off in future"], "2")
+        self.assertEqual(tiles["Kick-off next 7 days"], "2")
         self.assertEqual(tiles["Kick-off passed"], "1")
         self.assertEqual(
-            int(tiles["Kick-off in future"]) + int(tiles["Kick-off passed"]) + 1,
+            int(tiles["Kick-off next 7 days"]) + int(tiles["Kick-off passed"]) + 1,
             int(tiles["Real fixtures"]),
             "the undated fixture is the only row outside both period tiles",
         )
         caption = " ".join(str(item.value) for item in app.caption)
         self.assertIn("completed lifecycle flag", caption)
         self.assertIn("no kick-off time", caption)
+
+    def test_a_later_fixture_is_named_outside_both_period_tiles(self):
+        app = self._run([FUTURE, LATER, PAST_SCHEDULED])
+
+        self.assertFalse(app.exception)
+        tiles = {item.label: item.value for item in app.metric}
+        self.assertEqual(tiles["Kick-off next 7 days"], "1")
+        self.assertEqual(tiles["Kick-off passed"], "1")
+        caption = " ".join(str(item.value) for item in app.caption)
+        self.assertIn("kick off more than 7 days", caption)
 
     def test_a_fixture_without_a_competition_adds_no_blank_option(self):
         app = self._run([FUTURE, NO_COMPETITION])

@@ -73,17 +73,24 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(filter_rows(ROWS, period=PERIOD_COMPLETED), [ROWS[3]])
 
     def test_upcoming_period_compares_instants_not_text(self):
+        # The 7-day window is inclusive at both ends: exactly now+7d counts,
+        # exactly now-1s and now+7d+1s do not, and a naive kick-off reads as UTC.
         rows = [
-            row("Future", "FC", "2026-12-20T15:00:00Z"),
+            row("Window", "FC", "2026-12-22T11:59:00Z"),  # now+7d-1m
+            row("Boundary", "FC", "2026-12-22T12:00:00Z"),  # now+7d exactly
+            row("OneSecond", "FC", "2026-12-22T12:00:01Z"),  # now+7d+1s
+            row("Later", "FC", "2026-12-25T15:00:00Z"),  # now+10d
             row("Past", "FC", "2026-12-01T15:00:00Z"),
-            row("Naive", "FC", "2026-12-20T15:00:00"),  # read as UTC
+            row("Naive", "FC", "2026-12-20T15:00:00"),  # read as UTC, inside
             row("Garbage", "FC", "not a time"),
             row("Missing", "FC", None),
         ]
 
         visible = filter_rows(rows, period=PERIOD_UPCOMING, now=NOW)
 
-        self.assertEqual([item["home_team"] for item in visible], ["Future", "Naive"])
+        self.assertEqual(
+            [item["home_team"] for item in visible], ["Window", "Boundary", "Naive"]
+        )
 
     def test_all_fixtures_label_applies_no_period_filter(self):
         self.assertEqual(len(filter_rows(ROWS, period=ALL_PERIODS, now=NOW)), 4)
@@ -171,11 +178,12 @@ class UpcomingCountTests(unittest.TestCase):
             {"kickoff_utc": "2026-12-10T20:00:00Z", "home_team": "A", "away_team": "B"},
             {"kickoff_utc": "2026-12-20T20:00:00Z", "home_team": "C", "away_team": "D"},
             {"kickoff_utc": "2026-12-20T20:00:00+00:00", "home_team": "E", "away_team": "F"},
+            {"kickoff_utc": "2026-12-28T20:00:00Z", "home_team": "I", "away_team": "J"},  # beyond the 7-day window
             {"kickoff_utc": None, "home_team": "G", "away_team": "H"},
             "not-a-row",
         ]
 
-    def test_future_kickoffs_are_counted_in_both_utc_spellings(self):
+    def test_kickoffs_within_the_7_day_window_are_counted(self):
         self.assertEqual(upcoming_count(self._rows(), now=self.NOW), 2)
 
     def test_an_all_completed_catalogue_reports_no_upcoming_rows(self):

@@ -181,6 +181,12 @@ explicit.
 future and completed and one is past and scheduled; assert
 `Completed + Upcoming + Other == Real fixtures`.
 
+**Resolved (2026-12-27):** the period tiles are now "Kick-off passed" and
+"Kick-off next 7 days", both derived from the kick-off clock alone, so
+`Real fixtures == passed + next 7 days + undated + later`. A kick-off more than
+seven days out is `later`, not upcoming; see `fixture_windows.py` and
+`docs/UI_UX_REDESIGN_2026-12-26.md` §6.
+
 ## A4 — The Data page competition filter has a blank option (Medium)
 
 **Where:** `pages/3_OpenFooty_Data.py:109-114`

@@ -72,6 +72,12 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
   phrases, refresh controls, `load_lab_snapshot`, `fixture_coverage`,
   `next_upcoming_fixture`), `ui_dashboard` and `ui_predictions` (cards, panels,
   pills, the forecast card and probability bars).
+- "Upcoming" always means a kick-off from now to seven days from now (inclusive):
+  `fixture_windows.is_upcoming` and `split_by_kickoff` are the only definitions,
+  shared by the fixture-period filter, the dashboard tiles, the Data page and the
+  legacy picker. A kick-off after the window is "later" and stays in the total;
+  the next-fixture-to-watch card is deliberately unwindowed (nearest future
+  kick-off).
 
 ## Design system
 

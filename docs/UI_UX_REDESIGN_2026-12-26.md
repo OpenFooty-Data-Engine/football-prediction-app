@@ -92,3 +92,29 @@ Latest full-suite result:
   JavaScript, which `st.html` does not execute.
 - The coverage matrix reports presence per pillar from the catalogue fields the
   read surface exposes today; it does not infer tiers that are not in the views.
+
+## 6. Follow-up: one shared "Upcoming" window (2026-12-27)
+
+"Upcoming" previously meant *any kick-off at or after now*, defined separately in
+`ui_shared.filter_rows`, `ui_dashboard.catalogue_snapshot` and
+`pages/3_OpenFooty_Data.py`. It now means **a kick-off from now to seven days from
+now (inclusive)** everywhere:
+
+- `fixture_windows.py` is the single definition: `is_upcoming`,
+  `split_by_kickoff` (upcoming / later / past / undated) and
+  `upcoming_bounds`. Both ends are inclusive; a missing offset reads as UTC.
+- `ui_shared.filter_rows` and `ui_shared.upcoming_count` use it, so the
+  Upcoming Fixtures page, the legacy picker and the Data page filter agree.
+- `ui_dashboard.catalogue_snapshot` adds a `later` key (kick-off after the
+  window) so `total == upcoming + later + past + undated` still holds.
+- The Data page tile is renamed "Kick-off next 7 days" and names the `later`
+  count in its caption; the Dashboard adds a caption when `later` is non-zero
+  and the Upcoming Fixtures empty state says "No fixture kicks off in the next
+  7 days".
+- The "Next fixture to watch" card stays the *nearest future kick-off* even
+  when it is more than seven days out; only its copy says "future".
+
+Tests pin the boundaries (`now` and `now+7d` in, `now-1s` and `now+7d+1s` out),
+the partition invariant (`tests/test_fixture_windows.py`,
+`tests/test_ui_dashboard.py`) and the dashboard/data pages' agreement
+(`tests/test_ui_audit_regressions.py`, `tests/test_openfooty_data_page.py`).

@@ -16,6 +16,7 @@ from typing import Any, Iterable, Mapping
 
 import pandas as pd
 
+from fixture_windows import is_upcoming
 from openfooty_neon_cache import cached_read, clear_cache
 from prediction_lab_data import DEFAULT_MAPPING_PATH, classify_connection_error
 from utc_time import as_utc
@@ -228,10 +229,11 @@ def clear_filters_button(st, *, key: str, clear_keys: tuple[str, ...]) -> None:
 def next_upcoming_fixture(
     rows: Iterable[Any], *, now: datetime | None = None
 ) -> Mapping[str, Any] | None:
-    """The nearest upcoming kick-off row, or ``None`` when no row is in the future.
+    """The nearest future kick-off row, or ``None`` when no row is in the future.
 
-    A row with no parseable kick-off is not "now"; it stays undated and can never
-    be the next match.
+    Deliberately unwindowed: the next match to watch is still the next match
+    even when it is more than seven days away. A row with no parseable kick-off
+    is not "now"; it stays undated and can never be the next match.
     """
     moment = now or datetime.now(UTC)
     candidates = [
@@ -362,6 +364,8 @@ def filter_rows(
 
     ``readiness`` matches the readable phrase the reader picked, so a filter and
     the table it filters never disagree about how a stored code is spelled.
+    ``period="Upcoming"`` keeps kick-offs from ``now`` to seven days later
+    (inclusive), the window defined in ``fixture_windows``.
     """
     wanted_competition = _text(competition)
     wanted_readiness = _text(readiness)
@@ -387,22 +391,20 @@ def filter_rows(
             if row.get("lifecycle_status") != "completed":
                 continue
         elif period == PERIOD_UPCOMING:
-            kickoff = _kickoff(row)
-            if kickoff is None or kickoff < moment:
+            if not is_upcoming(row, now=moment):
                 continue
         visible.append(row)
     return visible
 
 
 def upcoming_count(rows: Iterable[Any], *, now: datetime | None = None) -> int:
-    """How many rows kick off in the future, ignoring every other filter."""
+    """How many rows kick off in the next 7 days, ignoring every other filter."""
     moment = now or datetime.now(UTC)
     total = 0
     for row in rows:
         if not isinstance(row, Mapping):
             continue
-        kickoff = _kickoff(row)
-        if kickoff is not None and kickoff >= moment:
+        if is_upcoming(row, now=moment):
             total += 1
     return total
 

@@ -67,25 +67,29 @@ class PredictionLabDateTests(unittest.TestCase):
 
 
 class PickerUpcomingFilterTests(unittest.TestCase):
+    """The picker delegates to the shared 7-day window, with a deterministic now."""
+
+    NOW = datetime(2030, 1, 1, 12, 0, tzinfo=UTC)
+
     def test_naive_kickoffs_are_classified_without_raising(self):
         rows = [
-            {"fixture_id": "future", "kickoff_utc": "2099-01-01T12:00:00"},
+            {"fixture_id": "future", "kickoff_utc": "2030-01-01T13:00:00"},  # now+1h, read as UTC
             {"fixture_id": "past", "kickoff_utc": "2000-01-01T12:00:00"},
             {"fixture_id": "garbage", "kickoff_utc": "not a time"},
             {"fixture_id": "missing", "kickoff_utc": None},
         ]
 
-        visible = picker.visible_fixtures(rows, period="Upcoming")
+        visible = picker.visible_fixtures(rows, period="Upcoming", now=self.NOW)
 
         self.assertEqual([row["fixture_id"] for row in visible], ["future"])
 
     def test_aware_spellings_are_classified_the_same_way(self):
         rows = [
-            {"fixture_id": "z", "kickoff_utc": "2099-01-01T12:00:00Z"},
-            {"fixture_id": "offset", "kickoff_utc": "2099-01-01T13:00:00+01:00"},
+            {"fixture_id": "z", "kickoff_utc": "2030-01-01T13:00:00Z"},  # now+1h
+            {"fixture_id": "offset", "kickoff_utc": "2030-01-01T14:00:00+01:00"},  # same instant
         ]
 
-        visible = picker.visible_fixtures(rows, period="Upcoming")
+        visible = picker.visible_fixtures(rows, period="Upcoming", now=self.NOW)
 
         self.assertEqual({row["fixture_id"] for row in visible}, {"z", "offset"})
 

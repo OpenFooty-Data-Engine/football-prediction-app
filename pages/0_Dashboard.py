@@ -143,6 +143,12 @@ if snapshot.get("undated"):
         f"{snapshot['undated']} catalogue fixtures have no kick-off time and are counted "
         "in the total only."
     )
+if later := (snapshot.get("later") or 0):
+    st.caption(
+        f"{later} more {'fixture kicks' if later == 1 else 'fixtures kick'} off after "
+        "the next 7 days; they are counted in the total and appear under Fixture "
+        "period: All fixtures."
+    )
 
 readiness = readiness_snapshot(snapshot)
 section(st, "Prediction readiness", "Why a forecast is or is not available.")
@@ -161,7 +167,7 @@ render(
 # a stable link into the Lab so a reader can look at its gates in one tap.
 next_fixture = next_upcoming_fixture(catalogue)
 if next_fixture is not None:
-    section(st, "Next fixture to watch", "The nearest upcoming kick-off in the catalogue.")
+    section(st, "Next fixture to watch", "The nearest future kick-off in the catalogue.")
     home = next_fixture.get("home_team")
     away = next_fixture.get("away_team")
     ready = next_fixture.get("core_input_status") == "core_inputs_present"
