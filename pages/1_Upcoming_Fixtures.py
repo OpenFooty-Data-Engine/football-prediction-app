@@ -68,8 +68,8 @@ FIXTURE_PARAM = "fixture"
 # how a reader narrows, and the count says exactly how many are not shown.
 CARD_LIMIT = 24
 
-st.set_page_config(page_title="Upcoming Fixtures — OpenFooty", layout="centered")
-inject(st)
+st.set_page_config(page_title="Upcoming Fixtures — OpenFooty", layout="wide")
+inject(st, active="fixtures")
 
 render(
     st,
@@ -257,6 +257,8 @@ for row in shown:
                 f'<a href="?{FIXTURE_PARAM}={esc(fixture_id)}">View evidence</a>'
                 f'<a href="/Prediction_Lab?fixture={esc(fixture_id)}">Open in Prediction Lab</a>'
             ),
+            home_badge=str(row.get("home_team") or "")[:2],
+            away_badge=str(row.get("away_team") or "")[:2],
         ),
     )
 if len(visible) > len(shown):

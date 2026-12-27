@@ -1,0 +1,169 @@
+"""Real-browser viewport tests: no horizontal overflow, dock, theme switch.
+
+These need a Playwright installation and a Chromium binary; when either is
+missing every test skips, so the suite still passes on a machine without a
+browser. A throwaway Streamlit server is started on a free port for the lifetime
+of the module, rendering the real app against the real stylesheet.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+playwright_sync = pytest.importorskip(
+    "playwright.sync_api", reason="Sync Playwright API is required"
+)
+
+CHROMIUM = (
+    shutil.which("chromium")
+    or shutil.which("chromium-browser")
+    or shutil.which("google-chrome")
+    or os.environ.get("PLAYWRIGHT_CHROMIUM")
+)
+pytestmark = pytest.mark.skipif(
+    not CHROMIUM,
+    reason="no Chromium binary (set PLAYWRIGHT_CHROMIUM) for browser viewport tests",
+)
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def server_url():
+    port = _free_port()
+    proc = subprocess.Popen(
+        [
+            "python3",
+            "-m",
+            "streamlit",
+            "run",
+            str(REPO / "app.py"),
+            "--server.port",
+            str(port),
+            "--server.headless",
+            "true",
+            "--browser.gatherUsageStats",
+            "false",
+            "--server.fileWatcherType",
+            "none",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        cwd=REPO,
+    )
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(40):
+            try:
+                import urllib.request
+
+                if urllib.request.urlopen(f"{url}/_stcore/health", timeout=1).status == 200:
+                    break
+            except Exception:
+                time.sleep(0.4)
+        else:
+            raise RuntimeError("streamlit test server did not become ready")
+        yield url
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+PHONES = [(360, 800), (390, 844), (430, 932)]
+
+
+def _overflow(page) -> int:
+    return page.evaluate(
+        "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    )
+
+
+def _launch():
+    from playwright.sync_api import sync_playwright
+
+    play = sync_playwright().start()
+    browser = play.chromium.launch(executable_path=CHROMIUM, headless=True)
+    return play, browser
+
+
+def test_no_horizontal_overflow_on_phones(server_url):
+    play, browser = _launch()
+    try:
+        for route in ("/", "/Prediction_Lab", "/System_Information"):
+            for width, height in PHONES:
+                page = browser.new_page(viewport={"width": width, "height": height})
+                page.goto(server_url + route, wait_until="networkidle", timeout=60000)
+                page.wait_for_timeout(2000)
+                assert _overflow(page) <= 2, f"{route} overflows horizontally at {width}px"
+                page.close()
+    finally:
+        browser.close()
+        play.stop()
+
+
+def test_phone_viewport_shows_a_fixed_dock_and_active_page(server_url):
+    play, browser = _launch()
+    try:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.goto(server_url + "/", wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(2000)
+        assert page.evaluate("getComputedStyle(document.getElementById('of-dock')).display") == "grid"
+        active = page.evaluate(
+            "document.querySelector('.of-dock__item--active')?.textContent.trim()"
+        )
+        assert active == "Home"
+        page.close()
+    finally:
+        browser.close()
+        play.stop()
+
+
+def test_desktop_viewport_hides_the_dock(server_url):
+    play, browser = _launch()
+    try:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(server_url + "/", wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(2000)
+        assert page.evaluate("getComputedStyle(document.getElementById('of-dock')).display") == "none"
+        assert _overflow(page) == 0
+        page.close()
+    finally:
+        browser.close()
+        play.stop()
+
+
+def test_daylight_theme_switches_the_background(server_url):
+    play, browser = _launch()
+    try:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(server_url + "/", wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(2000)
+        night = page.evaluate(
+            "getComputedStyle(document.documentElement).getPropertyValue('--of-bg').trim()"
+        )
+        assert night == "#0B1220"
+        page.click('label:has-text("Daylight")')
+        page.wait_for_timeout(2000)
+        day = page.evaluate(
+            "getComputedStyle(document.documentElement).getPropertyValue('--of-bg').trim()"
+        )
+        assert day == "#F4F6F9"
+        page.close()
+    finally:
+        browser.close()
+        play.stop()

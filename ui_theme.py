@@ -1,9 +1,14 @@
-"""Design system for the app: tokens, one stylesheet, and small components.
+"""Design system for the app: tokens, two themes, one stylesheet, small components.
 
 Every page renders through these builders, so a card looks the same on the
 dashboard, in the catalogue and in the Lab, and a status always reads as a word
 plus a colour. The builders return HTML strings and never touch the database, so
 they are testable without a Streamlit runtime.
+
+Two themes are defined as CSS custom-property blocks: ``Stadium Night`` (the
+default, deep navy and charcoal with restrained grass-green accents) and
+``Daylight`` (warm neutral backgrounds and dark text). All component CSS reads
+the ``--of-*`` variables, so a component never hard-codes a colour.
 
 Anything that comes from the database is escaped: team names, competition names,
 metric names and provenance URLs are data, not markup.
@@ -13,7 +18,14 @@ from __future__ import annotations
 from html import escape
 from typing import Iterable
 
-# One palette, referenced by the stylesheet below and by the tests.
+STATES = ("ok", "warn", "err", "info", "unknown")
+
+THEME_NIGHT = "night"
+THEME_DAY = "day"
+THEME_LABEL_NIGHT = "Stadium Night"
+THEME_LABEL_DAY = "Daylight"
+
+# The canonical palette, kept for tests and as the source for the Night block.
 TOKENS: dict[str, str] = {
     "bg": "#0B1220",
     "surface": "#111A2B",
@@ -30,151 +42,264 @@ TOKENS: dict[str, str] = {
     "err_soft": "rgba(248, 113, 113, 0.14)",
     "info": "#60A5FA",
     "info_soft": "rgba(96, 165, 250, 0.14)",
+    "pill_ok_text": "#BBF7D0",
+    "pill_ok_border": "rgba(34,197,94,0.45)",
+    "pill_warn_text": "#FDE68A",
+    "pill_warn_border": "rgba(245,158,11,0.45)",
+    "pill_err_text": "#FECACA",
+    "pill_err_border": "rgba(248,113,113,0.45)",
+    "pill_info_text": "#BFDBFE",
+    "pill_info_border": "rgba(96,165,250,0.45)",
+    "nav_active": "rgba(34, 197, 94, 0.16)",
+    "hover_raise": "#131E33",
+    "hero_glow": "rgba(34, 197, 94, 0.10)",
+    "pitch_line": "rgba(148, 163, 184, 0.05)",
 }
 
-STATES = ("ok", "warn", "err", "info", "unknown")
+DAY_TOKENS: dict[str, str] = {
+    "bg": "#F4F6F9",
+    "surface": "#FFFFFF",
+    "surface_2": "#EAEEF4",
+    "border": "rgba(15, 23, 42, 0.12)",
+    "border_strong": "rgba(15, 23, 42, 0.22)",
+    "text": "#0F172A",
+    "muted": "#5B6B7F",
+    "accent": "#15803D",
+    "accent_soft": "rgba(21, 128, 61, 0.12)",
+    "warn": "#9A6700",
+    "warn_soft": "rgba(154, 103, 0, 0.12)",
+    "err": "#B91C1C",
+    "err_soft": "rgba(185, 28, 28, 0.12)",
+    "info": "#1D4ED8",
+    "info_soft": "rgba(29, 78, 216, 0.12)",
+    "pill_ok_text": "#14532D",
+    "pill_ok_border": "rgba(21,128,61,0.45)",
+    "pill_warn_text": "#78350F",
+    "pill_warn_border": "rgba(154,103,0,0.45)",
+    "pill_err_text": "#7F1D1D",
+    "pill_err_border": "rgba(185,28,28,0.45)",
+    "pill_info_text": "#1E3A8A",
+    "pill_info_border": "rgba(29,78,216,0.45)",
+    "nav_active": "rgba(21, 128, 61, 0.14)",
+    "hover_raise": "#F0F4F8",
+    "hero_glow": "rgba(21, 128, 61, 0.08)",
+    "pitch_line": "rgba(15, 23, 42, 0.05)",
+}
 
 _FONT_STACK = (
     '"Inter", "Inter var", system-ui, -apple-system, "Segoe UI", Roboto, '
     '"Helvetica Neue", Arial, sans-serif'
 )
 
-CSS = f"""
-:root {{
-  --of-bg: {TOKENS['bg']};
-  --of-surface: {TOKENS['surface']};
-  --of-surface-2: {TOKENS['surface_2']};
-  --of-border: {TOKENS['border']};
-  --of-border-strong: {TOKENS['border_strong']};
-  --of-text: {TOKENS['text']};
-  --of-muted: {TOKENS['muted']};
-  --of-accent: {TOKENS['accent']};
-  --of-radius: 14px;
-  --of-radius-sm: 10px;
-}}
 
+def _vars_block(selector: str, tokens: dict[str, str]) -> str:
+    body = "\n".join(f"  --of-{key}: {value};" for key, value in tokens.items())
+    return f"{selector} {{\n{body}\n}}"
+
+
+_SIDEBAR_DAY = {**DAY_TOKENS, "bg": "#EAEEF4", "surface": "#EAEEF4"}
+
+
+def theme_tokens(theme: str) -> dict[str, str]:
+    """The token set for a theme key; ``night`` is the fallback."""
+    return DAY_TOKENS if theme == THEME_DAY else TOKENS
+
+
+def build_css(theme: str) -> str:
+    """The full stylesheet for one theme, with its tokens baked into ``:root``.
+
+    The Streamlit runtime does not execute inline ``<script>`` tags inside
+    ``st.html``, so the theme cannot be flipped with JavaScript after render.
+    Instead the selected theme's variables are written directly into ``:root``
+    and the sidebar, and the shared component CSS below reads them.
+    """
+    tokens = theme_tokens(theme)
+    root = _vars_block(":root", tokens)
+    scheme = "light" if theme == THEME_DAY else "dark"
+    root += f"\n:root {{ color-scheme: {scheme}; }}"
+    sidebar = _vars_block('[data-testid="stSidebar"]', _SIDEBAR_DAY if theme == THEME_DAY else tokens)
+    return f"{root}\n{sidebar}\n{CSS}"
+
+_ICONS: dict[str, str] = {
+    "home": '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H8v6H5a1 1 0 0 1-1-1z"/>',
+    "fixtures": '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 3v4m8-4v4M4 9h16M7 14h2m6 0h2m-10 4h2"/>',
+    "lab": '<path d="M9 3h6l-1 6 5 8a2 2 0 0 1-1.7 3H6.7A2 2 0 0 1 5 17l5-8z"/><path d="M9.5 12h5M10 3h4"/>',
+    "history": '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/><path d="M3 12H1m0 0v-4m0 0h4"/>',
+    "performance": '<path d="M4 20V10m5.3 10V4m5.4 16v-8m5.3 8V7"/>',
+    "data": '<path d="M4 5h16v14H4z"/><path d="M4 10h16M10 10v9"/>',
+    "system": '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.5A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>',
+    "more": '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+    "filter": '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
+    "check": '<path d="M4 12l5 5L20 6"/>',
+    "link": '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/>',
+    "bolt": '<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>',
+    "calendar": '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 2v4m8-4v4M4 10h16"/>',
+    "shield": '<path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/>',
+    "refresh": '<path d="M20 11A8 8 0 0 0 5.6 6M4 13a8 8 0 0 0 14.4 5"/><path d="M4 3v4h4M20 21v-4h-4"/>',
+    "chart": '<path d="M4 19V5m0 14h16"/><path d="M8 16v-5m4 5V9m4 7V7"/>',
+    "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>',
+    "script": '<path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    "chevron": '<path d="M6 9l6 6 6-6"/>',
+}
+
+CSS = f"""
+/* ===== Theme-independent base ===== */
 html, body, [class*="css"], .stApp {{
   font-family: {_FONT_STACK};
   -webkit-font-smoothing: antialiased;
 }}
 
 .stApp {{ background: var(--of-bg); }}
+.of-theme-day .stApp {{ color-scheme: light; }}
+.of-theme-night .stApp {{ color-scheme: dark; }}
 
-/* Content width: one column on a phone, room for a grid on a desktop. */
-.block-container {{
-  padding-top: 2.2rem;
-  padding-bottom: 3rem;
-  max-width: 1080px;
+/* Content width: a controlled wide column on desktop, full width on phones. */
+.block-container, [data-testid="stMainBlockContainer"] {{
+  padding-top: 1.6rem;
+  padding-bottom: 5rem;
+  max-width: 1240px;
 }}
 
 h1, h2, h3 {{ letter-spacing: -0.02em; color: var(--of-text); }}
-h1 {{ font-size: clamp(1.5rem, 3.4vw, 1.95rem); font-weight: 650; line-height: 1.2; }}
-h2 {{ font-size: 1.12rem; font-weight: 620; margin-top: 0.2rem; }}
+h1 {{ font-size: clamp(1.5rem, 3.4vw, 2rem); font-weight: 700; line-height: 1.18; }}
+h2 {{ font-size: 1.12rem; font-weight: 650; margin-top: 0.2rem; }}
 h3 {{ font-size: 1rem; font-weight: 600; }}
+p, li, .stMarkdown, .stMarkdown div {{ color: var(--of-text); }}
 p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
 
-/* Hero */
+a {{ color: var(--of-accent); }}
+
+/* ===== Pitch motif behind hero surfaces ===== */
+.of-hero {{
+  position: relative;
+  overflow: hidden;
+}}
+.of-hero::before {{
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 85% 18%, transparent 9%, transparent 10%, var(--of-pitch-line) 10%, transparent 10.7%),
+    linear-gradient(var(--of-pitch-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--of-pitch-line) 1px, transparent 1px);
+  background-size: auto, 100% 33.33%, 33.33% 100%;
+  opacity: 0.7;
+  z-index: 0;
+  border-radius: var(--of-radius);
+}}
+.of-hero > * {{ position: relative; z-index: 1; }}
+
+/* ===== Hero ===== */
 .of-hero {{
   border: 1px solid var(--of-border);
-  background: var(--of-surface);
+  background: linear-gradient(160deg, var(--of-surface) 0%, var(--of-surface) 55%, var(--of-hero-glow) 135%);
   border-radius: var(--of-radius);
-  padding: 1.15rem 1.25rem;
+  padding: 1.3rem 1.4rem 1.35rem;
   margin-bottom: 1rem;
+  box-shadow: 0 12px 32px -22px rgba(0,0,0,0.5);
 }}
 .of-hero__eyebrow {{
   font-size: 0.72rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--of-muted);
-  margin: 0 0 0.35rem 0;
+  color: var(--of-accent);
+  font-weight: 620;
+  margin: 0 0 0.4rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }}
 .of-hero__title {{
-  font-size: clamp(1.45rem, 3.6vw, 1.9rem);
-  font-weight: 660;
-  line-height: 1.18;
+  font-size: clamp(1.5rem, 3.6vw, 2rem);
+  font-weight: 700;
+  line-height: 1.16;
   margin: 0;
   color: var(--of-text);
 }}
 .of-hero__subtitle {{
   color: var(--of-muted);
-  margin: 0.45rem 0 0 0;
+  margin: 0.5rem 0 0 0;
   font-size: 0.95rem;
-  max-width: 62ch;
+  max-width: 66ch;
 }}
 .of-hero__meta {{
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin-top: 0.85rem;
+  margin-top: 0.95rem;
 }}
 
-/* Status pill: the word carries the state, the colour repeats it. */
+/* ===== Status pill ===== */
 .of-pill {{
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.18rem 0.55rem;
+  padding: 0.2rem 0.6rem;
   border-radius: 999px;
   border: 1px solid var(--of-border-strong);
   font-size: 0.76rem;
-  font-weight: 560;
+  font-weight: 580;
   line-height: 1.5;
   white-space: nowrap;
   color: var(--of-text);
   background: var(--of-surface-2);
 }}
-.of-pill--ok {{ background: {TOKENS['accent_soft']}; border-color: rgba(34,197,94,0.45); color: #BBF7D0; }}
-.of-pill--warn {{ background: {TOKENS['warn_soft']}; border-color: rgba(245,158,11,0.45); color: #FDE68A; }}
-.of-pill--err {{ background: {TOKENS['err_soft']}; border-color: rgba(248,113,113,0.45); color: #FECACA; }}
-.of-pill--info {{ background: {TOKENS['info_soft']}; border-color: rgba(96,165,250,0.45); color: #BFDBFE; }}
+.of-pill--ok {{ background: var(--of-accent-soft); border-color: var(--of-pill-ok-border); color: var(--of-pill-ok-text); }}
+.of-pill--warn {{ background: var(--of-warn-soft); border-color: var(--of-pill-warn-border); color: var(--of-pill-warn-text); }}
+.of-pill--err {{ background: var(--of-err-soft); border-color: var(--of-pill-err-border); color: var(--of-pill-err-text); }}
+.of-pill--info {{ background: var(--of-info-soft); border-color: var(--of-pill-info-border); color: var(--of-pill-info-text); }}
 .of-pill--unknown {{ color: var(--of-muted); }}
 .of-pill__dot {{ width: 0.42rem; height: 0.42rem; border-radius: 50%; background: currentColor; }}
 
-/* KPI card */
+/* ===== KPI card ===== */
 .of-kpi {{
   border: 1px solid var(--of-border);
   background: var(--of-surface);
   border-radius: var(--of-radius);
-  padding: 0.85rem 0.95rem;
+  padding: 0.95rem 1rem 1rem;
   height: 100%;
+  box-shadow: 0 6px 18px -18px rgba(0,0,0,0.4);
 }}
 .of-kpi__label {{
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--of-muted);
-  margin: 0 0 0.3rem 0;
+  margin: 0 0 0.32rem 0;
 }}
 .of-kpi__value {{
-  font-size: 1.55rem;
-  font-weight: 640;
+  font-size: 1.6rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
   margin: 0;
   color: var(--of-text);
   overflow-wrap: anywhere;
 }}
-.of-kpi__value--unknown {{ color: var(--of-muted); font-size: 1.1rem; font-weight: 560; }}
+.of-kpi__value--unknown {{ color: var(--of-muted); font-size: 1.15rem; font-weight: 560; }}
 .of-kpi__detail {{ margin: 0.35rem 0 0 0; font-size: 0.8rem; color: var(--of-muted); }}
 
-/* Panel */
+/* ===== Panel ===== */
 .of-panel {{
   border: 1px solid var(--of-border);
   background: var(--of-surface);
   border-radius: var(--of-radius);
-  padding: 0.95rem 1rem;
+  padding: 1rem 1.05rem;
   margin: 0.25rem 0 1rem 0;
+  box-shadow: 0 6px 18px -18px rgba(0,0,0,0.4);
 }}
-.of-panel__title {{ margin: 0 0 0.15rem 0; font-size: 1rem; font-weight: 620; }}
+.of-panel__title {{ margin: 0 0 0.15rem 0; font-size: 1rem; font-weight: 650; color: var(--of-text); }}
 .of-panel__body {{ margin: 0.4rem 0 0 0; color: var(--of-muted); font-size: 0.9rem; }}
 
-/* Definition rows */
+/* ===== Definition rows ===== */
 .of-defs {{ margin: 0; }}
 .of-defs__row {{
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.42rem 0;
+  padding: 0.44rem 0;
   border-bottom: 1px solid var(--of-border);
 }}
 .of-defs__row:last-child {{ border-bottom: none; }}
@@ -187,29 +312,30 @@ p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
   overflow-wrap: anywhere;
 }}
 
-/* Shortcut cards */
-.of-links {{ display: grid; gap: 0.7rem; grid-template-columns: 1fr; }}
+/* ===== Shortcut cards ===== */
+.of-links {{ display: grid; gap: 0.75rem; grid-template-columns: 1fr; }}
 .of-link {{
   display: block;
   border: 1px solid var(--of-border);
   background: var(--of-surface);
   border-radius: var(--of-radius);
-  padding: 0.9rem 1rem;
+  padding: 0.95rem 1rem;
   text-decoration: none !important;
   transition: border-color 120ms ease, background 120ms ease;
 }}
-.of-link:hover {{ border-color: rgba(34,197,94,0.55); background: #131E33; }}
-.of-link__title {{ color: var(--of-text); font-weight: 620; font-size: 0.98rem; }}
+.of-link:hover {{ border-color: var(--of-accent); background: var(--of-hover-raise); }}
+.of-link__title {{ color: var(--of-text); font-weight: 650; font-size: 0.98rem; display: flex; align-items: center; gap: 0.45rem; }}
 .of-link__body {{ color: var(--of-muted); font-size: 0.85rem; margin-top: 0.2rem; }}
-.of-link__meta {{ color: var(--of-accent); font-size: 0.8rem; margin-top: 0.45rem; }}
+.of-link__meta {{ color: var(--of-accent); font-size: 0.8rem; margin-top: 0.5rem; }}
 
-/* Fixture card */
+/* ===== Fixture card ===== */
 .of-fixture {{
   border: 1px solid var(--of-border);
   background: var(--of-surface);
   border-radius: var(--of-radius);
-  padding: 0.85rem 0.95rem;
-  margin-bottom: 0.6rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.65rem;
+  box-shadow: 0 6px 18px -18px rgba(0,0,0,0.4);
 }}
 .of-fixture__top {{
   display: flex;
@@ -217,14 +343,17 @@ p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
   gap: 0.75rem;
   flex-wrap: wrap;
   color: var(--of-muted);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }}
 .of-fixture__teams {{
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   font-size: 1.02rem;
-  font-weight: 620;
-  margin: 0.35rem 0 0 0;
+  font-weight: 650;
+  margin: 0.45rem 0 0 0;
   color: var(--of-text);
   overflow-wrap: anywhere;
 }}
@@ -232,18 +361,90 @@ p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin-top: 0.55rem;
+  margin-top: 0.6rem;
 }}
 .of-fixture__foot {{
   display: flex;
   flex-wrap: wrap;
   gap: 0.9rem;
-  margin-top: 0.55rem;
+  margin-top: 0.6rem;
   color: var(--of-muted);
   font-size: 0.8rem;
 }}
+.of-fixture__action {{
+  margin-top: 0.7rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}}
 
-/* Provenance: a long URL must never stretch the layout. */
+/* Badge monogram: a fallback mark for a club with no hosted crest. */
+.of-badge {{
+  flex: 0 0 auto;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--of-border-strong);
+  background: var(--of-surface-2);
+  color: var(--of-muted);
+  text-transform: uppercase;
+}}
+.of-badge--teams {{ font-size: 1.05rem; width: 2.2rem; height: 2.2rem; }}
+
+/* ===== Probability bars ===== */
+.of-probs {{ display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0.6rem; margin-top: 0.6rem; }}
+.of-prob {{ border: 1px solid var(--of-border); background: var(--of-surface-2); border-radius: var(--of-radius-sm); padding: 0.55rem 0.6rem 0.7rem; }}
+.of-prob__label {{ font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--of-muted); }}
+.of-prob__value {{ font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--of-text); margin-top: 0.1rem; }}
+.of-prob__track {{ height: 0.42rem; background: var(--of-surface-2); border: 1px solid var(--of-border); border-radius: 999px; margin-top: 0.4rem; overflow: hidden; }}
+.of-prob__fill {{ height: 100%; border-radius: 999px; background: var(--of-accent); }}
+.of-prob__fill--home {{ background: var(--of-info); }}
+.of-prob__fill--draw {{ background: var(--of-muted); }}
+.of-prob__fill--away {{ background: var(--of-warn); }}
+
+/* ===== Coverage matrix ===== */
+.of-matrix {{ width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 0.82rem; }}
+.of-matrix th {{ font-weight: 560; color: var(--of-muted); text-align: left; padding: 0.2rem 0.4rem; }}
+.of-matrix td.of-matrix__cell {{ padding: 0; text-align: center; border-radius: 7px; min-width: 2rem; height: 1.5rem; color: var(--of-text); font-variant-numeric: tabular-nums; }}
+.of-matrix__ok {{ background: var(--of-accent-soft); color: var(--of-pill-ok-text); border: 1px solid var(--of-pill-ok-border); }}
+.of-matrix__partial {{ background: var(--of-warn-soft); color: var(--of-pill-warn-text); border: 1px solid var(--of-pill-warn-border); }}
+.of-matrix__missing {{ background: var(--of-err-soft); color: var(--of-pill-err-text); border: 1px solid var(--of-pill-err-border); }}
+.of-matrix__none {{ background: transparent; color: var(--of-muted); }}
+
+/* ===== Status cards ===== */
+.of-status-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }}
+.of-status {{
+  border: 1px solid var(--of-border);
+  background: var(--of-surface);
+  border-radius: var(--of-radius);
+  padding: 0.85rem 0.95rem;
+  box-shadow: 0 6px 18px -18px rgba(0,0,0,0.4);
+}}
+.of-status__label {{ font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--of-muted); display: flex; align-items: center; gap: 0.45rem; }}
+.of-status__value {{ font-size: 1.05rem; font-weight: 650; margin-top: 0.35rem; color: var(--of-text); display: flex; align-items: center; flex-wrap: wrap; }}
+.of-status__detail {{ font-size: 0.8rem; color: var(--of-muted); margin-top: 0.25rem; overflow-wrap: anywhere; }}
+
+/* ===== Timeline ===== */
+.of-timeline {{ position: relative; margin: 0.4rem 0 0.6rem; padding-left: 1.3rem; }}
+.of-timeline::before {{ content: ""; position: absolute; left: 0.36rem; top: 0.25rem; bottom: 0.25rem; width: 2px; background: var(--of-border-strong); }}
+.of-timeline__step {{ position: relative; padding: 0.3rem 0 0.85rem; }}
+.of-timeline__step::before {{
+  content: "";
+  position: absolute; left: -1.3rem; top: 0.6rem;
+  width: 0.66rem; height: 0.66rem; border-radius: 50%;
+  background: var(--of-surface-2); border: 2px solid var(--of-accent);
+}}
+.of-timeline__step--muted::before {{ border-color: var(--of-border-strong); }}
+.of-timeline__title {{ font-weight: 620; font-size: 0.95rem; color: var(--of-text); }}
+.of-timeline__meta {{ font-size: 0.8rem; color: var(--of-muted); margin-top: 0.12rem; }}
+
+/* ===== Provenance ===== */
 .of-url {{
   display: inline-block;
   max-width: min(46ch, 100%);
@@ -256,31 +457,42 @@ p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
 }}
 
 .of-muted {{ color: var(--of-muted); font-size: 0.85rem; }}
+.of-brand {{
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+  color: var(--of-text);
+  padding: 0.35rem 0 0.55rem;
+}}
+.of-brand svg {{ color: var(--of-accent); }}
 .of-note {{
   border-left: 3px solid var(--of-border-strong);
-  padding: 0.5rem 0.75rem;
+  padding: 0.55rem 0.8rem;
   margin: 0.6rem 0;
   background: var(--of-surface);
   border-radius: 0 var(--of-radius-sm) var(--of-radius-sm) 0;
   font-size: 0.88rem;
   color: var(--of-text);
 }}
-.of-note--info {{ border-left-color: {TOKENS['info']}; }}
-.of-note--warn {{ border-left-color: {TOKENS['warn']}; }}
-.of-note--err {{ border-left-color: {TOKENS['err']}; }}
-.of-note--ok {{ border-left-color: {TOKENS['accent']}; }}
+.of-note--info {{ border-left-color: var(--of-info); }}
+.of-note--warn {{ border-left-color: var(--of-warn); }}
+.of-note--err {{ border-left-color: var(--of-err); }}
+.of-note--ok {{ border-left-color: var(--of-accent); }}
 
-/* Streamlit widgets */
+/* ===== Streamlit widgets ===== */
 [data-testid="stMetric"] {{
   border: 1px solid var(--of-border);
   background: var(--of-surface);
   border-radius: var(--of-radius);
-  padding: 0.8rem 0.95rem;
+  padding: 0.85rem 0.95rem;
 }}
-[data-testid="stMetricValue"] {{ font-size: 1.5rem; font-variant-numeric: tabular-nums; }}
+[data-testid="stMetricValue"] {{ font-size: 1.5rem; font-variant-numeric: tabular-nums; color: var(--of-text); }}
 [data-testid="stMetricLabel"] {{ color: var(--of-muted); }}
 
-.stButton > button, [data-testid="stBaseButton-secondary"] {{
+.stButton > button, [data-testid="stBaseButton-secondary"], button[kind="secondary"] {{
   border-radius: var(--of-radius-sm);
   border: 1px solid var(--of-border-strong);
   background: var(--of-surface-2);
@@ -288,30 +500,21 @@ p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
   font-weight: 560;
   min-height: 2.5rem;
 }}
-.stButton > button:hover {{ border-color: var(--of-accent); color: var(--of-text); }}
+.stButton > button:hover, button[kind="secondary"]:hover {{ border-color: var(--of-accent); color: var(--of-text); }}
 
-[data-baseweb="tab-list"] {{
-  gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}}
+[data-baseweb="tab-list"] {{ gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }}
 [data-baseweb="tab-list"]::-webkit-scrollbar {{ display: none; }}
-[data-baseweb="tab"] {{
-  border-radius: 999px;
-  padding: 0.35rem 0.85rem;
-  font-weight: 560;
-}}
-[data-baseweb="tab"][aria-selected="true"] {{
-  background: {TOKENS['accent_soft']};
-  color: var(--of-text);
-}}
+[data-baseweb="tab"] {{ border-radius: 999px; padding: 0.35rem 0.85rem; font-weight: 560; color: var(--of-text); }}
+[data-baseweb="tab"][aria-selected="true"] {{ background: var(--of-accent-soft); color: var(--of-text); }}
 
-[data-testid="stExpander"] details {{
+[data-testid="stExpander"] details {{ border: 1px solid var(--of-border); border-radius: var(--of-radius); background: var(--of-surface); }}
+[data-testid="stExpander"] summary {{ color: var(--of-text); }}
+[data-testid="stDataFrame"], [data-testid="stTable"] > div {{
   border: 1px solid var(--of-border);
   border-radius: var(--of-radius);
   background: var(--of-surface);
 }}
-[data-testid="stDataFrame"] {{ border: 1px solid var(--of-border); border-radius: var(--of-radius); }}
+[data-testid="stCaptionContainer"] {{ color: var(--of-muted); }}
 
 [data-testid="stSidebar"] {{
   background: var(--of-surface);
@@ -319,7 +522,86 @@ p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
 }}
 [data-testid="stSidebarNav"] {{ padding-top: 0.4rem; }}
 
-/* Accessibility */
+input, textarea, [data-baseweb="select"] > div {{
+  color: var(--of-text) !important;
+  background-color: var(--of-surface) !important;
+  border-radius: var(--of-radius-sm) !important;
+}}
+
+/* ===== Daylight overrides for native Streamlit widgets ===== */
+.of-theme-day [data-testid="stAppViewContainer"] {{ background: var(--of-bg); }}
+.of-theme-day .stMarkdown, .of-theme-day .stMarkdown div, .of-theme-day p, .of-theme-day li {{
+  color: var(--of-text);
+}}
+.of-theme-day [data-testid="stMetric"] {{ background: var(--of-surface); }}
+.of-theme-day [data-testid="stDataFrame"], .of-theme-day [data-testid="stTable"] > div {{
+  background: var(--of-surface);
+}}
+
+/* ===== Mobile dock ===== */
+.of-dock {{
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: 3.75rem;
+  z-index: 1000;
+  display: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--of-surface);
+  border-top: 1px solid var(--of-border-strong);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -12px 26px -20px rgba(0,0,0,0.5);
+}}
+.of-dock__item {{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  color: var(--of-muted);
+  text-decoration: none !important;
+  font-size: 0.66rem;
+  font-weight: 560;
+}}
+.of-dock__item--active {{ color: var(--of-accent); }}
+.of-dock__item svg {{ width: 1.35rem; height: 1.35rem; }}
+.of-dock__wrap {{
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}}
+.of-dock__wrap > summary {{ list-style: none; cursor: pointer; }}
+.of-dock__wrap > summary::-webkit-details-marker {{ display: none; }}
+.of-dock__sheet {{
+  position: fixed;
+  left: 0; right: 0; bottom: 3.75rem;
+  z-index: 999;
+  display: none;
+  background: var(--of-surface);
+  border-top: 1px solid var(--of-border-strong);
+  border-radius: var(--of-radius) var(--of-radius) 0 0;
+  padding: 0.85rem 1rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -16px 32px -22px rgba(0,0,0,0.6);
+}}
+.of-dock__wrap[open] .of-dock__sheet {{ display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0.5rem; }}
+.of-dock__more {{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: none;
+  background: transparent;
+  border-radius: var(--of-radius-sm);
+  color: var(--of-text);
+  text-decoration: none !important;
+  font-size: 0.88rem;
+  font-weight: 560;
+  min-height: 100%;
+}}
+.of-dock__more svg {{ width: 1.1rem; height: 1.1rem; }}
+.of-dock__more--active {{ color: var(--of-accent); }}
+
+/* ===== Accessibility ===== */
 a:focus-visible, button:focus-visible, [data-baseweb="tab"]:focus-visible,
 input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {{
   outline: 2px solid var(--of-accent);
@@ -348,38 +630,130 @@ input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {{
 @media (min-width: 960px) {{
   .of-links {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
 }}
-@media (max-width: 639px) {{
-  .block-container {{ padding-left: 0.9rem; padding-right: 0.9rem; }}
-  /* A three-card row is unreadable at 360 pixels: stack it. */
+
+/* Phones: dock visible, sidebar behind the hamburger, full-width layout. */
+@media (max-width: 767px) {{
+  .of-dock {{ display: grid; }}
+  .block-container, [data-testid="stMainBlockContainer"] {{
+    padding-left: 0.95rem;
+    padding-right: 0.95rem;
+    padding-bottom: 6.5rem;
+    max-width: none;
+  }}
   [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; gap: 0.6rem; }}
   [data-testid="stColumn"] {{ flex: 1 1 100%; width: 100%; min-width: 100%; }}
-  .of-hero {{ padding: 1rem; }}
-  .of-kpi__value {{ font-size: 1.35rem; }}
+  .of-hero {{ padding: 1.15rem 1rem; }}
+  .of-hero__title {{ font-size: 1.45rem; }}
+  .of-kpi__value {{ font-size: 1.4rem; }}
   .of-defs__row {{ flex-direction: column; gap: 0.15rem; }}
   .of-defs__value {{ text-align: left; }}
+  .of-probs {{ grid-template-columns: 1fr; }}
+  .of-status-grid {{ grid-template-columns: 1fr; }}
+}}
+
+/* Tablets and up: hide the dock and let the sidebar lead. */
+@media (min-width: 768px) {{
+  .of-dock, .of-dock__sheet {{ display: none !important; }}
 }}
 """
 
 
 def esc(value: object) -> str:
-    """Escape a value for HTML, including quotes, and keep ``None`` visible.
-
-    A missing value renders as an em dash rather than the word ``None``: the dash
-    is the app's one spelling for "not available" and it never reads as data.
-    """
+    """Escape a value for HTML, including quotes, and keep ``None`` visible."""
     if value is None:
         return "—"
     return escape(str(value), quote=True)
 
 
-def inject(st) -> None:
-    """Render the stylesheet and the skip link once per page run.
+def icon(name: str, *, size: int = 18, aria_label: str | None = None) -> str:
+    """An inline SVG icon; no network dependency, never an emoji."""
+    path = _ICONS.get(name, _ICONS["more"])
+    label = f' role="img" aria-label="{esc(aria_label)}"' if aria_label else ' aria-hidden="true"'
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
+        f'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
+        f'stroke-linejoin="round"{label}>{path}</svg>'
+    )
 
-    ``st.html`` keeps the stylesheet out of the Markdown stream, so a page's
-    readable text stays separate from its presentation.
+
+def _theme_for(st) -> str:
+    """The active theme key from session state, defaulting to Stadium Night."""
+    choice = getattr(st, "session_state", {}).get("of_theme_choice", THEME_LABEL_NIGHT)
+    return THEME_DAY if choice == THEME_LABEL_DAY else THEME_NIGHT
+
+
+def inject(st, *, active: str = "") -> None:
+    """Render stylesheet, theme switcher, mobile dock and skip link every run.
+
+    ``active`` names the current dock item (one of ``home``, ``fixtures``,
+    ``lab``, ``history``, ``performance``, ``data``, ``system``) so a reader on
+    a phone always sees where they are.
     """
-    st.html(f"<style>{CSS}</style>")
+    _theme_toggle(st)
+    theme = _theme_for(st)
+    st.html(f"<style>{build_css(theme)}</style>")
+    st.html(_dock(active=active, theme=theme))
     st.html('<a class="of-skip" href="#main">Skip to content</a>')
+
+
+def _theme_toggle(st) -> None:
+    """The Appearance selector and a compact brand mark, one per page."""
+    try:
+        st.sidebar.markdown(
+            '<div class="of-brand">' + icon("shield", size=18) + '<span>OpenFooty</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.sidebar.radio(
+            "Theme",
+            (THEME_LABEL_NIGHT, THEME_LABEL_DAY),
+            horizontal=True,
+            key="of_theme_choice",
+            help="Stadium Night is the default; Daylight gives a light canvas.",
+        )
+    except Exception:
+        # A harness without a sidebar must not break the page shell.
+        pass
+
+
+_DOCK_ITEMS = (
+    ("home", "Home", "/"),
+    ("fixtures", "Fixtures", "/Upcoming_Fixtures"),
+    ("lab", "Lab", "/Prediction_Lab"),
+)
+_DOCK_MORE = (
+    ("history", "Prediction History", "/Prediction_History"),
+    ("performance", "Model Performance", "/Model_Performance"),
+    ("data", "OpenFooty Data", "/OpenFooty_Data"),
+    ("system", "System Information", "/System_Information"),
+)
+
+
+def _dock(active: str, theme: str) -> str:
+    items = []
+    for key, label, href in _DOCK_ITEMS:
+        cls = "of-dock__item of-dock__item--active" if active == key else "of-dock__item"
+        items.append(
+            f'<a class="{cls}" href="{href}">{icon(key, size=22)}<span>{label}</span></a>'
+        )
+    more_keys = {key for key, _label, _href in _DOCK_MORE}
+    more_cls = "of-dock__more of-dock__more--active" if active in more_keys else "of-dock__more"
+    sheet_items = "".join(
+        f'<a class="of-dock__more" href="{href}">{icon(key, size=18)}{label}</a>'
+        for key, label, href in _DOCK_MORE
+    )
+    # A <details> element toggles the sheet without JavaScript: Streamlit does
+    # not execute inline scripts from st.html, so the dock stays dependency-free.
+    more = (
+        f'<details class="of-dock__wrap" id="of-dock-more">'
+        f'<summary class="{more_cls}">{icon("more", size=20)}<span>More</span></summary>'
+        f'<div class="of-dock__sheet">{sheet_items}</div></details>'
+    )
+    return (
+        '<nav id="of-dock" class="of-dock" aria-label="Primary">'
+        + "".join(items)
+        + more
+        + "</nav>"
+    )
 
 
 def status_pill(label: str, state: str = "unknown") -> str:
@@ -400,7 +774,7 @@ def hero(title: str, subtitle: str = "", *, eyebrow: str = "", pills: Iterable[s
     """The one ``h1`` on a page, with an optional eyebrow and status pills."""
     parts = ['<div class="of-hero">']
     if eyebrow:
-        parts.append(f'<p class="of-hero__eyebrow">{esc(eyebrow)}</p>')
+        parts.append(f'<p class="of-hero__eyebrow">{icon("shield", size=13)} {esc(eyebrow)}</p>')
     parts.append(f'<h1 class="of-hero__title">{esc(title)}</h1>')
     if subtitle:
         parts.append(f'<p class="of-hero__subtitle">{esc(subtitle)}</p>')
@@ -440,13 +814,14 @@ def definition_list(pairs: Iterable[tuple[str, object]]) -> str:
     return f'<div class="of-defs">{rows}</div>'
 
 
-def link_card(href: str, title: str, body: str = "", *, meta: str = "") -> str:
+def link_card(href: str, title: str, body: str = "", *, meta: str = "", icon_name: str = "") -> str:
     """A shortcut rendered as a real anchor, so it works without a page registry."""
     meta_html = f'<div class="of-link__meta">{esc(meta)}</div>' if meta else ""
     body_html = f'<div class="of-link__body">{esc(body)}</div>' if body else ""
+    icon_html = icon(icon_name, size=18) if icon_name else ""
     return (
         f'<a class="of-link" href="{esc(href)}">'
-        f'<div class="of-link__title">{esc(title)}</div>{body_html}{meta_html}</a>'
+        f'<div class="of-link__title">{icon_html}{esc(title)}</div>{body_html}{meta_html}</a>'
     )
 
 
@@ -460,6 +835,15 @@ def note(text: str, level: str = "info") -> str:
     return f'<div class="of-note of-note--{css_level}">{esc(text)}</div>'
 
 
+def badge(initials: str, *, large: bool = False) -> str:
+    """A monogram badge for a club with no hosted crest; never a fake crest."""
+    cls = "of-badge of-badge--teams" if large else "of-badge"
+    cleaned = "".join(ch for ch in str(initials or "") if ch.isalnum())[:3].upper()
+    if not cleaned:
+        cleaned = "·"
+    return f'<span class="{cls}" aria-hidden="true">{esc(cleaned)}</span>'
+
+
 def fixture_card(
     *,
     home: object,
@@ -469,19 +853,97 @@ def fixture_card(
     pills: Iterable[str] = (),
     facts: Iterable[str] = (),
     action: str = "",
+    home_badge: str = "",
+    away_badge: str = "",
 ) -> str:
     """A fixture as a card: teams first, then the facts that decide readiness."""
     collected = list(pills)
     facts_html = "".join(f"<span>{esc(fact)}</span>" for fact in facts)
+    home_mark = badge(home_badge) if home_badge else ""
+    away_mark = badge(away_badge) if away_badge else ""
+    teams = (
+        f'<p class="of-fixture__teams">{home_mark}<span>{esc(home)}</span>'
+        f'<span class="of-muted">vs</span><span>{esc(away)}</span>{away_mark}</p>'
+    )
     return (
         '<div class="of-fixture">'
         f'<div class="of-fixture__top"><span>{esc(competition)}</span>'
         f"<span>{esc(kickoff)}</span></div>"
-        f'<p class="of-fixture__teams">{esc(home)} vs {esc(away)}</p>'
+        f"{teams}"
         f'<div class="of-fixture__meta">{"".join(collected)}</div>'
-        f'<div class="of-fixture__foot">{facts_html}{action}</div>'
+        f'<div class="of-fixture__foot">{facts_html}</div>'
+        f'<div class="of-fixture__action">{action}</div>'
         "</div>"
     )
+
+
+def probability_bars(*, home: float, draw: float, away: float) -> str:
+    """Home/draw/away probabilities as bars, normalised to their sum."""
+    labels = ("Home", "Draw", "Away")
+    values = [home, draw, away]
+    total = sum(max(v, 0.0) for v in values) or 1.0
+    parts = []
+    for label, value, tone in zip(labels, values, ("home", "draw", "away")):
+        pct = 100.0 * max(value, 0.0) / total
+        parts.append(
+            f'<div class="of-prob"><div class="of-prob__label">{label}</div>'
+            f'<div class="of-prob__value">{value * 100:.1f}%</div>'
+            f'<div class="of-prob__track"><div class="of-prob__fill of-prob__fill--{tone}" '
+            f'style="width:{pct:.1f}%"></div></div></div>'
+        )
+    return '<div class="of-probs">' + "".join(parts) + "</div>"
+
+
+def status_card(label: str, value: str, state: str = "unknown", detail: str = "") -> str:
+    """A system-health card: label, value, a colour and a one-line detail."""
+    css_state = state if state in STATES else "unknown"
+    inner = esc(value)
+    detail_html = f'<div class="of-status__detail">{esc(detail)}</div>' if detail else ""
+    return (
+        f'<div class="of-status">'
+        f'<div class="of-status__label">{icon("chart", size=14)}{esc(label)}</div>'
+        f'<div class="of-status__value"><span>{inner}</span>'
+        f'<span class="of-pill of-pill--{css_state}"><span class="of-pill__dot" aria-hidden="true"></span>{esc(state)}</span></div>'
+        f"{detail_html}</div>"
+    )
+
+
+def status_card_grid(cards: Iterable[str]) -> str:
+    return '<div class="of-status-grid">' + "".join(cards) + "</div>"
+
+
+def matrix_cell(display: str, state: str) -> str:
+    """One coverage-matrix cell; ``state`` is one of ok/partial/missing/none."""
+    safe_state = state if state in {"ok", "partial", "missing", "none"} else "none"
+    return f'<td class="of-matrix__cell of-matrix__{safe_state}">{esc(display)}</td>'
+
+
+def coverage_table(rows: Iterable[Mapping[str, object]]) -> str:
+    """A coverage matrix from ``ui_shared.fixture_coverage`` rows."""
+    header = (
+        '<thead><tr><th scope="col">Evidence</th><th scope="col">Present</th>'
+        '<th scope="col">Missing</th><th scope="col">Share</th></tr></thead>'
+    )
+    body_rows = []
+    for row in rows:
+        state = str(row.get("state") or "missing")
+        share = row.get("share")
+        share_text = f"{float(share) * 100:.0f}%" if isinstance(share, (int, float)) else "—"
+        body_rows.append(
+            "<tr>"
+            f'<td style="padding:0.2rem 0.4rem;color:var(--of-text)">{esc(row.get("pillar") or "")}</td>'
+            + matrix_cell(str(row.get("present") or 0), state)
+            + matrix_cell(str(row.get("missing") or 0), "missing" if int(row.get("missing") or 0) else "none")
+            + matrix_cell(share_text, "none")
+            + "</tr>"
+        )
+    return f'<table class="of-matrix">{header}<tbody>{"".join(body_rows)}</tbody></table>'
+
+
+def timeline_step(title: str, meta: str = "", muted: bool = False) -> str:
+    cls = "of-timeline__step of-timeline__step--muted" if muted else "of-timeline__step"
+    meta_html = f'<div class="of-timeline__meta">{esc(meta)}</div>' if meta else ""
+    return f'<div class="{cls}"><div class="of-timeline__title">{esc(title)}</div>{meta_html}</div>'
 
 
 def url(value: object) -> str:
@@ -515,4 +977,3 @@ def section(st, title: str, description: str = "") -> None:
 
 def render(st, html: str) -> None:
     st.markdown(html, unsafe_allow_html=True)
-

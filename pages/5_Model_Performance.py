@@ -30,8 +30,8 @@ from ui_theme import (
     section,
 )
 
-st.set_page_config(page_title="Model Performance — OpenFooty", layout="centered")
-inject(st)
+st.set_page_config(page_title="Model Performance — OpenFooty", layout="wide")
+inject(st, active="performance")
 
 render(
     st,

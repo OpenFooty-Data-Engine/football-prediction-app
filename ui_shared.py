@@ -225,6 +225,73 @@ def clear_filters_button(st, *, key: str, clear_keys: tuple[str, ...]) -> None:
         st.rerun()
 
 
+def next_upcoming_fixture(
+    rows: Iterable[Any], *, now: datetime | None = None
+) -> Mapping[str, Any] | None:
+    """The nearest upcoming kick-off row, or ``None`` when no row is in the future.
+
+    A row with no parseable kick-off is not "now"; it stays undated and can never
+    be the next match.
+    """
+    moment = now or datetime.now(UTC)
+    candidates = [
+        row
+        for row in (rows or [])
+        if isinstance(row, Mapping) and _kickoff(row) and _kickoff(row) >= moment
+    ]
+    if not candidates:
+        return None
+    return min(candidates, key=lambda row: _kickoff(row))
+
+
+def fixture_coverage(rows: Iterable[Any]) -> list[dict[str, Any]]:
+    """Evidence coverage across the catalogue, one row per data pillar.
+
+    Each pillar counts fixtures where the evidence exists and where it is
+    missing, so "no team statistics" reads as a real absence, never as a zero
+    share of nothing. ``state`` is ``ok``/``partial``/``missing`` for the matrix.
+    """
+    materialized = [row for row in (rows or []) if isinstance(row, Mapping)]
+    total = len(materialized)
+
+    def counts(present: Iterable[bool]) -> dict[str, Any]:
+        present_count = sum(1 for flag in present if flag)
+        missing = total - present_count
+        if total == 0:
+            state = "missing"
+        elif missing == 0:
+            state = "ok"
+        elif present_count == 0:
+            state = "missing"
+        else:
+            state = "partial"
+        share = (present_count / total) if total else 0.0
+        return {"present": present_count, "missing": missing, "state": state, "share": share}
+
+    return [
+        {
+            "pillar": "Team statistics",
+            **counts(int(row.get("team_statistic_count") or 0) > 0 for row in materialized),
+        },
+        {
+            "pillar": "Player statistics",
+            **counts(int(row.get("player_statistic_count") or 0) > 0 for row in materialized),
+        },
+        {
+            "pillar": "Home tactical profile",
+            **counts(row.get("home_tactical_profile_present") is True for row in materialized),
+        },
+        {
+            "pillar": "Away tactical profile",
+            **counts(row.get("away_tactical_profile_present") is True for row in materialized),
+        },
+        {
+            "pillar": "Complete core inputs",
+            **counts(row.get("core_input_status") == "core_inputs_present" for row in materialized),
+        },
+    ]
+
+
 ALL_COMPETITIONS = "All competitions"
 ALL_STATUSES = "All statuses"
 ALL_PERIODS = "All fixtures"

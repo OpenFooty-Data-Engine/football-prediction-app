@@ -75,8 +75,8 @@ from ui_theme import (
     status_pill,
 )
 
-st.set_page_config(page_title="Prediction Lab — OpenFooty", layout="centered")
-inject(st)
+st.set_page_config(page_title="Prediction Lab — OpenFooty", layout="wide")
+inject(st, active="lab")
 
 APPLIED_FIXTURE_PARAM = "_lab_applied_fixture_param"
 
