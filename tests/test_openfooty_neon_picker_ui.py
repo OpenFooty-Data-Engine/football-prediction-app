@@ -92,7 +92,7 @@ class _RenderSt(_FakeStreamlit):
 
 
 class SharedEvidenceRendererTests(unittest.TestCase):
-    """The picker and pages/3 must render one fixture the same way."""
+    """The picker and views/3 must render one fixture the same way."""
 
     def test_it_renders_every_tab_and_the_readiness_preflight(self):
         st = _RenderSt()

@@ -225,7 +225,7 @@ class ReadonlyUrlResolutionTests(unittest.TestCase):
 
     def test_the_ui_surface_does_not_hardcode_the_name(self):
         root = Path(__file__).resolve().parents[1]
-        for relative in ("app.py", "pages/2_Prediction_Lab.py", "pages/3_OpenFooty_Data.py"):
+        for relative in ("app.py", "views/2_Prediction_Lab.py", "views/3_OpenFooty_Data.py"):
             source = (root / relative).read_text(encoding="utf-8")
             self.assertNotIn(
                 '"OPENFOOTY_APP_READONLY_DATABASE_URL"',

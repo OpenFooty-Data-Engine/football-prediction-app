@@ -169,7 +169,7 @@ def render_read_error(st, error: OpenFootyNeonReadError) -> None:
 def render_fixture_evidence(st, detail: Mapping[str, Any]) -> None:
     """Render one fixture's evidence tabs.
 
-    The single implementation for both the picker and ``pages/3``: the two views
+    The single implementation for both the picker and ``views/3``: the two views
     had drifted, and the richer formatting plus the readiness preflight now live
     here.
     """

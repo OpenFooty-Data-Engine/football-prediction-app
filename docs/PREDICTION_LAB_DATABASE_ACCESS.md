@@ -41,7 +41,7 @@ Two other stores are created by the repository but are not Postgres tables, so t
 - `prediction_stages` in the offline SQLite store (`prediction_stage_store.py`), created with `sqlite3`.
 - `prediction_settlements` in the SQLite settlement store (`prediction_stage_settlement.py`), also `sqlite3`.
 
-The migration mechanism itself is `schema_migrations.ensure_schema`, which creates the three repository-defined tables and records each applied version. `scripts/apply_schema_migrations.py` is its only caller: it takes an advisory lock, lists pending migrations, and writes nothing unless `--apply` is given. Nothing in `app.py` or `pages/` imports it or calls it, and `tests/test_app_write_paths.py` proves that importing the read paths runs no migration.
+The migration mechanism itself is `schema_migrations.ensure_schema`, which creates the three repository-defined tables and records each applied version. `scripts/apply_schema_migrations.py` is its only caller: it takes an advisory lock, lists pending migrations, and writes nothing unless `--apply` is given. Nothing in `app.py` or `views/` imports it or calls it, and `tests/test_app_write_paths.py` proves that importing the read paths runs no migration.
 
 ## SQL operation inventory
 
@@ -62,7 +62,7 @@ Legend: **used** means a code path demonstrates it; **unused** means no code pat
 | Operation | Statement | Entry point | Callers |
 | --- | --- | --- | --- |
 | SELECT | `SELECT record_id, payload FROM prediction_ledger …` | `prediction_storage.load_prediction_ledger` (read-only transaction) | `prediction_lab_data`, `learning_readiness_audit`, `scripts/backfill_ledger_duplicates.py`, pages |
-| SELECT | `SELECT to_regclass('prediction_ledger') IS NOT NULL` | `prediction_storage.ledger_store_state` (read-only transaction) | `pages/2_Prediction_Lab.py` |
+| SELECT | `SELECT to_regclass('prediction_ledger') IS NOT NULL` | `prediction_storage.ledger_store_state` (read-only transaction) | `views/2_Prediction_Lab.py` |
 | INSERT / UPDATE | `INSERT … ON CONFLICT (record_id) DO UPDATE` | `prediction_storage.save_prediction_records` | `prediction_storage.supersede_ledger_rows` and `scripts/backfill_ledger_duplicates.py` |
 | DDL | `PREDICTION_LEDGER_DDL` | `prediction_storage._ensure_ledger_table`, `schema_migrations.ensure_schema` | writer path and the migration script |
 

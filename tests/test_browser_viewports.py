@@ -118,6 +118,20 @@ def test_no_horizontal_overflow_on_phones(server_url):
         play.stop()
 
 
+def test_a_deep_link_runs_the_entrypoint_and_shows_the_workspaces(server_url):
+    """A bookmark must not fall back to Streamlit's stock flat page list."""
+    play, browser = _launch()
+    try:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(server_url + "/Upcoming_Fixtures", wait_until="networkidle", timeout=60000)
+        sidebar = page.inner_text("section[data-testid='stSidebar']")
+        for workspace in ("Explore", "Predict", "Evaluate", "System"):
+            assert workspace in sidebar, (workspace, sidebar)
+    finally:
+        browser.close()
+        play.stop()
+
+
 def test_the_dock_more_sheet_lists_the_exploration_pages(server_url):
     play, browser = _launch()
     try:

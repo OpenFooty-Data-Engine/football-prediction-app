@@ -36,7 +36,7 @@ class PageSpec:
 PAGES: tuple[PageSpec, ...] = (
     PageSpec(
         key="home",
-        file="pages/0_Dashboard.py",
+        file="views/0_Dashboard.py",
         title="Dashboard",
         url_path="",
         workspace="Explore",
@@ -49,7 +49,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="fixtures",
-        file="pages/1_Upcoming_Fixtures.py",
+        file="views/1_Upcoming_Fixtures.py",
         title="Fixtures",
         url_path="Upcoming_Fixtures",
         workspace="Explore",
@@ -61,7 +61,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="match",
-        file="pages/7_Match_Centre.py",
+        file="views/7_Match_Centre.py",
         title="Match Centre",
         url_path="Match_Centre",
         workspace="Explore",
@@ -73,7 +73,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="teams",
-        file="pages/8_Teams.py",
+        file="views/8_Teams.py",
         title="Teams",
         url_path="Teams",
         workspace="Explore",
@@ -85,7 +85,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="competitions",
-        file="pages/9_Competitions.py",
+        file="views/9_Competitions.py",
         title="Competitions",
         url_path="Competitions",
         workspace="Explore",
@@ -97,7 +97,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="calendar",
-        file="pages/10_Calendar.py",
+        file="views/10_Calendar.py",
         title="Calendar",
         url_path="Calendar",
         workspace="Explore",
@@ -109,7 +109,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="data",
-        file="pages/3_OpenFooty_Data.py",
+        file="views/3_OpenFooty_Data.py",
         title="OpenFooty Data",
         url_path="OpenFooty_Data",
         workspace="Explore",
@@ -121,7 +121,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="lab",
-        file="pages/2_Prediction_Lab.py",
+        file="views/2_Prediction_Lab.py",
         title="Prediction Lab",
         url_path="Prediction_Lab",
         workspace="Predict",
@@ -133,7 +133,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="history",
-        file="pages/4_Prediction_History.py",
+        file="views/4_Prediction_History.py",
         title="Prediction History",
         url_path="Prediction_History",
         workspace="Predict",
@@ -145,7 +145,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="performance",
-        file="pages/5_Model_Performance.py",
+        file="views/5_Model_Performance.py",
         title="Model Performance",
         url_path="Model_Performance",
         workspace="Evaluate",
@@ -157,7 +157,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="search",
-        file="pages/12_Search.py",
+        file="views/12_Search.py",
         title="Search",
         url_path="Search",
         workspace="System",
@@ -169,7 +169,7 @@ PAGES: tuple[PageSpec, ...] = (
     ),
     PageSpec(
         key="system",
-        file="pages/6_System_Information.py",
+        file="views/6_System_Information.py",
         title="System Information",
         url_path="System_Information",
         workspace="System",
