@@ -16,9 +16,32 @@ metric names and provenance URLs are data, not markup.
 from __future__ import annotations
 
 from html import escape
-from typing import Iterable
+from typing import Iterable, Mapping
+
+from navigation_registry import PAGES_BY_KEY, dock_more_items, href_for
+from ui_preferences import record_destination
 
 STATES = ("ok", "warn", "err", "info", "unknown")
+
+SEARCH_PAGE = "pages/12_Search.py"
+
+# The dock key a page passes to ``inject`` maps to its registry key. The two are
+# the same word everywhere except the dashboard (``home``) and the match page.
+_ACTIVE_TO_PAGE_KEY = {
+    "home": "home",
+    "fixtures": "fixtures",
+    "match": "match",
+    "teams": "teams",
+    "competitions": "competitions",
+    "calendar": "calendar",
+    "data": "data",
+    "lab": "lab",
+    "history": "history",
+    "performance": "performance",
+    "comparison": "comparison",
+    "search": "search",
+    "system": "system",
+}
 
 THEME_NIGHT = "night"
 THEME_DAY = "day"
@@ -141,6 +164,14 @@ _ICONS: dict[str, str] = {
     "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>',
     "script": '<path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     "chevron": '<path d="M6 9l6 6 6-6"/>',
+    "match": '<circle cx="9" cy="14" r="4"/><path d="M12.5 12.5L20 5l2 2-7.5 7.5"/>',
+    "teams": '<circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="10" r="2.4"/><path d="M15.5 20a5 5 0 0 1 5.5-4"/>',
+    "competition": '<path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 3M16 6h3a3 3 0 0 1-3 3M12 12v4m-3 4h6"/>',
+    "compare": '<path d="M4 8h10M11 5l3 3-3 3"/><path d="M20 16H10m3-3l-3 3 3 3"/>',
+    "tactics": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><circle cx="12" cy="12" r="2.4"/>',
+    "bookmark": '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    "help": '<circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.1 1-1.1 1.9"/><circle cx="12" cy="17" r=".7"/>',
+    "star": '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
 }
 
 CSS = f"""
@@ -655,6 +686,108 @@ input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {{
 @media (min-width: 768px) {{
   .of-dock, .of-dock__sheet {{ display: none !important; }}
 }}
+
+/* ===== Wayfinding: breadcrumbs and workspace hints ===== */
+.of-crumbs {{
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+  margin: 0 0 0.65rem 0; font-size: 0.78rem; color: var(--of-muted);
+}}
+.of-crumbs a {{ color: var(--of-muted); text-decoration: none; }}
+.of-crumbs a:hover, .of-crumbs a:focus-visible {{ color: var(--of-accent); text-decoration: underline; }}
+.of-crumbs [aria-current="page"] {{ color: var(--of-text); font-weight: 600; }}
+.of-crumbs__sep {{ opacity: 0.55; }}
+
+/* ===== Data-state badges: the word is the meaning ===== */
+.of-state {{
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.14rem 0.5rem; border-radius: 999px; font-size: 0.72rem;
+  font-weight: 600; border: 1px solid var(--of-border); color: var(--of-muted);
+  background: var(--of-surface-2);
+}}
+.of-state::before {{ content: ""; width: 0.42rem; height: 0.42rem; border-radius: 50%; background: currentColor; }}
+.of-state--available {{ color: var(--of-accent); border-color: var(--of-pill-ok-border); }}
+.of-state--partial {{ color: var(--of-warn); border-color: var(--of-pill-warn-border); }}
+.of-state--missing {{ color: var(--of-warn); border-color: var(--of-pill-warn-border); }}
+.of-state--unknown {{ color: var(--of-muted); border-color: var(--of-border-strong); }}
+.of-state--unavailable {{ color: var(--of-info); border-color: var(--of-pill-info-border); }}
+.of-state--verified_zero {{ color: var(--of-info); border-color: var(--of-pill-info-border); }}
+.of-state--conflicting {{ color: var(--of-err); border-color: var(--of-pill-err-border); }}
+.of-state--stale {{ color: var(--of-warn); border-color: var(--of-pill-warn-border); }}
+
+/* ===== Matchday header ===== */
+.of-matchday {{
+  position: relative; overflow: hidden; border-radius: 18px; padding: 1.15rem 1.2rem;
+  border: 1px solid var(--of-border); background: var(--of-surface);
+}}
+.of-matchday::after {{
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(90deg, var(--of-pitch-line) 0 2px, transparent 2px 72px);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+}}
+.of-matchday__eyebrow {{ font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--of-muted); }}
+.of-matchday__title {{ margin: 0.15rem 0 0.1rem 0; font-size: 1.25rem; font-weight: 700; }}
+.of-matchday__meta {{ color: var(--of-muted); font-size: 0.86rem; }}
+.of-matchday__pills {{ display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.55rem; }}
+
+/* ===== Form strips and scorelines ===== */
+.of-formstrip {{ display: inline-flex; gap: 0.25rem; align-items: center; }}
+.of-formstrip__item {{
+  width: 1.45rem; height: 1.45rem; border-radius: 7px; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700;
+  border: 1px solid var(--of-border); color: var(--of-muted);
+}}
+.of-formstrip__item--w {{ color: var(--of-pill-ok-text); background: var(--of-accent-soft); border-color: var(--of-pill-ok-border); }}
+.of-formstrip__item--d {{ color: var(--of-pill-warn-text); background: var(--of-warn-soft); border-color: var(--of-pill-warn-border); }}
+.of-formstrip__item--l {{ color: var(--of-pill-err-text); background: var(--of-err-soft); border-color: var(--of-pill-err-border); }}
+.of-scoreline {{ display: inline-flex; align-items: baseline; gap: 0.45rem; font-variant-numeric: tabular-nums; }}
+.of-scoreline__value {{ font-size: 1.4rem; font-weight: 750; }}
+.of-scoreline__dash {{ color: var(--of-muted); }}
+
+/* ===== Comparison rows and mini trends ===== */
+.of-compare {{ display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--of-border); }}
+.of-compare:last-child {{ border-bottom: 0; }}
+.of-compare__label {{ grid-column: 1 / -1; font-size: 0.76rem; color: var(--of-muted); }}
+.of-compare__value {{ font-weight: 650; font-variant-numeric: tabular-nums; }}
+.of-compare__value--away {{ text-align: right; }}
+.of-compare__bar {{ height: 0.4rem; border-radius: 999px; background: var(--of-surface-2); display: flex; overflow: hidden; width: 100%; }}
+.of-compare__bar span:first-child {{ background: var(--of-accent); }}
+.of-compare__bar span:last-child {{ background: var(--of-info); }}
+.of-trend {{ display: inline-block; vertical-align: middle; }}
+.of-trend svg {{ display: block; }}
+.of-heat {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.4rem; }}
+.of-heat__cell {{ border: 1px solid var(--of-border); border-radius: 10px; padding: 0.45rem 0.55rem; background: var(--of-surface); }}
+.of-heat__label {{ font-size: 0.72rem; color: var(--of-muted); display: block; }}
+.of-heat__value {{ font-weight: 700; font-variant-numeric: tabular-nums; }}
+
+/* ===== Search box and recent chips ===== */
+.of-search-hint {{ font-size: 0.72rem; color: var(--of-muted); margin-top: 0.2rem; }}
+.of-chips {{ display: flex; flex-wrap: wrap; gap: 0.35rem; }}
+.of-chip {{
+  display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.55rem;
+  border-radius: 999px; border: 1px solid var(--of-border); color: var(--of-text);
+  text-decoration: none; font-size: 0.8rem; background: var(--of-surface);
+}}
+.of-chip:hover, .of-chip:focus-visible {{ border-color: var(--of-border-strong); background: var(--of-hover-raise); }}
+.of-chip--muted {{ color: var(--of-muted); }}
+
+/* ===== Restrained interaction and motion ===== */
+a:focus-visible, button:focus-visible, summary:focus-visible,
+[role="button"]:focus-visible, input:focus-visible, select:focus-visible {{
+  outline: 2px solid var(--of-accent); outline-offset: 2px; border-radius: 6px;
+}}
+.of-fixture-card, .of-link, .of-heat__cell, .of-status-card {{
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}}
+.of-fixture-card:hover, .of-link:hover {{ border-color: var(--of-border-strong); }}
+@media (hover: hover) {{
+  .of-fixture-card:hover, .of-link:hover {{ transform: translateY(-1px); }}
+}}
+@media (prefers-reduced-motion: reduce) {{
+  *, *::before, *::after {{
+    animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important; scroll-behavior: auto !important;
+  }}
+}}
 """
 
 
@@ -682,18 +815,38 @@ def _theme_for(st) -> str:
     return THEME_DAY if choice == THEME_LABEL_DAY else THEME_NIGHT
 
 
-def inject(st, *, active: str = "") -> None:
-    """Render stylesheet, theme switcher, mobile dock and skip link every run.
+def inject(st, *, active: str = "", page_key: str | None = None) -> None:
+    """Render stylesheet, theme switcher, global search, dock and skip link.
 
-    ``active`` names the current dock item (one of ``home``, ``fixtures``,
-    ``lab``, ``history``, ``performance``, ``data``, ``system``) so a reader on
-    a phone always sees where they are.
+    ``active`` names the current dock item so a reader on a phone always sees
+    where they are. ``page_key`` names the navigation-registry entry; it is
+    recorded as a recently visited destination and defaults to the dock key.
     """
     _theme_toggle(st)
     theme = _theme_for(st)
     st.html(f"<style>{build_css(theme)}</style>")
     st.html(_dock(active=active, theme=theme))
     st.html('<a class="of-skip" href="#main">Skip to content</a>')
+    key = page_key or _ACTIVE_TO_PAGE_KEY.get(active) or active
+    if key:
+        record_destination(st, key)
+    _search_box(st)
+
+
+def _search_box(st) -> None:
+    """A global search entry point on every page.
+
+    A link rather than a text field: the Prediction Lab deliberately has no
+    free-text inputs in its sidebar (a path box there was a security finding), and
+    the search page owns the one input. The link still reaches every page, fixture,
+    team, competition and stored prediction.
+    """
+    try:
+        with st.sidebar:
+            st.page_link(SEARCH_PAGE, label="Search everything", icon=":material/search:")
+    except Exception:
+        # A harness without a navigation context must not break the page shell.
+        return
 
 
 def _theme_toggle(st) -> None:
@@ -715,17 +868,16 @@ def _theme_toggle(st) -> None:
         pass
 
 
+_ICONS["comparison"] = _ICONS["compare"]
+
 _DOCK_ITEMS = (
     ("home", "Home", "/"),
     ("fixtures", "Fixtures", "/Upcoming_Fixtures"),
     ("lab", "Lab", "/Prediction_Lab"),
 )
-_DOCK_MORE = (
-    ("history", "Prediction History", "/Prediction_History"),
-    ("performance", "Model Performance", "/Model_Performance"),
-    ("data", "OpenFooty Data", "/OpenFooty_Data"),
-    ("system", "System Information", "/System_Information"),
-)
+# Secondary destinations come from the navigation registry, so a new page cannot
+# be missing from the phone's "More" sheet.
+_DOCK_MORE = dock_more_items()
 
 
 def _dock(active: str, theme: str) -> str:
@@ -977,3 +1129,156 @@ def section(st, title: str, description: str = "") -> None:
 
 def render(st, html: str) -> None:
     st.markdown(html, unsafe_allow_html=True)
+
+# ===== Wayfinding and football graphics =====
+
+def breadcrumbs(trail: Iterable[tuple[str, str | None]]) -> str:
+    """A breadcrumb trail; a ``None`` href marks the current page.
+
+    Rendered as a real ``nav`` with ``aria-current`` so a screen reader announces
+    where the reader is, not only what the page is called.
+    """
+    parts = []
+    for index, (label, href) in enumerate(trail):
+        last = index == len(trail) - 1
+        if last or href is None:
+            parts.append(f'<span aria-current="page">{esc(label)}</span>')
+        else:
+            parts.append(f'<a href="{url(href)}">{esc(label)}</a>')
+    if not parts:
+        return ""
+    separator = '<span class="of-crumbs__sep" aria-hidden="true">/</span>'
+    return f'<nav class="of-crumbs" aria-label="Breadcrumb">{separator.join(parts)}</nav>'
+
+
+def state_pill(label: str, state: str = "unknown") -> str:
+    """A data-state badge; ``state`` is one of ``ui_data_state.STATES``."""
+    return f'<span class="of-state of-state--{esc(state)}">{esc(label)}</span>'
+
+
+def matchday_header(title: str, meta: str = "", *, eyebrow: str = "Matchday", pills: Iterable[str] = ()) -> str:
+    pill_list = list(pills)
+    pills_html = (
+        f'<div class="of-matchday__pills">{"".join(pill_list)}</div>' if pill_list else ""
+    )
+    return (
+        '<div class="of-matchday">'
+        f'<span class="of-matchday__eyebrow">{esc(eyebrow)}</span>'
+        f'<div class="of-matchday__title">{esc(title)}</div>'
+        f'<div class="of-matchday__meta">{esc(meta)}</div>'
+        f"{pills_html}</div>"
+    )
+
+
+_FORM_LETTERS = {"win": ("W", "w"), "draw": ("D", "d"), "loss": ("L", "l")}
+
+
+def form_strip(outcomes: Iterable[str], *, label: str = "Recent form") -> str:
+    """A W/D/L strip, newest first. Unknown outcomes are shown as ``?``.
+
+    The strip is text, not colour alone: the letter is the meaning and the
+    colour only reinforces it.
+    """
+    items = []
+    for outcome in outcomes:
+        key = str(outcome or "").casefold()
+        if key in _FORM_LETTERS:
+            letter, modifier = _FORM_LETTERS[key]
+            word = {"W": "Won", "D": "Drew", "L": "Lost"}[letter]
+            items.append(
+                f'<span class="of-formstrip__item of-formstrip__item--{modifier}" '
+                f'aria-label="{word}">{letter}</span>'
+            )
+        else:
+            items.append(
+                '<span class="of-formstrip__item" aria-label="Unknown result">?</span>'
+            )
+    if not items:
+        return ""
+    return f'<span class="of-formstrip" role="img" aria-label="{esc(label)}">{"".join(items)}</span>'
+
+
+def scoreline(home_score: object, away_score: object) -> str:
+    """A verified scoreline, or dashes when a result is not verified."""
+    def _value(value: object) -> str:
+        if value is None or value == "":
+            return '<span class="of-scoreline__dash">–</span>'
+        return f'<span class="of-scoreline__value">{esc(value)}</span>'
+
+    return f'<span class="of-scoreline">{_value(home_score)}<span aria-hidden="true">–</span>{_value(away_score)}</span>'
+
+
+def compare_row(label: str, home_value: object, away_value: object, *, home_numeric: float | None = None,
+                away_numeric: float | None = None, unknown: bool = False) -> str:
+    """One labelled home/away comparison row with an optional proportion bar."""
+    if unknown:
+        body = '<span class="of-muted">not exposed</span>'
+    else:
+        body = (
+            f'<span class="of-compare__value">{esc(home_value)}</span>'
+            f'<span class="of-compare__value of-compare__value--away">{esc(away_value)}</span>'
+        )
+    bar = ""
+    if home_numeric is not None and away_numeric is not None and (home_numeric + away_numeric) > 0:
+        total = float(home_numeric) + float(away_numeric)
+        left = max(0.0, min(100.0, 100.0 * float(home_numeric) / total))
+        bar = (
+            '<div class="of-compare__bar" aria-hidden="true">'
+            f'<span style="width:{left:.1f}%"></span>'
+            f'<span style="width:{100 - left:.1f}%"></span></div>'
+        )
+    return (
+        '<div class="of-compare">'
+        f'<span class="of-compare__label">{esc(label)}</span>'
+        f'{body}{bar}</div>'
+    )
+
+
+def mini_trend(values: Iterable[object], *, label: str = "Trend", width: int = 96, height: int = 26) -> str:
+    """A small inline SVG trend line; empty when fewer than two numbers exist."""
+    numbers: list[float] = []
+    for value in values:
+        try:
+            numbers.append(float(value))
+        except (TypeError, ValueError):
+            continue
+    if len(numbers) < 2:
+        return ""
+    low, high = min(numbers), max(numbers)
+    span = high - low or 1.0
+    step = width / (len(numbers) - 1)
+    points = " ".join(
+        f"{index * step:.1f},{height - 2 - (number - low) / span * (height - 4):.1f}"
+        for index, number in enumerate(numbers)
+    )
+    return (
+        f'<span class="of-trend" role="img" aria-label="{esc(label)}">'
+        f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
+        'fill="none" aria-hidden="true">'
+        f'<polyline points="{points}" stroke="currentColor" stroke-width="1.8" '
+        'stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>'
+        "</svg></span>"
+    )
+
+
+def heatmap(cells: Iterable[Mapping[str, object]]) -> str:
+    """Compact coverage cells: label, value and a data-state modifier."""
+    parts = []
+    for cell in cells:
+        state = esc(cell.get("state") or "unknown")
+        parts.append(
+            f'<div class="of-heat__cell of-state--{state}">'
+            f'<span class="of-heat__label">{esc(cell.get("label"))}</span>'
+            f'<span class="of-heat__value">{esc(cell.get("value"))}</span></div>'
+        )
+    return f'<div class="of-heat">{"".join(parts)}</div>'
+
+
+def chips(items: Iterable[tuple[str, str]], *, muted: Iterable[str] = ()) -> str:
+    """Link chips: ``(label, href)`` pairs. A muted set is rendered last."""
+    def _chip(label: str, href: str, extra: str = "") -> str:
+        return f'<a class="of-chip{extra}" href="{url(href)}">{esc(label)}</a>'
+
+    parts = [_chip(label, href) for label, href in items]
+    parts.extend(_chip(label, href, " of-chip--muted") for label, href in muted)
+    return f'<div class="of-chips">{"".join(parts)}</div>' if parts else ""

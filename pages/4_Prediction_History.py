@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+from navigation_registry import breadcrumb_trail
+
 from database_connection import environment_prediction_database_url
 from prediction_lab_data import (
     DEFAULT_STAGE_STORE_PATH,
@@ -24,6 +26,7 @@ from prediction_lab_view import fixture_label
 from ui_predictions import change_rows, history_rows, probability_cell
 from ui_shared import display_frame, load_lab_snapshot, refresh_button, show_refresh_feedback
 from ui_theme import (
+    breadcrumbs,
     definition_list,
     empty_state,
     hero,
@@ -36,7 +39,9 @@ from ui_theme import (
 )
 
 st.set_page_config(page_title="Prediction History — OpenFooty", layout="wide")
-inject(st, active="history")
+inject(st, active="history", page_key="history")
+
+render(st, breadcrumbs(breadcrumb_trail("history")))
 
 render(
     st,

@@ -26,6 +26,7 @@ APP_MODULES = frozenset({
     "database_connection",
     "dynamic_state",
     "fixture_windows",
+    "navigation_registry",
     "openfooty_contract_drift",
     "openfooty_neon_cache",
     "openfooty_neon_picker_ui",
@@ -38,8 +39,12 @@ APP_MODULES = frozenset({
     "prediction_stage_postgres",
     "prediction_stage_store",
     "prediction_storage",
+    "ui_calendar",
     "ui_dashboard",
+    "ui_pagination",
+    "ui_preferences",
     "ui_predictions",
+    "ui_search",
     "ui_shared",
     "ui_theme",
     "probability_mapping",
@@ -102,6 +107,7 @@ CONTRACT_ONLY_MODULES = frozenset({
     "prediction_results",
     "prediction_stage_evidence",
     "statistics_coverage",
+    "ui_data_state",
     "tvd",
 })
 
@@ -197,7 +203,11 @@ class RuntimeBoundaryTests(unittest.TestCase):
         # presentation). ``ui_shared`` keeps the filters, tables and loaders.
         # 27 is ``fixture_windows``, the single shared "upcoming" window that the
         # dashboard, the fixture filter and the data page all read.
-        self.assertLessEqual(len(APP_MODULES), 27)
+        # 32 adds the product-upgrade surfaces, each owning one tested contract:
+        # ``navigation_registry`` (destinations), ``ui_search`` (global search),
+        # ``ui_preferences`` (session preferences), ``ui_pagination`` (card
+        # pagination) and ``ui_calendar`` (day/week/month grouping).
+        self.assertLessEqual(len(APP_MODULES), 32)
 
 
 if __name__ == "__main__":

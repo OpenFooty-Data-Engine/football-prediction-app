@@ -9,10 +9,10 @@ behaviour and label do not depend on which page you are on.
 from __future__ import annotations
 
 import importlib
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from numbers import Number
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 import pandas as pd
 
@@ -359,13 +359,17 @@ def filter_rows(
     selectable_only: bool = False,
     readiness: str | None = None,
     now: datetime | None = None,
+    from_date: "date | None" = None,
+    to_date: "date | None" = None,
 ) -> list[Mapping[str, Any]]:
     """Apply the viewer filters; an empty filter value matches everything.
 
     ``readiness`` matches the readable phrase the reader picked, so a filter and
     the table it filters never disagree about how a stored code is spelled.
     ``period="Upcoming"`` keeps kick-offs from ``now`` to seven days later
-    (inclusive), the window defined in ``fixture_windows``.
+    (inclusive), the window defined in ``fixture_windows``. A date bound applies
+    to the UTC kick-off date; rows without a kick-off cannot match one and are
+    therefore excluded, which the page states rather than hides.
     """
     wanted_competition = _text(competition)
     wanted_readiness = _text(readiness)
@@ -392,6 +396,15 @@ def filter_rows(
                 continue
         elif period == PERIOD_UPCOMING:
             if not is_upcoming(row, now=moment):
+                continue
+        if from_date is not None or to_date is not None:
+            kickoff = _kickoff(row)
+            if kickoff is None:
+                continue
+            kickoff_date = kickoff.date()
+            if from_date is not None and kickoff_date < from_date:
+                continue
+            if to_date is not None and kickoff_date > to_date:
                 continue
         visible.append(row)
     return visible
@@ -430,3 +443,63 @@ def sort_rows(rows: Iterable[Any], option: str) -> list[Mapping[str, Any]]:
             ),
         )
     return sorted(dated, key=_kickoff) + undated
+
+
+# ===== Bookmarkable views =====
+
+def query_value(st, name: str, default: str = "") -> str:
+    """Read one query parameter as text; a repeated parameter takes the first."""
+    try:
+        value = st.query_params.get(name, default)
+    except Exception:
+        return default
+    if isinstance(value, list):
+        return str(value[0]) if value else default
+    return str(value or default)
+
+
+def initial_index(options: Sequence[str], value: str, *, default: int = 0) -> int:
+    """The index of ``value`` in ``options``, or ``default`` when it is absent."""
+    try:
+        return list(options).index(value)
+    except (ValueError, TypeError):
+        return default
+
+
+def parse_query_date(value: str) -> "date | None":
+    """An ISO date from the URL, or ``None`` when it is absent or invalid."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def publish_query(st, mapping: Mapping[str, object], *, defaults: Mapping[str, object] | None = None) -> None:
+    """Write filter state to the URL so a view is shareable, dropping defaults."""
+    defaults = defaults or {}
+    for name, value in mapping.items():
+        text = "" if value is None else str(value)
+        default = "" if defaults.get(name) is None else str(defaults.get(name))
+        try:
+            if not text or text == default:
+                if name in st.query_params:
+                    del st.query_params[name]
+            else:
+                st.query_params[name] = text
+        except Exception:
+            # A harness without query params must not break the page.
+            continue
+
+
+def date_bounds_text(from_date: "date | None", to_date: "date | None") -> str:
+    """A readable date-range description for the applied-filters caption."""
+    if from_date and to_date:
+        return f"kick-off {from_date.isoformat()} to {to_date.isoformat()}"
+    if from_date:
+        return f"kick-off on or after {from_date.isoformat()}"
+    if to_date:
+        return f"kick-off on or before {to_date.isoformat()}"
+    return ""

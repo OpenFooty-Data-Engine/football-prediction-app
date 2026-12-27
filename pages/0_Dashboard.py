@@ -7,6 +7,8 @@ never look alike.
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import streamlit as st
 
 from app_report_persistence import redact_secrets, report_persistence_enabled
@@ -17,6 +19,7 @@ from database_connection import (
     readonly_database_url,
 )
 from openfooty_neon_cache import last_fetched_at
+from navigation_registry import PAGES
 from openfooty_neon_picker_ui import CATALOGUE_LIMIT
 from openfooty_neon_reader import OpenFootyNeonReadError
 from prediction_lab_data import DEFAULT_STAGE_STORE_PATH, resolve_data_path
@@ -32,9 +35,16 @@ from ui_dashboard import (
     stage_snapshot,
     text_metric,
 )
+from ui_preferences import (
+    mark_onboarding_seen,
+    onboarding_seen,
+    recent_destinations,
+    recent_fixtures,
+)
 from ui_predictions import probability_cell
 from ui_shared import load_catalogue, load_lab_snapshot, next_upcoming_fixture
 from ui_theme import (
+    chips,
     empty_state,
     esc,
     fixture_card,
@@ -43,6 +53,7 @@ from ui_theme import (
     kpi,
     link_card,
     link_grid,
+    matchday_header,
     note,
     render,
     section,
@@ -51,7 +62,7 @@ from ui_theme import (
 from utc_time import as_utc
 
 st.set_page_config(page_title="Dashboard — OpenFooty", layout="wide")
-inject(st, active="home")
+inject(st, active="home", page_key="home")
 
 database_url = readonly_database_url(st.secrets)
 lab_url = environment_prediction_database_url()
@@ -96,6 +107,30 @@ render(
         ],
     ),
 )
+
+# A matchday header states the day's real count. An empty day says so; it never
+# fills the space with a decorative "no fixtures" graphic.
+if catalogue:
+    today = as_utc(datetime.now(UTC)).date()
+    today_rows = [
+        row for row in catalogue
+        if (kickoff := as_utc(row.get("kickoff_utc"))) and kickoff.date() == today
+    ]
+    ready_today = sum(
+        1 for row in today_rows if row.get("core_input_status") == "core_inputs_present"
+    )
+    render(
+        st,
+        matchday_header(
+            f"{len(today_rows)} fixture{'s' if len(today_rows) != 1 else ''} today",
+            f"{today:%A %d %B %Y} (UTC) · {ready_today} with core inputs present",
+            eyebrow="Matchday",
+            pills=[
+                status_pill("Catalogue read", "ok"),
+                status_pill(f"{len(today_rows)} today", "info"),
+            ],
+        ),
+    )
 
 # One status line names the setting and the fix. It is the first caption on the
 # page on purpose: a reader who cannot see data needs the reason before the
@@ -193,6 +228,31 @@ if next_fixture is not None:
             away_badge=str(away)[:2] if away else "",
         ),
     )
+
+recent = recent_fixtures(st, limit=4)
+if recent:
+    section(st, "Recently viewed fixtures", "This session only; nothing is stored on the server.")
+    render(
+        st,
+        chips(
+            [
+                (item["label"], f"/Match_Centre?fixture={item['fixture_id']}")
+                for item in recent
+            ]
+        ),
+    )
+
+visited = recent_destinations(st)
+if visited:
+    by_key = {page.key: page for page in PAGES}
+    links = [
+        (by_key[key].title, by_key[key].href)
+        for key in visited
+        if key in by_key and key not in {"home", "search"}
+    ]
+    if links:
+        st.caption("Recently visited")
+        render(st, chips(links))
 
 section(st, "Recent prediction activity", "The latest stored forecast stages, newest first.")
 activity = recent_activity(lab.get("records"), limit=5)
@@ -322,6 +382,24 @@ with st.expander("Deployment status", expanded=False):
             "Render telemetry is not published: no GITHUB_REPORT_TOKEN is configured. "
             "The app itself is unaffected."
         )
+
+if not onboarding_seen(st):
+    with st.expander("New here? Start with three steps", expanded=True):
+        st.markdown(
+            "1. **Browse fixtures** and read the readiness marker: it says whether the "
+            "data a forecast needs is present.\n"
+            "2. **Open a fixture's evidence** in OpenFooty Data for its verified results, "
+            "statistics and provenance.\n"
+            "3. **Open the Prediction Lab** for the stored forecast stages and the "
+            "gates that allowed or blocked them."
+        )
+        st.markdown(
+            "- [Fixtures](/Upcoming_Fixtures) · [OpenFooty Data](/OpenFooty_Data) · "
+            "[Prediction Lab](/Prediction_Lab) · [Glossary](/System_Information)"
+        )
+        if st.button("Got it", key="dashboard_onboarding_done"):
+            mark_onboarding_seen(st)
+            st.rerun()
 
 st.caption(
     "Model estimates, not guarantees. If you bet, 18+ and only what you can afford to "

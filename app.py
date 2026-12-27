@@ -28,6 +28,7 @@ from app_report_persistence import (
 )
 from build_info import BUILD_TAG
 from database_connection import READONLY_DATABASE_URL_ENV
+from navigation_registry import PAGES
 
 
 def _secret_values(node, found=None):
@@ -194,54 +195,25 @@ st.set_page_config(
 
 
 def navigation() -> dict:
-    """The seven destinations, grouped, with stable URLs.
+    """The destinations, grouped into the four workspaces, with stable URLs.
 
-    ``/`` stays the dashboard, so the deployment verifier, the Render health
-    check and every existing link keep working.
+    The registry in ``navigation_registry.py`` is the single source of truth:
+    adding a page there makes it appear in the sidebar, in the phone dock's
+    "More" sheet, in breadcrumbs and in search. ``/`` stays the dashboard, so the
+    deployment verifier, the Render health check and every existing link keep
+    working, and the original seven URLs are unchanged.
     """
-    return {
-        "Overview": [
-            st.Page("pages/0_Dashboard.py", title="Dashboard", url_path="", default=True),
-        ],
-        "Fixtures": [
+    groups: dict[str, list] = {}
+    for page in PAGES:
+        groups.setdefault(page.workspace, []).append(
             st.Page(
-                "pages/1_Upcoming_Fixtures.py",
-                title="Upcoming Fixtures",
-                url_path="Upcoming_Fixtures",
-            ),
-        ],
-        "Predictions": [
-            st.Page(
-                "pages/2_Prediction_Lab.py",
-                title="Prediction Lab",
-                url_path="Prediction_Lab",
-            ),
-            st.Page(
-                "pages/4_Prediction_History.py",
-                title="Prediction History",
-                url_path="Prediction_History",
-            ),
-            st.Page(
-                "pages/5_Model_Performance.py",
-                title="Model Performance",
-                url_path="Model_Performance",
-            ),
-        ],
-        "OpenFooty data": [
-            st.Page(
-                "pages/3_OpenFooty_Data.py",
-                title="OpenFooty Data",
-                url_path="OpenFooty_Data",
-            ),
-        ],
-        "System": [
-            st.Page(
-                "pages/6_System_Information.py",
-                title="System Information",
-                url_path="System_Information",
-            ),
-        ],
-    }
+                page.file,
+                title=page.title,
+                url_path=page.url_path,
+                default=page.default,
+            )
+        )
+    return groups
 
 
 st.navigation(navigation()).run()

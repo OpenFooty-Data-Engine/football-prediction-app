@@ -14,6 +14,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from navigation_registry import breadcrumb_trail
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from database_connection import environment_prediction_database_url
@@ -64,6 +66,7 @@ from ui_predictions import (
 )
 from ui_shared import display_frame, load_lab_snapshot, refresh_button, show_refresh_feedback
 from ui_theme import (
+    breadcrumbs,
     definition_list,
     empty_state,
     hero,
@@ -76,7 +79,9 @@ from ui_theme import (
 )
 
 st.set_page_config(page_title="Prediction Lab — OpenFooty", layout="wide")
-inject(st, active="lab")
+inject(st, active="lab", page_key="lab")
+
+render(st, breadcrumbs(breadcrumb_trail("lab")))
 
 APPLIED_FIXTURE_PARAM = "_lab_applied_fixture_param"
 
