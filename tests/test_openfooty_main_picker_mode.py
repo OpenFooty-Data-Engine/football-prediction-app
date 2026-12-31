@@ -41,7 +41,7 @@ class LegacyRuntimeRemovalTests(unittest.TestCase):
         # a router: it declares the pages, injects the theme, and renders nothing a
         # reader came for. A page that quietly moved back into app.py would show up
         # here as a widget call.
-        self.assertIn("st.navigation(navigation()).run()", APP_SOURCE)
+        self.assertIn("st.navigation(navigation(), expanded=True).run()", APP_SOURCE)
         self.assertNotIn("render_openfooty_neon_picker(st)", APP_SOURCE)
         self.assertNotIn("st.dataframe(", APP_SOURCE)
         self.assertNotIn("st.selectbox(", APP_SOURCE)

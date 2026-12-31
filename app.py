@@ -216,7 +216,9 @@ def navigation() -> dict:
     return groups
 
 
-st.navigation(navigation()).run()
+# The sidebar is kept expanded so every workspace and destination is visible;
+# Streamlit otherwise collapses a long page list behind a "View more" toggle.
+st.navigation(navigation(), expanded=True).run()
 
 # A footer on every page: which build is answering this request. The deployment
 # verifier reads the same tag from /app/static/build.json.

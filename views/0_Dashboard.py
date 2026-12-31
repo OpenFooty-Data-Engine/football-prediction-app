@@ -19,7 +19,7 @@ from database_connection import (
     readonly_database_url,
 )
 from openfooty_neon_cache import last_fetched_at
-from navigation_registry import PAGES
+from navigation_registry import PAGES, PAGES_BY_KEY
 from openfooty_neon_picker_ui import CATALOGUE_LIMIT
 from openfooty_neon_reader import OpenFootyNeonReadError
 from prediction_lab_data import DEFAULT_STAGE_STORE_PATH, resolve_data_path
@@ -36,6 +36,7 @@ from ui_dashboard import (
     text_metric,
 )
 from ui_preferences import (
+    landing_choice,
     mark_onboarding_seen,
     onboarding_seen,
     recent_destinations,
@@ -62,6 +63,19 @@ from ui_theme import (
 from utc_time import as_utc
 
 st.set_page_config(page_title="Dashboard — OpenFooty", layout="wide")
+
+# Default landing page preference: forwarded once per session, so the Dashboard
+# stays reachable afterwards by navigating to it a second time.
+_landing_key = landing_choice(st)
+_landing_page = PAGES_BY_KEY.get(_landing_key) if _landing_key else None
+if (
+    _landing_page
+    and _landing_page.key != "home"
+    and not st.session_state.get("of_landing_applied")
+):
+    st.session_state["of_landing_applied"] = True
+    st.switch_page(_landing_page.file)
+
 inject(st, active="home", page_key="home")
 
 database_url = readonly_database_url(st.secrets)
