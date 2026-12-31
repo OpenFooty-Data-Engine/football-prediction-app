@@ -1,7 +1,7 @@
-"""Read-only Neon consumer for the OpenFooty prediction views.
+"""Read-only consumer for the OpenFooty prediction views (Neon-era module naming retained historically).
 
 This module intentionally queries only the versioned v_prediction_* views.
-It never reads canonical base tables, writes to Neon, scores a fixture, or
+It never reads canonical base tables, writes to the database, scores a fixture, or
 creates a prediction.
 """
 from __future__ import annotations

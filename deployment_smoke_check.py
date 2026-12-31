@@ -1,7 +1,7 @@
 """Deployment-time application smoke check.
 
 This checks the deployed entry points' syntax and imports the internal modules
-used by the Neon runtime and the prediction path. It does not authenticate to
+used by the app runtime and the prediction path. It does not authenticate to
 the live Streamlit session or exercise database connections.
 
 Without ``--deployment-url`` it says nothing about any host, and the report
@@ -60,7 +60,7 @@ RESOURCE_METRIC_KEYS = (
 )
 
 APP_MODULES = (
-    # Neon-only runtime path.
+    # App runtime path (historical module naming).
     "openfooty_neon_reader",
     "openfooty_neon_cache",
     "openfooty_neon_picker_ui",
@@ -847,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
         or _report_metrics(arguments),
         "checks": checks,
         "scope": (
-            "Entry-point syntax and imports of app.py, the Neon runtime and the "
+            "Entry-point syntax and imports of app.py, the app runtime and the "
             "prediction path. Does not authenticate to the live Streamlit session "
             "or test database connectivity. A passing import check is not evidence "
             "that any deployment is healthy: read deployment_verified for that, "

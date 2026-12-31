@@ -1,4 +1,4 @@
-"""Neon-first read-only fixture picker for the Streamlit app.
+"""Read-only fixture picker for the Streamlit app (Neon-era module naming retained historically).
 
 The app reads only ``openfooty.v_prediction_*`` views through a dedicated
 read-only role. It never reads staging tables, canonical base tables or writes
