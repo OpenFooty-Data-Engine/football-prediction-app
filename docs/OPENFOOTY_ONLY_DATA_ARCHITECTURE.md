@@ -9,7 +9,7 @@
 
 ## 1. Single-source rule
 
-`OpenFooty-Data-Engine` owns the canonical Neon database. The app is a read-only consumer. It does not collect, reconcile, promote or refresh football data.
+`OpenFooty-Data-Engine` owns the canonical PostgreSQL database (hosted on Layerbase in the standard deployment). The app is a read-only consumer. It does not collect, reconcile, promote or refresh football data.
 
 ## 2. Responsibilities
 
@@ -33,7 +33,7 @@ The app owns:
 - fixture, readiness and evidence display;
 - the existing prediction model and ledger boundary, subject to the strict readiness gate.
 
-The app must not call football providers, dispatch Engine collection workflows, hold provider credentials, or write to Neon.
+The app must not call football providers, dispatch Engine collection workflows, hold provider credentials, or write to the canonical database.
 
 ## 3. Runtime contract
 
@@ -59,7 +59,7 @@ The separate `views/3_OpenFooty_Data.py` page is a detailed browser over the sam
 
 - `OPENFOOTY_APP_READONLY_DATABASE_URL` is a dedicated login that inherits SELECT-only permissions from `openfooty_app_readonly`.
 - `GITHUB_REPORT_TOKEN`, if configured, is used only for app diagnostic-report archival.
-- `OPENFOOTY_PREDICTION_DATABASE_URL` is the dedicated Prediction Lab database credential for forecast-stage history and the evaluation ledger. It must point to the separate Prediction Lab Neon project, never the canonical OpenFooty project. A legacy `DATABASE_URL` is accepted only from Streamlit Secrets; host-injected `DATABASE_URL` is ignored.
+- `OPENFOOTY_PREDICTION_DATABASE_URL` is the dedicated Prediction Lab database credential for forecast-stage history and the evaluation ledger. It must point to the separate Prediction Lab store, never the canonical OpenFooty database. A legacy `DATABASE_URL` is accepted only from Streamlit Secrets; host-injected `DATABASE_URL` is ignored.
 - Do not add football-provider keys or the canonical/ingestion database URL to Streamlit Secrets, app workflow environments, deployment settings or source code.
 - The legacy `OPENFOOTY_GITHUB_TOKEN` workflow path is not part of the runtime picker.
 
@@ -72,9 +72,9 @@ The separate `views/3_OpenFooty_Data.py` page is a detailed browser over the sam
 
 ## 5. Prediction safety
 
-The Neon read model is evidence, not permission to predict. The app must verify the exact selected fixture and both team identities, the required historical match set, timestamps, provenance and every required feature contract.
+The canonical (Layerbase) read model is evidence, not permission to predict. The app must verify the exact selected fixture and both team identities, the required historical match set, timestamps, provenance and every required feature contract.
 
-The current Neon read model does not yet supply the complete approved model-component score vector and identity bindings. Until the complete contract is present and validated:
+The current canonical read model does not yet supply the complete approved model-component score vector and identity bindings. Until the complete contract is present and validated:
 
 - the prediction action remains disabled;
 - the model is not invoked;
@@ -93,4 +93,4 @@ The retired football-provider clients, adapters, tests, workflows and provider-e
 
 Any future app change that adds a direct football-provider client, provider API secret, provider-specific fallback, app-owned collection workflow or a second canonical store violates this architecture and must be rejected.
 
-Changes to the Neon read model must be versioned, schema-validated, tested against the app consumer, and retain explicit fail-closed behavior. Do not weaken fixture identity, freshness, provenance, completeness or model-readiness checks to make a prediction appear available.
+Changes to the canonical read model must be versioned, schema-validated, tested against the app consumer, and retain explicit fail-closed behavior. Do not weaken fixture identity, freshness, provenance, completeness or model-readiness checks to make a prediction appear available.
