@@ -45,6 +45,7 @@ INVENTORY = {
         "workflow_run",
     },
     "tests.yml": {"pull_request", "push"},
+    "scheduled-prediction-jobs.yml": {"workflow_dispatch"},  # WS3 opt-in; schedule commented
 }
 
 # Dispatch-only operations tools: a human starts them on purpose.
@@ -55,6 +56,7 @@ MANUAL_ONLY = {
     "cloud-ai-agent-connectivity.yml",
     "cloud-ai-agent-readonly.yml",
     "cloud-ai-agent-runner-probe.yml",
+    "scheduled-prediction-jobs.yml",  # WS3 opt-in scheduled prediction job
 }
 
 # One implementation, two roles: the workflow sets ROLE_MODE and nothing else differs.
