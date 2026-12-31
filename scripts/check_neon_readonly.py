@@ -27,7 +27,10 @@ VIEWS = (
     "openfooty.v_prediction_tactical_profiles",
     "openfooty.v_prediction_data_readiness",
 )
-TABLES = ("prediction_stages", "prediction_ledger")
+# Phase 2 (WS2): the prediction stores are owned by the separate Lab
+# database (OPENFOOTY_PREDICTION_DATABASE_URL), never co-located in the
+# canonical DB. Their canonical presence is legacy contamination.
+LEGACY_OBJECTS = ("public.prediction_stages", "public.prediction_ledger")
 
 
 def _connect(url: str):
@@ -90,7 +93,7 @@ def run(url: str) -> int:
             print()
 
             print("OBJECTS")
-            for name in VIEWS + TABLES:
+            for name in VIEWS:
                 report = _object_report(cursor, name)
                 if not report["exists"]:
                     problems += 1
@@ -100,6 +103,20 @@ def run(url: str) -> int:
                     print(f"  NO SELECT   {name}")
                 else:
                     print(f"  ok          {name}  rows={report['rows']}")
+            print()
+
+            print("LEGACY CO-LOCATED STORES (WS2)")
+            for name in LEGACY_OBJECTS:
+                report = _object_report(cursor, name)
+                if not report["exists"]:
+                    print(f"  absent      {name}  (separated)")
+                elif not report["readable"]:
+                    print(f"  ok          {name}  (not readable by this role)")
+                elif report["rows"] in (0, None):
+                    print(f"  ok          {name}  rows={report['rows']}  (empty; operator may drop)")
+                else:
+                    problems += 1
+                    print(f"  CONTAMINATED {name}  rows={report['rows']}  (Lab must use its own DB)")
             print()
 
             print("FIXTURES")
