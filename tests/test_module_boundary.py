@@ -70,6 +70,7 @@ OPERATIONS_MODULES = frozenset({
     "prediction_history_evaluation",
     "prediction_integrity_monitor",
     "prediction_ledger_integrity_monitor",
+    "prediction_stage_integrity_monitor",
     "prediction_policy",
     "prediction_stage_readiness",
     "prediction_stage_settlement",
