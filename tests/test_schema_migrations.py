@@ -187,5 +187,40 @@ class MigrationRunnerTests(unittest.TestCase):
         self.assertEqual(len(inserts), 2)
 
 
+    def test_refuses_to_fall_back_to_operational_database_url(self):
+        """A missing Lab URL must not silently target the operational DATABASE_URL."""
+        runner = _load_runner()
+
+        with mock.patch.dict(
+            "os.environ",
+            {"DATABASE_URL": "postgresql://operational/openfooty", "OPENFOOTY_PREDICTION_DATABASE_URL": ""},
+            clear=True,
+        ):
+            with mock.patch.object(runner, "connect_database", wraps=runner.connect_database) as connect:
+                self.assertEqual(runner.main([]), 2)
+                connect.assert_not_called()
+
+    def test_uses_explicit_lab_url_when_database_url_is_also_set(self):
+        """DATABASE_URL present and Lab URL present -> the Lab URL wins."""
+        runner = _load_runner()
+        cursor = FakeCursor()
+
+        with mock.patch.dict(
+            "os.environ",
+            {
+                "OPENFOOTY_PREDICTION_DATABASE_URL": "postgresql://lab/prediction",
+                "DATABASE_URL": "postgresql://operational/openfooty",
+            },
+            clear=True,
+        ):
+            with mock.patch.object(
+                runner, "connect_database", return_value=FakeConnection(cursor)
+            ) as connect:
+                self.assertEqual(runner.main([]), 0)
+
+        self.assertEqual(connect.call_args.args[0], "postgresql://lab/prediction")
+        self.assertNotEqual(connect.call_args.args[0], "postgresql://operational/openfooty")
+
+
 if __name__ == "__main__":
     unittest.main()
