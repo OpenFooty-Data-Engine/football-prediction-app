@@ -39,6 +39,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python prediction_ledger_integrity_monitor.py
+      - name: Audit the prediction stages
+        if: always()
+        env:
+          OPENFOOTY_PREDICTION_DATABASE_URL: ${{ secrets.OPENFOOTY_PREDICTION_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python prediction_stage_integrity_monitor.py
 
       - name: Validate embedded feature snapshots
         if: always()
