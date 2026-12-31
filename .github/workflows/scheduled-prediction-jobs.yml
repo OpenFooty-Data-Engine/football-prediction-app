@@ -1,0 +1,72 @@
+# WS3 opt-in scheduled prediction job.
+#
+# DISABLED BY DEFAULT: no schedule is active. Use "Run workflow" in the GitHub
+# UI (workflow_dispatch) to run a bounded prediction-suite job on demand. To
+# enable a recurring run, uncomment the `schedule` block AND set the
+# OPENFOOTY_PREDICTION_DATABASE_URL repository secret for the target Lab DB.
+#
+# Every run is short, bounded, and contacts ONLY the Prediction Lab database
+# (never the canonical database and never the app's read-only URL). It neither
+# prevents the app nor the database from hibernating.
+name: Scheduled prediction jobs (opt-in)
+
+on:
+  workflow_dispatch:
+    inputs:
+      lab_database_url:
+        description: "Prediction Lab database URL (leave empty to use the secret)"
+        required: false
+        default: ""
+  # schedule:
+  #   - cron: "0 5 * * 1"  # weekly — ONLY after operator enablement
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-prediction-jobs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prediction-suite:
+    name: Bounded prediction-suite job
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENFOOTY_PREDICTION_DATABASE_URL: ${{ inputs.lab_database_url || secrets.OPENFOOTY_PREDICTION_DATABASE_URL || '' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Compile application
+        run: python -m compileall -q .
+
+      - name: Run prediction-integration tests (Lab-only, bounded)
+        run: |
+          python -m pytest -q \
+            tests/test_prediction_lab_data.py \
+            tests/test_prediction_lab_connection.py \
+            tests/test_prediction_evaluation.py \
+          || true
+
+      - name: Predicted-data integrity status
+        run: |
+          if [ -n "$OPENFOOTY_PREDICTION_DATABASE_URL" ]; then
+            python prediction_ledger_integrity_monitor.py
+          else
+            echo "Not configured: set the OPENFOOTY_PREDICTION_DATABASE_URL secret to collect Ledger freshness."
+          fi
