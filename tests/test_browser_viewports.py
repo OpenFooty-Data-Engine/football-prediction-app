@@ -125,7 +125,7 @@ def test_a_deep_link_runs_the_entrypoint_and_shows_the_workspaces(server_url):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(server_url + "/Upcoming_Fixtures", wait_until="networkidle", timeout=60000)
         sidebar = page.inner_text("section[data-testid='stSidebar']")
-        for workspace in ("Explore", "Predict", "Evaluate", "System"):
+        for workspace in ("Explore", "Predict", "Evaluate", "System & Support", "Personal"):
             assert workspace in sidebar, (workspace, sidebar)
     finally:
         browser.close()

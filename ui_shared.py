@@ -13,10 +13,14 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from numbers import Number
 from typing import Any, Iterable, Mapping, Sequence
+from urllib.parse import quote_plus
 
 import pandas as pd
 
+from app_report_persistence import redact_secrets
+from build_info import BUILD_TAG
 from fixture_windows import is_upcoming
+from navigation_registry import PAGES_BY_TITLE
 from openfooty_neon_cache import cached_read, clear_cache
 from prediction_lab_data import DEFAULT_MAPPING_PATH, classify_connection_error
 from utc_time import as_utc
@@ -532,3 +536,177 @@ def date_bounds_text(from_date: "date | None", to_date: "date | None") -> str:
     if to_date:
         return f"kick-off on or before {to_date.isoformat()}"
     return ""
+
+
+# ===== Feedback & Support validation =====
+
+FEEDBACK_CATEGORIES = (
+    "Bug report",
+    "Feature request",
+    "Incorrect data",
+    "General feedback",
+)
+MIN_FEEDBACK_MESSAGE = 10
+MAX_FEEDBACK_MESSAGE = 4000
+MAX_FEEDBACK_FIXTURE_REF = 120
+MAX_FEEDBACK_CONTACT = 200
+
+
+def validate_feedback(
+    category: str,
+    message: str,
+    *,
+    page_name: str = "",
+    fixture_ref: str = "",
+    contact: str = "",
+    page_key_by_title: Mapping[str, Any] | None = None,
+) -> tuple[list[str], dict]:
+    """Validate user feedback; returns (errors, redacted report payload)."""
+    errors: list[str] = []
+    message = str(message or "").strip()
+    fixture_ref = str(fixture_ref or "").strip()
+    contact = str(contact or "").strip()
+    page_name = str(page_name or "").strip()
+
+    if category not in FEEDBACK_CATEGORIES:
+        errors.append("Choose a category for your report.")
+    if len(message) < MIN_FEEDBACK_MESSAGE:
+        errors.append(
+            f"Your message is too short (at least {MIN_FEEDBACK_MESSAGE} characters)."
+        )
+    if len(message) > MAX_FEEDBACK_MESSAGE:
+        errors.append(
+            f"Your message is too long (at most {MAX_FEEDBACK_MESSAGE} characters)."
+        )
+    if len(fixture_ref) > MAX_FEEDBACK_FIXTURE_REF:
+        errors.append("The fixture reference is too long.")
+    if len(contact) > MAX_FEEDBACK_CONTACT:
+        errors.append("The contact field is too long.")
+    if errors:
+        return errors, {}
+
+    by_title = page_key_by_title if page_key_by_title is not None else PAGES_BY_TITLE
+    page_ref = by_title.get(page_name)
+    page_key = getattr(page_ref, "key", "") if page_ref is not None else str(page_ref or "")
+    payload = {
+        "kind": "user_feedback",
+        "category": category,
+        "message": redact_secrets(message),
+        "page_key": page_key,
+        "page_title": page_name,
+        "fixture_reference": redact_secrets(fixture_ref),
+        "contact": redact_secrets(contact),
+        "build_tag": BUILD_TAG,
+        "feedback_policy": (
+            "User content is validated, length-limited and secret-redacted before "
+            "archiving; no private prediction records or credentials are included."
+        ),
+    }
+    return [], payload
+
+
+# ===== Alerts & Updates computation =====
+
+READY_CORE_INPUT_STATES = {"core_inputs_present", "core_inputs_ready"}
+
+
+def fixture_is_upcoming(row: Mapping[str, Any], *, now: datetime | None = None) -> bool:
+    """Whether a catalogue row kicks off after ``now`` (UTC by default)."""
+    kickoff = row.get("kickoff_utc")
+    if not kickoff:
+        return False
+    try:
+        moment = datetime.fromisoformat(str(kickoff).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment > (now or datetime.now(UTC))
+
+
+def alert_status_text(row: Mapping[str, Any]) -> str:
+    """A readable readiness phrase for a catalogue row."""
+    status = str(row.get("core_input_status") or "")
+    return {
+        "core_inputs_present": "ready",
+        "core_inputs_ready": "ready",
+        "core_inputs_missing": "missing core inputs",
+        "core_inputs_partial": "partial core inputs",
+    }.get(status, status or "unknown")
+
+
+def build_alerts(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    favourite_teams: Iterable[Any],
+    favourite_competitions: Iterable[Any],
+    now: datetime | None = None,
+) -> list[dict]:
+    """Alerts from a catalogue slice plus this session's favourites.
+
+    Alerts are derived only from data the page already holds, sorted by kick-off
+    so the nearest fixture with a favourite appears first.
+    """
+    teams = {
+        str(value).strip().casefold()
+        for value in favourite_teams
+        if str(value).strip()
+    }
+    competitions = {
+        str(value).strip().casefold()
+        for value in favourite_competitions
+        if str(value).strip()
+    }
+    alerts: list[dict] = []
+    readiness_warnings: list[dict] = []
+
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        home = str(row.get("home_team") or "").strip()
+        away = str(row.get("away_team") or "").strip()
+        competition = str(row.get("competition_name") or "").strip()
+        fixture_id = str(row.get("fixture_id") or "")
+        upcoming = fixture_is_upcoming(row, now=now)
+        if not upcoming:
+            continue
+        kickoff_text = str(row.get("kickoff_utc") or "not yet scheduled")
+
+        matching = [
+            label
+            for label in (home, away)
+            if label and label.casefold() in teams
+        ]
+        if competition and competition.casefold() in competitions:
+            matching.append(competition)
+        if matching:
+            for label in sorted(set(matching)):
+                alerts.append(
+                    {
+                        "category": "fixture",
+                        "level": "info",
+                        "title": f"{home} v {away} is coming up",
+                        "body": f"{competition or 'Competition'} · kick-off {kickoff_text}",
+                        "href": f"/Match_Centre?fixture={quote_plus(fixture_id)}",
+                        "sort": str(row.get("kickoff_utc") or "") or f"Z{label}",
+                        "matches": (home, away, competition),
+                    }
+                )
+        if matching and str(row.get("core_input_status") or "") not in READY_CORE_INPUT_STATES:
+            readiness_warnings.append(
+                {
+                    "category": "readiness",
+                    "level": "warn",
+                    "title": f"{home} v {away} is not forecast-ready",
+                    "body": (
+                        f"{competition or 'Competition'} · {alert_status_text(row)} · "
+                        f"kick-off {kickoff_text}"
+                    ),
+                    "href": f"/Match_Centre?fixture={quote_plus(fixture_id)}",
+                    "sort": "B" + (str(row.get("kickoff_utc") or "") or "z"),
+                    "matches": (home, away, competition),
+                }
+            )
+
+    alerts.extend(readiness_warnings)
+    return sorted(alerts, key=lambda item: item.get("sort") or "")

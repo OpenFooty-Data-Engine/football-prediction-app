@@ -146,3 +146,26 @@ def summarise(items: Iterable[object], *, limit: int = 5) -> str:
     remainder = len(values) - len(shown)
     text = ", ".join(shown)
     return f"{text} (+{remainder} more)" if remainder else text
+
+LANDING_KEY = "of_landing_choice"
+ROWS_PER_PAGE_KEY = "of_rows_per_page"
+
+
+def landing_choice(st):
+    """The default landing page key, or an empty string for the system default."""
+    state = _session(st)
+    if state is None:
+        return ""
+    return str(state.get(LANDING_KEY) or "").strip()
+
+
+def rows_per_page(st, *, default: int = 12) -> int:
+    """The session's fixtures page-size preference, clamped to a sane range."""
+    state = _session(st)
+    if state is None:
+        return int(default)
+    try:
+        value = int(state.get(ROWS_PER_PAGE_KEY) or default)
+    except (TypeError, ValueError):
+        value = int(default)
+    return value if value >= 1 else int(default)

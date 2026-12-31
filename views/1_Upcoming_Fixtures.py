@@ -27,8 +27,8 @@ from openfooty_neon_picker_ui import (
 )
 from openfooty_neon_reader import OpenFootyNeonReadError, load_fixture_evidence
 from ui_calendar import day_cells, local_label, undated_rows
-from ui_pagination import PAGE_SIZE, next_page, page_rows, position_label, remaining
-from ui_preferences import query_string, save_view, saved_views
+from ui_pagination import next_page, page_rows, position_label, remaining
+from ui_preferences import query_string, rows_per_page, save_view, saved_views
 from ui_shared import (
     ALL_COMPETITIONS,
     ALL_PERIODS,
@@ -85,6 +85,9 @@ FILTER_KEYS = (
 )
 FIXTURE_PARAM = "fixture"
 PAGE_KEY = "fixtures_page"
+
+# The session "Display" preference sets how many fixtures load per click.
+page_size = rows_per_page(st)
 FINGERPRINT_KEY = "fixtures_filter_fingerprint"
 SAVED_NAME_KEY = "fixtures_saved_view_name"
 
@@ -315,12 +318,12 @@ if st.session_state.get(FINGERPRINT_KEY) != fingerprint:
     st.session_state[FINGERPRINT_KEY] = fingerprint
     st.session_state[PAGE_KEY] = 0
 page = int(st.session_state.get(PAGE_KEY) or 0)
-shown = page_rows(visible, page)
+shown = page_rows(visible, page, page_size)
 
 section(
     st,
     "Fixtures",
-    f"{position_label(page, len(visible))}. The table view below carries every "
+    f"{position_label(page, len(visible), page_size)}. The table view below carries every "
     "matching fixture at once.",
 )
 for row in shown:
@@ -362,20 +365,20 @@ for row in shown:
         ),
     )
 
-left = remaining(page, len(visible))
+left = remaining(page, len(visible), page_size)
 if left > 0:
     more = st.columns(2)
     with more[0]:
-        if st.button(f"Load {min(PAGE_SIZE, left)} more", key="fixtures_load_more"):
-            st.session_state[PAGE_KEY] = next_page(page, len(visible)) or page
+        if st.button(f"Load {min(page_size, left)} more", key="fixtures_load_more"):
+            st.session_state[PAGE_KEY] = next_page(page, len(visible), page_size) or page
             st.rerun()
     with more[1]:
         if st.button("Show every fixture", key="fixtures_show_all"):
-            st.session_state[PAGE_KEY] = max(0, (len(visible) - 1) // PAGE_SIZE)
+            st.session_state[PAGE_KEY] = max(0, (len(visible) - 1) // page_size)
             st.rerun()
     st.caption(f"{left} more fixture{'s' if left != 1 else ''} match these filters.")
 else:
-    st.caption(position_label(page, len(visible)))
+    st.caption(position_label(page, len(visible), page_size))
 
 with st.expander("Calendar view", expanded=False):
     start = from_date or datetime.now(UTC).date()

@@ -173,6 +173,8 @@ _ICONS: dict[str, str] = {
     "bookmark": '<path d="M6 3h12v18l-6-4-6 4z"/>',
     "help": '<circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.1 1-1.1 1.9"/><circle cx="12" cy="17" r=".7"/>',
     "star": '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    "bell": '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+    "settings": '<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.3 6a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.6V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6h0a1.7 1.7 0 0 0 1.9-.3l.1-.1A2 2 0 1 1 20 6.3l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z"/>',
 }
 
 CSS = f"""
@@ -823,14 +825,27 @@ def _theme_for(st) -> str:
     return THEME_DAY if choice == THEME_LABEL_DAY else THEME_NIGHT
 
 
-def inject(st, *, active: str = "", page_key: str | None = None) -> None:
+def inject(
+    st,
+    *,
+    active: str = "",
+    page_key: str | None = None,
+    sidebar_theme: bool = True,
+) -> None:
     """Render stylesheet, theme switcher, global search, dock and skip link.
 
     ``active`` names the current dock item so a reader on a phone always sees
     where they are. ``page_key`` names the navigation-registry entry; it is
     recorded as a recently visited destination and defaults to the dock key.
+
+    ``sidebar_theme`` is False on the Settings page, which renders its own theme
+    selector under the same ``of_theme_choice`` key: Streamlit forbids two widgets
+    binding the same key in one run, so the sidebar must not draw a second one.
     """
-    _theme_toggle(st)
+    if sidebar_theme:
+        _theme_toggle(st)
+    else:
+        _brand_only(st)
     theme = _theme_for(st)
     st.html(f"<style>{build_css(theme)}</style>")
     st.html(_dock(active=active, theme=theme))
@@ -871,13 +886,22 @@ def _search_box(st) -> None:
         return
 
 
-def _theme_toggle(st) -> None:
-    """The Appearance selector and a compact brand mark, one per page."""
+def _brand_only(st) -> None:
+    """The compact brand mark, without the theme radio."""
     try:
         st.sidebar.markdown(
             '<div class="of-brand">' + icon("shield", size=18) + '<span>OpenFooty</span></div>',
             unsafe_allow_html=True,
         )
+    except Exception:
+        # A harness without a sidebar must not break the page shell.
+        pass
+
+
+def _theme_toggle(st) -> None:
+    """The Appearance selector and a compact brand mark, one per page."""
+    try:
+        _brand_only(st)
         st.sidebar.radio(
             "Theme",
             (THEME_LABEL_NIGHT, THEME_LABEL_DAY),

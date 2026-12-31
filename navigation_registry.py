@@ -12,7 +12,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-WORKSPACES: tuple[str, ...] = ("Explore", "Predict", "Evaluate", "System")
+WORKSPACES: tuple[str, ...] = (
+    "Explore",
+    "Predict",
+    "Evaluate",
+    "System & Support",
+    "Personal",
+)
 
 
 @dataclass(frozen=True)
@@ -160,7 +166,7 @@ PAGES: tuple[PageSpec, ...] = (
         file="views/12_Search.py",
         title="Search",
         url_path="Search",
-        workspace="System",
+        workspace="System & Support",
         description=(
             "Search pages, fixtures, teams, competitions and stored prediction "
             "records, then jump straight to the destination."
@@ -172,12 +178,96 @@ PAGES: tuple[PageSpec, ...] = (
         file="views/6_System_Information.py",
         title="System Information",
         url_path="System_Information",
-        workspace="System",
+        workspace="System & Support",
         description=(
             "The deployed build, data sources, schema check, guarantees, "
             "glossary and release notes."
         ),
         keywords=("system", "build", "deployment", "schema", "health", "settings"),
+    ),
+    PageSpec(
+        key="settings",
+        file="views/13_Settings.py",
+        title="Settings",
+        url_path="Settings",
+        workspace="System & Support",
+        description=(
+            "Session appearance, timezone, default landing page, favourite teams "
+            "and competitions, saved views and a reset for every preference."
+        ),
+        keywords=("settings", "appearance", "theme", "timezone", "preferences", "favourite"),
+    ),
+    PageSpec(
+        key="about",
+        file="views/14_About.py",
+        title="About",
+        url_path="About",
+        workspace="System & Support",
+        description=(
+            "What OpenFooty is, the seven-component model with its frozen weights, "
+            "the evidence and verification philosophy, limitations and build identity."
+        ),
+        keywords=("about", "mission", "model", "weights", "evidence", "build", "version"),
+    ),
+    PageSpec(
+        key="help",
+        file="views/15_Help.py",
+        title="Help & Guide",
+        url_path="Help",
+        workspace="System & Support",
+        description=(
+            "Getting started, how navigation, fixtures, prediction stages, "
+            "readiness and model performance work, the FAQ and the glossary."
+        ),
+        keywords=("help", "guide", "faq", "glossary", "tutorial", "readiness", "stages"),
+    ),
+    PageSpec(
+        key="feedback",
+        file="views/16_Feedback.py",
+        title="Feedback",
+        url_path="Feedback",
+        workspace="System & Support",
+        description=(
+            "Report a bug, request a feature, flag incorrect data or send general "
+            "feedback, with honest success and failure reporting."
+        ),
+        keywords=("feedback", "support", "bug", "feature request", "data error", "contact"),
+    ),
+    PageSpec(
+        key="workspace",
+        file="views/17_My_Workspace.py",
+        title="My Workspace",
+        url_path="My_Workspace",
+        workspace="Personal",
+        description=(
+            "This session's favourites, recently viewed fixtures, saved views and "
+            "recently visited destinations."
+        ),
+        keywords=("workspace", "personal", "favourites", "recent", "saved views", "session"),
+    ),
+    PageSpec(
+        key="alerts",
+        file="views/18_Alerts.py",
+        title="Alerts",
+        url_path="Alerts",
+        workspace="Personal",
+        description=(
+            "Upcoming fixtures for your favourite teams, readiness warnings and "
+            "any application announcement, based only on data the app already holds."
+        ),
+        keywords=("alerts", "updates", "notifications", "readiness", "announcements"),
+    ),
+    PageSpec(
+        key="privacy",
+        file="views/19_Privacy.py",
+        title="Privacy",
+        url_path="Privacy",
+        workspace="System & Support",
+        description=(
+            "What the app reads, the session-only preferences, prediction-stage "
+            "storage, database access separation and diagnostic reporting."
+        ),
+        keywords=("privacy", "data policy", "retention", "session", "security"),
     ),
 )
 

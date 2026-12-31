@@ -124,7 +124,7 @@ class NavigationTests(unittest.TestCase):
             )
         source = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn("from navigation_registry import PAGES", source)
-        self.assertIn("st.navigation(navigation()).run()", source)
+        self.assertIn("st.navigation(navigation(), expanded=True).run()", source)
 
     def test_the_dashboard_reaches_every_destination(self):
         dashboard = (ROOT / "views" / "0_Dashboard.py").read_text(encoding="utf-8")
