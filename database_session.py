@@ -215,11 +215,21 @@ class DatabasePool:
             self._active = max(0, self._active - 1)
             self._condition.notify_all()
 
-    @staticmethod
-    def _valid(connection: Any) -> bool:
+    def _valid(self, connection: Any) -> bool:
+        """Revalidate a pooled connection before it is handed out.
+
+        A quiet connection that the server terminated during hibernation dies on
+        a ``SELECT 1`` ping and is closed here so the caller receives a fresh
+        connection instead of a severed one. This is the pool's only per-acquire
+        round trip; there is no background keep-alive anywhere in the module.
+        """
         try:
-            return not connection.closed
+            if connection.closed:
+                return False
+            connection.execute("SELECT 1")
+            return True
         except Exception:
+            self._quiet_close(connection)
             return False
 
     def _open_connection(self) -> Any:

@@ -122,6 +122,30 @@ class DatabasePoolTests(unittest.TestCase):
             self.assertIs(first, second)
             self.assertEqual(len(created), 1)
 
+    def test_stale_pooled_connection_is_revalidated_and_recreated(self):
+        """A connection the server terminated while idle is never handed out."""
+        created = []
+
+        def connector(url, **opts):
+            connection = _FakeConnection()
+            created.append(connection)
+            return connection
+
+        pool = self._pool(connector=connector)
+        with pool.acquire() as first:
+            pass
+
+        def severed_execute(self, sql, params=None):
+            if sql == "SELECT 1":
+                raise RuntimeError("server closed the connection unexpectedly")
+            return None
+
+        first.execute = severed_execute.__get__(first)  # type: ignore[method-assign]
+
+        with pool.acquire() as second:
+            self.assertIsNot(first, second)
+            self.assertEqual(len(created), 2)
+
     def test_broken_connection_is_not_reused(self):
         created = []
 
