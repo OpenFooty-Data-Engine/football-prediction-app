@@ -36,6 +36,7 @@ APP_MODULES = frozenset({
     "prediction_evaluation",
     "prediction_lab_data",
     "prediction_lab_view",
+    "prediction_ml_insights",
     "prediction_stage_postgres",
     "prediction_stage_store",
     "prediction_storage",
@@ -217,7 +218,10 @@ class RuntimeBoundaryTests(unittest.TestCase):
         # 36 adds ``database_session``, the hibernation-resilient bounded
         # connection manager that the canonical read path and Prediction Lab
         # both lazily use.
-        self.assertLessEqual(len(APP_MODULES), 36)
+        # 37 adds ``prediction_ml_insights``, the read-only Phase-4 ML oversight
+        # surface (accuracy rollup, calibration, lifecycle and coverage checks)
+        # that the Model Performance page renders from stored immutable stages.
+        self.assertLessEqual(len(APP_MODULES), 37)
 
 
 if __name__ == "__main__":
