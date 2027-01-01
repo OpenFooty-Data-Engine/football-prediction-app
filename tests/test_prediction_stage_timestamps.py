@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from prediction_feature_provenance import feature_provenance_fields
 from prediction_stage_store import (
     ImmutableStageConflict,
     PredictionStageStoreError,
@@ -43,6 +44,7 @@ def stage_record(
         "probabilities": {"home": 0.5, "draw": 0.3, "away": 0.2},
     }
     record.update(overrides)
+    record.update(feature_provenance_fields(record))
     record["record_sha256"] = stage_record_digest(
         {key: value for key, value in record.items() if key != "record_sha256"}
     )

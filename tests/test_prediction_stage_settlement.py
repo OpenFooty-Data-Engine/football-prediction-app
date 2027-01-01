@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from prediction_feature_provenance import feature_provenance_fields
 from prediction_stage_settlement import (
     PredictionSettlementError,
     SettlementConflict,
@@ -36,6 +37,7 @@ def _record(stage: str, predicted_at: str, probabilities: dict[str, float] | Non
         "status": "LIMITED",
         "probabilities": probabilities or {"home": 0.5, "draw": 0.3, "away": 0.2},
     }
+    record.update(feature_provenance_fields(record))
     body = {key: value for key, value in record.items() if key != "record_sha256"}
     record["record_sha256"] = hashlib.sha256(
         json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")

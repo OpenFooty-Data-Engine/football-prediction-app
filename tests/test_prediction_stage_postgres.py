@@ -6,6 +6,7 @@ import unittest
 import psycopg
 
 from schema_migrations import forget_ensured_schemas
+from prediction_feature_provenance import feature_provenance_fields
 from prediction_stage_postgres import (
     load_prediction_stages,
     save_prediction_stage,
@@ -43,6 +44,7 @@ def stage_record(
         "probabilities": {"home": 0.5, "draw": 0.3, "away": 0.2},
     }
     record.update(overrides)
+    record.update(feature_provenance_fields(record))
     record["record_sha256"] = stage_record_digest(
         {key: value for key, value in record.items() if key != "record_sha256"}
     )

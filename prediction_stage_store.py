@@ -16,6 +16,10 @@ from pathlib import Path
 from typing import Any
 
 from schema_migrations import mark_schema_ensured, schema_already_ensured
+from prediction_feature_provenance import (
+    FeatureProvenanceError,
+    validate_feature_provenance,
+)
 
 STAGES = ("early", "updated", "final")
 REQUIRED_FIELDS = (
@@ -29,6 +33,8 @@ REQUIRED_FIELDS = (
     "feature_schema_version",
     "evidence_ids",
     "status",
+    "feature_record_sha256",
+    "feature_record_generated_at_utc",
     "record_sha256",
 )
 
@@ -217,6 +223,10 @@ def validate_stage_record(record: Mapping[str, Any]) -> str:
         raise PredictionStageStoreError("evidence_ids must be a non-empty array.")
     if not all(isinstance(value, str) and value.strip() for value in evidence_ids):
         raise PredictionStageStoreError("evidence_ids must contain non-empty strings.")
+    try:
+        validate_feature_provenance(record)
+    except FeatureProvenanceError as error:
+        raise PredictionStageStoreError(str(error)) from error
     body = {key: value for key, value in record.items() if key != "record_sha256"}
     digest = stage_record_digest(body)
     if record["record_sha256"] != digest:

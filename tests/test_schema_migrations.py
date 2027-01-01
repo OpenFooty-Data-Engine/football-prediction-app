@@ -60,10 +60,13 @@ class PendingMigrationTests(unittest.TestCase):
     def test_pending_skips_recorded_versions(self):
         pending = pending_migrations({1})
 
-        self.assertEqual([m.version for m in pending], [2])
+        self.assertEqual(
+            [m.version for m in pending],
+            [m.version for m in MIGRATIONS if m.version != 1],
+        )
 
     def test_pending_accepts_string_versions(self):
-        pending = pending_migrations({"1", "2"})
+        pending = pending_migrations({str(m.version) for m in MIGRATIONS})
 
         self.assertEqual(pending, [])
 
@@ -74,7 +77,7 @@ class EnsureSchemaTests(unittest.TestCase):
 
         applied = ensure_schema(cursor)
 
-        self.assertEqual(applied, [1, 2])
+        self.assertEqual(applied, [migration.version for migration in MIGRATIONS])
         statements = [sql for sql, _ in cursor.executions]
         self.assertIn(PREDICTION_LEDGER_DDL, statements)
         self.assertIn(PREDICTION_STAGES_DDL, statements)
@@ -89,20 +92,26 @@ class EnsureSchemaTests(unittest.TestCase):
         ensure_schema(cursor)
 
         inserts = [params for sql, params in cursor.executions if "INSERT INTO schema_migrations" in sql]
-        self.assertEqual(inserts, [(1, "create_prediction_ledger"), (2, "create_prediction_stages")])
+        self.assertEqual(
+            inserts,
+            [(migration.version, migration.name) for migration in MIGRATIONS],
+        )
 
     def test_skips_migrations_that_are_already_recorded(self):
         cursor = FakeCursor(applied=(1,))
 
         applied = ensure_schema(cursor)
 
-        self.assertEqual(applied, [2])
+        self.assertEqual(
+            applied,
+            [migration.version for migration in MIGRATIONS if migration.version != 1],
+        )
         statements = [sql for sql, _ in cursor.executions]
         self.assertNotIn(PREDICTION_LEDGER_DDL, statements)
         self.assertIn(PREDICTION_STAGES_DDL, statements)
 
     def test_is_idempotent_when_everything_is_recorded(self):
-        cursor = FakeCursor(applied=(1, 2))
+        cursor = FakeCursor(applied={migration.version for migration in MIGRATIONS})
 
         self.assertEqual(ensure_schema(cursor), [])
         self.assertEqual(
@@ -184,7 +193,7 @@ class MigrationRunnerTests(unittest.TestCase):
             self.assertEqual(runner.main(["--database-url", "postgresql://db/app", "--apply"]), 0)
 
         inserts = [params for sql, params in cursor.executions if "INSERT INTO schema_migrations" in sql]
-        self.assertEqual(len(inserts), 2)
+        self.assertEqual(len(inserts), len(MIGRATIONS))
 
 
     def test_refuses_to_fall_back_to_operational_database_url(self):

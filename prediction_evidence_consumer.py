@@ -40,6 +40,7 @@ class PredictionEvidenceError(ValueError):
 
 
 from payload_hash import canonical_sha256 as _canonical_sha256
+from prediction_feature_provenance import feature_provenance_fields
 
 
 def _utc(value: Any, field: str) -> datetime:
@@ -552,6 +553,7 @@ def consume_prediction_evidence_package(
             for flag in ((difference or {}).get("availability_flags") or [])
         ),
     }
+    record.update(feature_provenance_fields(record))
     record["record_sha256"] = _canonical_sha256(record)
     return record
 
