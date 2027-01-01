@@ -195,7 +195,15 @@ html, body, [class*="css"], .stApp {{
   max-width: 1240px;
 }}
 
-h1, h2, h3 {{ letter-spacing: -0.02em; color: var(--of-text); }}
+/* Streamlit's markdown/heading CSS bakes the dark-theme text colour into a
+   higher-specificity rule, so the token colour needs matching specificity to
+   win in the Daylight theme. */
+h1, h2, h3,
+[data-testid="stHeading"],
+.stMarkdown h1, .stMarkdown h2, .stMarkdown h3,
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3 {{ letter-spacing: -0.02em; color: var(--of-text) !important; }}
 h1 {{ font-size: clamp(1.5rem, 3.4vw, 2rem); font-weight: 700; line-height: 1.18; }}
 h2 {{ font-size: 1.12rem; font-weight: 650; margin-top: 0.2rem; }}
 h3 {{ font-size: 1rem; font-weight: 600; }}

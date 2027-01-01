@@ -33,6 +33,20 @@ class ThemeCssTests(unittest.TestCase):
         # No pyjamas: a state colour must flow from a token, not from a literal.
         self.assertNotIn("#BBF7D0", ui_theme.CSS)
 
+    def test_heading_colour_overrides_streamlit_heading_specificity(self):
+        # Streamlit bakes the dark-theme text colour into a heading rule that
+        # outranks a bare h1/h2/h3 selector, so Daylight headings need the
+        # token colour at matching specificity.
+        css = ui_theme.CSS
+        for selector in (
+            '[data-testid="stHeading"]',
+            '[data-testid="stMarkdownContainer"] h1',
+            '[data-testid="stMarkdownContainer"] h2',
+            '[data-testid="stMarkdownContainer"] h3',
+        ):
+            self.assertIn(selector, css)
+        self.assertIn("color: var(--of-text) !important", css)
+
     def test_dock_css_hides_on_tablets_and_shows_on_phones(self):
         self.assertIn("display: none !important", ui_theme.CSS)
         self.assertIn(".of-dock { display: grid; }", ui_theme.CSS)
