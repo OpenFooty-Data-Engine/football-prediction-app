@@ -323,6 +323,22 @@ class AlertsRenderTests(unittest.TestCase):
         app = AppTest.from_file(str(ROOT / "views" / "18_Alerts.py")).run(timeout=120)
         self.assertEqual(len(app.exception), 0)
 
+    def test_alerts_page_handles_a_read_error_without_raising(self):
+        # Regression: the page used to call render_read_error(error), dropping the
+        # required `st` argument, so a failed catalogue read raised inside the
+        # exception handler instead of rendering the error. With the fix the page
+        # renders the error path cleanly (no uncaught app exception).
+        from database_connection import READONLY_DATABASE_URL_ENV
+
+        app = AppTest.from_file(str(ROOT / "views" / "18_Alerts.py"))
+        app.secrets[READONLY_DATABASE_URL_ENV] = (
+            "postgresql://unreachable:secret@127.0.0.1:1/openfooty?connect_timeout=2"
+        )
+        app.run(timeout=120)
+        self.assertEqual(len(app.exception), 0)
+        body = " ".join(str(item.value) for item in app.error)
+        self.assertIn("read-only", body.casefold())
+
 
 if __name__ == "__main__":
     unittest.main()

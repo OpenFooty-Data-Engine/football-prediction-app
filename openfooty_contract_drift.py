@@ -35,6 +35,10 @@ EXPECTED_VIEWS: dict[str, dict[str, str]] = {
         "schedule_status": "text",
         "schedule_observed_at": "timestamp with time zone",
         "schedule_evidence_id": "uuid",
+        "home_canonical_team_id": "uuid",
+        "home_canonical_team_name": "text",
+        "away_canonical_team_id": "uuid",
+        "away_canonical_team_name": "text",
     },
     "v_prediction_data_readiness": {
         "fixture_id": "uuid",
@@ -88,6 +92,8 @@ EXPECTED_VIEWS: dict[str, dict[str, str]] = {
         "evidence_id": "uuid",
         "source_url": "text",
         "observed_at": "timestamp with time zone",
+        "canonical_team_id": "uuid",
+        "canonical_team_name": "text",
     },
     "v_prediction_player_statistics": {
         "player_stat_id": "uuid",
@@ -140,6 +146,8 @@ EXPECTED_VIEWS: dict[str, dict[str, str]] = {
         "evidence_id": "uuid",
         "source_url": "text",
         "observed_at": "timestamp with time zone",
+        "canonical_team_id": "uuid",
+        "canonical_team_name": "text",
     },
     "v_prediction_tactical_assessments": {
         "assessment_id": "uuid",
@@ -158,6 +166,10 @@ EXPECTED_VIEWS: dict[str, dict[str, str]] = {
         "evidence_id": "uuid",
         "source_url": "text",
         "observed_at": "timestamp with time zone",
+        "canonical_team_id": "uuid",
+        "canonical_team_name": "text",
+        "season_id": "uuid",
+        "season_key": "text",
     },
 }
 
@@ -180,7 +192,7 @@ def normalize_data_type(value: str) -> str:
 
 
 COLUMN_SQL = """
-SELECT table_name, column_name, data_type
+SELECT table_name, column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_schema = 'openfooty'
   AND table_name = ANY(%s)
@@ -194,7 +206,7 @@ def _connect_read_only(database_url: str):
     return connect(database_url, read_only=True)
 
 
-def fetch_view_columns(database_url: str, *, connect=None) -> list[tuple[str, str, str]]:
+def fetch_view_columns(database_url: str, *, connect=None) -> list[tuple[str, str, str, str]]:
     if not database_url:
         raise ValueError("OPENFOOTY_APP_READONLY_DATABASE_URL is required.")
     connector = connect or _connect_read_only
@@ -214,40 +226,63 @@ def check_contract_drift(database_url: str, *, connect=None) -> dict[str, Any]:
             "missing": [],
             "unexpected": [],
             "type_changed": [],
+            "nullability_non_null": [],
             "error_type": type(exc).__name__,
             "views_checked": len(EXPECTED_VIEWS),
         }
 
-    actual: dict[str, dict[str, str]] = {}
-    for table_name, column_name, data_type in rows:
-        actual.setdefault(str(table_name), {})[str(column_name)] = str(data_type)
+    # A contract column keyed by (view, column) -> (data_type, is_nullable).
+    actual: dict[str, dict[str, tuple[str, str]]] = {}
+    for table_name, column_name, data_type, is_nullable in rows:
+        actual.setdefault(str(table_name), {})[str(column_name)] = (
+            str(data_type),
+            str(is_nullable),
+        )
 
     missing: list[dict[str, str]] = []
     unexpected: list[dict[str, str]] = []
     type_changed: list[dict[str, str]] = []
+    nullability_non_null: list[dict[str, str]] = []
     for view, expected_columns in EXPECTED_VIEWS.items():
         found = actual.get(view, {})
         for column, expected_type in expected_columns.items():
             if column not in found:
                 missing.append({"view": view, "column": column})
-            elif normalize_data_type(found[column]) != normalize_data_type(expected_type):
+                continue
+            actual_type, is_nullable = found[column]
+            if normalize_data_type(actual_type) != normalize_data_type(expected_type):
                 type_changed.append(
                     {
                         "view": view,
                         "column": column,
                         "expected": expected_type,
-                        "actual": found[column],
+                        "actual": actual_type,
                     }
+                )
+            # OpenFooty read views are nullable by definition (PostgreSQL does
+            # not propagate NOT NULL through joins/windows), and the app renders
+            # NULLs safely. A deployed NOT NULL here is a real change worth
+            # surfacing, so report it as a warning rather than silently ignoring.
+            if is_nullable != "YES":
+                nullability_non_null.append(
+                    {"view": view, "column": column, "is_nullable": is_nullable}
                 )
         for column in sorted(set(found) - set(expected_columns)):
             unexpected.append({"view": view, "column": column})
 
-    status = "fail" if missing or type_changed else "warn" if unexpected else "pass"
+    status = (
+        "fail"
+        if missing or type_changed
+        else "warn"
+        if unexpected or nullability_non_null
+        else "pass"
+    )
     return {
         "status": status,
         "missing": missing,
         "unexpected": unexpected,
         "type_changed": type_changed,
+        "nullability_non_null": nullability_non_null,
         "views_checked": len(EXPECTED_VIEWS),
     }
 
