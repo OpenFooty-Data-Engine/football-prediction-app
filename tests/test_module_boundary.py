@@ -70,16 +70,20 @@ OPERATIONS_MODULES = frozenset({
     "learning_readiness_audit",
     "player_availability",
     "prediction_evidence_consumer",
+    "prediction_feed_adapter",
     "prediction_history_evaluation",
     "prediction_integrity_monitor",
     "prediction_ledger_integrity_monitor",
     "prediction_stage_integrity_monitor",
     "prediction_policy",
+    "prediction_result_association",
+    "prediction_result_producer",
     "prediction_stage_readiness",
     "prediction_stage_settlement",
     "probability_mapping_ordered",
     "start_server",
     "tactical_indicators",
+    "v1_feed_runtime",
 })
 
 CONTRACT_ONLY_MODULES = frozenset({
@@ -111,7 +115,6 @@ CONTRACT_ONLY_MODULES = frozenset({
     "openfooty_v3_contract",
     "precomputed_prediction_batch",
     "prediction_input_quality",
-    "prediction_result_association",
     "prediction_results",
     "prediction_stage_evidence",
     "statistics_coverage",
