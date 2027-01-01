@@ -11,6 +11,7 @@ Streamlit health endpoint, and it refuses any host other than the production
 origin: an obsolete deployment address must fail loudly instead of answering
 "ok" for a different app.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -105,6 +106,7 @@ APP_MODULES = (
     "prediction_stage_readiness",
     "prediction_evidence_consumer",
     "tactical_indicators",
+    "prediction_ml_insights",
 )
 
 APP_SYMBOLS = {
@@ -186,7 +188,9 @@ def _open_response(opener, request, timeout):
     return opener(request, timeout=timeout)
 
 
-def probe_deployment(url: str, *, timeout: int = DEFAULT_PROBE_TIMEOUT_SECONDS, opener=None) -> dict:
+def probe_deployment(
+    url: str, *, timeout: int = DEFAULT_PROBE_TIMEOUT_SECONDS, opener=None
+) -> dict:
     """Probe one host's Streamlit health endpoint; never raise."""
     origin = deployment_origin(url)
     if not origin:
@@ -444,9 +448,10 @@ def summarize_resource_metrics(
     report["available"] = bool(report["metrics"])
     if report["available"]:
         report["reason"] = "published"
-        report["message"] = (
-            "from the last published readiness heartbeat; "
-            + ("stale, so it describes an earlier process" if report["artifact_stale"] else "fresh")
+        report["message"] = "from the last published readiness heartbeat; " + (
+            "stale, so it describes an earlier process"
+            if report["artifact_stale"]
+            else "fresh"
         )
     else:
         report["reason"] = "no_metrics"
@@ -542,7 +547,8 @@ def _decide_release(
         if health.get("status") != "pass":
             last = {
                 "state": RELEASE_WRONG_ORIGIN
-                if health.get("error_type") in {
+                if health.get("error_type")
+                in {
                     "UnexpectedDeploymentHost",
                     "InvalidDeploymentUrl",
                     "RedirectedDeployment",
@@ -575,7 +581,9 @@ def _decide_release(
                         "built_at_utc": identity.get("built_at_utc"),
                         "python": identity.get("python"),
                         "environment": identity.get("environment"),
-                        "waited_seconds": round(clock().timestamp() - started.timestamp()),
+                        "waited_seconds": round(
+                            clock().timestamp() - started.timestamp()
+                        ),
                         "observations": observations,
                     }
                 last = {
@@ -590,7 +598,9 @@ def _decide_release(
         observations.append({"observed_at_utc": observed_at, **last})
         if clock().timestamp() >= deadline:
             return {
-                "state": RELEASE_TIMEOUT if last["state"] == RELEASE_COMMIT_MISMATCH else last["state"],
+                "state": RELEASE_TIMEOUT
+                if last["state"] == RELEASE_COMMIT_MISMATCH
+                else last["state"],
                 "expected_commit": expected,
                 "last": last,
                 "waited_seconds": round(clock().timestamp() - started.timestamp()),
@@ -710,7 +720,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-readiness-age-minutes",
         type=float,
-        default=_environment_float("READINESS_MAX_AGE_MINUTES", float(READINESS_MAX_AGE_MINUTES)),
+        default=_environment_float(
+            "READINESS_MAX_AGE_MINUTES", float(READINESS_MAX_AGE_MINUTES)
+        ),
         help="How old the heartbeat may be and still count as fresh telemetry.",
     )
     parser.add_argument(
@@ -747,12 +759,14 @@ def main(argv: list[str] | None = None) -> int:
         compile(source, str(app_path), "exec")
         checks.append({"id": "app_entrypoint_syntax", "status": "pass"})
     except Exception as exc:  # noqa: BLE001
-        checks.append({
-            "id": "app_entrypoint_syntax",
-            "status": "fail",
-            "error_type": type(exc).__name__,
-            "line": getattr(exc, "lineno", None),
-        })
+        checks.append(
+            {
+                "id": "app_entrypoint_syntax",
+                "status": "fail",
+                "error_type": type(exc).__name__,
+                "line": getattr(exc, "lineno", None),
+            }
+        )
 
     for module_name in APP_MODULES:
         try:
@@ -761,45 +775,57 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:  # noqa: BLE001
             # Do not print exception messages: third-party errors can contain
             # connection details or credential-bearing URLs.
-            checks.append({
-                "id": f"import:{module_name}",
-                "status": "fail",
-                "error_type": type(exc).__name__,
-            })
+            checks.append(
+                {
+                    "id": f"import:{module_name}",
+                    "status": "fail",
+                    "error_type": type(exc).__name__,
+                }
+            )
 
     for module_name, symbol_names in APP_SYMBOLS.items():
         try:
             module = importlib.import_module(module_name)
             for symbol_name in symbol_names:
-                status = "pass" if callable(getattr(module, symbol_name, None)) else "fail"
+                status = (
+                    "pass" if callable(getattr(module, symbol_name, None)) else "fail"
+                )
                 check = {"id": f"symbol:{module_name}.{symbol_name}", "status": status}
                 if status == "fail":
                     check["error_type"] = "MissingOrNonCallableSymbol"
                 checks.append(check)
         except Exception as exc:  # noqa: BLE001
-            checks.append({
-                "id": f"symbols:{module_name}",
-                "status": "fail",
-                "error_type": type(exc).__name__,
-            })
+            checks.append(
+                {
+                    "id": f"symbols:{module_name}",
+                    "status": "fail",
+                    "error_type": type(exc).__name__,
+                }
+            )
 
-    readonly_url = str(os.environ.get("OPENFOOTY_APP_READONLY_DATABASE_URL") or "").strip()
+    readonly_url = str(
+        os.environ.get("OPENFOOTY_APP_READONLY_DATABASE_URL") or ""
+    ).strip()
     if readonly_url:
         try:
             from openfooty_contract_drift import check_contract_drift
 
             drift = check_contract_drift(readonly_url)
-            checks.append({
-                "id": "openfooty_contract_drift",
-                "status": "pass" if drift["status"] in {"pass", "warn"} else "fail",
-                "drift_status": drift["status"],
-            })
+            checks.append(
+                {
+                    "id": "openfooty_contract_drift",
+                    "status": "pass" if drift["status"] in {"pass", "warn"} else "fail",
+                    "drift_status": drift["status"],
+                }
+            )
         except Exception as exc:  # noqa: BLE001
-            checks.append({
-                "id": "openfooty_contract_drift",
-                "status": "fail",
-                "error_type": type(exc).__name__,
-            })
+            checks.append(
+                {
+                    "id": "openfooty_contract_drift",
+                    "status": "fail",
+                    "error_type": type(exc).__name__,
+                }
+            )
 
     requested_url = str(arguments.deployment_url or "").strip()
     deployment_probe = None
@@ -813,17 +839,21 @@ def main(argv: list[str] | None = None) -> int:
     expected_commit = str(arguments.expected_commit or "").strip()
     release = None
     if requested_url or expected_commit:
-        release = verify_release(
-            expected_commit,
-            origin=requested_url or None,
-            max_wait_seconds=arguments.max_wait_seconds,
-            interval_seconds=arguments.interval_seconds,
-            readiness_artifact_path=arguments.readiness_artifact,
-            readiness_max_age_minutes=arguments.max_readiness_age_minutes,
-        ) if expected_commit else {
-            "state": RELEASE_IDENTITY_MISSING,
-            "error_type": "NoExpectedCommit",
-        }
+        release = (
+            verify_release(
+                expected_commit,
+                origin=requested_url or None,
+                max_wait_seconds=arguments.max_wait_seconds,
+                interval_seconds=arguments.interval_seconds,
+                readiness_artifact_path=arguments.readiness_artifact,
+                readiness_max_age_minutes=arguments.max_readiness_age_minutes,
+            )
+            if expected_commit
+            else {
+                "state": RELEASE_IDENTITY_MISSING,
+                "error_type": "NoExpectedCommit",
+            }
+        )
 
     failed = [check for check in checks if check["status"] == "fail"]
     # Health is only verified when a host was actually probed and answered; a
