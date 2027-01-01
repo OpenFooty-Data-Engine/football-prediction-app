@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -21,6 +22,38 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
 READONLY_DATABASE_URL_ENV = "OPENFOOTY_APP_READONLY_DATABASE_URL"
 PREDICTION_DATABASE_URL_ENV = "OPENFOOTY_PREDICTION_DATABASE_URL"
+
+
+def _url_user(database_url: str) -> str:
+    """The username embedded in a URL or keyword DSN; empty when unknown."""
+    if _is_url(database_url):
+        try:
+            return (urlsplit(database_url).username or "").casefold()
+        except ValueError:
+            return ""
+    match = re.search(r"(?:^|\s)user\s*=\s*'?([^'\s]+)", database_url)
+    return match.group(1).casefold() if match else ""
+
+
+def warn_on_obvious_superuser(database_url: str, *, stderr=None) -> str:
+    """Emit a loud operator warning when a connection points at superuser.
+
+    Phase 2 (WS1) removes the application's reliance on the Layerbase
+    "postgres" superuser: the app must use the dedicated read-only login
+    (openfooty_app_runtime). This guard makes a misconfiguration visible on
+    startup without changing behaviour; the URL is still returned untouched
+    (hosts without the dedicated role yet may legitimately stage on owner
+    credentials until the operator applies the role package).
+    """
+    if _url_user(database_url) == "postgres":
+        (stderr or sys.stderr).write(
+            "WARNING: this connection uses the postgres superuser account. "
+            "Phase 2 requires the dedicated openfooty_app_runtime read-only "
+            "login (scripts/security/roles.sql in the engine repo); until it "
+            "is provisioned, keep read-only mode enforced by the connection "
+            "pool.\n"
+        )
+    return database_url
 
 
 def environment_database_url() -> str:
@@ -47,7 +80,7 @@ def readonly_database_url(secrets=None) -> str:
     sees; a Streamlit host supplies secrets. Both name the same read-only role,
     so the two lookups live here instead of being repeated per page.
     """
-    injected = environment_database_url()
+    injected = warn_on_obvious_superuser(environment_database_url())
     if injected:
         return injected
     if secrets is None:
