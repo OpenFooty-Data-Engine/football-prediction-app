@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 
+from prediction_feature_provenance import feature_provenance_fields
 from prediction_stage_store import (
     PROBABILITY_SUM_TOLERANCE,
     PredictionStageStoreError,
@@ -28,6 +29,7 @@ def record(**overrides):
         "status": "READY",
     }
     body.update(overrides)
+    body.update(feature_provenance_fields(body))
     body["record_sha256"] = stage_record_digest(body)
     return body
 

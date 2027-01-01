@@ -159,7 +159,7 @@ class V1SpecConformanceTests(unittest.TestCase):
             package, predicted_at_utc="2026-11-30T12:00:00Z", **base
         )
         second = consume_prediction_evidence_package(
-            package, predicted_at_utc="2026-11-29T12:00:00Z", **base
+            package, predicted_at_utc="2026-11-30T11:00:00Z", **base
         )
         self.assertEqual(first["model_version"], "V1")
         self.assertTrue(first["mapping_version"].startswith("pm:v1:"))

@@ -322,7 +322,7 @@ class PredictionEvidenceConsumerTests(unittest.TestCase):
         updated = _consume(
             _package(),
             stage="updated",
-            predicted_at_utc="2026-11-29T12:00:00Z",
+            predicted_at_utc="2026-11-30T11:00:00Z",
         )
         with self.assertRaisesRegex(ImmutableStageConflict, "predicted after"):
             save_prediction_stage(self.database(), updated)

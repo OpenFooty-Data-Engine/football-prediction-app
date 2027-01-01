@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 
+from prediction_feature_provenance import feature_provenance_fields
 from prediction_stage_store import (
     PredictionStageStoreError,
     stage_record_digest,
@@ -25,6 +26,7 @@ def record(stage="early", mapping_id="pm:v1:test", **overrides):
         "status": "LIMITED",
     }
     payload.update(overrides)
+    payload.update(feature_provenance_fields(payload))
     payload["record_sha256"] = stage_record_digest(payload)
     return payload
 

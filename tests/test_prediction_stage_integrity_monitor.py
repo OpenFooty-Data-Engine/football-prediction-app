@@ -11,6 +11,7 @@ from prediction_stage_integrity_monitor import (
     run_stage_audit,
 )
 from prediction_stage_store import stage_record_digest
+from prediction_feature_provenance import feature_provenance_fields
 
 
 class _Cursor:
@@ -66,6 +67,7 @@ def build_record(fixture_id="fx-1", stage="early", predicted_at="2026-12-01T00:0
         "status": "READY",
     }
     body.update(overrides)
+    body.update(feature_provenance_fields(body))
     body["record_sha256"] = stage_record_digest(
         {key: value for key, value in body.items() if key != "record_sha256"}
     )

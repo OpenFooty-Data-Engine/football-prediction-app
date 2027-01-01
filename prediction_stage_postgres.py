@@ -54,8 +54,9 @@ WHERE fixture_id = %s AND stage = %s
 INSERT_SQL = """
 INSERT INTO prediction_stages
     (fixture_id, stage, predicted_at_utc, model_version, mapping_version,
-     status, record_sha256, record_json, created_at_utc)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+     status, feature_record_sha256, feature_record_generated_at_utc,
+     record_sha256, record_json, created_at_utc)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 
@@ -137,6 +138,8 @@ def save_prediction_stage(
                         record["model_version"],
                         record.get("mapping_version"),
                         record["status"],
+                        record.get("feature_record_sha256"),
+                        record.get("feature_record_generated_at_utc"),
                         digest,
                         Jsonb(dict(record)),
                         created,
