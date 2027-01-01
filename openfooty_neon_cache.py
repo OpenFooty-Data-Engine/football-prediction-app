@@ -1,4 +1,4 @@
-"""Small TTL cache for read-only Neon queries.
+"""Small TTL cache for read-only prediction-view queries (Neon-era module naming retained historically).
 
 Cache keys contain a SHA-256 fingerprint of the database URL, never the URL
 itself. Failed loads raise and are not stored. The Streamlit wrapper keeps one
