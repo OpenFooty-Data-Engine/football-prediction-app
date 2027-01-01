@@ -240,3 +240,83 @@ def build_ml_insights_report(
         },
     }
     return report
+
+
+def _record_prediction(record: Mapping[str, Any]) -> dict[str, Any]:
+    """Defensively map one stored stage record to a prediction-surface row."""
+    return {
+        "fixture_id": record.get("fixture_id"),
+        "model_version": record.get("model_version"),
+        "kickoff_utc": record.get("kickoff_at_utc") or record.get("kickoff_utc"),
+        "probabilities": record.get("probabilities")
+        or record.get("prediction_probabilities")
+        or {},
+        "predicted_outcome": record.get("predicted_outcome"),
+        "actual_outcome": record.get("actual_outcome"),
+    }
+
+
+def _record_assessment(record: Mapping[str, Any]) -> dict[str, Any]:
+    """Defensively map one stored stage record to a readiness assessment."""
+    return {
+        "fixture_id": record.get("fixture_id"),
+        "classification": record.get("readiness") or record.get("classification"),
+        "missing_inputs": record.get("missing_inputs") or [],
+    }
+
+
+def build_model_performance_sections(
+    records: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Compute the read-only render plan for the Model Performance section.
+
+    Returns every derived value the view needs (metrics, finding text, version
+    rows, coverage numbers) so rendering can be tested without Streamlit. The
+    plan is pure and defensive: it tolerates missing optional record fields and
+    always carries ``boundaries.rows_written=False``. ``present`` is False for
+    an empty record set, and no section is signalled as renderable then.
+    """
+    records = list(records or [])
+    report = build_ml_insights_report(
+        predictions=[_record_prediction(record) for record in records],
+        stages=records,
+        assessments=[_record_assessment(record) for record in records],
+    )
+    lifecycle = report["lifecycle"]
+    coverage = report["input_coverage"]
+    findings = lifecycle["finding_counts"]
+    version_counts = lifecycle["model_version_counts"]
+    return {
+        "present": bool(records),
+        "record_count": len(records),
+        "boundaries": report["boundaries"],
+        "lifecycle": {
+            "stages_audited": lifecycle["stages_audited"],
+            "fixtures_with_stages": lifecycle["fixtures_with_stages"],
+            "fixtures_missing_final_stage": lifecycle["fixtures_missing_final_stage"],
+            "has_findings": bool(findings),
+            "finding_text": ", ".join(
+                f"{name} × {count}" for name, count in findings.items()
+            )
+            or None,
+            "finding_counts": findings,
+            "model_version_counts": version_counts,
+            "version_rows": [
+                {"Model version": version, "Stages": count}
+                for version, count in version_counts.items()
+            ],
+        },
+        "input_coverage": {
+            "show": bool(coverage["fixtures_assessed"]),
+            "fixtures_assessed": coverage["fixtures_assessed"],
+            "classification_counts": coverage["classification_counts"],
+            "blocked_fraction": coverage["blocked_fraction"],
+            "max_blocked_fraction": coverage["max_blocked_fraction"],
+            "alerted": coverage["blocked_fraction_alerted"],
+            "top_missing_inputs": coverage["top_missing_inputs"],
+            "missing_input_rows": [
+                {"Missing input": name, "Fixtures": count}
+                for name, count in coverage["top_missing_inputs"].items()
+            ],
+        },
+    }

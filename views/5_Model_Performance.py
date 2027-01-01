@@ -21,7 +21,7 @@ from prediction_lab_data import (
     resolve_data_path,
 )
 from prediction_lab_view import fixed, metric
-from prediction_ml_insights import build_ml_insights_report
+from prediction_ml_insights import build_model_performance_sections
 from ui_shared import (
     display_frame,
     load_lab_snapshot,
@@ -286,90 +286,51 @@ else:
         )
 
 records = snapshot.get("records") or []
-if records:
-    report = build_ml_insights_report(
-        predictions=[
-            {
-                "fixture_id": record.get("fixture_id"),
-                "model_version": record.get("model_version"),
-                "kickoff_utc": record.get("kickoff_at_utc")
-                or record.get("kickoff_utc"),
-                "probabilities": record.get("probabilities")
-                or record.get("prediction_probabilities"),
-                "predicted_outcome": record.get("predicted_outcome"),
-                "actual_outcome": record.get("actual_outcome"),
-            }
-            for record in records
-        ],
-        stages=records,
-        assessments=[
-            {
-                "fixture_id": record.get("fixture_id"),
-                "classification": record.get("readiness")
-                or record.get("classification"),
-                "missing_inputs": record.get("missing_inputs") or [],
-            }
-            for record in records
-        ],
-    )
-
+plan = build_model_performance_sections(records)
+if plan["present"]:
     section(
         st,
         "Lifecycle & coverage",
         "Read-only, ad-hoc checks over the stored immutable stage records. These "
         "do not alter the ledger or any stage row.",
     )
+    lifecycle = plan["lifecycle"]
     columns = st.columns(3)
-    lifecycle = report["lifecycle"]
     columns[0].metric("Stage records audited", lifecycle["stages_audited"])
     columns[1].metric("Fixtures with stages", lifecycle["fixtures_with_stages"])
     columns[2].metric(
         "Fixtures missing a final stage", lifecycle["fixtures_missing_final_stage"]
     )
-    lifecycle_findings = lifecycle["finding_counts"]
-    if lifecycle_findings:
+    if lifecycle["has_findings"]:
         st.warning(
             "Lifecycle invariants flagged (read-only, no action taken): "
-            + ", ".join(
-                f"{name} × {count}" for name, count in lifecycle_findings.items()
-            )
+            + lifecycle["finding_text"]
         )
     else:
         st.success(
             "No lifecycle invariant violations found in the stored stage records."
         )
 
-    version_counts = lifecycle["model_version_counts"]
-    if version_counts:
+    if lifecycle["version_rows"]:
         section(st, "Forecasts by model version", "Count of stored stages per version.")
         st.dataframe(
-            display_frame(
-                [
-                    {"Model version": version, "Stages": count}
-                    for version, count in version_counts.items()
-                ]
-            ),
+            display_frame(lifecycle["version_rows"]),
             width="stretch",
             hide_index=True,
         )
 
-    coverage = report["input_coverage"]
-    if coverage["fixtures_assessed"]:
+    coverage = plan["input_coverage"]
+    if coverage["show"]:
         section(st, "Input coverage", "Three-class readiness across assessed fixtures.")
         st.caption(
             f"Blocked fraction is {coverage['blocked_fraction']:.0%} against a "
             f"{coverage['max_blocked_fraction']:.0%} alert threshold."
         )
-        if coverage["blocked_fraction_alerted"]:
+        if coverage["alerted"]:
             st.warning("Blocked fraction exceeds the pre-registered alert threshold.")
-        if coverage["top_missing_inputs"]:
+        if coverage["missing_input_rows"]:
             st.dataframe(
-                display_frame(
-                    [
-                        {"Missing input": name, "Fixtures": count}
-                        for name, count in coverage["top_missing_inputs"].items()
-                    ]
-                ),
+                display_frame(coverage["missing_input_rows"]),
                 width="stretch",
                 hide_index=True,
             )
