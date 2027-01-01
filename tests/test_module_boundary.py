@@ -54,6 +54,7 @@ APP_MODULES = frozenset({
     "readiness_artifact",
     "report_retention",
     "schema_migrations",
+    "database_session",
     "utc_time",
 })
 
@@ -213,7 +214,10 @@ class RuntimeBoundaryTests(unittest.TestCase):
         # 34 adds ``ui_team_data`` (records, form, comparisons from verified
         # results) and ``ui_match_centre`` (section states, scorelines, tactics),
         # plus ``ui_data_state`` now that the Match Centre reads it directly.
-        self.assertLessEqual(len(APP_MODULES), 35)
+        # 36 adds ``database_session``, the hibernation-resilient bounded
+        # connection manager that the canonical read path and Prediction Lab
+        # both lazily use.
+        self.assertLessEqual(len(APP_MODULES), 36)
 
 
 if __name__ == "__main__":

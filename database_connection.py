@@ -147,3 +147,53 @@ def connect(
             sleep(RETRY_BASE_DELAY_SECONDS * attempt)
     assert last_error is not None
     raise last_error
+def pooled_connect(
+    database_url: str,
+    *,
+    read_only: bool = True,
+    connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
+    statement_timeout: str = "10s",
+    wake_window: float = 45.0,
+    pool_max: int = 4,
+    backoff_base: float = RETRY_BASE_DELAY_SECONDS,
+    backoff_cap: float = 6.0,
+    **overrides,
+):
+    """A lazily acquired connection from the shared hibernation-resilient pool.
+
+    ``database_session`` serialises wake attempts per target (single-flight),
+    retries transient failures with exponential backoff and jitter, applies
+    connect/statement timeouts, recreates stale connections, and bounds
+    concurrent connections per target so a burst of page loads can never blow
+    past Layerbase's 20-connection budget. No keep-alive is performed; the
+    database is left to hibernate when idle.
+
+    Use as ``with pooled_connect(url) as connection:``. The default target pool
+    holds at most ``pool_max`` connections and reuses them across calls.
+    """
+    from database_session import acquire_database
+
+    return acquire_database(
+        database_url,
+        read_only=read_only,
+        connect_timeout=connect_timeout,
+        statement_timeout=statement_timeout,
+        wake_window=wake_window,
+        pool_max=pool_max,
+        backoff_base=backoff_base,
+        backoff_cap=backoff_cap,
+        **overrides,
+    )
+
+
+def pooled_probe(database_url: str, *, probe_sql: str = "SELECT 1", **pool_overrides):
+    """Reachability probe for a database target through its shared pool.
+
+    Returns a ``database_session.DatabaseState`` (connected/unavailable) and
+    never exposes credentials. Callers decide "empty" from their own row-count
+    queries; this only distinguishes reachable from unreachable.
+    """
+    from database_session import DatabasePool, probe_database
+
+    pool = DatabasePool(database_url, **pool_overrides)
+    return probe_database(pool, probe_sql=probe_sql)

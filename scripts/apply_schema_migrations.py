@@ -33,8 +33,11 @@ def read_applied_versions(database_url: str) -> set[int]:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        # Deliberately NO ``DATABASE_URL`` fallback: that variable holds the
+        # operational (canonical) credential and must never become a Prediction
+        # Lab migration target. Operators pass the dedicated Lab URL explicitly.
         "--database-url",
-        default=os.getenv("OPENFOOTY_PREDICTION_DATABASE_URL") or os.getenv("DATABASE_URL", ""),
+        default=os.getenv("OPENFOOTY_PREDICTION_DATABASE_URL") or "",
     )
     parser.add_argument(
         "--apply",
@@ -44,7 +47,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     if not args.database_url:
-        print("Pass --database-url or set OPENFOOTY_PREDICTION_DATABASE_URL.", file=sys.stderr)
+        print(
+            "No Prediction Lab URL. Pass --database-url or set "
+            "OPENFOOTY_PREDICTION_DATABASE_URL; refusing to fall back to "
+            "DATABASE_URL (the operational database is not a Lab target).",
+            file=sys.stderr,
+        )
         return 2
 
     if not args.apply:
