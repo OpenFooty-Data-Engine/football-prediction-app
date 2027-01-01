@@ -99,7 +99,7 @@ else:
         with st.spinner("Reading the catalogue…"):
             catalogue = load_catalogue(st, database_url, limit=CATALOGUE_LIMIT)
     except OpenFootyNeonReadError as error:
-        render_read_error(error)
+        render_read_error(st, error)
     except Exception as error:  # noqa: BLE001 - class only
         st.error(f"The read-only views could not be read ({type(error).__name__}).")
     else:

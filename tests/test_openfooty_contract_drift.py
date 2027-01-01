@@ -53,7 +53,7 @@ def connector(rows, statements=None):
 
 def expected_rows():
     return [
-        (view, column, data_type)
+        (view, column, data_type, "YES")
         for view, columns in EXPECTED_VIEWS.items()
         for column, data_type in columns.items()
     ]
@@ -87,7 +87,7 @@ class ContractDriftTests(unittest.TestCase):
         self.assertIn({"view": "v_prediction_results", "column": "home_score"}, result["missing"])
 
     def test_extra_column_warns(self):
-        rows = expected_rows() + [("v_prediction_results", "new_optional_column", "text")]
+        rows = expected_rows() + [("v_prediction_results", "new_optional_column", "text", "YES")]
         result = check_contract_drift("postgresql://example", connect=connector(rows))
         self.assertEqual(result["status"], "warn")
         self.assertEqual(result["unexpected"][0]["column"], "new_optional_column")
@@ -102,20 +102,66 @@ class ContractDriftTests(unittest.TestCase):
                     if (view, column) == ("v_prediction_fixtures", "local_kickoff")
                     else data_type
                 ),
+                is_nullable,
             )
-            for view, column, data_type in expected_rows()
+            for view, column, data_type, is_nullable in expected_rows()
         ]
         result = check_contract_drift("postgresql://example", connect=connector(rows))
         self.assertEqual(result["status"], "pass")
 
     def test_type_change_fails(self):
         rows = [
-            (view, column, ("text" if (view, column) == ("v_prediction_results", "home_score") else data_type))
-            for view, column, data_type in expected_rows()
+            (
+                view,
+                column,
+                ("text" if (view, column) == ("v_prediction_results", "home_score") else data_type),
+                is_nullable,
+            )
+            for view, column, data_type, is_nullable in expected_rows()
         ]
         result = check_contract_drift("postgresql://example", connect=connector(rows))
         self.assertEqual(result["status"], "fail")
         self.assertEqual(result["type_changed"][0]["column"], "home_score")
+
+    def test_deployed_canonical_identity_columns_are_in_contract(self):
+        # Live deployment (engine migrations 012/049) exposes additive canonical
+        # team identity + season-scoped columns on four views. They are adopted
+        # into the contract so the drift check reports the real deployed schema.
+        adopted = {
+            "v_prediction_fixtures": {
+                "home_canonical_team_id",
+                "home_canonical_team_name",
+                "away_canonical_team_id",
+                "away_canonical_team_name",
+            },
+            "v_prediction_team_statistics": {"canonical_team_id", "canonical_team_name"},
+            "v_prediction_tactical_profiles": {"canonical_team_id", "canonical_team_name"},
+            "v_prediction_tactical_assessments": {
+                "canonical_team_id",
+                "canonical_team_name",
+                "season_id",
+                "season_key",
+            },
+        }
+        for view, columns in adopted.items():
+            for column in columns:
+                self.assertIn(column, EXPECTED_VIEWS[view], f"{view}.{column} not adopted")
+
+    def test_deployed_contract_without_extras_passes(self):
+        # The full EXPECTED_VIEWS (including adopted columns) against itself
+        # must pass, proving the app contract now matches the live views exactly.
+        result = check_contract_drift("postgresql://example", connect=connector(expected_rows()))
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(result["unexpected"], [])
+
+    def test_non_null_view_column_warns(self):
+        rows = [
+            (view, column, data_type, "NO" if (view, column) == ("v_prediction_results", "home_score") else is_nullable)
+            for view, column, data_type, is_nullable in expected_rows()
+        ]
+        result = check_contract_drift("postgresql://example", connect=connector(rows))
+        self.assertEqual(result["status"], "warn")
+        self.assertEqual(result["nullability_non_null"], [{"view": "v_prediction_results", "column": "home_score", "is_nullable": "NO"}])
 
 
 class DriftDisplayStateTests(unittest.TestCase):
