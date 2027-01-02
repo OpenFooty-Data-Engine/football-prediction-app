@@ -6,6 +6,7 @@ assets or inline scripts, and coverage numbers carry their own honesty state.
 """
 from __future__ import annotations
 
+import re
 import unittest
 
 import ui_theme
@@ -46,6 +47,35 @@ class ThemeCssTests(unittest.TestCase):
         ):
             self.assertIn(selector, css)
         self.assertIn("color: var(--of-text) !important", css)
+
+    def test_every_referenced_token_is_defined_in_both_themes(self):
+        # A token key with an underscore used to emit `--of-surface_2` while the
+        # CSS read `var(--of-surface-2)`, silently dropping the declaration.
+        for theme in ("night", "day"):
+            css = ui_theme.build_css(theme)
+            used = set(re.findall(r"var\((--of-[A-Za-z0-9_-]+)\)", css))
+            defined = set(re.findall(r"(--of-[A-Za-z0-9_-]+)\s*:", css))
+            self.assertEqual(sorted(used - defined), [], f"{theme}: undefined CSS variables")
+
+    def test_shape_tokens_are_named_the_way_the_css_reads_them(self):
+        css = ui_theme.build_css("day")
+        self.assertIn("--of-radius: 14px;", css)
+        self.assertIn("--of-radius-sm: 10px;", css)
+        self.assertIn("--of-surface-2:", css)
+        self.assertNotIn("--of-surface_2", css)
+
+    def test_native_widget_surfaces_come_from_tokens(self):
+        css = ui_theme.CSS
+        for selector in (
+            '[data-testid="stAlertContainer"]',
+            '[data-testid="stAlertContentWarning"]',
+            '[data-testid="stSelectbox"] div:has(> input)',
+            '[data-testid="stIconMaterial"]',
+            'button[kind="secondaryFormSubmit"]',
+        ):
+            self.assertIn(selector, css)
+        # `.of-theme-day` was never emitted into the DOM, so its rules never applied.
+        self.assertNotIn(".of-theme-day", css)
 
     def test_dock_css_hides_on_tablets_and_shows_on_phones(self):
         self.assertIn("display: none !important", ui_theme.CSS)

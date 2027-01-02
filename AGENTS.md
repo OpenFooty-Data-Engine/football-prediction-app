@@ -118,6 +118,15 @@ See `docs/PREDICTION_STAGE_RUNBOOK.md` for the package, stage, ledger and post-m
   on 1.69). The theme swap and the mobile-dock "More" sheet must not rely on
   JavaScript: the theme is applied server-side per rerun, and the dock uses a
   `<details>` element, not a script.
+- Token keys are Python identifiers and become CSS variables with dashes
+  (`surface_2` -> `--of-surface-2`); `_vars_block` does that conversion and every
+  `var(--of-*)` must resolve in both themes. Shape tokens (`radius`, `radius_sm`)
+  live in `_SHAPE_TOKENS` because they do not change per theme.
+- Streamlit keeps its own dark base theme; the app cannot flip it per session.
+  Native widgets are therefore restated from the tokens (alerts, selects, date
+  input, expanders, buttons, metric cards, Material icons). The one exception is
+  `st.dataframe`/`st.table`, which paint onto a canvas from the base theme and so
+  stay dark in Daylight: restyle it only by replacing the widget with app HTML.
 - `views/*.py` each call `inject(st, active="...", page_key="...")`; `active`
   names the dock item and `page_key` the registry entry recorded as a recent
   destination. Pages other than the dashboard render
