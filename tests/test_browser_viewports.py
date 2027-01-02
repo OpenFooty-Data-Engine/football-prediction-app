@@ -179,6 +179,78 @@ def test_desktop_viewport_hides_the_dock(server_url):
         play.stop()
 
 
+ALERT_AND_SELECT_PROBE = """
+() => {
+  const parse = (c) => {
+    const m = c.match(/[\\d.]+/g);
+    if (!m) return [0, 0, 0, 0];
+    const v = m.map(Number);
+    return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1];
+  };
+  const blend = (fg, bg) => {
+    const a = fg[3];
+    return [
+      fg[0] * a + bg[0] * (1 - a),
+      fg[1] * a + bg[1] * (1 - a),
+      fg[2] * a + bg[2] * (1 - a),
+      1,
+    ];
+  };
+  const backdrop = (el) => {
+    const layers = [];
+    for (let n = el; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c[3] > 0) layers.push(c);
+    }
+    let bg = [255, 255, 255, 1];
+    for (const c of layers.reverse()) bg = blend(c, bg);
+    return bg;
+  };
+  const out = {};
+  const alertText = document.querySelector('[data-testid="stAlertContainer"] p');
+  if (alertText) {
+    out.alert = {color: parse(getComputedStyle(alertText).color), bg: backdrop(alertText)};
+  }
+  const select = document.querySelector('[data-testid="stSelectbox"] div:has(> input)');
+  if (select) out.select = {bg: backdrop(select)};
+  return out;
+}
+"""
+
+
+def _luminance(rgb):
+    def channel(value):
+        value = value / 255
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
+
+
+def _contrast(fg, bg):
+    high, low = sorted((_luminance(fg), _luminance(bg)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_daylight_native_widgets_keep_their_contrast(server_url):
+    """Native alerts and selects are token-styled, not left on the dark base theme."""
+    play, browser = _launch()
+    try:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(server_url + "/Settings", wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(2000)
+        page.click('label:has-text("Daylight")')
+        page.wait_for_timeout(2000)
+        probe = page.evaluate(ALERT_AND_SELECT_PROBE)
+        assert probe.get("alert"), "expected a warning alert on the unconfigured Settings page"
+        assert _contrast(probe["alert"]["color"], probe["alert"]["bg"]) >= 4.5, probe
+        assert probe.get("select"), "expected a selectbox on Settings"
+        assert _luminance(probe["select"]["bg"]) > 0.5, probe
+        page.close()
+    finally:
+        browser.close()
+        play.stop()
+
+
 def test_daylight_theme_switches_the_background(server_url):
     play, browser = _launch()
     try:

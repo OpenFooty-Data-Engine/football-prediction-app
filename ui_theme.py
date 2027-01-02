@@ -88,8 +88,8 @@ DAY_TOKENS: dict[str, str] = {
     "border_strong": "rgba(15, 23, 42, 0.22)",
     "text": "#0F172A",
     "muted": "#5B6B7F",
-    "accent": "#15803D",
-    "accent_soft": "rgba(21, 128, 61, 0.12)",
+    "accent": "#12703A",
+    "accent_soft": "rgba(18, 112, 58, 0.12)",
     "warn": "#9A6700",
     "warn_soft": "rgba(154, 103, 0, 0.12)",
     "err": "#B91C1C",
@@ -104,7 +104,7 @@ DAY_TOKENS: dict[str, str] = {
     "pill_err_border": "rgba(185,28,28,0.45)",
     "pill_info_text": "#1E3A8A",
     "pill_info_border": "rgba(29,78,216,0.45)",
-    "nav_active": "rgba(21, 128, 61, 0.14)",
+    "nav_active": "rgba(18, 112, 58, 0.14)",
     "hover_raise": "#F0F4F8",
     "hero_glow": "rgba(21, 128, 61, 0.08)",
     "pitch_line": "rgba(15, 23, 42, 0.05)",
@@ -116,8 +116,16 @@ _FONT_STACK = (
 )
 
 
+# Shape tokens are theme-independent, so they live beside the colour sets.
+_SHAPE_TOKENS = {"radius": "14px", "radius_sm": "10px"}
+
+
 def _vars_block(selector: str, tokens: dict[str, str]) -> str:
-    body = "\n".join(f"  --of-{key}: {value};" for key, value in tokens.items())
+    # CSS custom properties are hyphenated: a raw ``surface_2`` key would emit
+    # ``--of-surface_2`` and every ``var(--of-surface-2)`` rule would be dropped.
+    body = "\n".join(
+        f"  --of-{key.replace('_', '-')}: {value};" for key, value in tokens.items()
+    )
     return f"{selector} {{\n{body}\n}}"
 
 
@@ -138,7 +146,7 @@ def build_css(theme: str) -> str:
     and the sidebar, and the shared component CSS below reads them.
     """
     tokens = theme_tokens(theme)
-    root = _vars_block(":root", tokens)
+    root = _vars_block(":root", {**tokens, **_SHAPE_TOKENS})
     scheme = "light" if theme == THEME_DAY else "dark"
     root += f"\n:root {{ color-scheme: {scheme}; }}"
     sidebar = _vars_block('[data-testid="stSidebar"]', _SIDEBAR_DAY if theme == THEME_DAY else tokens)
@@ -185,8 +193,6 @@ html, body, [class*="css"], .stApp {{
 }}
 
 .stApp {{ background: var(--of-bg); }}
-.of-theme-day .stApp {{ color-scheme: light; }}
-.of-theme-night .stApp {{ color-scheme: dark; }}
 
 /* Content width: a controlled wide column on desktop, full width on phones. */
 .block-container, [data-testid="stMainBlockContainer"] {{
@@ -210,7 +216,9 @@ h3 {{ font-size: 1rem; font-weight: 600; }}
 p, li, .stMarkdown, .stMarkdown div {{ color: var(--of-text); }}
 p, li, .stMarkdown {{ font-size: 0.95rem; line-height: 1.55; }}
 
-a {{ color: var(--of-accent); }}
+/* Streamlit styles markdown anchors with a container-scoped rule
+   (.st-emotion-cache-… a), which outranks a bare `a`; match its specificity. */
+a, .stApp a, .stApp .stMarkdown a, .stApp [data-testid="stMarkdownContainer"] a {{ color: var(--of-accent); }}
 
 /* ===== Pitch motif behind hero surfaces ===== */
 .of-hero {{
@@ -534,7 +542,11 @@ a {{ color: var(--of-accent); }}
 [data-testid="stMetricValue"] {{ font-size: 1.5rem; font-variant-numeric: tabular-nums; color: var(--of-text); }}
 [data-testid="stMetricLabel"] {{ color: var(--of-muted); }}
 
-.stButton > button, [data-testid="stBaseButton-secondary"], button[kind="secondary"] {{
+.stButton > button,
+[data-testid="stBaseButton-secondary"],
+[data-testid="stBaseButton-secondaryFormSubmit"],
+button[kind="secondary"],
+button[kind="secondaryFormSubmit"] {{
   border-radius: var(--of-radius-sm);
   border: 1px solid var(--of-border-strong);
   background: var(--of-surface-2);
@@ -542,7 +554,23 @@ a {{ color: var(--of-accent); }}
   font-weight: 560;
   min-height: 2.5rem;
 }}
-.stButton > button:hover, button[kind="secondary"]:hover {{ border-color: var(--of-accent); color: var(--of-text); }}
+.stButton > button:hover,
+button[kind="secondary"]:hover,
+button[kind="secondaryFormSubmit"]:hover {{ border-color: var(--of-accent); color: var(--of-text); }}
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"],
+button[kind="primary"],
+button[kind="primaryFormSubmit"] {{
+  border-radius: var(--of-radius-sm);
+  border: 1px solid var(--of-accent);
+  background: var(--of-accent);
+  min-height: 2.5rem;
+  font-weight: 600;
+}}
+[data-testid="stBaseButton-primary"] p,
+[data-testid="stBaseButton-primaryFormSubmit"] p,
+button[kind="primary"] p,
+button[kind="primaryFormSubmit"] p {{ color: var(--of-bg) !important; }}
 
 [data-baseweb="tab-list"] {{ gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }}
 [data-baseweb="tab-list"]::-webkit-scrollbar {{ display: none; }}
@@ -550,7 +578,9 @@ a {{ color: var(--of-accent); }}
 [data-baseweb="tab"][aria-selected="true"] {{ background: var(--of-accent-soft); color: var(--of-text); }}
 
 [data-testid="stExpander"] details {{ border: 1px solid var(--of-border); border-radius: var(--of-radius); background: var(--of-surface); }}
-[data-testid="stExpander"] summary {{ color: var(--of-text); }}
+[data-testid="stExpander"] summary {{ color: var(--of-text); background: var(--of-surface); }}
+[data-testid="stIconMaterial"] {{ color: var(--of-muted) !important; }}
+[data-testid="stSidebar"] a, [data-testid="stSidebarNavLink"] {{ color: var(--of-text); }}
 [data-testid="stDataFrame"], [data-testid="stTable"] > div {{
   border: 1px solid var(--of-border);
   border-radius: var(--of-radius);
@@ -564,21 +594,55 @@ a {{ color: var(--of-accent); }}
 }}
 [data-testid="stSidebarNav"] {{ padding-top: 0.4rem; }}
 
-input, textarea, [data-baseweb="select"] > div {{
+input, textarea {{
   color: var(--of-text) !important;
   background-color: var(--of-surface) !important;
   border-radius: var(--of-radius-sm) !important;
 }}
 
-/* ===== Daylight overrides for native Streamlit widgets ===== */
-.of-theme-day [data-testid="stAppViewContainer"] {{ background: var(--of-bg); }}
-.of-theme-day .stMarkdown, .of-theme-day .stMarkdown div, .of-theme-day p, .of-theme-day li {{
-  color: var(--of-text);
+/* Streamlit paints these from its configured base theme, which is dark and
+   cannot be flipped per session; the tokens restate the surface, the text and
+   the severity accent for whichever theme build_css rendered. */
+[data-testid="stAlertContainer"] {{
+  --of-alert: var(--of-border-strong);
+  --of-alert-bg: var(--of-surface-2);
+  background: var(--of-alert-bg) !important;
+  color: var(--of-text) !important;
+  border: 1px solid var(--of-border);
+  border-left: 3px solid var(--of-alert);
+  border-radius: var(--of-radius-sm);
 }}
-.of-theme-day [data-testid="stMetric"] {{ background: var(--of-surface); }}
-.of-theme-day [data-testid="stDataFrame"], .of-theme-day [data-testid="stTable"] > div {{
-  background: var(--of-surface);
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {{ --of-alert: var(--of-info); --of-alert-bg: var(--of-info-soft); }}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {{ --of-alert: var(--of-warn); --of-alert-bg: var(--of-warn-soft); }}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {{ --of-alert: var(--of-err); --of-alert-bg: var(--of-err-soft); }}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {{ --of-alert: var(--of-accent); --of-alert-bg: var(--of-accent-soft); }}
+
+/* 1.69 draws a select from a wrapper div, not [data-baseweb="select"]: without
+   this the box keeps the dark base surface around a token-coloured input. */
+[data-testid="stSelectbox"] div:has(> input),
+[data-testid="stMultiSelect"] div[role="group"],
+[data-testid="stDateInputField"] {{
+  background-color: var(--of-surface) !important;
+  color: var(--of-text) !important;
+  border-color: var(--of-border-strong) !important;
+  border-radius: var(--of-radius-sm) !important;
 }}
+[data-testid="stSelectbox"] button,
+[data-testid="stSelectbox"] input,
+[data-testid="stMultiSelect"] button,
+[data-testid="stMultiSelect"] input,
+[data-testid="stDateInput"] button,
+[data-testid="stDateInput"] input {{ color: var(--of-text) !important; }}
+[data-testid="stSelectboxVirtualDropdown"],
+[data-testid="stMultiSelectVirtualDropdown"],
+[data-testid="stMultiSelectDropdown"],
+[data-testid="stDateInputCalendar"] {{
+  background-color: var(--of-surface) !important;
+  color: var(--of-text) !important;
+}}
+[data-testid="stSelectboxVirtualDropdown"] div,
+[data-testid="stMultiSelectVirtualDropdown"] div,
+[data-testid="stMultiSelectDropdown"] div {{ color: var(--of-text) !important; }}
 
 /* ===== Mobile dock ===== */
 .of-dock {{
@@ -649,12 +713,12 @@ input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {{
   outline: 2px solid var(--of-accent);
   outline-offset: 2px;
 }}
-.of-skip {{
+.of-skip, a.of-skip {{
   position: absolute;
   left: -9999px;
   top: 0;
   background: var(--of-accent);
-  color: #06210F;
+  color: var(--of-bg);
   padding: 0.5rem 0.9rem;
   border-radius: 0 0 var(--of-radius-sm) 0;
   font-weight: 600;
@@ -703,8 +767,9 @@ input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {{
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
   margin: 0 0 0.65rem 0; font-size: 0.78rem; color: var(--of-muted);
 }}
-.of-crumbs a {{ color: var(--of-muted); text-decoration: none; }}
-.of-crumbs a:hover, .of-crumbs a:focus-visible {{ color: var(--of-accent); text-decoration: underline; }}
+.of-crumbs a, .stApp .of-crumbs a {{ color: var(--of-muted); text-decoration: none; }}
+.of-crumbs a:hover, .stApp .of-crumbs a:hover,
+.of-crumbs a:focus-visible, .stApp .of-crumbs a:focus-visible {{ color: var(--of-accent); text-decoration: underline; }}
 .of-crumbs [aria-current="page"] {{ color: var(--of-text); font-weight: 600; }}
 .of-crumbs__sep {{ opacity: 0.55; }}
 
@@ -780,13 +845,13 @@ input:focus-visible, summary:focus-visible, [tabindex]:focus-visible {{
 /* ===== Search box and recent chips ===== */
 .of-search-hint {{ font-size: 0.72rem; color: var(--of-muted); margin-top: 0.2rem; }}
 .of-chips {{ display: flex; flex-wrap: wrap; gap: 0.35rem; }}
-.of-chip {{
+.of-chip, a.of-chip {{
   display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.55rem;
   border-radius: 999px; border: 1px solid var(--of-border); color: var(--of-text);
   text-decoration: none; font-size: 0.8rem; background: var(--of-surface);
 }}
 .of-chip:hover, .of-chip:focus-visible {{ border-color: var(--of-border-strong); background: var(--of-hover-raise); }}
-.of-chip--muted {{ color: var(--of-muted); }}
+.of-chip--muted, a.of-chip--muted {{ color: var(--of-muted); }}
 
 /* ===== Restrained interaction and motion ===== */
 a:focus-visible, button:focus-visible, summary:focus-visible,
