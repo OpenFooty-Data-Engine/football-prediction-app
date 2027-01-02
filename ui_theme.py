@@ -627,6 +627,8 @@ input, textarea {{
   border-color: var(--of-border-strong) !important;
   border-radius: var(--of-radius-sm) !important;
 }}
+/* The date field renders its placeholder as segment spans, not an input value. */
+[data-testid="stDateInputField"] span {{ color: var(--of-muted) !important; }}
 [data-testid="stSelectbox"] button,
 [data-testid="stSelectbox"] input,
 [data-testid="stMultiSelect"] button,
